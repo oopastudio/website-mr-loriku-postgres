@@ -13,6 +13,7 @@ import { enqueue } from '@/lib/outbox';
 import { normaliseNumber } from '@/lib/numbering';
 import { decide, requirePermission, PermissionDenied, type Actor } from '@/lib/permissions';
 import { notify, staffWithRoles } from '@/modules/approvals/service';
+import { afterOrderPaid } from '@/modules/orders/checkout';
 import { orders, payments } from '@/modules/sales/schema';
 import { bankImports, bankLines, periodLocks } from './schema';
 
@@ -158,10 +159,13 @@ async function settle(tx: Tx, organisationId: number, lineId: number | null, pay
   const [o] = await tx.select().from(orders).where(eq(orders.id, p.orderId)).for('update');
   const [{ paid }] = await tx.select({ paid: sql<number>`coalesce(sum(${payments.amountCents}) filter (where ${payments.status} <> 'awaiting'), 0)::int` }).from(payments).where(eq(payments.orderId, o.id));
   const status = paid >= o.totalCents ? 'paid' : paid > 0 ? 'partially_paid' : 'unpaid';
-  await tx.update(orders).set({ paidCents: paid, paymentStatus: status, status: o.status === 'open' && status === 'paid' ? 'completed' : o.status, completedAt: o.status === 'open' && status === 'paid' ? new Date() : o.completedAt }).where(eq(orders.id, o.id));
+  // A till sale completes when paid; a portal or WhatsApp order completes when it is handed over (M6)
+  const complete = o.channel === 'till' && o.status === 'open' && status === 'paid';
+  await tx.update(orders).set({ paidCents: paid, paymentStatus: status, status: complete ? 'completed' : o.status, completedAt: complete ? new Date() : o.completedAt }).where(eq(orders.id, o.id));
   await writeAudit(tx, { organisationId, action: 'bank.match', actorStaffId: staffId, entityType: 'payment', entityId: paymentId, after: { lineId, order: o.number, amountCents: p.amountCents, automatic: staffId == null } });
   if (o.customerPhone) await enqueue(tx, organisationId, 'whatsapp.send', { to: o.customerPhone, template: 'payment_received', params: { number: o.number, amount: (p.amountCents / 100).toFixed(2) } });
-  await notify(tx, organisationId, [o.staffId], { type: 'bank.matched', title: `Transfer received for ${o.number}`, href: `/admin/orders/${o.id}`, refType: 'order', refId: o.id });
+  if (o.channel !== 'till') await afterOrderPaid(tx, organisationId, o.id);
+  if (o.staffId) await notify(tx, organisationId, [o.staffId], { type: 'bank.matched', title: `Transfer received for ${o.number}`, href: `/admin/orders/${o.id}`, refType: 'order', refId: o.id });
 }
 
 export async function matchLine(actor: Actor, lineId: number, paymentId: number) {

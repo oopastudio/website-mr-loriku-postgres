@@ -1,0 +1,32 @@
+import 'server-only';
+import { cache } from 'react';
+import { cookies } from 'next/headers';
+import { redirect } from 'next/navigation';
+import { CUSTOMER_SESSION_MS, resolveCustomerSession, type CustomerSession } from '@/modules/portal/auth';
+
+// The customer portal cookie: a separate realm from the staff cookie (its own name, table and lookup).
+// SameSite=Lax so a link from a WhatsApp message or an email opens the portal signed in.
+
+const PROD = process.env.NODE_ENV === 'production';
+export const CUSTOMER_COOKIE = PROD ? '__Host-ml_customer' : 'ml_customer';
+
+export async function setCustomerCookie(token: string) {
+  (await cookies()).set(CUSTOMER_COOKIE, token, { httpOnly: true, secure: PROD, sameSite: 'lax', path: '/', maxAge: CUSTOMER_SESSION_MS / 1000 });
+}
+
+export async function clearCustomerCookie() {
+  (await cookies()).delete(CUSTOMER_COOKIE);
+}
+
+export async function customerToken() {
+  return (await cookies()).get(CUSTOMER_COOKIE)?.value;
+}
+
+/** Once per request: the signed-in customer, or null. */
+export const getCustomerSession = cache(async (): Promise<CustomerSession | null> => resolveCustomerSession(await customerToken()));
+
+export async function requireCustomer(next = '/account'): Promise<CustomerSession> {
+  const s = await getCustomerSession();
+  if (!s) redirect(`/account/sign-in?next=${encodeURIComponent(next)}`);
+  return s;
+}

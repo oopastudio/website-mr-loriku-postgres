@@ -26,6 +26,8 @@ export const TYPES = {
   cash_movement: { permission: 'cash.session.adjust', label: 'Cash in or out' },
   stock_adjust: { permission: 'stock.adjust', label: 'Stock adjustment' },
   export: { permission: 'data.export', label: 'Large data export' },
+  deposit_change: { permission: 'deposit.change', label: 'Deposit change' },
+  return: { permission: 'return.create', label: 'Return or exchange' },
 } as const satisfies Record<string, { permission: Permission; label: string }>;
 export type ApprovalType = keyof typeof TYPES;
 
@@ -36,6 +38,8 @@ export const REASONS: Record<ApprovalType, string[]> = {
   cash_movement: ['Change float top-up', 'Banking', 'Petty cash purchase', 'Other'],
   stock_adjust: ['Count was wrong', 'Damaged', 'Lost or stolen', 'Other'],
   export: ['Month-end close', 'Auditor request', 'Tax return', 'Other'],
+  deposit_change: ['Regular customer', 'School or government order', 'Paid in person', 'Other'],
+  return: ['Wrong size', 'Faulty', 'Wrong item', 'Changed mind', 'Other'],
 };
 
 // ---- Notifications ----

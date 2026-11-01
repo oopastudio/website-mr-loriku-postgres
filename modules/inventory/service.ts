@@ -30,7 +30,7 @@ export class ApprovalRequired extends InventoryError {
 
 /** Ledger reasons (spec section 3), snake_case. */
 export const REASONS = ['sale', 'order_placed', 'fulfilled', 'order_cancelled', 'restock', 'return_damaged', 'transfer_ready', 'transfer_shipped',
-  'transfer_incoming', 'received', 'received_rejected', 'transfer_cancelled', 'damaged', 'on_hold', 'released', 'count', 'correction', 'shrinkage', 'opening', 'returned_to_supplier'] as const;
+  'transfer_incoming', 'received', 'received_rejected', 'transfer_cancelled', 'damaged', 'on_hold', 'released', 'count', 'correction', 'shrinkage', 'opening', 'returned_to_supplier', 'consumed'] as const;
 export type Reason = (typeof REASONS)[number];
 
 const LOT_STATES = ['available', 'committed', 'damaged', 'on_hold'] as const;

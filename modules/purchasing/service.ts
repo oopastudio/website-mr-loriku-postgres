@@ -15,6 +15,7 @@ import { enqueue } from '@/lib/outbox';
 import { decide, PermissionDenied, requirePermission, type Actor } from '@/lib/permissions';
 import { notify, staffWithRoles } from '@/modules/approvals/service';
 import { stockItems } from '@/modules/inventory/schema';
+import { allocateBackorders } from '@/modules/orders/checkout';
 import { applyMovement, createLot } from '@/modules/inventory/service';
 import { addDays, diliDay, rateOn, requireEnabled, toUsd } from '@/modules/platform/fx';
 import { locations, settings } from '@/modules/platform/schema';
@@ -417,6 +418,8 @@ export async function receivePo(actor: Actor, poId: number, input: { lines: Rece
     if (rejected.length) await applyMovement(tx, { ...base, reason: 'received_rejected' }, rejected);
     if (cancelled.length) await applyMovement(tx, { ...base, reason: 'transfer_cancelled' }, cancelled);
     if (group) await tx.update(receipts).set({ ledgerGroupId: group }).where(eq(receipts.id, receipt.id));
+    // Units that arrived go to waiting back orders first (oldest order first)
+    for (const a of accepted) await allocateBackorders(tx, actor.organisationId, a.stockItemId, a.locationId);
 
     const done = tls.every((t) => t.accepted + t.rejected + t.cancelled >= t.quantity);
     await tx.update(transfers).set({ status: done ? 'received' : 'partially_received', receivedAt: done ? new Date() : null }).where(eq(transfers.id, tr.id));

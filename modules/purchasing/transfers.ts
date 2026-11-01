@@ -12,6 +12,7 @@ import { requirePermission, type Actor } from '@/lib/permissions';
 import { notify, staffWithRoles } from '@/modules/approvals/service';
 import { lotLevels, lots, stockLevels } from '@/modules/inventory/schema';
 import { applyMovement } from '@/modules/inventory/service';
+import { allocateBackorders } from '@/modules/orders/checkout';
 import { locations } from '@/modules/platform/schema';
 import { purchaseOrders, stockRules, supplierItems, suppliers, transferLines, transfers } from './schema';
 import { PurchasingError } from './service';
@@ -95,6 +96,7 @@ export async function receiveTransfer(actor: Actor, id: number, input: { lines: 
       await tx.update(transferLines).set({ accepted: tl.accepted, rejected: tl.rejected, cancelled: tl.cancelled }).where(eq(transferLines.id, tl.id));
     }
     if (acc.length) await applyMovement(tx, { ...base, reason: 'received' }, acc);
+    for (const a of acc) await allocateBackorders(tx, actor.organisationId, a.stockItemId, a.locationId);
     if (rej.length) await applyMovement(tx, { ...base, reason: 'received_rejected' }, rej);
     if (can.length) await applyMovement(tx, { ...base, reason: 'transfer_cancelled' }, can);
     const done = tls.every((x) => x.accepted + x.rejected + x.cancelled >= x.quantity);
