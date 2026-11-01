@@ -12,6 +12,7 @@ Running log of decisions, assumptions, progress and next steps for the backend b
 | B0.3, B0.4 Staging database, backups, checks | **Done locally** 2026-11-01 (VPS and GitHub CI later) |
 | M1 Foundation | **Built locally** 2026-11-01 on `feature/m1-foundation`, awaiting Han's approval |
 | M2 Catalogue and inventory | **Built locally** 2026-11-01 on `feature/m2-catalogue-inventory` (branched from M1, started before M1's approval at Nandi's request), awaiting Han's approval |
+| M3 Till and approvals | **Built locally** 2026-11-01 on `feature/m3-till-approvals` (branched from M2), awaiting Han's approval |
 
 ## Decisions needed from Han before M1
 
@@ -61,6 +62,13 @@ Other values M1 had to pick (not in A7, confirm with Han):
 - **Opening stock**: the Shopify export has no quantities, so every item starts at zero. Opening stock goes in through a stock count (approved by a second person) or an Owner/Manager correction, each with its lot.
 - **Logistics stock adjustments** need approval per the matrix; until approval requests exist (M3) the screen tells them to ask a Manager.
 - **Labels** print from the browser at 50 × 25 mm (Code 128 barcode of the barcode, else the SKU; lot and expiry), and "Save as PDF" gives the PDF.
+- **Till trust model**: the till authenticates as a registered device (device key, revocable; a revoked device wipes its local data). Staff are identified on the till by their PIN; offline, the till checks a PBKDF2 copy of each PIN it holds encrypted. Operations from a trusted device carry the staff id. Every rule (permissions, approvals, amounts) is checked again on the server when the operation syncs.
+- **PINs are unique** per business (spec section 4): enforced with a keyed hash, so the till can tell who typed a PIN without asking for a name.
+- **Till numbers count across the business** (DIL-01-T1, then BAU-01-T2…), so the short form on receipts (T1, T2) never repeats between locations.
+- **Returns and exchanges** are in M6 with the portal, where the spec describes them in full; M3 has voids of same-day till sales. A Cashier who needs a void asks a Manager, who voids with their own PIN (the till only shows Void to roles allowed to).
+- **Discounts**: for Cashier and Sales Staff every discount needs approval unless Settings › "Discount staff can give without approval" is raised (default 0%). A price change or custom item needs approval the same way.
+- **Offline**: tenders are cash, bank transfer reference and store credit (mobile wallets need a connection); cash-outs and voids need a connection; the till stops selling after the offline limit (default 24 hours). A sale made offline is always recorded when it syncs; if stock was short it is flagged (stock conflict) and Managers and Logistics are notified, never silently overwritten.
+- **Receipts** print from the browser on 58 or 80 mm printers; WhatsApp receipts come with the messaging provider (open decision 8).
 - **Prices**: integer cents columns were added and filled from the dollar prices; the storefront still reads dollars until it's wired to the backend (M6).
 - **Tetun strings** (role names in `lib/permissions/matrix.ts`, back-office text in `lib/i18n`) are first drafts; a Tetun speaker should check them before launch.
 - **WhatsApp and email providers** aren't chosen (spec open decision 8): outbox messages for them are written to the worker's log and count as sent until a provider is configured (`lib/outbox/handlers.ts`).
@@ -96,6 +104,15 @@ Other values M1 had to pick (not in A7, confirm with Han):
   - Back office: Products (search, filter, "needs a category", bulk move), product page (category, barcodes, stock), Categories (tree with roll-up counts, attributes), Stock (per location, all states), stock item page (lots with expiry, history, change stock), Stock counts, Stock history with filters and CSV export (audited, `data.export`, Accountant row limit), barcode and lot labels.
   - Tests: 347 in all; the new inventory tests cover levels = ledger after 120 random movements and 20 concurrent ones, the database rejecting a level without ledger rows and a faked balance, append-only ledger, version conflicts, idempotent replay, no negative stock, who may adjust, expiry-required lots, the count flow, no self-approval, locked submitted counts.
 
+- 2026-11-01 M3 Till and approvals, locally:
+  - Till at `/till` (installable web app with its own layout): device setup with the key from Devices, PIN unlock (online, or offline against cached copies), cash session with counted float, search or scan, quantities, price changes, custom items, cart discount, park and resume, customer name and phone, split tenders with change, part payment, receipt, cash in and out, blind close, recent sales and voids, training mode, idle lock, sync status and "need attention" list.
+  - Offline-first: catalogue (with prices and stock), staff and the operation queue live in IndexedDB, encrypted with a key that never leaves the device; operations sync in order every few seconds and each is applied once.
+  - Server (`modules/sales`, `modules/approvals`): sales with lines, payments, cost at sale and earliest-expiry lot picking posted to the stock ledger; cash sessions with expected cash and discrepancy alerts; approval requests (single-use, tied to the cart and amount, 30-minute expiry, end-of-shift expiry, approve with a lower amount, approve on the till with a Manager PIN online or offline, no self-approval); notifications; the worker expires approvals and escalates unanswered ones to the Owner after 10 minutes (in-app and WhatsApp via the outbox).
+  - Back office: Approvals (inbox with counts in the menu, decide, requester history), Notifications, Sales (search by number with or without prefix, flags), sale detail, Cash sessions; Devices shows till codes.
+  - Migration 0005 with down path (staging round trip 41 → 33 → 41 tables).
+  - Tests: 366 in all. M3 acceptance: a 24-hour offline simulation (two shifts, 120 sales, split tenders, Manager PIN approvals, cash in, closes) synced in overlapping chunks and again in full: no duplicates, stock and cash exact. Approval rules: refused without approval, approve-with-changes amount, wrong cart, single use, expiry, offline approver must be a Manager, cash-out offline refused, Cashier void refused, Manager void restocks and refunds, training touches nothing, escalation.
+  - Checked in the browser: registered a till, connected it, Cashier PIN, opened a $100 float, sold two polos with a $2 discount approved on the till by the Manager's PIN, cash with $1.60 change; sale, approval, session and stock all correct on the server.
+
 ## How to run locally
 
 ```bash
@@ -113,7 +130,7 @@ Back office: http://localhost:3103/admin (sign in with a test account from `scri
 
 ## Next
 
-0. Han reviews and approves M1 and M2; then M3 (till and approvals).
+0. Han reviews and approves M1, M2 and M3; then M4 (finance basics and reporting).
 1. Decide the Shopify export route (decision 4) and create the GitHub repository.
 2. Push `feature/m0-baseline` and open the pull request (B0.1).
 3. Later, when the VPS and GitHub exist: PostgreSQL 17 and Node on the VPS, staging and production databases, nightly backups and WAL archiving (B0.3); GitHub CI running `npm run check` (B0.4).
