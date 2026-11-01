@@ -71,7 +71,7 @@ Other values M1 had to pick (not in A7, confirm with Han):
 
 - 2026-11-01 M1 Foundation, locally:
   - Tables: organisations, locations, settings, currencies, exchange rates, number sequences, staff, roles, role permissions, staff roles (per location), sessions, devices, sign-in attempts, audit events, outbox, idempotency keys. Every table carries `organisation_id` with row-level security; the site connects as `mrloriku_app`, which can't bypass it. Migrations 0001–0003 with tested down paths (round trip run on staging again after M1: 22 → 6 → 22 tables, catalogue intact).
-  - Permission matrix as data (`lib/permissions/matrix.ts`, 47 permissions × 6 roles, 136 grants), `requirePermission()` on every back-office action, menus filtered with `can()`.
+  - Permission matrix as data (`lib/permissions/matrix.ts`, 48 permissions × 6 roles, 136 grants), `requirePermission()` on every back-office action, menus filtered with `can()`.
   - Audit log: append-only (trigger + grants), written in the same transaction as the change; secrets redacted.
   - Numbering (`lib/numbering`): every series in the spec; gap-free yearly invoices, credit notes and receipts.
   - Outbox and worker (`npm run worker`): `FOR UPDATE SKIP LOCKED`, exponential backoff, dead after max attempts.
