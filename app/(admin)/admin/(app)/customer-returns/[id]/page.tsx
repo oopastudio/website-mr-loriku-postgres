@@ -1,0 +1,179 @@
+import type { Metadata } from 'next';
+import { notFound } from 'next/navigation';
+import { alias } from 'drizzle-orm/pg-core';
+import { and, asc, eq, gt } from 'drizzle-orm';
+import { requireStaff } from '@/lib/auth/staff';
+import { withOrg } from '@/lib/db/client';
+import { can } from '@/lib/permissions';
+import { approvalRequests } from '@/modules/approvals/schema';
+import { staff } from '@/modules/identity/schema';
+import { lots } from '@/modules/inventory/schema';
+import { returnLines, returns } from '@/modules/orders/schema';
+import { DISPOSITIONS, RETURN_REASONS } from '@/modules/orders/returns';
+import { orderLines, orders, payments } from '@/modules/sales/schema';
+import { completeReturnAction, reviewReturnAction } from '../actions';
+import { REFUND_TO, RETURN_PILL, SOURCES } from '../labels';
+import { findVariants, label, money } from '../../quotes/data';
+import { Flash } from '../../Flash';
+import { NotAllowed } from '../../NotAllowed';
+import { fmtDate } from '../../data';
+
+export const metadata: Metadata = { title: 'Customer return' };
+const TENDER: Record<string, string> = { cash: 'cash', bank_transfer: 'bank transfer', wallet: 'mobile wallet', store_credit: 'store credit', terms: 'account' };
+
+export default async function CustomerReturnPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ find?: string; ok?: string; error?: string }> }) {
+  const s = await requireStaff();
+  if (!can(s.actor, 'return.create') && !can(s.actor, 'order.manage')) return <NotAllowed />;
+  const id = Number((await params).id);
+  if (!Number.isSafeInteger(id)) notFound();
+  const sp = await searchParams;
+  const orgId = s.actor.organisationId;
+  const requester = alias(staff, 'requester');
+  const decider = alias(staff, 'decider');
+  const data = await withOrg(async (tx) => {
+    const [row] = await tx.select({ r: returns, o: orders, by: requester.name, decidedBy: decider.name }).from(returns).innerJoin(orders, eq(orders.id, returns.orderId))
+      .leftJoin(requester, eq(requester.id, returns.requestedBy)).leftJoin(decider, eq(decider.id, returns.decidedBy)).where(eq(returns.id, id));
+    if (!row) return null;
+    const [approval] = row.r.approvalId ? await tx.select().from(approvalRequests).where(eq(approvalRequests.id, row.r.approvalId)) : [];
+    const [exchange] = row.r.exchangeOrderId ? await tx.select({ id: orders.id, number: orders.number, totalCents: orders.totalCents }).from(orders).where(eq(orders.id, row.r.exchangeOrderId)) : [];
+    const [firstPay] = await tx.select({ method: payments.method }).from(payments).where(and(eq(payments.orderId, row.o.id), eq(payments.status, 'captured'), gt(payments.amountCents, 0))).orderBy(asc(payments.id)).limit(1);
+    return {
+      ...row, approval, exchange, firstPay,
+      lines: await tx.select({ rl: returnLines, title: orderLines.title, sku: orderLines.sku, lot: lots.code }).from(returnLines).innerJoin(orderLines, eq(orderLines.id, returnLines.orderLineId))
+        .leftJoin(lots, eq(lots.id, returnLines.lotId)).where(eq(returnLines.returnId, id)).orderBy(asc(returnLines.id)),
+    };
+  }, orgId);
+  if (!data) notFound();
+  const { r, o, lines } = data;
+  const manage = can(s.actor, 'order.manage');
+  const isExchange = r.refundTo === 'exchange';
+  const found = r.status === 'open' && manage && isExchange ? await findVariants(orgId, sp.find) : [];
+  // Where the money goes when the return is completed (the same order of checks as the service)
+  const destination = r.refundTo === 'store_credit' ? 'Store credit on the customer’s account'
+    : r.refundTo === 'exchange' ? 'Exchange: the refund pays for the replacement items; anything left goes back to the original payment'
+    : o.paymentMethod === 'terms' && o.companyId ? 'Credit note against the company’s account'
+    : `Back to the original payment${data.firstPay ? ` (${TENDER[data.firstPay.method] ?? data.firstPay.method})` : ''}`;
+
+  return (
+    <>
+      <p><a href="/admin/customer-returns">← Customer returns</a></p>
+      <div className="adm-between">
+        <div>
+          <h1 style={{ margin: 0 }}>{r.number}</h1>
+          <div className="adm-sub">{fmtDate(r.createdAt)} · {SOURCES[r.source] ?? r.source}{data.by && ` · ${data.by}`}{r.closedAt && ` · closed ${fmtDate(r.closedAt)}`}{data.decidedBy && ` by ${data.decidedBy}`}</div>
+        </div>
+        <span className={`adm-pill ${RETURN_PILL[r.status] ?? ''}`}>{label(r.status)}</span>
+      </div>
+      <Flash ok={sp.ok} error={sp.error} />
+      {r.status === 'requested' && <p className="adm-msg info">The customer asked for this return in the portal. Accept it to tell them to bring the items in, or decline it.</p>}
+      {data.approval && (
+        <p className={`adm-msg ${data.approval.status === 'completed' ? 'ok' : 'info'}`}>
+          Manager approval <a href={`/admin/approvals/${data.approval.id}`}>{data.approval.number}</a>: {data.approval.status === 'completed' ? 'approved and used for this return' : label(data.approval.status)}.
+        </p>
+      )}
+      {r.note && <p className="adm-msg info" style={{ whiteSpace: 'pre-line' }}>{r.note}</p>}
+
+      <div className="adm-two">
+        <div className="adm-table-wrap">
+          <table className="adm-table">
+            <thead><tr><th>Item</th><th className="adm-num">Qty</th><th>Reason</th><th>What happened</th><th className="adm-num">Refund</th></tr></thead>
+            <tbody>
+              {lines.map(({ rl, title, sku, lot }) => (
+                <tr key={rl.id}>
+                  <td>{title}<div className="adm-sub">{sku}{lot && ` · lot ${lot}`}</div></td>
+                  <td className="adm-num">{rl.quantity}</td>
+                  <td>{RETURN_REASONS[rl.reason as keyof typeof RETURN_REASONS] ?? rl.reason}</td>
+                  <td>{rl.disposition ? DISPOSITIONS[rl.disposition as keyof typeof DISPOSITIONS] ?? rl.disposition : <span className="adm-muted">Not checked in yet</span>}</td>
+                  <td className="adm-num">{money(rl.refundCents)}</td>
+                </tr>
+              ))}
+              <tr><td colSpan={4}><b>Total</b></td><td className="adm-num"><b>{money(r.refundCents)}</b></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <aside className="adm-card">
+          <h2 style={{ marginTop: 0 }}>Sale</h2>
+          <p><a href={`/admin/orders/${o.id}`}>{o.number}</a><br />{o.customerName ?? 'Walk-in'}{o.customerPhone && <><br />{o.customerPhone}</>}</p>
+          <h2>Refund</h2>
+          <p>{REFUND_TO[r.refundTo] ?? r.refundTo}<br /><span className="adm-sub">{destination}</span></p>
+          {data.exchange && <><h2>Exchange order</h2><p><a href={`/admin/orders/${data.exchange.id}`}>{data.exchange.number}</a> <span className="adm-sub">· {money(data.exchange.totalCents)}</span></p></>}
+        </aside>
+      </div>
+
+      {r.status === 'requested' && manage && (
+        <section className="adm-card" style={{ marginTop: 24 }}>
+          <h2 style={{ marginTop: 0 }}>Review the request</h2>
+          <form action={reviewReturnAction} className="adm-filters" style={{ marginBottom: 0 }}>
+            <input type="hidden" name="returnId" value={r.id} />
+            <label className="grow">Note to the customer <input name="note" placeholder="Optional; sent with the WhatsApp message" /></label>
+            <button className="adm-btn" name="decision" value="accept">Accept the return</button>
+            <button className="adm-btn ghost" name="decision" value="decline">Decline</button>
+          </form>
+        </section>
+      )}
+
+      {r.status === 'open' && manage && (
+        <section className="adm-card" style={{ marginTop: 24 }}>
+          <h2 style={{ marginTop: 0 }}>Complete the return</h2>
+          <p className="adm-sub">Check each item in. Back to stock puts it on sale again; damaged keeps it out of stock on its lot for a supplier claim; missing means it never came back.</p>
+          {isExchange && (
+            <form className="adm-filters" action={`/admin/customer-returns/${r.id}`}>
+              <input className="grow" name="find" placeholder="Find the replacement: scan a barcode, or type a SKU or name" defaultValue={sp.find} aria-label="Find a replacement item" autoFocus={!!sp.find} />
+              <button className="adm-btn ghost">Find</button>
+            </form>
+          )}
+          <form action={completeReturnAction}>
+            <input type="hidden" name="returnId" value={r.id} />
+            <div className="adm-table-wrap">
+              <table className="adm-table">
+                <thead><tr><th>Item</th><th className="adm-num">Qty</th><th>What happens to it</th></tr></thead>
+                <tbody>
+                  {lines.map(({ rl, title }) => (
+                    <tr key={rl.id}>
+                      <td>{title}<input type="hidden" name="returnLineId" value={rl.id} /></td>
+                      <td className="adm-num">{rl.quantity}</td>
+                      <td>
+                        <select name={`disp_${rl.id}`} defaultValue={rl.reason === 'faulty' || rl.reason === 'warranty' ? 'damaged' : 'restocked'} aria-label="What happens to it">
+                          {Object.entries(DISPOSITIONS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                        </select>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {isExchange && (
+              <>
+                <h3>Replacement items</h3>
+                {found.length > 0 ? (
+                  <div className="adm-table-wrap">
+                    <table className="adm-table">
+                      <thead><tr><th>Item</th><th className="adm-num">Retail price</th><th>Quantity</th></tr></thead>
+                      <tbody>
+                        {found.map((v) => (
+                          <tr key={v.id}>
+                            <td>{v.product}<div className="adm-sub">{v.variant !== 'Default Title' && `${v.variant} · `}{v.sku}</div><input type="hidden" name="exVariant" value={v.id} /></td>
+                            <td className="adm-num">{money(v.priceCents)}</td>
+                            <td><input name={`exQty_${v.id}`} type="number" min={0} defaultValue={0} aria-label="Quantity" style={{ width: 80 }} /></td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : <p className="adm-muted">{sp.find ? `Nothing matches “${sp.find}”.` : 'Find the replacement items above first.'}</p>}
+                <p className="adm-sub">The refund of {money(r.refundCents)} pays for them. If they cost more, take the difference now and enter it below.</p>
+                <div className="adm-filters">
+                  <label>Customer pays the difference by
+                    <select name="payMethod" defaultValue=""><option value="">Nothing more to pay</option><option value="cash">Cash</option><option value="bank_transfer">Bank transfer</option><option value="wallet">Mobile wallet</option></select>
+                  </label>
+                  <label>Amount ($) <input name="payAmount" inputMode="decimal" placeholder="0.00" /></label>
+                </div>
+              </>
+            )}
+            <p><button className="adm-btn">{isExchange ? 'Complete the exchange' : 'Complete and refund'}</button></p>
+          </form>
+        </section>
+      )}
+    </>
+  );
+}

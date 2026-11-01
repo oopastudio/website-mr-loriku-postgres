@@ -1,0 +1,144 @@
+import type { Metadata } from 'next';
+import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
+import { requireStaff } from '@/lib/auth/staff';
+import { withOrg } from '@/lib/db/client';
+import { normaliseNumber } from '@/lib/numbering';
+import { decide } from '@/lib/permissions';
+import { approvalRequests } from '@/modules/approvals/schema';
+import { REASONS } from '@/modules/approvals/service';
+import { returnLines, returns } from '@/modules/orders/schema';
+import { RETURN_REASONS } from '@/modules/orders/returns';
+import { orderLines, orders } from '@/modules/sales/schema';
+import { createReturnAction, requestReturnApprovalAction } from '../actions';
+import { label, money } from '../../quotes/data';
+import { Flash } from '../../Flash';
+import { NotAllowed } from '../../NotAllowed';
+import { fmtDate } from '../../data';
+
+export const metadata: Metadata = { title: 'Start a return' };
+
+export default async function NewReturnPage({ searchParams }: { searchParams: Promise<{ order?: string; ok?: string; error?: string }> }) {
+  const s = await requireStaff();
+  const d = decide(s.actor, 'return.create');
+  if (d.outcome === 'deny') return <NotAllowed />;
+  const sp = await searchParams;
+  const ref = (sp.order ?? '').trim();
+  const data = ref ? await withOrg(async (tx) => {
+    // The link from a sale passes its id; the search box passes its number
+    let [o] = /^\d+$/.test(ref) ? await tx.select().from(orders).where(eq(orders.id, Number(ref))) : [];
+    if (!o) [o] = await tx.select().from(orders).where(sql`regexp_replace(upper(${orders.number}), '[^A-Z0-9]', '', 'g') = ${normaliseNumber(ref)}`).limit(1);
+    if (!o) return null;
+    const lines = await tx.select().from(orderLines).where(eq(orderLines.orderId, o.id)).orderBy(asc(orderLines.position));
+    const pending = await tx.select({ id: returnLines.orderLineId, q: sql<number>`sum(${returnLines.quantity})::int` }).from(returnLines).innerJoin(returns, eq(returns.id, returnLines.returnId))
+      .where(and(eq(returns.orderId, o.id), inArray(returns.status, ['requested', 'open']))).groupBy(returnLines.orderLineId);
+    const open = await tx.select({ id: returns.id, number: returns.number, status: returns.status }).from(returns).where(and(eq(returns.orderId, o.id), inArray(returns.status, ['requested', 'open'])));
+    const approvals = d.outcome === 'approval'
+      ? await tx.select().from(approvalRequests).where(and(eq(approvalRequests.type, 'return'), eq(approvalRequests.refType, 'order'), eq(approvalRequests.refId, String(o.id)), eq(approvalRequests.requestedBy, s.actor.staffId))).orderBy(desc(approvalRequests.id))
+      : [];
+    return { o, lines: lines.map((l) => ({ l, left: Math.max(0, l.fulfilled - l.returned - (pending.find((p) => p.id === l.id)?.q ?? 0)) })), open, approvals };
+  }, s.actor.organisationId) : null;
+
+  const head = (
+    <>
+      <p><a href="/admin/customer-returns">← Customer returns</a></p>
+      <h1>Start a return</h1>
+      <Flash ok={sp.ok} error={sp.error} />
+    </>
+  );
+  if (!data) {
+    return (
+      <>
+        {head}
+        {ref && <p className="adm-msg bad">No sale matches “{ref}”.</p>}
+        <form className="adm-filters">
+          <input className="grow" name="order" placeholder="Sale number, e.g. S-26-00123" defaultValue={ref} aria-label="Sale number" autoFocus />
+          <button className="adm-btn ghost">Find the sale</button>
+        </form>
+      </>
+    );
+  }
+
+  const { o, lines, open, approvals } = data;
+  const now = Date.now();
+  const usable = approvals.filter((a) => ['approved', 'approved_with_changes'].includes(a.status) && (!a.expiresAt || a.expiresAt.getTime() > now));
+  const waiting = approvals.find((a) => a.status === 'pending');
+  const needsApproval = d.outcome === 'approval';
+  const anything = lines.some((x) => x.left > 0);
+
+  return (
+    <>
+      {head}
+      <div className="adm-card" style={{ marginBottom: 16 }}>
+        <div className="adm-between">
+          <div>
+            <b><a href={`/admin/orders/${o.id}`}>{o.number}</a></b> <span className="adm-sub">· {fmtDate(o.completedAt ?? o.createdAt)} · {label(o.status)}</span>
+            <div className="adm-sub">{o.customerName ?? 'Walk-in'}{o.customerPhone && ` · ${o.customerPhone}`}{o.accountId ? ' · has a customer account' : ''}</div>
+          </div>
+          <b>{money(o.totalCents)}</b>
+        </div>
+      </div>
+      {open.length > 0 && <p className="adm-msg info">Already open on this sale: {open.map((r, i) => <span key={r.id}>{i > 0 && ', '}<a href={`/admin/customer-returns/${r.id}`}>{r.number}</a> ({label(r.status)})</span>)}. Their items are not counted below.</p>}
+
+      {needsApproval && !usable.length && (
+        <section className="adm-card" style={{ marginBottom: 16 }}>
+          <h2 style={{ marginTop: 0 }}>Manager approval needed</h2>
+          {waiting ? (
+            <p>Request <a href={`/admin/approvals/${waiting.id}`}>{waiting.number}</a> is waiting for a Manager. Reload this page once it is approved.</p>
+          ) : (
+            <>
+              <p className="adm-sub">Your role needs a Manager’s approval to take a return. Ask for it here; Managers are notified.</p>
+              <form action={requestReturnApprovalAction} className="adm-filters" style={{ marginBottom: 0 }}>
+                <input type="hidden" name="orderId" value={o.id} />
+                <input type="hidden" name="orderNumber" value={o.number} />
+                <input type="hidden" name="locationId" value={o.locationId} />
+                <label>Reason <select name="reason">{REASONS.return.map((r) => <option key={r}>{r}</option>)}</select></label>
+                <label className="grow">Note <input name="note" placeholder="What is coming back and why" /></label>
+                <button className="adm-btn">Ask for approval</button>
+              </form>
+            </>
+          )}
+          {approvals.filter((a) => !['pending', 'approved', 'approved_with_changes'].includes(a.status)).slice(0, 3).map((a) => (
+            <p key={a.id} className="adm-sub" style={{ margin: '4px 0 0' }}>Earlier request <a href={`/admin/approvals/${a.id}`}>{a.number}</a>: {label(a.status)}</p>
+          ))}
+        </section>
+      )}
+
+      {!anything ? <p className="adm-msg info">Nothing on this sale can be returned: items not handed over yet, already returned, or on an open return.</p> : (
+        <form action={createReturnAction}>
+          <input type="hidden" name="orderId" value={o.id} />
+          <div className="adm-table-wrap">
+            <table className="adm-table">
+              <thead><tr><th>Item</th><th className="adm-num">Bought</th><th className="adm-num">Can return</th><th>Return</th><th>Reason</th></tr></thead>
+              <tbody>
+                {lines.map(({ l, left }) => (
+                  <tr key={l.id}>
+                    <td>{l.title}<div className="adm-sub">{l.sku}{(l.names?.length || l.jobId) ? ' · personalised: faulty only' : ''} · {money(l.totalCents)}</div></td>
+                    <td className="adm-num">{l.quantity}</td>
+                    <td className="adm-num">{left}</td>
+                    <td>{left > 0 ? <><input type="hidden" name="lineId" value={l.id} /><input name={`qty_${l.id}`} type="number" min={0} max={left} defaultValue={0} aria-label="Quantity to return" style={{ width: 80 }} /></> : <span className="adm-muted">—</span>}</td>
+                    <td>{left > 0 && <select name={`reason_${l.id}`} aria-label="Reason">{Object.entries(RETURN_REASONS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="adm-filters" style={{ marginTop: 12 }}>
+            <label>Refund to
+              <select name="refundTo" defaultValue="original">
+                <option value="original">Original payment</option>
+                {o.accountId && <option value="store_credit">Store credit</option>}
+                <option value="exchange">Exchange for other items</option>
+              </select>
+            </label>
+            {needsApproval && usable.length > 0 && (
+              <label>Approval <select name="approvalId">{usable.map((a) => <option key={a.id} value={a.id}>{a.number}</option>)}</select></label>
+            )}
+            <label className="grow">Note <input name="note" placeholder="Condition of the items, what the customer said" /></label>
+            <button className="adm-btn" disabled={needsApproval && !usable.length}>Open the return</button>
+          </div>
+          <p className="adm-sub">You choose what happens to each item (back to stock, damaged or missing) and the exchange items when you complete the return.</p>
+        </form>
+      )}
+    </>
+  );
+}
