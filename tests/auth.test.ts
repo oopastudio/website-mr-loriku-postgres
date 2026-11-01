@@ -69,9 +69,10 @@ describe('staff sign-in', () => {
 
   it('till PIN: right PIN passes, repeated wrong PINs lock', async () => {
     const owner = await seededActor('owner');
-    const { staff: s } = await freshStaff(owner, 'cashier'); // PIN 4821
-    expect(await verifyPin(s.id, '4821', { ip: ip() })).toBe('ok');
-    for (let i = 0; i < LOCKOUT.perAccount; i++) expect(await verifyPin(s.id, '0000', { ip: ip() })).toBe('invalid');
-    expect(await verifyPin(s.id, '4821', { ip: ip() })).toBe('locked');
+    const { staff: s, pin } = await freshStaff(owner, 'cashier');
+    const wrong = pin === '0000' ? '1111' : '0000';
+    expect(await verifyPin(s.id, pin, { ip: ip() })).toBe('ok');
+    for (let i = 0; i < LOCKOUT.perAccount; i++) expect(await verifyPin(s.id, wrong, { ip: ip() })).toBe('invalid');
+    expect(await verifyPin(s.id, pin, { ip: ip() })).toBe('locked');
   });
 });

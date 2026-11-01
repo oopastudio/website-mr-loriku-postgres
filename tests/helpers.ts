@@ -23,6 +23,14 @@ export async function seededActor(role: RoleKey): Promise<Actor> {
 /** A fresh staff member with one role, for tests that change or lock out an account. */
 export async function freshStaff(owner: Actor, role: RoleKey, password = 'correct-horse-battery') {
   const email = `t-${uid()}@test.invalid`;
-  const s = await createStaff(owner, { name: `Test ${role} ${uid()}`, email, password, pin: '4821', role, locationId: null });
-  return { staff: s, email, password };
+  // PINs are unique: try random ones until one is free
+  for (let i = 0; ; i++) {
+    const pin = String(Math.floor(Math.random() * 10000)).padStart(4, '0');
+    try {
+      const s = await createStaff(owner, { name: `Test ${role} ${uid()}`, email, password, pin, role, locationId: null });
+      return { staff: s, email, password, pin };
+    } catch (e) {
+      if (i > 20 || !/PIN/.test((e as Error).message)) throw e;
+    }
+  }
 }

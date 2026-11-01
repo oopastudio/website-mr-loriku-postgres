@@ -32,7 +32,7 @@ describe('audit rows for controlled actions', () => {
 
   it('device register and revoke are audited', async () => {
     const owner = await seededActor('owner');
-    const { device } = await registerDevice(owner, { name: `Till ${uid()}`, type: 'till', locationId: null });
+    const { device } = await registerDevice(owner, { name: `Tablet ${uid()}`, type: 'tablet', locationId: null });
     expect((await lastAudit('device', device.id, 'device.register')).actorStaffId).toBe(owner.staffId);
     await revokeDevice(owner, device.id);
     expect(await lastAudit('device', device.id, 'device.revoke')).toMatchObject({ after: { status: 'revoked' } });
