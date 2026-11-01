@@ -69,7 +69,7 @@ export const dailyRuns = pgTable(
 
 // ---- Phase 4: direct accounting connectors (spec section 8, phase 4) ----
 
-/** One per accounting system. Tokens are encrypted with CONNECTOR_SECRET before they're stored. */
+/** One per accounting system. Tokens are encrypted (lib/crypto, APP_SECRET) before they’re stored. */
 export const accountingConnectors = pgTable(
   'accounting_connectors',
   {

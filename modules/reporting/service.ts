@@ -167,6 +167,12 @@ export async function runDailyJobs(organisationId: number, now = new Date()) {
       await exceptionDigest(tx, organisationId, yesterday(day));
       done.push('alerts');
     }
+    // Yesterday's journal to the accounting system, when a connector is set to send automatically
+    if (await claim(tx, organisationId, 'accounting_sync', day)) {
+      const { autoSync } = await import('@/modules/finance/connectors');
+      await autoSync(tx, organisationId);
+      done.push('accounting_sync');
+    }
     // Reorder suggestions from the latest sales, once a day
     if (await claim(tx, organisationId, 'reorder', day)) {
       const { refreshSuggestions } = await import('@/modules/purchasing/reorder');

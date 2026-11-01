@@ -8,7 +8,11 @@ const logDelivery: Handler = async (msg) => {
   console.log(`[outbox] ${msg.topic} #${msg.id} (log delivery: provider not configured)`, JSON.stringify(msg.payload));
 };
 
+// Accounting connector: imported when needed, so the worker starts without the finance module's dependencies
+const accountingSync: Handler = async (msg) => (await import('@/modules/finance/connectors')).syncEntry(msg);
+
 export const handlers: Record<string, Handler> = {
+  'accounting.sync': accountingSync,
   'email.send': logDelivery,
   'whatsapp.send': logDelivery,
   'push.send': logDelivery,
