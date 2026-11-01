@@ -1,0 +1,10 @@
+{
+  "name": "Mr. Loriku Till",
+  "short_name": "Till",
+  "start_url": "/till",
+  "scope": "/till",
+  "display": "standalone",
+  "background_color": "#0b0b0b",
+  "theme_color": "#0b0b0b",
+  "icons": [{ "src": "/shop-images/2025.10.23_Mr._Loriko_Official_logo_redesign_files_LF_v1.png", "sizes": "1000x879", "type": "image/png" }]
+}

@@ -22,7 +22,7 @@ function internalUrl(a: HTMLAnchorElement): URL | null {
   if (!a.href || a.target && a.target !== '_self' || a.hasAttribute('download') || a.dataset.noSmooth != null) return null;
   const url = new URL(a.href, location.href);
   if (url.origin !== location.origin) return null;
-  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/admin') || url.pathname.startsWith('/_next/') || SKIP_EXT.test(url.pathname)) return null;
+  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/admin') || url.pathname.startsWith('/till') || url.pathname.startsWith('/_next/') || SKIP_EXT.test(url.pathname)) return null;
   return url;
 }
 
