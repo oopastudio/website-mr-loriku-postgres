@@ -15,6 +15,7 @@ Running log of decisions, assumptions, progress and next steps for the backend b
 | M3 Till and approvals | **Built locally** 2026-11-01 on `feature/m3-till-approvals` (branched from M2), awaiting Han's approval |
 | M4 Finance basics and reporting | **Built locally** 2026-11-01 on `feature/m4-finance-reporting` (branched from M3), awaiting Han's approval |
 | M5 Purchasing, accounts and reporting | **Built locally** 2026-11-01 on `feature/m5-purchasing` (branched from M4), awaiting Han's approval |
+| M6 Portal and orders | **Built locally** 2026-11-01 on `feature/m6-portal-orders` (branched from M5), awaiting Han's approval |
 
 ## Decisions needed from Han before M1
 
@@ -90,6 +91,15 @@ Other values M1 had to pick (not in A7, confirm with Han):
 - **Customer accounts**: a credit limit of 0 means no limit (terms only). Accounts go on hold when an invoice is more than 30 days overdue (Settings) or the balance passes the limit; the Owner or Accountant can release a hold for 7 days (Settings). Who raises customer invoices, credit notes and payments isn't in the spec's tables: `invoice.create` is given to Owner, Manager and Accountant (confirm).
 - **Export controls**: the accounting journal export needs `data.export` (Owner; Accountant up to the row limit in Settings, above it with an approved request, used once). Every export is logged. Report CSVs stay with report.view as in M4.
 - **Returns to supplier** without a purchase receipt, and customer returns joining the exception digest, come with M6 returns.
+- **Portal and orders (M6), confirm with Han**:
+  - New permissions: `order.manage` (cancel and manage portal orders) for Owner, Manager and Sales staff; `tender.manage` for Owner, Manager and Sales staff; `shipment.manage` for Owner, Manager, Sales staff and Logistics. Logistics also sees the Sales list, to reach orders from their dockets.
+  - Individuals sign in with a WhatsApp code (3 codes per phone and 10 per IP in 10 minutes, 5 tries per code); business, reseller and school users with email and password, after Han's team approves the application. Customer sessions use their own cookie, separate from staff.
+  - Prices: school item price, then the account's price list (quantity breaks), then retail. Back orders are accepted and set aside automatically when stock is received.
+  - Deposits come from an ordered rule list (Pickup and delivery settings); none are set by default. Changing a deposit needs `deposit.change`; roles that need approval get one for an exact amount.
+  - Returns within 14 days (Settings); personalised items only if faulty; refunds to the original payment, store credit or a credit note for accounts on terms.
+  - Ready pickups are held 7 days (Settings). Pickup slots are made from the Pickup and delivery page.
+  - The WhatsApp provider isn't connected: codes and messages go to the outbox and are only logged. In development the sign-in code is shown on screen.
+  - There are no file uploads yet: artwork, proofs, tender and shipment documents are links typed in. Message attachments show their media id only.
 - **Test accounts** (one per role, `@mrloriku.test`) and their passwords and PINs are in `scripts/seed.ts`, development and staging only; the seed refuses them when `NODE_ENV=production`. They have two-factor pre-enrolled; `npm run dev:totp` prints current codes. Never create them on the VPS's production database.
 
 ## Done
@@ -150,6 +160,15 @@ Other values M1 had to pick (not in A7, confirm with Han):
   - Tests: 398 in all. M5 acceptance: average cost on receipt and with on-hand at zero, rate fixed at approval and receipt costed at the receipt rate, exchange gain and loss on full and part payments, three-way match flags over-billing, price differences and items not on the order, plus over-receipt, idempotent receipt, drafter and limit rules, landed adjustment split, transfers, replenishment, returns, credit hold, statements, journal entries all balance, summaries equal raw sales.
   - Checked in the browser at 1280 and 390: supplier, linked item, AUD rate, purchase order with freight sent for approval, approved (estimate fixed at the day's rate) and sent; drafter blocked from receiving; every new page renders.
 
+- 2026-11-01 M6 Portal and orders, locally:
+  - Customer portal (`modules/portal`): sign-in by WhatsApp code or password, business and reseller applications approved in Accounts, buyer admins with team members and approval limits, school join codes, saved addresses, data download and account deletion.
+  - Orders (`modules/orders`): pricing by school, price list and quantity break; promotions (percent, fixed, buy X get Y, bundle; codes, limits, channels); checkout with stock set aside, back orders and special orders, deposits, pickup slots and delivery zones; buyer and credit-hold approval; pickup with a code; quotes with versions and a customer link that turns them into orders; returns and exchanges with store credit; delivery dockets with offline proof of delivery and invoicing per order or per docket; customisation jobs with proofs and per-item names.
+  - Tenders and shipments (`modules/tenders`): document checklist and library with expiry warnings, contract milestones, shipments with stages and daily alerts. WhatsApp inbox (`modules/messaging`): signed webhook with replay protection, STOP opt-out, 24-hour reply rule with templates, notes and assignment.
+  - Storefront: checkout wired to the backend, account pages, guest order link, school shop with names, quote and proof pages. Back office: Quotes, Deliveries (with print and an offline signing page for drivers), Customer returns, Customisation, WhatsApp inbox, Promotions, Tenders, Shipments, Schools, Price lists, Pickup and delivery settings, and portal actions on the sale page.
+  - Migration 0008 with down path (staging round trip 100 → 69 → 100 tables); main database backed up and migrated.
+  - Tests: 440 in all. M6 acceptance: checkout end to end, quote to order, school order with names, docket signed offline and synced once; plus back orders, promotions, buyer approval, returns, sign-in limits, webhook signature and replay, tender alerts, pickup slots in Dili time and deposit rules.
+  - Checked in the browser at 1280 and 390: delivery zone and 192 pickup slots made; guest checkout with delivery placed an order and showed the bank transfer details; stock received set the back order aside; docket drafted, dispatched, printed, and signed on a phone with the network cut, then sent when it came back; every new page renders without sideways scrolling.
+
 ## How to run locally
 
 ```bash
@@ -167,7 +186,8 @@ Back office: http://localhost:3103/admin (sign in with a test account from `scri
 
 ## Next
 
-0. Han reviews and approves M1–M5 (and the two "confirm" points under Assumptions); then M6.
+0. Han reviews and approves M1–M6 (and the "confirm" points under Assumptions, including the M6 permissions); then M7.
+0a. M6 follow-ups: connect a WhatsApp provider and approve message templates (their parameter names); add file uploads (artwork, proofs, documents, message media); a customer accounts page in the back office; copy purchase order lines into a new shipment.
 1. Decide the Shopify export route (decision 4) and create the GitHub repository.
 2. Push `feature/m0-baseline` and open the pull request (B0.1).
 3. Later, when the VPS and GitHub exist: PostgreSQL 17 and Node on the VPS, staging and production databases, nightly backups and WAL archiving (B0.3); GitHub CI running `npm run check` (B0.4).
