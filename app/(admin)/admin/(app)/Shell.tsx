@@ -18,8 +18,8 @@ type Props = {
   groups: NavGroup[];
   bottom: NavItem[];
   path: string;
-  user: { name: string; initials: string; role: string };
-  labels: { website: string; signOut: string; language: string; menu: string; collapse: string };
+  user: { name: string; initials: string; role: string; unread: number };
+  labels: { notifications: string; website: string; signOut: string; language: string; menu: string; collapse: string };
   nextLang: string;
   signOut: (f: FormData) => void;
   switchLanguage: (f: FormData) => void;
@@ -111,12 +111,20 @@ export function Shell({ groups, bottom, path, user, labels, nextLang, signOut, s
               <span>{labels.signOut}</span>
             </button>
           </form>
-          <div className="adm-user" title={collapsed ? `${user.name} · ${user.role}` : undefined}>
-            <span className="adm-avatar" aria-hidden>{user.initials}</span>
+          <div className="adm-user">
+            {/* Collapsed: the avatar opens notifications and carries their count */}
+            <a className="adm-avatar" href="/admin/notifications" tabIndex={collapsed ? 0 : -1} title={collapsed ? `${user.name} · ${user.role} · ${labels.notifications}` : undefined} aria-label={collapsed ? labels.notifications : undefined} aria-hidden={!collapsed}>
+              {user.initials}
+              {collapsed && user.unread > 0 && <b className="adm-avatar-badge">{user.unread > 9 ? '9+' : user.unread}</b>}
+            </a>
             <span className="adm-user-text">
               <b>{user.name}</b>
               <small>{user.role}</small>
             </span>
+            <a className="adm-icon-btn adm-bell" href="/admin/notifications" aria-current={path.startsWith('/admin/notifications') ? 'page' : undefined} title={labels.notifications} aria-label={`${labels.notifications}${user.unread ? `, ${user.unread} unread` : ''}`}>
+              <Bell size={19} strokeWidth={1.8} aria-hidden />
+              {user.unread > 0 && <b className="adm-bell-badge">{user.unread > 9 ? '9+' : user.unread}</b>}
+            </a>
           </div>
         </div>
       </aside>

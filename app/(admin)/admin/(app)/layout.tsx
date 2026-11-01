@@ -21,7 +21,6 @@ const GROUPS: { key: Key | null; items: Entry[] }[] = [
     items: [
       { href: '/admin', key: 'nav.dashboard', icon: 'dashboard' },
       { href: '/admin/approvals', key: 'nav.approvals', icon: 'approvals', badge: 'approvals' },
-      { href: '/admin/notifications', key: 'nav.notifications', icon: 'notifications', badge: 'notifications' },
     ],
   },
   {
@@ -93,8 +92,8 @@ export default async function AdminAppLayout({ children }: { children: React.Rea
       groups={groups}
       bottom={BOTTOM.filter(allowed).map(toItem)}
       path={path}
-      user={{ name: s.staff.name, initials, role: roleNames.join(', ') || s.staff.code }}
-      labels={{ website: t('nav.website'), signOut: t('auth.sign_out'), language: t('lang.switch_long'), menu: t('nav.menu'), collapse: t('nav.collapse') }}
+      user={{ name: s.staff.name, initials, role: roleNames.join(', ') || s.staff.code, unread }}
+      labels={{ notifications: t('nav.notifications'), website: t('nav.website'), signOut: t('auth.sign_out'), language: t('lang.switch_long'), menu: t('nav.menu'), collapse: t('nav.collapse') }}
       nextLang={lang === 'tet' ? 'en' : 'tet'}
       signOut={signOutAction}
       switchLanguage={switchLanguageAction}
