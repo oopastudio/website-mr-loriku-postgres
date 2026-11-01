@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
-  BarChart3, Bell, Boxes, Landmark, Lock, ChevronDown, CircleCheckBig, Receipt, Wallet, ClipboardCheck, ExternalLink, FolderTree, History, Languages, Package, LayoutDashboard, LogOut, Menu, MonitorSmartphone,
+  BarChart3, Bell, Boxes, ChevronsUpDown, Landmark, Lock, ChevronDown, CircleCheckBig, Receipt, Wallet, ClipboardCheck, ExternalLink, FolderTree, History, Languages, Package, LayoutDashboard, LogOut, Menu, MonitorSmartphone,
   PanelLeft, ScrollText, Settings, ShieldCheck, Users, X, Truck, FileText, Undo2, ArrowLeftRight, RefreshCw, Building2, Coins, FileDown, ShoppingCart, FileSignature, PackageCheck, RotateCcw, Scissors, MessageCircle, BadgePercent, Gavel, Ship, School, CalendarClock, TrendingUp, RefreshCcwDot, ChartLine, type LucideIcon,
 } from 'lucide-react';
 
@@ -38,7 +38,35 @@ export function Shell({ groups, bottom, path, initialCollapsed, user, labels, ne
   const [open, setOpen] = useState(false); // phone drawer
   const [closedGroups, setClosedGroups] = useState<string[]>([]); // groups folded in the full sidebar
 
-  useEffect(() => setOpen(false), [path]);
+  const [menu, setMenu] = useState<{ left: number; bottom: number; width: number; keys: boolean } | null>(null); // account menu
+  const userBtn = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => { setOpen(false); setMenu(null); }, [path]);
+  useEffect(() => { if (!open) setMenu(null); }, [open]); // closing the phone drawer closes the menu too
+
+  // The account menu: opens above the user row (to its right when the sidebar is icons only), closes on a click
+  // outside, Escape, or resizing. Fixed position so the sidebar's overflow can't clip it.
+  const openMenu = (keys: boolean) => {
+    const r = userBtn.current!.getBoundingClientRect();
+    const side = collapsed && window.innerWidth > 900;
+    setMenu(side ? { left: r.right + 12, bottom: window.innerHeight - r.bottom, width: 240, keys } : { left: r.left, bottom: window.innerHeight - r.top + 8, width: Math.max(r.width, 240), keys });
+  };
+  useEffect(() => {
+    if (!menu) return;
+    if (menu.keys) menuRef.current?.querySelector<HTMLElement>('a, button')?.focus(); // opened from the keyboard
+    const close = (e: Event) => {
+      if (e instanceof KeyboardEvent ? e.key === 'Escape' : !menuRef.current?.contains(e.target as Node) && !userBtn.current?.contains(e.target as Node)) {
+        setMenu(null);
+        if (e instanceof KeyboardEvent) userBtn.current?.focus();
+      }
+    };
+    const shut = () => setMenu(null);
+    document.addEventListener('mousedown', close);
+    document.addEventListener('keydown', close);
+    window.addEventListener('resize', shut);
+    return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', close); window.removeEventListener('resize', shut); };
+  }, [menu]);
 
   const toggle = () => {
     setCollapsed((c) => {
@@ -48,10 +76,10 @@ export function Shell({ groups, bottom, path, initialCollapsed, user, labels, ne
   };
 
   const allHrefs = [...groups.flatMap((g) => g.items), ...bottom].map((n) => n.href);
-  const link = (n: NavItem) => {
+  const link = (n: NavItem, inMenu = false) => {
     const Icon = ICONS[n.icon];
     return (
-      <a key={n.href} href={n.href} className="adm-nav-link" aria-current={isCurrent(n.href, path, allHrefs) ? 'page' : undefined} title={collapsed ? n.label : undefined}>
+      <a key={n.href} href={n.href} className="adm-nav-link" aria-current={isCurrent(n.href, path, allHrefs) ? 'page' : undefined} title={collapsed && !inMenu ? n.label : undefined}>
         <Icon size={19} strokeWidth={1.8} aria-hidden />
         <span>{n.label}</span>
         {!!n.badge && <b className="adm-badge" aria-label={`${n.badge} new`}>{n.badge > 99 ? '99+' : n.badge}</b>}
@@ -84,46 +112,55 @@ export function Shell({ groups, bottom, path, initialCollapsed, user, labels, ne
               <details key={g.label} className="adm-group" open={collapsed || !closedGroups.includes(g.label)}
                 onToggle={(e) => { if (collapsed) return; const isOpen = e.currentTarget.open; const label = g.label!; setClosedGroups((c) => (isOpen ? c.filter((x) => x !== label) : c.includes(label) ? c : [...c, label])); }}>
                 <summary>{g.label}<ChevronDown size={14} aria-hidden /></summary>
-                {g.items.map(link)}
+                {g.items.map((n) => link(n))}
               </details>
             ) : (
-              <div key={i} className="adm-group">{g.items.map(link)}</div>
+              <div key={i} className="adm-group">{g.items.map((n) => link(n))}</div>
             ),
           )}
         </nav>
 
         <div className="adm-side-foot">
-          {bottom.map(link)}
-          <a href="/" target="_blank" rel="noopener" className="adm-nav-link" title={collapsed ? labels.website : undefined}>
-            <ExternalLink size={19} strokeWidth={1.8} aria-hidden />
-            <span>{labels.website}</span>
-          </a>
-          <form action={switchLanguage}>
-            <input type="hidden" name="lang" value={nextLang} />
-            <input type="hidden" name="back" value={path} />
-            <button className="adm-nav-link" title={collapsed ? labels.language : undefined}>
-              <Languages size={19} strokeWidth={1.8} aria-hidden />
-              <span>{labels.language}</span>
-            </button>
-          </form>
-          <form action={signOut}>
-            <button className="adm-nav-link" title={collapsed ? labels.signOut : undefined}>
-              <LogOut size={19} strokeWidth={1.8} aria-hidden />
-              <span>{labels.signOut}</span>
-            </button>
-          </form>
           <div className="adm-user">
-            <span className="adm-avatar" title={collapsed ? `${user.name} · ${user.role}` : undefined} aria-hidden>{user.initials}</span>
-            <span className="adm-user-text">
-              <b>{user.name}</b>
-              <small>{user.role}</small>
-            </span>
+            <button ref={userBtn} type="button" className={`adm-user-btn${bottom.some((n) => isCurrent(n.href, path, allHrefs)) ? ' is-current' : ''}`} onClick={(e) => (menu ? setMenu(null) : openMenu(e.detail === 0))}
+              aria-haspopup="true" aria-expanded={!!menu} aria-controls="adm-account-menu" title={collapsed ? `${user.name} · ${user.role}` : undefined}>
+              <span className="adm-avatar" aria-hidden>{user.initials}</span>
+              <span className="adm-user-text">
+                <b>{user.name}</b>
+                <small>{user.role}</small>
+              </span>
+              <ChevronsUpDown className="adm-user-chev" size={16} strokeWidth={1.8} aria-hidden />
+            </button>
             {/* Collapsed: the bell stacks above the avatar */}
             <a className="adm-icon-btn adm-bell" href="/admin/notifications" aria-current={path.startsWith('/admin/notifications') ? 'page' : undefined} title={labels.notifications} aria-label={`${labels.notifications}${user.unread ? `, ${user.unread} unread` : ''}`}>
               <Bell size={19} strokeWidth={1.8} aria-hidden />
               {user.unread > 0 && <b className="adm-bell-badge">{user.unread > 9 ? '9+' : user.unread}</b>}
             </a>
           </div>
+          {menu && (
+            <div ref={menuRef} id="adm-account-menu" className="adm-menu" style={{ left: menu.left, bottom: menu.bottom, width: menu.width }}>
+              {bottom.map((n) => link(n, true))}
+              <a href="/" target="_blank" rel="noopener" className="adm-nav-link">
+                <ExternalLink size={19} strokeWidth={1.8} aria-hidden />
+                <span>{labels.website}</span>
+              </a>
+              <form action={switchLanguage}>
+                <input type="hidden" name="lang" value={nextLang} />
+                <input type="hidden" name="back" value={path} />
+                <button className="adm-nav-link">
+                  <Languages size={19} strokeWidth={1.8} aria-hidden />
+                  <span>{labels.language}</span>
+                </button>
+              </form>
+              <hr />
+              <form action={signOut}>
+                <button className="adm-nav-link">
+                  <LogOut size={19} strokeWidth={1.8} aria-hidden />
+                  <span>{labels.signOut}</span>
+                </button>
+              </form>
+            </div>
+          )}
         </div>
       </aside>
 
