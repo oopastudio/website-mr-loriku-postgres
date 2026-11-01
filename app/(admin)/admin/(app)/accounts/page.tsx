@@ -13,9 +13,9 @@ import { fmtDate } from '../data';
 import { Flash, type FlashParams } from '../Flash';
 import { NotAllowed } from '../NotAllowed';
 import { decideApplicationAction } from './portal-actions';
+import { canAccounts } from '../access';
 
 export const metadata: Metadata = { title: 'Accounts' };
-export const canAccounts = (a: Actor) => (['invoice.create', 'credit.manage', 'credit.release', 'report.view'] as const).some((p) => can(a, p));
 const BUCKET_LABEL = { current: 'Not due', d1_30: '1–30 days', d31_60: '31–60', d61_90: '61–90', d90_plus: 'Over 90' };
 
 export function CompanyFields({ c }: { c?: { name: string; type: string; phone: string | null; email: string | null; address: string | null; taxNumber: string | null; paymentTermsDays: number; creditLimitCents: number } }) {

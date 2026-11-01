@@ -4,6 +4,8 @@ import { requireStaff } from '@/lib/auth/staff';
 import { withOrg } from '@/lib/db/client';
 import { PERMISSIONS, ROLE_NAMES, ROLES, type RoleKey } from '@/lib/permissions/matrix';
 import { rolePermissions, roles } from '@/modules/identity/schema';
+import { canRoles } from '../access';
+import { NotAllowed } from '../NotAllowed';
 
 export const metadata: Metadata = { title: 'Roles and permissions' };
 
@@ -11,6 +13,7 @@ export const metadata: Metadata = { title: 'Roles and permissions' };
 // Changing the matrix is a code change with tests, not a screen, so it can't drift silently.
 export default async function RolesPage() {
   const s = await requireStaff();
+  if (!canRoles(s.actor)) return <NotAllowed />;
   const rows = await withOrg(
     (tx) => tx.select({ role: roles.key, permission: rolePermissions.permission, effect: rolePermissions.effect, rule: rolePermissions.rule }).from(rolePermissions).innerJoin(roles, eq(roles.id, rolePermissions.roleId)),
     s.actor.organisationId,

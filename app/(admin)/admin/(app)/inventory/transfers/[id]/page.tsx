@@ -12,12 +12,13 @@ import { Flash } from '../../../Flash';
 import { NotAllowed } from '../../../NotAllowed';
 import { fmtDate, listLocations } from '../../../data';
 import { TR_PILL } from '../page';
+import { canTransfers } from '../../../access';
 
 export const metadata: Metadata = { title: 'Transfer' };
 
 export default async function TransferPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; error?: string }> }) {
   const s = await requireStaff();
-  if (!can(s.actor, 'stock.view')) return <NotAllowed />;
+  if (!canTransfers(s.actor)) return <NotAllowed />;
   const id = Number((await params).id);
   if (!Number.isSafeInteger(id)) notFound();
   const sp = await searchParams;

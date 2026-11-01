@@ -5,7 +5,7 @@ import { addDays, diliDay } from '@/modules/platform/fx';
 import { byChannel, categoryCover, change, salesSeries, slowMovers, topProducts, totals } from '@/modules/reporting/insights';
 import { NotAllowed } from '../NotAllowed';
 import { listLocations } from '../data';
-import { reportAccess } from '../reports/access';
+import { canInsights } from '../access';
 import { SalesChart } from './SalesChart';
 
 export const metadata: Metadata = { title: 'Insights' };
@@ -25,8 +25,7 @@ function Delta({ now, before, points }: { now: number; before: number; points?: 
 
 export default async function InsightsPage({ searchParams }: { searchParams: Promise<{ period?: string; location?: string }> }) {
   const s = await requireStaff();
-  const access = reportAccess(s.actor);
-  if (!access.keys.includes('profit') || !access.keys.includes('products')) return <NotAllowed />;
+  if (!canInsights(s.actor)) return <NotAllowed />;
   const sp = await searchParams;
   const period = (Object.keys(PERIODS) as (keyof typeof PERIODS)[]).find((p) => p === sp.period) ?? '90';
   const days = Number(period);

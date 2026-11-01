@@ -9,6 +9,7 @@ import { createCountAction } from '../actions';
 import { Flash, type FlashParams } from '../../Flash';
 import { NotAllowed } from '../../NotAllowed';
 import { fmtDate, listLocations } from '../../data';
+import { canCounts } from '../../access';
 
 export const metadata: Metadata = { title: 'Stock counts' };
 
@@ -16,7 +17,7 @@ const STATUS_PILL: Record<string, string> = { open: '', submitted: 'warn', appro
 
 export default async function CountsPage({ searchParams }: { searchParams: FlashParams }) {
   const s = await requireStaff();
-  if (!can(s.actor, 'stock.view')) return <NotAllowed />;
+  if (!canCounts(s.actor)) return <NotAllowed />;
   const orgId = s.actor.organisationId;
   const [locations, rows] = await Promise.all([
     listLocations(orgId),

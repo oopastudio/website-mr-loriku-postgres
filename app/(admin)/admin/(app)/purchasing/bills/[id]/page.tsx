@@ -12,12 +12,13 @@ import { Flash } from '../../../Flash';
 import { NotAllowed } from '../../../NotAllowed';
 import { itemNames, label, money, plain } from '../../data';
 import { BILL_PILL, MATCH_PILL } from '../page';
+import { canBills } from '../../../access';
 
 export const metadata: Metadata = { title: 'Supplier bill' };
 
 export default async function BillPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; error?: string }> }) {
   const s = await requireStaff();
-  if (!can(s.actor, 'supplier.bill_pay') && !can(s.actor, 'report.view')) return <NotAllowed />;
+  if (!canBills(s.actor)) return <NotAllowed />;
   const id = Number((await params).id);
   if (!Number.isSafeInteger(id)) notFound();
   const sp = await searchParams;

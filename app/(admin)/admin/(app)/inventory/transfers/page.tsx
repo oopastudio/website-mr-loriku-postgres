@@ -9,13 +9,14 @@ import { findLots, label } from '../../purchasing/data';
 import { Flash } from '../../Flash';
 import { NotAllowed } from '../../NotAllowed';
 import { fmtDate, listLocations } from '../../data';
+import { canTransfers } from '../../access';
 
 export const metadata: Metadata = { title: 'Transfers' };
 export const TR_PILL: Record<string, string> = { draft: '', ready: 'lim', in_transit: 'warn', partially_received: 'warn', received: 'ok', cancelled: '' };
 
 export default async function TransfersPage({ searchParams }: { searchParams: Promise<{ from?: string; find?: string; ok?: string; error?: string }> }) {
   const s = await requireStaff();
-  if (!can(s.actor, 'stock.view')) return <NotAllowed />;
+  if (!canTransfers(s.actor)) return <NotAllowed />;
   const sp = await searchParams;
   const orgId = s.actor.organisationId;
   const locations = await listLocations(orgId);

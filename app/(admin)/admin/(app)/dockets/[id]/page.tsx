@@ -9,6 +9,7 @@ import { docketForPrint } from '@/modules/orders/fulfilment';
 import { returns } from '@/modules/orders/schema';
 import { cancelDocketAction, dispatchDocketAction } from '../actions';
 import { Flash } from '../../Flash';
+import { canDockets } from '../../access';
 import { NotAllowed } from '../../NotAllowed';
 import { fmtDate } from '../../data';
 import { DOCKET_PILL, DOCKET_STATUS, EXCEPTION } from '../data';
@@ -20,7 +21,7 @@ const isImage = (src: string | null | undefined): src is string => !!src && /^da
 
 export default async function DocketPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; error?: string }> }) {
   const s = await requireStaff();
-  if (!can(s.actor, 'order.pick_pack_dispatch') && !can(s.actor, 'delivery.record')) return <NotAllowed />;
+  if (!canDockets(s.actor)) return <NotAllowed />;
   const id = Number((await params).id);
   if (!Number.isSafeInteger(id)) notFound();
   const sp = await searchParams;

@@ -1,12 +1,13 @@
 import { cookies, headers } from 'next/headers';
 import { requireStaff } from '@/lib/auth/staff';
-import { can } from '@/lib/permissions';
+import { can, type Actor } from '@/lib/permissions';
 import { ROLE_NAMES } from '@/lib/permissions/matrix';
 import { isLang, translator, type Key } from '@/lib/i18n';
 import type { Permission } from '@/lib/permissions/matrix';
 import { signOutAction } from '../auth-actions';
 import { switchLanguageAction } from './actions';
-import { reportAccess } from './reports/access';
+import { canAccounts, canBills, canCounts, canDockets, canInsights, canReorder, canReplenishment, canRoles, canTransfers } from './access';
+import { canPurchasing } from './purchasing/data';
 import { Shell, type IconName, type NavGroup, type NavItem } from './Shell';
 import { withOrg } from '@/lib/db/client';
 import { approvalRequests } from '@/modules/approvals/schema';
@@ -15,7 +16,8 @@ import { eq, sql } from 'drizzle-orm';
 
 // Every page under here needs a fully signed-in staff member. The menu only shows what the role can use;
 // each page and action still checks the permission itself on the server.
-type Entry = { href: string; key: Key; icon: IconName; permission?: Permission; badge?: 'approvals' | 'notifications' };
+// `open` is for pages whose access is more than one permission (./access.ts); the page checks the same function.
+type Entry = { href: string; key: Key; icon: IconName; permission?: Permission; open?: (a: Actor) => boolean; badge?: 'approvals' | 'notifications' };
 const GROUPS: { key: Key | null; items: Entry[] }[] = [
   {
     key: null,
@@ -29,7 +31,7 @@ const GROUPS: { key: Key | null; items: Entry[] }[] = [
     items: [
       { href: '/admin/orders', key: 'nav.orders', icon: 'orders', permission: 'sale.create' },
       { href: '/admin/quotes', key: 'nav.quotes', icon: 'quotes', permission: 'quote.create' },
-      { href: '/admin/dockets', key: 'nav.dockets', icon: 'dockets', permission: 'order.pick_pack_dispatch' },
+      { href: '/admin/dockets', key: 'nav.dockets', icon: 'dockets', open: canDockets },
       { href: '/admin/customer-returns', key: 'nav.customer_returns', icon: 'customerReturns', permission: 'return.create' },
       { href: '/admin/customisation', key: 'nav.customisation', icon: 'customisation', permission: 'customisation.view' },
       { href: '/admin/inbox', key: 'nav.inbox', icon: 'inbox', permission: 'inbox.reply' },
@@ -45,11 +47,16 @@ const GROUPS: { key: Key | null; items: Entry[] }[] = [
     ],
   },
   {
-    key: 'nav.group.finance',
+    key: 'nav.group.reports',
     items: [
       { href: '/admin/reports', key: 'nav.reports', icon: 'reports', permission: 'report.view' },
-      { href: '/admin/insights', key: 'nav.insights', icon: 'insights', permission: 'report.view' },
-      { href: '/admin/accounts', key: 'nav.accounts', icon: 'accounts', permission: 'invoice.create' },
+      { href: '/admin/insights', key: 'nav.insights', icon: 'insights', open: canInsights },
+    ],
+  },
+  {
+    key: 'nav.group.finance',
+    items: [
+      { href: '/admin/accounts', key: 'nav.accounts', icon: 'accounts', open: canAccounts },
       { href: '/admin/schools', key: 'nav.schools', icon: 'schools', permission: 'school_storefront.manage' },
       { href: '/admin/finance/bank', key: 'nav.bank', icon: 'bank', permission: 'bank.match' },
       { href: '/admin/finance/rates', key: 'nav.rates', icon: 'rates', permission: 'cost.edit' },
@@ -70,18 +77,18 @@ const GROUPS: { key: Key | null; items: Entry[] }[] = [
     items: [
       { href: '/admin/purchasing/orders', key: 'nav.purchase_orders', icon: 'purchaseOrders', permission: 'po.draft' },
       { href: '/admin/purchasing/suppliers', key: 'nav.suppliers', icon: 'suppliers', permission: 'supplier.manage' },
-      { href: '/admin/purchasing/bills', key: 'nav.bills', icon: 'bills', permission: 'supplier.bill_pay' },
-      { href: '/admin/purchasing/returns', key: 'nav.returns', icon: 'returns', permission: 'transfer.create' },
+      { href: '/admin/purchasing/bills', key: 'nav.bills', icon: 'bills', open: canBills },
+      { href: '/admin/purchasing/returns', key: 'nav.returns', icon: 'returns', open: canPurchasing },
     ],
   },
   {
     key: 'nav.group.inventory',
     items: [
       { href: '/admin/inventory', key: 'nav.stock', icon: 'stock', permission: 'stock.view' },
-      { href: '/admin/inventory/counts', key: 'nav.counts', icon: 'counts', permission: 'stock.view' },
-      { href: '/admin/inventory/transfers', key: 'nav.transfers', icon: 'transfers', permission: 'stock.view' },
-      { href: '/admin/inventory/replenishment', key: 'nav.replenishment', icon: 'replenishment', permission: 'stock.view' },
-      { href: '/admin/inventory/reorder', key: 'nav.reorder', icon: 'reorder', permission: 'stock.view' },
+      { href: '/admin/inventory/counts', key: 'nav.counts', icon: 'counts', open: canCounts },
+      { href: '/admin/inventory/transfers', key: 'nav.transfers', icon: 'transfers', open: canTransfers },
+      { href: '/admin/inventory/replenishment', key: 'nav.replenishment', icon: 'replenishment', open: canReplenishment },
+      { href: '/admin/inventory/reorder', key: 'nav.reorder', icon: 'reorder', open: canReorder },
       { href: '/admin/inventory/ledger', key: 'nav.ledger', icon: 'ledger', permission: 'stock.view' },
     ],
   },
@@ -89,7 +96,7 @@ const GROUPS: { key: Key | null; items: Entry[] }[] = [
     key: 'nav.group.people',
     items: [
       { href: '/admin/staff', key: 'nav.staff', icon: 'staff', permission: 'staff.manage' },
-      { href: '/admin/roles', key: 'nav.roles', icon: 'roles' },
+      { href: '/admin/roles', key: 'nav.roles', icon: 'roles', open: canRoles },
     ],
   },
   {
@@ -113,11 +120,8 @@ export default async function AdminAppLayout({ children }: { children: React.Rea
   // Read on the server so a page loads with the sidebar already in the size the user left it
   const collapsed = (await cookies()).get('adm-collapsed')?.value === '1';
   // Pages open to more roles than their menu permission: purchase orders also for approvers and receivers
-  const also: Record<string, Permission[]> = { '/admin/orders': ['report.view', 'order.pick_pack_dispatch'], '/admin/purchasing/orders': ['po.approve', 'po.receive', 'supplier.bill_pay'], '/admin/accounts': ['credit.manage', 'credit.release', 'account.approve'], '/admin/dockets': ['delivery.record'], '/admin/customisation': ['customisation.update_status'] };
-  // Insights mixes sales, stock and profit: only for those who see both the product and the profit reports
-  const full = reportAccess(s.actor).keys;
-  const insightsOk = full.includes('profit') && full.includes('products');
-  const allowed = (e: Entry) => (e.href !== '/admin/insights' || insightsOk) && (!e.permission || can(s.actor, e.permission) || (also[e.href] ?? []).some((p) => can(s.actor, p)));
+  const also: Record<string, Permission[]> = { '/admin/orders': ['report.view', 'order.pick_pack_dispatch'], '/admin/purchasing/orders': ['po.approve', 'po.receive', 'supplier.bill_pay'], '/admin/customisation': ['customisation.update_status'] };
+  const allowed = (e: Entry) => (e.open ? e.open(s.actor) : !e.permission || can(s.actor, e.permission) || (also[e.href] ?? []).some((p) => can(s.actor, p)));
   const approver = s.actor.roles.some((r) => r.role === 'owner' || r.role === 'manager');
   const [unread, [{ pending }]] = await Promise.all([
     unreadCount(s.staff.id, s.actor.organisationId),

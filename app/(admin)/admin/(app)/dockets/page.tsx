@@ -7,6 +7,7 @@ import { companies } from '@/modules/customers/schema';
 import { deliveryDockets } from '@/modules/orders/schema';
 import { orders } from '@/modules/sales/schema';
 import { Flash } from '../Flash';
+import { canDockets } from '../access';
 import { NotAllowed } from '../NotAllowed';
 import { Pager, withParams } from '../Pager';
 import { fmtDate } from '../data';
@@ -17,7 +18,7 @@ const PAGE = 50;
 
 export default async function DocketsPage({ searchParams }: { searchParams: Promise<{ status?: string; q?: string; page?: string; ok?: string; error?: string }> }) {
   const s = await requireStaff();
-  if (!can(s.actor, 'order.pick_pack_dispatch') && !can(s.actor, 'delivery.record')) return <NotAllowed />;
+  if (!canDockets(s.actor)) return <NotAllowed />;
   const sp = await searchParams;
   const page = Math.max(1, Number(sp.page) || 1);
   const where: SQL[] = [];

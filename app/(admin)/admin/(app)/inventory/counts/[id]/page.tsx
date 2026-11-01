@@ -11,6 +11,7 @@ import { decideCountAction, removeCountLineAction, setCountLineAction, submitCou
 import { Flash } from '../../../Flash';
 import { NotAllowed } from '../../../NotAllowed';
 import { fmtDate, listLocations } from '../../../data';
+import { canCounts } from '../../../access';
 
 export const metadata: Metadata = { title: 'Stock count' };
 const PILL: Record<string, string> = { open: '', submitted: 'warn', approved: 'ok', rejected: 'bad' };
@@ -19,7 +20,7 @@ type Params = { find?: string; ok?: string; error?: string };
 
 export default async function CountPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Params> }) {
   const s = await requireStaff();
-  if (!can(s.actor, 'stock.view')) return <NotAllowed />;
+  if (!canCounts(s.actor)) return <NotAllowed />;
   const id = Number((await params).id);
   if (!Number.isSafeInteger(id)) notFound();
   const sp = await searchParams;

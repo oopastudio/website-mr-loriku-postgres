@@ -10,6 +10,7 @@ import { itemNames } from '../../purchasing/data';
 import { Flash } from '../../Flash';
 import { NotAllowed } from '../../NotAllowed';
 import { listLocations } from '../../data';
+import { canReorder } from '../../access';
 
 export const metadata: Metadata = { title: 'Reorder suggestions' };
 
@@ -17,7 +18,7 @@ const STATUSES = ['open', 'accepted', 'dismissed'] as const;
 
 export default async function ReorderPage({ searchParams }: { searchParams: Promise<{ status?: string; ok?: string; error?: string }> }) {
   const s = await requireStaff();
-  if (!can(s.actor, 'stock.view')) return <NotAllowed />;
+  if (!canReorder(s.actor)) return <NotAllowed />;
   const sp = await searchParams;
   const status = STATUSES.find((x) => x === sp.status) ?? 'open';
   const orgId = s.actor.organisationId;

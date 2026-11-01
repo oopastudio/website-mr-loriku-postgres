@@ -14,6 +14,7 @@ import { orderView } from '@/modules/orders/storefront';
 import { poLines, purchaseOrders } from '@/modules/purchasing/schema';
 import { cashSessions, orderLines, orders, payments, tills } from '@/modules/sales/schema';
 import { Flash } from '../../Flash';
+import { canDockets } from '../../access';
 import { fmtDate } from '../../data';
 import { DOCKET_PILL, DOCKET_STATUS } from '../../dockets/data';
 import { cancelOrderAction, changeDepositAction, createDocketAction, handOverAction, markReadyAction, requestDepositApprovalAction, specialOrderAction, staffDecisionAction } from '../actions';
@@ -231,7 +232,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
                       <tbody>
                         {x.view.dockets.map((d) => (
                           <tr key={d.id}>
-                            <td><a href={`/admin/dockets/${d.id}`}>{d.number}</a>{d.vehicle && <div className="adm-sub">{d.vehicle}</div>}</td>
+                            <td>{canDockets(s.actor) ? <a href={`/admin/dockets/${d.id}`}>{d.number}</a> : d.number}{d.vehicle && <div className="adm-sub">{d.vehicle}</div>}</td>
                             <td className="adm-num">{d.packages}</td>
                             <td>{d.dispatchedAt ? fmtDate(d.dispatchedAt) : <span className="adm-muted">Not yet</span>}</td>
                             <td><span className={`adm-pill ${DOCKET_PILL[d.status] ?? ''}`}>{DOCKET_STATUS[d.status] ?? label(d.status)}</span>{d.receivedByName && <div className="adm-sub">Signed by {d.receivedByName}</div>}</td>

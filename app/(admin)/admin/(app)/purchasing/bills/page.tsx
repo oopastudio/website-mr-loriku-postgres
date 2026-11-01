@@ -8,6 +8,7 @@ import { supplierBills, suppliers } from '@/modules/purchasing/schema';
 import { Flash, type FlashParams } from '../../Flash';
 import { NotAllowed } from '../../NotAllowed';
 import { label, listSuppliers, money } from '../data';
+import { canBills } from '../../access';
 
 export const metadata: Metadata = { title: 'Supplier bills' };
 export const BILL_PILL: Record<string, string> = { open: 'warn', part_paid: 'warn', paid: 'ok', void: '' };
@@ -16,7 +17,7 @@ const BUCKET_LABEL = { current: 'Not due', d1_30: '1–30 days', d31_60: '31–6
 
 export default async function BillsPage({ searchParams }: { searchParams: FlashParams }) {
   const s = await requireStaff();
-  if (!can(s.actor, 'supplier.bill_pay') && !can(s.actor, 'report.view')) return <NotAllowed />;
+  if (!canBills(s.actor)) return <NotAllowed />;
   const orgId = s.actor.organisationId;
   const [rows, aged, sups] = await Promise.all([
     withOrg((tx) => tx.select({ b: supplierBills, supplier: suppliers.name }).from(supplierBills).innerJoin(suppliers, eq(suppliers.id, supplierBills.supplierId)).orderBy(desc(supplierBills.id)).limit(200), orgId),

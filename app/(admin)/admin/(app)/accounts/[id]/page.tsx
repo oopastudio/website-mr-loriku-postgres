@@ -9,7 +9,8 @@ import { createInvoiceAction, creditNoteAction, customerPaymentAction, releaseHo
 import { label, money } from '../../purchasing/data';
 import { Flash } from '../../Flash';
 import { NotAllowed } from '../../NotAllowed';
-import { canAccounts, CompanyFields } from '../page';
+import { canAccounts } from '../../access';
+import { CompanyFields } from '../page';
 
 export const metadata: Metadata = { title: 'Account' };
 const INV_PILL: Record<string, string> = { open: 'warn', part_paid: 'warn', paid: 'ok', void: '' };

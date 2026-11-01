@@ -9,12 +9,13 @@ import { findItems, itemNames, listSuppliers } from '../../purchasing/data';
 import { Flash } from '../../Flash';
 import { NotAllowed } from '../../NotAllowed';
 import { listLocations } from '../../data';
+import { canReplenishment } from '../../access';
 
 export const metadata: Metadata = { title: 'Replenishment' };
 
 export default async function ReplenishmentPage({ searchParams }: { searchParams: Promise<{ find?: string; ok?: string; error?: string }> }) {
   const s = await requireStaff();
-  if (!can(s.actor, 'stock.view')) return <NotAllowed />;
+  if (!canReplenishment(s.actor)) return <NotAllowed />;
   const sp = await searchParams;
   const orgId = s.actor.organisationId;
   const [{ rules, sugg, names }, locations, sups, found] = await Promise.all([
