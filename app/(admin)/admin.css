@@ -48,9 +48,9 @@
 .adm-group summary:hover { color: #cfcfcf; }
 
 .adm-side form { margin: 0; }
-.adm-side button.adm-nav-link { width: 100%; background: none; font: inherit; font-weight: 600; font-size: 15px; cursor: pointer; text-align: left; }
-.adm-nav-link { display: flex; align-items: center; gap: 12px; height: 42px; padding: 0 var(--inset); border-radius: 10px; border: 1px solid transparent; color: #d4d4d4; text-decoration: none; font-weight: 600; font-size: 15px; white-space: nowrap; }
-.adm-nav-link svg { flex: none; width: 20px; height: 20px; color: #8f8f8f; }
+.adm-side button.adm-nav-link { width: 100%; background: none; font: inherit; font-weight: 600; font-size: 14px; cursor: pointer; text-align: left; }
+.adm-nav-link { display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 var(--inset); border-radius: 10px; border: 1px solid transparent; color: #d4d4d4; text-decoration: none; font-weight: 600; font-size: 14px; white-space: nowrap; }
+.adm-nav-link svg { flex: none; width: 18px; height: 18px; color: #8f8f8f; }
 .adm-nav-link span { overflow: hidden; text-overflow: ellipsis; }
 .adm-nav-link:hover { background: #171717; color: #fff; }
 .adm-nav-link:hover svg { color: #fff; }
@@ -244,7 +244,7 @@ a.adm-stat-card:hover { border-color: #cfcfcf; box-shadow: 0 4px 14px rgba(0, 0,
 .adm-nav-link { position: relative; }
 
 /* Notifications: a bell beside the account (collapsed: a count on the avatar) */
-.adm .adm-bell { position: relative; color: #b5b5b5; text-decoration: none; margin-right: -4px; }
+.adm .adm-bell { position: relative; color: #b5b5b5; text-decoration: none; margin-right: 8px; }
 .adm .adm-bell[aria-current='page'] { color: #ff6a33; }
 .adm-bell-badge { position: absolute; top: -2px; left: calc(50% + 3px); right: auto; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px; background: #ff4000; color: #fff; font-size: 10px; font-weight: 700; display: grid; place-items: center; line-height: 1; border: 2px solid #0b0b0b; box-sizing: content-box; }
 .is-collapsed .adm-user { flex-direction: column; height: auto; gap: 8px; }
