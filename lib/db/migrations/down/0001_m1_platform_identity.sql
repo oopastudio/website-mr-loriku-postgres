@@ -1,0 +1,20 @@
+-- Down for 0001: drop the M1 tables (destroys their data: back up first)
+DROP TRIGGER IF EXISTS "audit_events_no_truncate" ON "audit_events";
+DROP TRIGGER IF EXISTS "audit_events_no_update_delete" ON "audit_events";
+DROP FUNCTION IF EXISTS "audit_events_append_only"();
+DROP TABLE IF EXISTS "idempotency_keys";
+DROP TABLE IF EXISTS "outbox";
+DROP TABLE IF EXISTS "audit_events";
+DROP TABLE IF EXISTS "login_attempts";
+DROP TABLE IF EXISTS "devices";
+DROP TABLE IF EXISTS "staff_sessions";
+DROP TABLE IF EXISTS "staff_roles";
+DROP TABLE IF EXISTS "role_permissions";
+DROP TABLE IF EXISTS "roles";
+DROP TABLE IF EXISTS "staff";
+DROP TABLE IF EXISTS "number_sequences";
+DROP TABLE IF EXISTS "exchange_rates";
+DROP TABLE IF EXISTS "currencies";
+DROP TABLE IF EXISTS "settings";
+DROP TABLE IF EXISTS "locations";
+DROP TABLE IF EXISTS "organisations";

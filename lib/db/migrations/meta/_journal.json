@@ -8,6 +8,27 @@
       "when": 1793510946482,
       "tag": "0000_init",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1793512822808,
+      "tag": "0001_m1_platform_identity",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1793512845667,
+      "tag": "0002_m1_catalogue_org_column",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1793512846115,
+      "tag": "0003_m1_catalogue_org_required_rls",
+      "breakpoints": true
     }
   ]
 }

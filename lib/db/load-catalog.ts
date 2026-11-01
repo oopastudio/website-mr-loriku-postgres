@@ -1,7 +1,7 @@
 import 'server-only';
 import { asc } from 'drizzle-orm';
 import type { Collection, Product, ProductImage } from '../types';
-import { getDb } from './client';
+import { withOrg } from './client';
 import * as t from './schema';
 
 // Reads the whole catalogue from the database and returns it in the shape the site uses (lib/types.ts),
@@ -10,15 +10,15 @@ import * as t from './schema';
 const iso = (d: Date | null | undefined) => (d ? d.toISOString() : '');
 
 export async function loadCatalogFromDb(): Promise<{ products: Product[]; collections: Collection[] }> {
-  const db = getDb();
-  const [productRows, optionRows, imageRows, variantRows, collectionRows, linkRows] = await Promise.all([
-    db.select().from(t.products),
-    db.select().from(t.productOptions).orderBy(asc(t.productOptions.position)),
-    db.select().from(t.productImages).orderBy(asc(t.productImages.position)),
-    db.select().from(t.variants).orderBy(asc(t.variants.position)),
-    db.select().from(t.collections),
-    db.select().from(t.collectionProducts).orderBy(asc(t.collectionProducts.position)),
-  ]);
+  // One transaction scoped to the site's organisation (row-level security)
+  const [productRows, optionRows, imageRows, variantRows, collectionRows, linkRows] = await withOrg(async (db) => [
+    await db.select().from(t.products),
+    await db.select().from(t.productOptions).orderBy(asc(t.productOptions.position)),
+    await db.select().from(t.productImages).orderBy(asc(t.productImages.position)),
+    await db.select().from(t.variants).orderBy(asc(t.variants.position)),
+    await db.select().from(t.collections),
+    await db.select().from(t.collectionProducts).orderBy(asc(t.collectionProducts.position)),
+  ] as const);
 
   const byProduct = <R extends { productId: number }>(rows: R[]) => {
     const m = new Map<number, R[]>();

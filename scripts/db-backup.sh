@@ -5,7 +5,7 @@
 #   scripts/db-backup.sh restore <file> [staging]   -> replaces that database's contents with the dump
 #   scripts/db-backup.sh list
 #
-# Reads DATABASE_URL (or STAGING_DATABASE_URL with "staging") from the environment or .env.local.
+# Reads MIGRATION_DATABASE_URL (or STAGING_MIGRATION_DATABASE_URL with "staging") from the environment or .env.local.
 # Dumps are PostgreSQL custom-format files (pg_dump -Fc); backups/ is git-ignored.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -22,7 +22,10 @@ env_value() { # env_value NAME: from the environment, else from .env.local
   printf '%s' "$v"
 }
 
-url_for() { if [[ "${1:-}" == "staging" ]]; then env_value STAGING_DATABASE_URL; else env_value DATABASE_URL; fi; }
+# Backups run as the table owner (the app role only sees one organisation's rows)
+url_for() {
+  if [[ "${1:-}" == "staging" ]]; then env_value STAGING_MIGRATION_DATABASE_URL; else env_value MIGRATION_DATABASE_URL; fi
+}
 
 mkdir -p backups
 case "${1:-}" in

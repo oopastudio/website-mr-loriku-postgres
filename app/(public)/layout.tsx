@@ -7,7 +7,7 @@ import { SmoothNav } from '@/components/layout/SmoothNav.client';
 import { CartProvider } from '@/lib/cart';
 import { loadGroup } from '@/lib/theme';
 import { pageKind } from '@/lib/format';
-import './globals.css';
+import '../globals.css';
 
 export const metadata: Metadata = {
   title: { default: 'Mr. Loriku', template: '%s | Mr. Loriku' },

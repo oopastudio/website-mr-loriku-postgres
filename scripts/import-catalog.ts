@@ -24,17 +24,21 @@ async function insertChunked<T>(rows: T[], insert: (chunk: T[]) => Promise<unkno
 }
 
 async function main() {
-  if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is not set (see .env.local)');
+  // Runs as the table owner (not subject to row-level security); every row gets the site's organisation.
+  const url = process.env.MIGRATION_DATABASE_URL ?? process.env.DATABASE_URL;
+  if (!url) throw new Error('MIGRATION_DATABASE_URL is not set (see .env.local)');
+  const organisationId = Number(process.env.ORGANISATION_ID ?? 1);
   const products = read<Product[]>('products.json');
   const collections = read<Collection[]>('collections.json');
 
-  const sql = postgres(process.env.DATABASE_URL, { max: 1 });
+  const sql = postgres(url, { max: 1 });
   const db = drizzle(sql, { schema });
 
   const productIds = new Map(products.map((p) => [p.handle, p.id]));
   const now = new Date();
 
   const productRows = products.map((p) => ({
+    organisationId,
     id: p.id,
     handle: p.handle,
     title: p.title,
@@ -48,10 +52,11 @@ async function main() {
     updatedAt: date((p as Product & { updated_at?: string }).updated_at) ?? date(p.created_at) ?? now,
   }));
   const optionRows = products.flatMap((p) =>
-    p.options.map((o) => ({ productId: p.id, position: o.position, name: o.name, values: o.values })),
+    p.options.map((o) => ({ organisationId, productId: p.id, position: o.position, name: o.name, values: o.values })),
   );
   const imageRows = products.flatMap((p) =>
     p.images.map((i) => ({
+      organisationId,
       id: i.id,
       productId: p.id,
       position: i.position,
@@ -65,6 +70,7 @@ async function main() {
   type RawVariant = Product['variants'][number] & { grams?: number; requires_shipping?: boolean; taxable?: boolean };
   const variantRows = products.flatMap((p) =>
     (p.variants as RawVariant[]).map((v) => ({
+      organisationId,
       id: v.id,
       productId: p.id,
       position: v.position,
@@ -83,6 +89,7 @@ async function main() {
     })),
   );
   const collectionRows = collections.map((c) => ({
+    organisationId,
     id: c.id,
     handle: c.handle,
     title: c.title,
@@ -102,7 +109,7 @@ async function main() {
         missing++;
         return [];
       }
-      return [{ collectionId: c.id, productId, position }];
+      return [{ organisationId, collectionId: c.id, productId, position }];
     }),
   );
 
