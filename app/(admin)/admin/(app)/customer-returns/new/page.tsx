@@ -51,7 +51,7 @@ export default async function NewReturnPage({ searchParams }: { searchParams: Pr
         {head}
         {ref && <p className="adm-msg bad">No sale matches “{ref}”.</p>}
         <form className="adm-filters">
-          <input className="grow" name="order" placeholder="Sale number, e.g. S-26-00123" defaultValue={ref} aria-label="Sale number" autoFocus />
+          <input className="grow" name="order" placeholder="Sale number, e.g. S-T1-26-000123 or ORD-26-00045" defaultValue={ref} aria-label="Sale number" autoFocus />
           <button className="adm-btn ghost">Find the sale</button>
         </form>
       </>
@@ -79,7 +79,7 @@ export default async function NewReturnPage({ searchParams }: { searchParams: Pr
       </div>
       {open.length > 0 && <p className="adm-msg info">Already open on this sale: {open.map((r, i) => <span key={r.id}>{i > 0 && ', '}<a href={`/admin/customer-returns/${r.id}`}>{r.number}</a> ({label(r.status)})</span>)}. Their items are not counted below.</p>}
 
-      {needsApproval && !usable.length && (
+      {needsApproval && !usable.length && anything && (
         <section className="adm-card" style={{ marginBottom: 16 }}>
           <h2 style={{ marginTop: 0 }}>Manager approval needed</h2>
           {waiting ? (

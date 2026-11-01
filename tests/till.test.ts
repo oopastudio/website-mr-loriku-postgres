@@ -8,7 +8,7 @@ import { registerDevice } from '@/modules/identity/admin';
 import { ledgerEntries, lotLevels, stockItems } from '@/modules/inventory/schema';
 import { applyMovement, createLot } from '@/modules/inventory/service';
 import { locations } from '@/modules/platform/schema';
-import { cashSessions, orders, payments } from '@/modules/sales/schema';
+import { cashSessions, orderLines, orders, payments } from '@/modules/sales/schema';
 import { resolveTill, saleNumber, syncOps, unlockWithPin, type TillContext, type TillOp } from '@/modules/sales/service';
 import { variants } from '@/modules/catalogue/schema';
 import { freshStaff, ORG, seededActor, uid } from './helpers';
@@ -77,6 +77,9 @@ describe('till basics', () => {
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ number: s.number, totalCents: item.price * 2, paymentStatus: 'paid', status: 'completed' });
     expect(await available()).toBe(before - 2);
+    // Handed over at the counter, so it can be returned later
+    const lines = await withOrg((tx) => tx.select({ quantity: orderLines.quantity, fulfilled: orderLines.fulfilled }).from(orderLines).where(eq(orderLines.orderId, rows[0].id)));
+    expect(lines.every((l) => l.fulfilled === l.quantity)).toBe(true);
     const close: TillOp = { kind: 'close_session', id: randomUUID(), sessionId: o.id, staffId: ids.cashier, at: iso(new Date()), countedCents: 10000 + item.price * 2 };
     const [r] = await ok([close]);
     expect(r.result).toMatchObject({ expectedCents: 10000 + item.price * 2, discrepancyCents: 0 });

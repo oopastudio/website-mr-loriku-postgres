@@ -364,7 +364,7 @@ async function recordSale(tx: Tx, ctx: TillContext, op: z.infer<typeof Sale>) {
     lineRows.push({
       organisationId: ctx.organisationId, orderId: order.id, position: i + 1, variantId: l.variantId, stockItemId: l.r?.si?.id ?? null, title: l.title, sku: l.sku, quantity: l.quantity,
       unitPriceCents: l.unitPriceCents, listPriceCents: l.list, discountCents: lineDiscount, taxCents: lineTax, totalCents: l.gross - lineDiscount + lineTax, costCents: (l.r?.si?.avgCostCents ?? 0) * l.quantity,
-      custom: l.custom, lots: lotsUsed,
+      custom: l.custom, lots: lotsUsed, fulfilled: l.quantity, // handed over at the till
     });
   }
   await tx.insert(orderLines).values(lineRows);
