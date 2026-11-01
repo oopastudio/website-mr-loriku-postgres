@@ -1,7 +1,10 @@
 import { getStaffSession } from '@/lib/auth/staff';
 import { writeAudit } from '@/lib/audit';
 import { withOrg } from '@/lib/db/client';
+import { agedReceivables } from '@/modules/customers/service';
+import { agedPayables, purchasesBySupplier } from '@/modules/purchasing/payables';
 import { paymentsByTender, salesByDay, salesByProduct, stockValue } from '@/modules/reporting/service';
+import { profitByCategory } from '@/modules/reporting/summaries';
 import { reportAccess, type ReportKey } from '../access';
 
 // Every report exports to CSV (spec section 8); exports are logged.
@@ -22,6 +25,10 @@ export async function GET(req: Request) {
     if (key === 'sales') out = [['day', 'sales', 'gross', 'discounts', 'net', 'tax', 'total', 'cost', 'gross_profit', 'net_without_cost'], ...(await salesByDay(tx, range)).map((r) => [r.day, r.orders, dollars(r.gross), dollars(r.discounts), dollars(r.net), dollars(r.tax), dollars(r.total), dollars(r.cost), dollars(r.profit), dollars(r.uncovered)])];
     else if (key === 'tenders') out = [['tender', 'status', 'payments', 'amount'], ...(await paymentsByTender(tx, range)).map((r) => [r.method, r.status, r.count, dollars(r.amount)])];
     else if (key === 'products') out = [['sku', 'item', 'units', 'net_sales', 'cost'], ...(await salesByProduct(tx, range, 5000)).map((r) => [r.sku, r.title, r.qty, dollars(r.net), dollars(r.cost)])];
+    else if (key === 'profit') out = [['category', 'units', 'net_sales', 'cost_of_goods', 'landed_adjustments', 'gross_profit', 'margin_percent', 'net_without_cost'], ...(await profitByCategory(tx, range)).map((r) => [r.category, r.units, dollars(r.net), dollars(r.cost), dollars(r.adjustments), dollars(r.profit), r.margin == null ? '' : (r.margin * 100).toFixed(1), dollars(r.uncovered)])];
+    else if (key === 'purchases') out = [['supplier_code', 'supplier', 'currency', 'orders', 'goods_received', 'landed_usd'], ...(await purchasesBySupplier(tx, range.from, range.to)).map((r) => [r.code, r.name, r.currency, r.orders, dollars(r.amount), dollars(r.landed_usd)])];
+    else if (key === 'payables') out = [['supplier_code', 'supplier', 'currency', 'not_due', 'd1_30', 'd31_60', 'd61_90', 'd90_plus', 'total', 'usd_costed'], ...(await agedPayables(tx, range.to)).map((r) => [r.code, r.supplier, r.currency, dollars(r.current), dollars(r.d1_30), dollars(r.d31_60), dollars(r.d61_90), dollars(r.d90_plus), dollars(r.total), dollars(r.usd)])];
+    else if (key === 'receivables') out = [['account_code', 'account', 'not_due', 'd1_30', 'd31_60', 'd61_90', 'd90_plus', 'unapplied_credit', 'balance'], ...(await agedReceivables(tx, range.to)).map((r) => [r.code, r.company, dollars(r.current), dollars(r.d1_30), dollars(r.d31_60), dollars(r.d61_90), dollars(r.d90_plus), dollars(-r.unallocated), dollars(r.total - r.unallocated)])];
     else out = [['category', 'units_on_hand', 'value_at_average_cost', 'items_without_cost'], ...(await stockValue(tx, range.locationId)).map((r) => [r.category, r.units, dollars(r.value), r.uncosted])];
     await writeAudit(tx, { organisationId: s.actor.organisationId, action: 'data.export', actorStaffId: s.staff.id, entityType: 'report', entityId: key, after: { rows: out.length - 1, range } });
     return out;

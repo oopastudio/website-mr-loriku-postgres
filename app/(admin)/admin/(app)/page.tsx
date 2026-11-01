@@ -12,6 +12,9 @@ import { devices, staff, staffSessions } from '@/modules/identity/schema';
 import { lotLevels, lots, stockCounts, stockLevels } from '@/modules/inventory/schema';
 import { products } from '@/modules/catalogue/schema';
 import { cashSessions, orders, payments } from '@/modules/sales/schema';
+import { companies, invoices } from '@/modules/customers/schema';
+import { purchaseOrders, supplierBills } from '@/modules/purchasing/schema';
+import { toReceive } from '@/modules/purchasing/transfers';
 import { fmtDate } from './data';
 
 export const metadata: Metadata = { title: 'Dashboard' };
@@ -76,9 +79,12 @@ export default async function Dashboard() {
       const expiring = (days: number) => one(tx.select({ v: sql<number>`count(distinct ${lots.id})::int` }).from(lots).innerJoin(lotLevels, eq(lotLevels.lotId, lots.id))
         .where(and(sql`${lots.expiresOn} <= ${DILI_TODAY} + ${days}::int`, sql`${lotLevels.available} + ${lotLevels.onHold} > 0`)));
       const unplaced = await one(tx.select({ v: n }).from(products).where(isNull(products.categoryId)));
+      const due = await toReceive(tx);
+      const late = due.po.filter((p) => p.expectedOn && p.expectedOn < new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dili' }).format(new Date())).length;
       out.push({
         label: 'Stock',
         stats: [
+          { label: 'To receive', value: String(due.po.length + due.tr.length), note: `${due.po.length} purchase order${due.po.length === 1 ? '' : 's'}, ${due.tr.length} transfer${due.tr.length === 1 ? '' : 's'}${late ? ` · ${late} late` : ''}`, href: '/admin/purchasing/orders?status=ordered', bad: late > 0 },
           { label: 'Counts to approve', value: String(counts), href: '/admin/inventory/counts', bad: counts > 0 && lead },
           { label: 'Items below zero', value: String(negative), note: 'Sold more than recorded: count them', href: '/admin/inventory?show=negative', bad: negative > 0 },
           { label: 'Lots expiring in 30 days', value: String(await expiring(30)), note: `${await expiring(90)} within 90 days`, href: '/admin/reports?r=stock' },
@@ -92,11 +98,20 @@ export default async function Dashboard() {
       const [awaiting] = await tx.select({ count: n, sum: sql<number>`coalesce(sum(${payments.amountCents}), 0)::int` }).from(payments).where(eq(payments.status, 'awaiting'));
       const [lastClosed] = await tx.select({ p: periodLocks.period }).from(periodLocks).where(eq(periodLocks.status, 'closed')).orderBy(desc(periodLocks.period)).limit(1);
       const failed = await one(tx.select({ v: n }).from(outbox).where(eq(outbox.status, 'dead')));
+      const [overdue] = await tx.select({ count: n, sum: sql<number>`coalesce(sum(${invoices.totalCents} - ${invoices.paidCents}), 0)::int` }).from(invoices)
+        .where(and(inArray(invoices.status, ['open', 'part_paid']), sql`${invoices.dueOn} < ${DILI_TODAY}`));
+      const held = await one(tx.select({ v: n }).from(companies).where(eq(companies.onHold, true)));
+      const billsDue = await one(tx.select({ v: n }).from(supplierBills).where(and(eq(supplierBills.kind, 'bill'), inArray(supplierBills.status, ['open', 'part_paid']), sql`${supplierBills.dueDate} <= ${DILI_TODAY} + 7`)));
+      const variances = await one(tx.select({ v: n }).from(supplierBills).where(and(eq(supplierBills.match, 'variance'), sql`${supplierBills.status} <> 'void'`)));
+      const toApprove = can(s.actor, 'po.approve') ? await one(tx.select({ v: n }).from(purchaseOrders).where(eq(purchaseOrders.status, 'submitted'))) : 0;
       out.push({
         label: 'Finance',
         stats: [
           { label: 'Bank lines unmatched', value: String(unmatched), href: '/admin/finance/bank', bad: unmatched > 0 },
           { label: 'Transfers waiting', value: money(awaiting.sum), note: `${awaiting.count} payments`, href: '/admin/finance/bank' },
+          { label: 'Overdue invoices', value: money(overdue.sum), note: `${overdue.count} invoice${overdue.count === 1 ? '' : 's'}${held ? ` · ${held} account${held === 1 ? '' : 's'} on hold` : ''}`, href: '/admin/accounts', bad: overdue.count > 0 },
+          { label: 'Supplier bills due in 7 days', value: String(billsDue), note: variances ? `${variances} don’t match their order` : undefined, href: '/admin/purchasing/bills', bad: variances > 0 },
+          ...(toApprove ? [{ label: 'Purchase orders to approve', value: String(toApprove), href: '/admin/purchasing/orders?status=submitted', bad: true }] : []),
           { label: 'Last month closed', value: lastClosed?.p ?? 'None yet', href: '/admin/finance/periods' },
           { label: 'Messages and exports that failed', value: String(failed), note: 'After every retry', bad: failed > 0 },
         ],

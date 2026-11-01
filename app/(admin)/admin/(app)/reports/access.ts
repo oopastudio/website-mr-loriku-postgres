@@ -7,6 +7,10 @@ export const REPORTS = {
   tenders: { label: 'Payments by tender', scopes: ['finance'] },
   products: { label: 'Sales by product', scopes: ['sales'] },
   stock: { label: 'Stock on hand and value', scopes: ['stock', 'finance'] },
+  profit: { label: 'Profit by category', scopes: ['finance'] },
+  purchases: { label: 'Purchases by supplier', scopes: ['finance', 'purchasing'] },
+  payables: { label: 'Aged payables', scopes: ['finance'] },
+  receivables: { label: 'Aged receivables', scopes: ['finance'] },
   day: { label: 'End of day', scopes: [] as string[] },
 } as const;
 export type ReportKey = keyof typeof REPORTS;
