@@ -35,6 +35,7 @@ const isCurrent = (href: string, path: string, all: string[]) => {
 export function Shell({ groups, bottom, path, user, labels, nextLang, signOut, switchLanguage, children }: Props) {
   const [collapsed, setCollapsed] = useState(false);
   const [open, setOpen] = useState(false); // phone drawer
+  const [closedGroups, setClosedGroups] = useState<string[]>([]); // groups folded in the full sidebar
 
   useEffect(() => {
     try { setCollapsed(localStorage.getItem('adm-collapsed') === '1'); } catch {}
@@ -81,7 +82,9 @@ export function Shell({ groups, bottom, path, user, labels, nextLang, signOut, s
         <nav className="adm-nav" aria-label="Back office">
           {groups.map((g, i) =>
             g.label ? (
-              <details key={g.label} className="adm-group" open>
+              // The icon-only sidebar has no group headings to unfold, so it always shows every icon
+              <details key={g.label} className="adm-group" open={collapsed || !closedGroups.includes(g.label)}
+                onToggle={(e) => { if (collapsed) return; const isOpen = e.currentTarget.open; const label = g.label!; setClosedGroups((c) => (isOpen ? c.filter((x) => x !== label) : c.includes(label) ? c : [...c, label])); }}>
                 <summary>{g.label}<ChevronDown size={14} aria-hidden /></summary>
                 {g.items.map(link)}
               </details>
