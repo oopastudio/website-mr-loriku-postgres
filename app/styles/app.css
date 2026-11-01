@@ -1,0 +1,105 @@
+/* Styles added in the Next.js port (not from the Shopify theme). Keep this small. */
+
+/* Product rails and editorial rows (home) had no spacing of their own in the theme; give them the
+   home page rhythm: half of --ml-space above and below, like the category tiles and brands. */
+.ml-sec.ml-rail-sec, .ml-sec.ml-ed-sec { padding-block: calc(var(--ml-space, 72px) / 2); }
+
+/* Kits by industry (home): its own space above and below, and from tablet up it fills one screen under
+   the sticky header with the content centred, so the brands strip below doesn't show while viewing it. */
+.ml-sec.ml-it-sec { padding-block: var(--ml-space, 72px); }
+@media (min-width: 750px) {
+  .ml-sec.ml-it-sec {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-height: calc(100svh - var(--header-height, 100px));
+  }
+  .ml-it-sec > .ml-wrap { width: 100%; }
+}
+
+/* ---------- Smooth page switching and UI motion (components/layout/SmoothNav.client.tsx) ---------- */
+
+/* Page switches cross-fade the content with a small lift; the header group holds still. Applies to
+   in-place navigation (startViewTransition) and to full page loads (@view-transition in theme-inline.css). */
+@keyframes ml-page-out { to { opacity: 0; transform: translateY(-6px); } }
+@keyframes ml-page-in { from { opacity: 0; transform: translateY(10px); } }
+#header-group { view-transition-name: ml-header; }
+::view-transition-old(root) { animation: ml-page-out .18s cubic-bezier(.4, 0, 1, 1) both; }
+::view-transition-new(root) { animation: ml-page-in .32s cubic-bezier(.22, .61, .36, 1) .06s both; }
+::view-transition-group(ml-header) { animation: none; }
+::view-transition-old(ml-header), ::view-transition-new(ml-header) { animation: none; mix-blend-mode: normal; }
+::view-transition-old(ml-header) { display: none; }
+
+/* Thin progress bar at the top while the next page loads */
+.ml-navbar {
+  position: fixed; inset: 0 0 auto; z-index: 1000; height: 3px; pointer-events: none;
+  background: #e8501f; transform-origin: left; transform: scaleX(0); opacity: 0;
+  transition: transform .25s ease, opacity .3s ease .15s;
+}
+.ml-navbar[data-loading] { opacity: 1; transform: scaleX(.85); transition: transform 2.5s cubic-bezier(.1, .7, .3, 1), opacity .1s; }
+
+/* Gentle default motion on links, buttons and fields (zero specificity, so theme rules still win) */
+:where(a, button, input, select, textarea, summary) {
+  transition: color .15s ease, background-color .15s ease, border-color .15s ease, opacity .15s ease, box-shadow .15s ease;
+}
+/* In-page anchor links glide instead of jumping */
+html, .page-wrapper { scroll-behavior: smooth; }
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
+  .ml-navbar { transition: none; }
+  html, .page-wrapper { scroll-behavior: auto; }
+}
+
+/* ---------- Header menu row ---------- */
+/* Menu items: no hover pill and no underline; the hovered or open item turns bold. A hidden bold copy of
+   the label (data-label) reserves the bold width, so the items beside it don't shift. */
+#header-component .ml-cnav__top,
+#header-component .ml-cnav__top:hover,
+#header-component .ml-cnav__top[aria-expanded='true'] { background: transparent; color: var(--ml-menu-text, inherit); text-decoration: none; }
+#header-component .ml-cnav__top { display: inline-grid; align-content: center; justify-items: center; }
+#header-component .ml-cnav__top::after { content: attr(data-label); height: 0; overflow: hidden; visibility: hidden; font-weight: 700; pointer-events: none; }
+#header-component .ml-cnav__top:hover,
+#header-component .ml-cnav__top[aria-expanded='true'] { font-weight: 700; }
+#header-component .ml-cnav__top:focus-visible { outline-color: currentColor; }
+/* The theme's pill for the standard menu, in case it is switched back on */
+#header-component .menu-list__trigger::before,
+#header-component .menu-list__list-item > .menu-list__link::before { background: transparent !important; }
+
+/* Black header (header-group.json: background_color_top / text_color_top): the account icon carries the
+   theme's white popover colour scheme (color-custom-popover), so let it take the header's colours like the other icons. */
+#header-component .account-button { background: transparent; color: inherit; }
+#header-component .account-button__link { color: inherit; }
+
+/* Black header: the logo file has its "ML" letters filled white (public/shop-images/ml-logo-white-letters.png,
+   made from the original whose letters are transparent), so they don't show the black through. */
+
+
+/* ---------- Mobile menu drawer: black like the header ---------- */
+.ml-cdrawer__dialog { background: #111; color: #fff; }
+.ml-cdrawer__dialog::backdrop { background: rgb(0 0 0 / .5); }
+.ml-cdrawer__bar { border-bottom-color: #2a2a2a; }
+.ml-cdrawer__back, .ml-cdrawer__close { color: #fff; }
+.ml-cdrawer__back:hover, .ml-cdrawer__close:hover { background: #262626; }
+.ml-cdrawer__row { color: #fff; border-bottom-color: #2a2a2a; }
+.ml-cdrawer__row:hover, .ml-cdrawer__row:focus-visible { background: #1c1c1c; }
+.ml-cdrawer__row span { color: #8a8a8e; }
+.ml-cdrawer__row--all { color: #fff; }
+.ml-cdrawer__minor a { color: #fff; }
+.ml-cdrawer__minor--util { border-top-color: #2a2a2a; }
+.ml-cdrawer__minor--util a { color: #b0b0b5; }
+.ml-cdrawer__dialog :focus-visible { outline-color: #fff; }
+
+/* Over-scrolling past the top or bottom (the elastic "stretch" on phones and trackpads) shows the page
+   background: make that black to match the header and footer, and keep the content area white. */
+html, body, .page-wrapper { background-color: #111; }
+#MainContent { background-color: var(--color-background, #fff); }
+
+/* Text selection in the brand orange */
+::selection { background: #e8501f; color: #fff; }
+
+/* Product and account (log in, create account, reset) pages: no service strip ("Pickup at the shop" ...)
+   and no email sign-up band above the footer.
+   <body data-page> is set by app/layout.tsx and kept current by SmoothNav. */
+body:is([data-page='product'], [data-page='account']) #shopify-section-ml_service_strip,
+body:is([data-page='product'], [data-page='account']) .ml-foot__news { display: none; }

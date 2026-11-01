@@ -1,0 +1,191 @@
+{
+ "sections": {
+  "ml_intro": {
+   "type": "ml-cards",
+   "blocks": {
+    "colour": {
+     "type": "card",
+     "settings": {
+      "title": "Full colour",
+      "text": "Gradients, fine lines and small text, printed sharp and bright."
+     }
+    },
+    "peel": {
+     "type": "card",
+     "settings": {
+      "title": "Peel and stick",
+      "text": "No heat or tools needed. Press it on and it's done."
+     }
+    },
+    "tough": {
+     "type": "card",
+     "settings": {
+      "title": "Built for outdoors",
+      "text": "Waterproof and scratch-resistant, with UV-resistant ink that won't fade in the sun."
+     }
+    },
+    "surfaces": {
+     "type": "card",
+     "settings": {
+      "title": "Most smooth surfaces",
+      "text": "Glass, metal, plastic, ceramic and more, with a clear, borderless finish."
+     }
+    }
+   },
+   "block_order": [
+    "colour",
+    "peel",
+    "tough",
+    "surfaces"
+   ],
+   "settings": {
+    "eyebrow": "",
+    "heading": "Your logo on hard hats, tools and more.",
+    "heading_tag": "h1",
+    "subheading": "Full-colour UV DTF stickers, printed in house in Dili. Peel, stick, done.",
+    "heading_alignment": "left",
+    "columns": 4,
+    "style": "white",
+    "anchor": "uv-dtf-stickers"
+   }
+  },
+  "ml_compare": {
+   "type": "ml-cards",
+   "blocks": {
+    "uv_dtf": {
+     "type": "card",
+     "settings": {
+      "title": "UV DTF stickers",
+      "subtitle": "For hard surfaces",
+      "text": "Full-colour logo stickers for hard hats, water bottles, toolboxes, vehicles and equipment. Three sizes: 5 \u00d7 5 cm, 6 \u00d7 6 cm and 10 \u00d7 10 cm."
+     }
+    },
+    "embroidery": {
+     "type": "card",
+     "settings": {
+      "title": "Embroidery",
+      "subtitle": "For fabric",
+      "text": "A raised, stitched logo for polos, shirts, jackets, hi vis, caps, bags and aprons.",
+      "link": "/pages/embroidery",
+      "link_label": "See embroidery"
+     }
+    }
+   },
+   "block_order": [
+    "uv_dtf",
+    "embroidery"
+   ],
+   "settings": {
+    "eyebrow": "",
+    "heading": "Pick the right branding for the job.",
+    "heading_tag": "h2",
+    "heading_alignment": "left",
+    "columns": 2,
+    "style": "list",
+    "anchor": "compare",
+    "side_image": "shopify://shop_images/ml-uv-dtf-stickers-real.jpg",
+    "side_position": "left"
+   }
+  },
+  "ml_process": {
+   "type": "ml-cards",
+   "blocks": {
+    "logo": {
+     "type": "card",
+     "settings": {
+      "label": "01",
+      "title": "Send your logo",
+      "text": "Share your logo file, or ask us to draw the artwork in house."
+     }
+    },
+    "proof": {
+     "type": "card",
+     "settings": {
+      "label": "02",
+      "title": "Artwork and proof",
+      "text": "We size the sticker for your item and send a proof for you to approve before anything is printed."
+     }
+    },
+    "apply": {
+     "type": "card",
+     "settings": {
+      "label": "03",
+      "title": "Branded in house",
+      "text": "Printed in full colour at our shop in Fatumeta, Dili, ready to peel and stick."
+     }
+    },
+    "handover": {
+     "type": "card",
+     "settings": {
+      "label": "04",
+      "title": "Collect or delivery",
+      "text": "Collect from our shop in Fatumeta, Dili, or we deliver bulk orders."
+     }
+    }
+   },
+   "block_order": [
+    "logo",
+    "proof",
+    "apply",
+    "handover"
+   ],
+   "settings": {
+    "eyebrow": "",
+    "heading": "How UV DTF stickers work.",
+    "heading_tag": "h2",
+    "heading_alignment": "left",
+    "columns": 4,
+    "style": "list",
+    "button_label": "Get a quote",
+    "button_link": "/pages/request-for-quote",
+    "anchor": "how-it-works",
+    "side_image": "shopify://shop_images/ml-design-digitising.jpg",
+    "footnote": "Ready to brand your kit? Send your logo with your quote request."
+   }
+  },
+  "ml_explore": {
+   "type": "ml-cards",
+   "blocks": {
+    "embroidery": {
+     "type": "card",
+     "settings": {
+      "title": "Embroidery",
+      "text": "Stitched logos for polos, jackets, caps and workwear, done in house.",
+      "link": "/pages/embroidery",
+      "link_label": "See embroidery",
+      "image": "shopify://shop_images/ml-embroidery-machine.jpg"
+     }
+    },
+    "custom": {
+     "type": "card",
+     "settings": {
+      "title": "Custom uniforms",
+      "text": "Use garments from our shop, or bring your own. We brand them in house.",
+      "link": "/pages/custom",
+      "link_label": "See custom uniforms",
+      "image": "shopify://shop_images/ml-custom-hooping-hi-vis.jpg"
+     }
+    }
+   },
+   "block_order": [
+    "embroidery",
+    "custom"
+   ],
+   "settings": {
+    "eyebrow": "",
+    "heading": "Find out more.",
+    "heading_tag": "h2",
+    "heading_alignment": "left",
+    "columns": 2,
+    "style": "white",
+    "anchor": "explore"
+   }
+  }
+ },
+ "order": [
+  "ml_intro",
+  "ml_compare",
+  "ml_process",
+  "ml_explore"
+ ]
+}

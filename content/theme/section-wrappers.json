@@ -1,0 +1,185 @@
+{
+ "_blocks": {
+  "class": "section-wrapper"
+ },
+ "carousel": {},
+ "cart-drawer-section": {},
+ "collection-links": {},
+ "collection-list": {
+  "class": "ui-test-collection-list"
+ },
+ "custom-liquid": {},
+ "divider": {},
+ "featured-blog-posts": {
+  "tag": "section",
+  "class": "featured-blog-posts"
+ },
+ "featured-product-information": {},
+ "featured-product": {},
+ "footer-utilities": {
+  "tag": "div",
+  "class": "footer-utilities"
+ },
+ "footer": {
+  "class": "section-wrapper"
+ },
+ "header-announcements": {},
+ "header": {
+  "tag": "header",
+  "class": "header-section"
+ },
+ "hero": {
+  "tag": "section",
+  "class": "hero-wrapper section-wrapper"
+ },
+ "layered-slideshow": {
+  "class": "container-background-image"
+ },
+ "logo": {},
+ "main-404": {
+  "class": "section-wrapper"
+ },
+ "main-blog-post": {
+  "class": "section-wrapper"
+ },
+ "main-blog": {},
+ "main-cart": {},
+ "main-collection-list": {
+  "class": "ui-test-collection-list"
+ },
+ "main-collection": {},
+ "main-page": {
+  "class": "section-wrapper"
+ },
+ "marquee": {},
+ "media-with-content": {},
+ "ml-billboards": {
+  "class": "ml-billboards-section"
+ },
+ "ml-brands": {
+  "tag": "section"
+ },
+ "ml-breadcrumbs": {
+  "class": "ml-crumbs-section"
+ },
+ "ml-cards": {
+  "tag": "section"
+ },
+ "ml-categories": {
+  "tag": "section"
+ },
+ "ml-cert-grid": {
+  "class": "ml-cert-grid-section"
+ },
+ "ml-clients": {
+  "tag": "section"
+ },
+ "ml-collection-banner": {
+  "tag": "section"
+ },
+ "ml-collection-banners": {
+  "tag": "section"
+ },
+ "ml-contact": {
+  "tag": "section"
+ },
+ "ml-cta": {
+  "tag": "section"
+ },
+ "ml-deals": {
+  "tag": "div"
+ },
+ "ml-editorial": {
+  "tag": "section"
+ },
+ "ml-featured": {
+  "tag": "div"
+ },
+ "ml-footer": {
+  "class": "ml-foot-section"
+ },
+ "ml-industry-tabs": {
+  "tag": "section"
+ },
+ "ml-industry": {
+  "tag": "section"
+ },
+ "ml-logos": {
+  "tag": "section"
+ },
+ "ml-map": {
+  "tag": "section"
+ },
+ "ml-newsletter-popup": {
+  "class": "ml-newsletter-popup-section"
+ },
+ "ml-product-rail": {
+  "tag": "section"
+ },
+ "ml-promo-popup": {
+  "class": "ml-promo-section"
+ },
+ "ml-quote": {
+  "tag": "section"
+ },
+ "ml-roadmap": {
+  "tag": "section"
+ },
+ "ml-sale-row": {
+  "tag": "section"
+ },
+ "ml-saved": {
+  "tag": "section"
+ },
+ "ml-service-strip": {
+  "tag": "section"
+ },
+ "ml-services": {
+  "tag": "section"
+ },
+ "ml-stats": {
+  "tag": "section"
+ },
+ "ml-story": {
+  "tag": "section"
+ },
+ "ml-subcategories": {
+  "tag": "section"
+ },
+ "ml-subnav": {
+  "tag": "section",
+  "class": "ml-subnav-section"
+ },
+ "ml-utility-bar": {
+  "tag": "section",
+  "class": "ml-util-section"
+ },
+ "password-footer": {
+  "class": "section-wrapper"
+ },
+ "password": {
+  "class": "section-wrapper section-password"
+ },
+ "predictive-search-empty": {
+  "class": "predictive-search-empty-section"
+ },
+ "predictive-search": {},
+ "product-hotspots": {},
+ "product-information": {},
+ "product-list": {
+  "class": "ui-test-product-list"
+ },
+ "product-recommendations": {},
+ "quick-order-list": {
+  "tag": "section"
+ },
+ "search-header": {},
+ "search-results": {},
+ "section-rendering-product-card": {},
+ "section": {
+  "class": "section-wrapper"
+ },
+ "slideshow": {
+  "class": "container-background-image"
+ }
+}

@@ -1,0 +1,122 @@
+[
+ {
+  "handle": "contact",
+  "title": "Contact us",
+  "template": "contact",
+  "body": ""
+ },
+ {
+  "handle": "embroidery",
+  "title": "Embroidery",
+  "template": "embroidery",
+  "body": ""
+ },
+ {
+  "handle": "uv-dtf-stickers",
+  "title": "UV DTF stickers",
+  "template": "heat-transfers",
+  "body": ""
+ },
+ {
+  "handle": "request-for-quote",
+  "title": "Request a quote",
+  "template": "quote",
+  "body": ""
+ },
+ {
+  "handle": "oil-gas",
+  "title": "Oil and gas",
+  "template": "oil-gas",
+  "body": ""
+ },
+ {
+  "handle": "custom",
+  "title": "Custom uniforms",
+  "template": "custom",
+  "body": ""
+ },
+ {
+  "handle": "about",
+  "title": "About us",
+  "template": "about",
+  "body": "<p>Branditall began as a small design and branding hub in Dili. Today we stock, brand and deliver uniforms, workwear and PPE across Timor-Leste.</p>"
+ },
+ {
+  "handle": "what-we-do",
+  "title": "What we do",
+  "template": "what-we-do",
+  "body": ""
+ },
+ {
+  "handle": "certifications",
+  "title": "Certifications",
+  "template": "certifications",
+  "body": ""
+ },
+ {
+  "handle": "our-clients",
+  "title": "Our clients",
+  "template": "clients",
+  "body": ""
+ },
+ {
+  "handle": "how-to-order",
+  "title": "How to order",
+  "template": "how-to-order",
+  "body": ""
+ },
+ {
+  "handle": "tactical",
+  "title": "Tactical",
+  "template": null,
+  "body": ""
+ },
+ {
+  "handle": "uniforms",
+  "title": "Uniforms",
+  "template": null,
+  "body": ""
+ },
+ {
+  "handle": "workwear",
+  "title": "Workwear",
+  "template": null,
+  "body": ""
+ },
+ {
+  "handle": "smart-casual",
+  "title": "Smart casual",
+  "template": null,
+  "body": ""
+ },
+ {
+  "handle": "business-corporate",
+  "title": "Corporate uniforms",
+  "template": null,
+  "body": ""
+ },
+ {
+  "handle": "polos-tees",
+  "title": "Polos and tees",
+  "template": null,
+  "body": ""
+ },
+ {
+  "handle": "clearance-sale",
+  "title": "Clearance sale",
+  "template": null,
+  "body": ""
+ },
+ {
+  "handle": "stock-arrival",
+  "title": "New stock arrivals",
+  "template": null,
+  "body": ""
+ },
+ {
+  "handle": "buy-more-save-more",
+  "title": "Buy more, save more",
+  "template": null,
+  "body": ""
+ }
+]

@@ -1,0 +1,359 @@
+{
+ "type": "footer",
+ "name": "t:names.footer",
+ "sections": {
+  "footer_m9NzUG": {
+   "type": "footer",
+   "blocks": {
+    "group_H6VpwJ": {
+     "type": "group",
+     "settings": {
+      "content_direction": "column",
+      "vertical_on_mobile": true,
+      "horizontal_alignment": "flex-start",
+      "vertical_alignment": "center",
+      "align_baseline": false,
+      "horizontal_alignment_flex_direction_column": "flex-start",
+      "vertical_alignment_flex_direction_column": "center",
+      "gap": 6,
+      "width": "fill",
+      "custom_width": 100,
+      "width_mobile": "fill",
+      "custom_width_mobile": 100,
+      "height": "fit",
+      "custom_height": 100,
+      "background_media": "none",
+      "video_position": "cover",
+      "background_image_position": "cover",
+      "border": "none",
+      "border_width": 1,
+      "border_opacity": 100,
+      "border_radius": 0,
+      "toggle_overlay": false,
+      "overlay_color": "#00000026",
+      "overlay_style": "solid",
+      "gradient_direction": "to top",
+      "open_in_new_tab": false,
+      "padding-block-start": 0,
+      "padding-block-end": 0,
+      "padding-inline-start": 0,
+      "padding-inline-end": 0
+     },
+     "blocks": {
+      "text_LWt8Pz": {
+       "type": "text",
+       "settings": {
+        "text": "<h2>Join our email list</h2>",
+        "width": "100%",
+        "max_width": "normal",
+        "alignment": "left",
+        "type_preset": "h4",
+        "font": "var(--font-body--family)",
+        "font_size": "1rem",
+        "line_height": "normal",
+        "letter_spacing": "normal",
+        "case": "none",
+        "wrap": "pretty",
+        "background": false,
+        "background_color": "#00000026",
+        "corner_radius": 0,
+        "padding-block-start": 0,
+        "padding-block-end": 0,
+        "padding-inline-start": 0,
+        "padding-inline-end": 0
+       },
+       "blocks": {}
+      },
+      "text_f9CFLH": {
+       "type": "text",
+       "settings": {
+        "text": "<p>Get exclusive deals and early access to new products.</p>",
+        "width": "100%",
+        "max_width": "normal",
+        "alignment": "left",
+        "type_preset": "rte",
+        "font": "var(--font-body--family)",
+        "font_size": "1rem",
+        "line_height": "normal",
+        "letter_spacing": "normal",
+        "case": "none",
+        "wrap": "pretty",
+        "background": false,
+        "background_color": "#00000026",
+        "corner_radius": 0,
+        "padding-block-start": 0,
+        "padding-block-end": 0,
+        "padding-inline-start": 0,
+        "padding-inline-end": 0
+       },
+       "blocks": {}
+      }
+     },
+     "block_order": [
+      "text_LWt8Pz",
+      "text_f9CFLH"
+     ]
+    },
+    "email_signup_crihX7": {
+     "type": "email-signup",
+     "settings": {
+      "width": "fill",
+      "custom_width": 100,
+      "heading_preset": "h3",
+      "border_style": "all",
+      "input_style": "custom",
+      "border_width": 1,
+      "border_radius": 100,
+      "input_background_color": "{{ settings.color_palette.background }}",
+      "input_text_color": "{{ settings.color_palette.color1 }}",
+      "input_border_color": "{{ settings.color_palette.color2 }}",
+      "input_type_preset": "paragraph",
+      "style_class": "button",
+      "display_type": "text",
+      "label": "Sign up",
+      "integrated_button": true,
+      "button_type_preset": "paragraph",
+      "padding-block-start": 0,
+      "padding-block-end": 0,
+      "padding-inline-start": 0,
+      "padding-inline-end": 0
+     },
+     "blocks": {}
+    }
+   },
+   "block_order": [
+    "group_H6VpwJ",
+    "email_signup_crihX7"
+   ],
+   "name": "t:names.footer",
+   "settings": {
+    "section_width": "page-width",
+    "gap": 20,
+    "background_color": "{{ settings.color_palette.background }}",
+    "padding-block-start": 30,
+    "padding-block-end": 30
+   },
+   "disabled": true
+  },
+  "footer_utilities_jLGE8U": {
+   "type": "footer-utilities",
+   "blocks": {
+    "footer_copyright_jweRK8": {
+     "type": "footer-copyright",
+     "settings": {
+      "show_powered_by": true,
+      "font_size": "0.75rem",
+      "case": "none"
+     },
+     "blocks": {}
+    },
+    "footer_policy_list_VCdnpa": {
+     "type": "footer-policy-list",
+     "settings": {
+      "font_size": "0.75rem",
+      "case": "none"
+     },
+     "blocks": {}
+    },
+    "social_links_Ew63Kq": {
+     "type": "social-links",
+     "settings": {
+      "facebook_url": "https://www.facebook.com/p/Mr-Loriku-100085483750151/",
+      "instagram_url": "https://www.instagram.com/mr.loriku/",
+      "tiktok_url": "https://www.tiktok.com/@mr.loriku"
+     },
+     "blocks": {}
+    }
+   },
+   "block_order": [
+    "footer_copyright_jweRK8",
+    "footer_policy_list_VCdnpa",
+    "social_links_Ew63Kq"
+   ],
+   "name": "t:names.utilities",
+   "settings": {
+    "section_width": "page-width",
+    "gap": 24,
+    "divider_thickness": 1,
+    "divider_color": "{{ settings.color_palette.color2 }}",
+    "background_color": "{{ settings.color_palette.background }}",
+    "padding-block-start": 20,
+    "padding-block-end": 48
+   },
+   "disabled": true
+  },
+  "ml_footer": {
+   "type": "ml-footer",
+   "blocks": {
+    "brand": {
+     "type": "brand",
+     "settings": {
+      "logo_height": 64,
+      "text": "The uniform, workwear and PPE store of Branditall Unip. Lda, with embroidery and UV DTF stickers done in house in Dili.",
+      "asset": "ml-logo-footer-wide.png"
+     }
+    },
+    "shop": {
+     "type": "links",
+     "settings": {
+      "heading": "Shop",
+      "label_1": "Workwear",
+      "url_1": "/collections/kinggee-100",
+      "label_2": "Uniforms",
+      "url_2": "/collections/uniforms",
+      "label_3": "PPE",
+      "url_3": "/collections/safety-equipments",
+      "label_4": "Workplace safety",
+      "url_4": "/collections/mediq",
+      "label_5": "Accessories",
+      "url_5": "/collections/accessories",
+      "label_6": "All products",
+      "url_6": "/collections/all"
+     }
+    },
+    "branding": {
+     "type": "menu",
+     "settings": {
+      "heading": "Custom",
+      "menu": "site-menu",
+      "parent": "Custom"
+     }
+    },
+    "company": {
+     "type": "links",
+     "settings": {
+      "heading": "Mr. Loriku",
+      "label_1": "About us",
+      "url_1": "/pages/about",
+      "label_2": "Certifications",
+      "url_2": "/pages/about#certifications",
+      "label_3": "Our clients",
+      "url_3": "/pages/about#clients",
+      "label_4": "How to order",
+      "url_4": "/pages/about#how-to-order",
+      "label_5": "Contact",
+      "url_5": "/pages/contact",
+      "label_6": "My account",
+      "url_6": "/account"
+     }
+    },
+    "contact": {
+     "type": "contact",
+     "settings": {
+      "heading": "Visit us",
+      "address": "Branditall Complex, Block F\nFatumeta, Hudi Laran\nDili, Timor-Leste",
+      "phone": "+670 7407 7799",
+      "email": "sales@mrloriku.com",
+      "directions_label": "Get directions",
+      "directions_url": "https://www.google.com/maps?cid=1591322398391038428",
+      "facebook_url": "https://www.facebook.com/p/Mr-Loriku-100085483750151/",
+      "instagram_url": "https://www.instagram.com/mr.loriku/",
+      "tiktok_url": "https://www.tiktok.com/@mr.loriku"
+     }
+    }
+   },
+   "block_order": [
+    "brand",
+    "shop",
+    "branding",
+    "company",
+    "contact"
+   ],
+   "settings": {
+    "show_newsletter": true,
+    "news_heading": "Join our email list",
+    "news_text": "Get sale alerts and new stock first",
+    "news_success": "You're on the list. We'll email you sale alerts and new stock."
+   }
+  },
+  "ml_promo_popup": {
+   "type": "ml-promo-popup",
+   "settings": {
+    "enabled": true,
+    "campaign": "fast-sale",
+    "delay": 2,
+    "days": 0,
+    "eyebrow": "",
+    "heading": "Workwear and uniforms on sale",
+    "text": "<p>Selected polos, shirts, pants and scrubs at sale prices.</p>",
+    "button_label": "Shop the sale",
+    "button_link": "shopify://collections/fast-sale",
+    "dismiss_label": "No thanks",
+    "collection": "fast-sale"
+   }
+  },
+  "ml_newsletter_popup": {
+   "type": "ml-newsletter-popup",
+   "settings": {
+    "enabled": true,
+    "delay": 20,
+    "scroll": 50,
+    "days": 14,
+    "asset": "ml-newsletter-supervisor-square.jpg",
+    "focus": 50,
+    "eyebrow": "",
+    "heading": "Get sale alerts and new stock first",
+    "text": "<p>Join the Mr. Loriku email list for sale alerts, new arrivals and restocks.</p>",
+    "note": "No spam. Unsubscribe at any time.",
+    "dismiss_label": "No thanks",
+    "repeat_minutes": 15
+   }
+  },
+  "ml_service_strip": {
+   "type": "ml-service-strip",
+   "blocks": {
+    "pickup": {
+     "type": "item",
+     "settings": {
+      "icon": "pickup",
+      "title": "Pickup at the shop",
+      "text": "Collect from Branditall Complex, Fatumeta, Dili.",
+      "link": "/pages/contact"
+     }
+    },
+    "brand": {
+     "type": "item",
+     "settings": {
+      "icon": "delivery",
+      "title": "Branded in house",
+      "text": "Embroidery and UV DTF made in our Dili workshop.",
+      "link": "/pages/custom"
+     }
+    },
+    "business": {
+     "type": "item",
+     "settings": {
+      "icon": "business",
+      "title": "Business accounts",
+      "text": "One quote for team uniforms, PPE and logos.",
+      "link": "/pages/request-for-quote"
+     }
+    },
+    "wa": {
+     "type": "item",
+     "settings": {
+      "icon": "whatsapp",
+      "title": "Help on WhatsApp",
+      "text": "Sizes, stock and quotes, answered by our team.",
+      "link": "https://wa.me/67074077799"
+     }
+    }
+   },
+   "block_order": [
+    "pickup",
+    "brand",
+    "business",
+    "wa"
+   ],
+   "settings": {}
+  }
+ },
+ "order": [
+  "ml_service_strip",
+  "ml_footer",
+  "footer_m9NzUG",
+  "footer_utilities_jLGE8U",
+  "ml_promo_popup",
+  "ml_newsletter_popup"
+ ]
+}

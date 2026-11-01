@@ -1,0 +1,27 @@
+{
+ "sections": {
+  "main": {
+   "type": "ml-industry",
+   "settings": {
+    "kit_heading": "Suggested kit",
+    "count": 4
+   }
+  },
+  "ml_cta": {
+   "type": "ml-cta",
+   "settings": {
+    "eyebrow": "",
+    "heading": "Kitting out the whole team?",
+    "text": "<p>Open a business account: one quote for uniforms, PPE and sizes, with your logo embroidered or printed in house.</p>",
+    "button_label": "Open a business account",
+    "button_link": "/pages/request-for-quote",
+    "button2_label": "",
+    "button2_link": ""
+   }
+  }
+ },
+ "order": [
+  "main",
+  "ml_cta"
+ ]
+}

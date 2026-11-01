@@ -1,0 +1,411 @@
+{
+ "sections": {
+  "ml_intro": {
+   "type": "ml-cards",
+   "blocks": {
+    "fit": {
+     "type": "card",
+     "settings": {
+      "title": "Fit",
+      "text": "Choose the cut and size range that suits your team."
+     }
+    },
+    "fabric": {
+     "type": "card",
+     "settings": {
+      "title": "Fabric",
+      "text": "Pick the weight and finish for the work and the climate."
+     }
+    },
+    "colour": {
+     "type": "card",
+     "settings": {
+      "title": "Colour",
+      "text": "Match your brand colours across every garment."
+     }
+    },
+    "trim": {
+     "type": "card",
+     "settings": {
+      "title": "Trim",
+      "text": "Collars, cuffs, panels and piping to match your look."
+     }
+    }
+   },
+   "block_order": [
+    "fit",
+    "fabric",
+    "colour",
+    "trim"
+   ],
+   "settings": {
+    "eyebrow": "",
+    "heading": "Your uniform, built your way.",
+    "heading_tag": "h1",
+    "subheading": "Pick any line from our range, then choose the fit, fabric, colour and trim. We add your branding and deliver in Dili.",
+    "heading_alignment": "left",
+    "columns": 4,
+    "style": "white",
+    "anchor": "custom"
+   },
+   "disabled": true
+  },
+  "ml_range": {
+   "type": "ml-cards",
+   "blocks": {
+    "workwear": {
+     "type": "card",
+     "settings": {
+      "title": "Workwear",
+      "text": "Shirts, pants and overalls.",
+      "link": "/collections/kinggee-100",
+      "link_label": "Browse workwear",
+      "asset": "ml-billboard-workwear-1200.jpg"
+     }
+    },
+    "hi_vis": {
+     "type": "card",
+     "settings": {
+      "title": "Hi vis and PPE",
+      "text": "Vests, shirts and site safety.",
+      "link": "/collections/hi-vis",
+      "link_label": "Browse hi vis",
+      "asset": "ml-billboard-hi-vis-1200.jpg"
+     }
+    },
+    "corporate": {
+     "type": "card",
+     "settings": {
+      "title": "Corporate",
+      "text": "Suiting and business shirts.",
+      "link": "/collections/business-corporate",
+      "link_label": "Browse corporate",
+      "asset": "ml-billboard-corporate-1200.jpg"
+     }
+    },
+    "hospitality": {
+     "type": "card",
+     "settings": {
+      "title": "Hospitality",
+      "text": "Chef whites and aprons.",
+      "link": "/collections/hospitality",
+      "link_label": "Browse hospitality",
+      "asset": "ml-billboard-hospitality-1200.jpg"
+     }
+    },
+    "medical": {
+     "type": "card",
+     "settings": {
+      "title": "Medical",
+      "text": "Scrubs and lab coats.",
+      "link": "/collections/medical-uniforms",
+      "link_label": "Browse medical",
+      "asset": "ml-billboard-medical-1200.jpg"
+     }
+    },
+    "activewear": {
+     "type": "card",
+     "settings": {
+      "title": "Activewear",
+      "text": "Team kit and sportswear.",
+      "link": "/collections/sportwear",
+      "link_label": "Browse activewear",
+      "asset": "ml-billboard-activewear-1200.jpg"
+     }
+    }
+   },
+   "block_order": [
+    "workwear",
+    "hi_vis",
+    "corporate",
+    "hospitality",
+    "medical",
+    "activewear"
+   ],
+   "settings": {
+    "eyebrow": "",
+    "heading": "Pick a base line.",
+    "heading_tag": "h2",
+    "heading_alignment": "left",
+    "columns": 3,
+    "style": "white",
+    "anchor": "range",
+    "card_ratio": "21 / 9",
+    "card_focus": 75
+   },
+   "disabled": true
+  },
+  "ml_process": {
+   "type": "ml-cards",
+   "blocks": {
+    "request": {
+     "type": "card",
+     "settings": {
+      "label": "01",
+      "title": "Tell us what you need",
+      "text": "Share the items, quantities, sizes and colours."
+     }
+    },
+    "base": {
+     "type": "card",
+     "settings": {
+      "label": "02",
+      "title": "Pick a base line",
+      "text": "Choose a garment from our range as the starting point."
+     }
+    },
+    "quote": {
+     "type": "card",
+     "settings": {
+      "label": "03",
+      "title": "Quote and approval",
+      "text": "You receive a proforma invoice and ETA, then approve."
+     }
+    },
+    "build": {
+     "type": "card",
+     "settings": {
+      "label": "04",
+      "title": "Built and branded",
+      "text": "We make it your way and apply your branding."
+     }
+    },
+    "handover": {
+     "type": "card",
+     "settings": {
+      "label": "05",
+      "title": "Collect or delivery",
+      "text": "Collect from our shop in Dili, or we deliver bulk orders."
+     }
+    }
+   },
+   "block_order": [
+    "request",
+    "base",
+    "quote",
+    "build",
+    "handover"
+   ],
+   "settings": {
+    "eyebrow": "",
+    "heading": "Five steps to your uniform.",
+    "heading_tag": "h2",
+    "heading_alignment": "left",
+    "columns": 3,
+    "style": "list",
+    "footnote": "Lead times and minimum quantities depend on the garment. We confirm both when we quote.",
+    "button_label": "Start a custom order",
+    "button_link": "/pages/request-for-quote",
+    "anchor": "how-it-works"
+   },
+   "disabled": true
+  },
+  "ml_branding": {
+   "type": "ml-cards",
+   "settings": {
+    "anchor": "branding",
+    "eyebrow": "",
+    "heading": "Let's get started.",
+    "heading_tag": "h2",
+    "subheading": "Finish your uniforms with your logo, done in house in Dili.",
+    "heading_alignment": "left",
+    "columns": 2,
+    "style": "white",
+    "overlay": 60,
+    "accent": "#111111",
+    "card_ratio": "16 / 9",
+    "card_focus": 50
+   },
+   "blocks": {
+    "embroidery": {
+     "type": "card",
+     "settings": {
+      "label": "01",
+      "title": "Embroidery",
+      "subtitle": "For fabric",
+      "text": "A raised, stitched logo for polos, shirts, jackets, hi vis, caps, bags and aprons.",
+      "link": "/pages/embroidery",
+      "link_label": "See embroidery",
+      "image": "shopify://shop_images/ml-embroidery-machine.jpg"
+     }
+    },
+    "uv_dtf": {
+     "type": "card",
+     "settings": {
+      "label": "02",
+      "title": "UV DTF stickers",
+      "subtitle": "For hard surfaces",
+      "text": "Full-colour logo stickers for hard hats, water bottles, toolboxes, vehicles and equipment.",
+      "link": "/pages/uv-dtf-stickers",
+      "link_label": "See UV DTF stickers",
+      "image": "shopify://shop_images/ml-uv-dtf-stickers-real.jpg"
+     }
+    }
+   },
+   "block_order": [
+    "embroidery",
+    "uv_dtf"
+   ]
+  },
+  "ml_roadmap": {
+   "type": "ml-roadmap",
+   "blocks": {
+    "map_shop": {
+     "type": "map",
+     "settings": {
+      "label": "Option 1",
+      "title": "Garments from our shop",
+      "text": "Pick from our range and we supply, brand and deliver it."
+     }
+    },
+    "shop_1": {
+     "type": "step",
+     "settings": {
+      "title": "Pick your garments",
+      "text": "Browse our range, or send us a list of items, sizes and quantities.",
+      "icon": "shirt",
+      "tone": "#fde3d6"
+     }
+    },
+    "shop_2": {
+     "type": "step",
+     "settings": {
+      "title": "Choose your branding",
+      "text": "Embroidery for fabric, UV DTF stickers for hard surfaces.",
+      "icon": "needle",
+      "tone": "#e6edf7"
+     }
+    },
+    "shop_3": {
+     "type": "step",
+     "settings": {
+      "title": "Quote and approval",
+      "text": "We send a proforma invoice and ETA for you to approve.",
+      "icon": "receipt",
+      "tone": "#fdebc8"
+     }
+    },
+    "shop_4": {
+     "type": "step",
+     "settings": {
+      "title": "Artwork and proof",
+      "text": "We prepare your logo and send a proof for you to approve before anything is made.",
+      "icon": "pen",
+      "tone": "#e2f1e8"
+     }
+    },
+    "shop_5": {
+     "type": "step",
+     "settings": {
+      "title": "Branded in house",
+      "text": "Embroidered or printed at our shop in Fatumeta, Dili.",
+      "icon": "gear",
+      "tone": "#f3e3ef"
+     }
+    },
+    "shop_6": {
+     "type": "step",
+     "settings": {
+      "title": "Collect or delivery",
+      "text": "Collect from our shop in Fatumeta, Dili, or we deliver bulk orders.",
+      "icon": "truck",
+      "tone": "#ececec"
+     }
+    },
+    "map_own": {
+     "type": "map",
+     "settings": {
+      "label": "Option 2",
+      "title": "Your own garments",
+      "text": "Already have the items? Bring them in and we add your branding."
+     }
+    },
+    "own_1": {
+     "type": "step",
+     "settings": {
+      "title": "Tell us about your items",
+      "text": "What they are, how many, and where each logo goes.",
+      "icon": "list",
+      "tone": "#fde3d6"
+     }
+    },
+    "own_2": {
+     "type": "step",
+     "settings": {
+      "title": "Drop them off",
+      "text": "Bring your garments or items to our shop in Fatumeta, Dili.",
+      "icon": "store",
+      "tone": "#e6edf7"
+     }
+    },
+    "own_3": {
+     "type": "step",
+     "settings": {
+      "title": "Check and quote",
+      "text": "We check your items and send a proforma invoice and ETA for you to approve.",
+      "icon": "check",
+      "tone": "#fdebc8"
+     }
+    },
+    "own_4": {
+     "type": "step",
+     "settings": {
+      "title": "Artwork and proof",
+      "text": "We prepare your logo and send a proof for you to approve before anything is made.",
+      "icon": "pen",
+      "tone": "#e2f1e8"
+     }
+    },
+    "own_5": {
+     "type": "step",
+     "settings": {
+      "title": "Branded in house",
+      "text": "Embroidered or printed at our shop in Fatumeta, Dili.",
+      "icon": "needle",
+      "tone": "#f3e3ef"
+     }
+    },
+    "own_6": {
+     "type": "step",
+     "settings": {
+      "title": "Collect or delivery",
+      "text": "Collect from our shop in Fatumeta, Dili, or we deliver bulk orders.",
+      "icon": "truck",
+      "tone": "#ececec"
+     }
+    }
+   },
+   "block_order": [
+    "map_shop",
+    "shop_1",
+    "shop_2",
+    "shop_3",
+    "shop_4",
+    "shop_5",
+    "shop_6",
+    "map_own",
+    "own_1",
+    "own_2",
+    "own_3",
+    "own_4",
+    "own_5",
+    "own_6"
+   ],
+   "settings": {
+    "anchor": "how-it-works",
+    "heading": "How it works.",
+    "heading_tag": "h1",
+    "subheading": "Two ways to get branded uniforms: use garments from our shop, or bring your own.",
+    "button_label": "Get a quote",
+    "button_link": "/pages/request-for-quote"
+   }
+  }
+ },
+ "order": [
+  "ml_roadmap",
+  "ml_intro",
+  "ml_range",
+  "ml_branding",
+  "ml_process"
+ ]
+}

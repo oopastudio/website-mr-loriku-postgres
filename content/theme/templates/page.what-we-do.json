@@ -1,0 +1,105 @@
+{
+ "sections": {
+  "ml_whatwedo": {
+   "type": "ml-cards",
+   "settings": {
+    "anchor": "what-we-do",
+    "eyebrow": "",
+    "heading": "Source. Design. Brand. Deliver.",
+    "subheading": "All of it in house, so your team is kitted out without the run around.",
+    "heading_alignment": "left",
+    "columns": 4,
+    "style": "list",
+    "overlay": 60,
+    "accent": "#111111",
+    "footnote": "",
+    "button_label": "",
+    "button_link": "",
+    "heading_tag": "h1"
+   },
+   "blocks": {
+    "card_1": {
+     "type": "card",
+     "settings": {
+      "label": "01",
+      "title": "Source",
+      "text": "Uniforms, workwear, PPE, boots and hi vis, held in stock in Dili."
+     }
+    },
+    "card_2": {
+     "type": "card",
+     "settings": {
+      "label": "02",
+      "title": "Design",
+      "text": "Custom artwork for your team, drawn in house and proofed before print."
+     }
+    },
+    "card_3": {
+     "type": "card",
+     "settings": {
+      "label": "03",
+      "title": "Brand",
+      "text": "Embroidery and UV DTF stickers, all under one roof."
+     }
+    },
+    "card_4": {
+     "type": "card",
+     "settings": {
+      "label": "04",
+      "title": "Custom fit",
+      "text": "Pick any line from our range, then we build it your way: your fit, fabric, colour and trim."
+     }
+    }
+   },
+   "block_order": [
+    "card_1",
+    "card_2",
+    "card_3",
+    "card_4"
+   ]
+  },
+  "ml_branding": {
+   "type": "ml-cards",
+   "settings": {
+    "anchor": "branding",
+    "eyebrow": "",
+    "heading": "One logo. Two ways to make it last.",
+    "subheading": "",
+    "heading_alignment": "left",
+    "columns": 2,
+    "style": "list",
+    "overlay": 60,
+    "accent": "#111111",
+    "footnote": "",
+    "button_label": "Get a quote",
+    "button_link": "/pages/request-for-quote"
+   },
+   "blocks": {
+    "card_1": {
+     "type": "card",
+     "settings": {
+      "label": "01",
+      "title": "Embroidery",
+      "text": "Durable, premium finish for polos, jackets, caps and bags."
+     }
+    },
+    "card_3": {
+     "type": "card",
+     "settings": {
+      "label": "02",
+      "title": "UV DTF stickers",
+      "text": "Full-colour logo stickers for hard hats, bottles, tools and equipment."
+     }
+    }
+   },
+   "block_order": [
+    "card_1",
+    "card_3"
+   ]
+  }
+ },
+ "order": [
+  "ml_whatwedo",
+  "ml_branding"
+ ]
+}

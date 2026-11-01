@@ -1,0 +1,119 @@
+{
+ "sections": {
+  "ml_contact": {
+   "type": "ml-contact",
+   "blocks": {
+    "name": {
+     "type": "field",
+     "settings": {
+      "label": "Name",
+      "field_type": "text",
+      "required": true,
+      "width": "half",
+      "autocomplete": "name"
+     }
+    },
+    "email": {
+     "type": "field",
+     "settings": {
+      "label": "Email",
+      "field_type": "email",
+      "required": true,
+      "width": "half"
+     }
+    },
+    "phone": {
+     "type": "field",
+     "settings": {
+      "label": "Phone / WhatsApp",
+      "field_type": "tel",
+      "width": "full"
+     }
+    },
+    "message": {
+     "type": "field",
+     "settings": {
+      "label": "Message",
+      "field_type": "textarea",
+      "required": true,
+      "main_message": true,
+      "placeholder": "How can we help?"
+     }
+    }
+   },
+   "block_order": [
+    "name",
+    "email",
+    "phone",
+    "message"
+   ],
+   "settings": {
+    "eyebrow": "",
+    "heading": "Stay in touch with us.",
+    "heading_tag": "h1",
+    "text": "<p>Ask us about stock, sizes or branding, and we'll get back to you.</p>",
+    "address_label": "Address",
+    "address": "Branditall Complex, Block F, Fatumeta, Dili",
+    "map_query": "-8.5618183, 125.5531021",
+    "directions_label": "Get directions",
+    "phone_label": "Phone",
+    "phone": "+670 7407 7799",
+    "whatsapp_label": "WhatsApp",
+    "whatsapp": "",
+    "email_label": "Email",
+    "email": "sales@mrloriku.com",
+    "hours_label": "Hours",
+    "hours": "",
+    "social_label": "Follow us",
+    "tiktok_url": "https://www.tiktok.com/@mr.loriku",
+    "facebook_url": "https://www.facebook.com/p/Mr-Loriku-100085483750151/",
+    "instagram_url": "https://www.instagram.com/mr.loriku/",
+    "quote_text": "Quotes",
+    "quote_label": "Request a quote",
+    "quote_link": "/pages/request-for-quote",
+    "form_heading": "Message or quote request.",
+    "form_text": "",
+    "required_note": "",
+    "form_name": "Contact form",
+    "privacy_text": "We use your details only to reply to your message.",
+    "button_label": "Send message",
+    "accent": "#111111",
+    "success_heading": "Thanks, we got your message.",
+    "success_text": "<p>We'll get back to you soon.</p>",
+    "again_label": "Send another message",
+    "anchor": "contact",
+    "directions_url": "https://www.google.com/maps?cid=1591322398391038428",
+    "image": "",
+    "layout": "rows",
+    "card_text": "",
+    "card_name": "",
+    "card_role": "",
+    "details_heading": "Contact details."
+   }
+  },
+  "ml_map": {
+   "type": "ml-map",
+   "settings": {
+    "eyebrow": "",
+    "heading": "Our shop in Fatumeta.",
+    "heading_tag": "h2",
+    "text": "",
+    "map_query": "-8.5618183, 125.5531021",
+    "zoom": 17,
+    "height": 420,
+    "map_title": "Map to the Mr. Loriku shop in Fatumeta, Dili",
+    "card_title": "",
+    "address": "",
+    "hours": "",
+    "link_label": "Open in Google Maps",
+    "anchor": "map",
+    "link_url": "https://www.google.com/maps?cid=1591322398391038428"
+   },
+   "disabled": true
+  }
+ },
+ "order": [
+  "ml_contact",
+  "ml_map"
+ ]
+}

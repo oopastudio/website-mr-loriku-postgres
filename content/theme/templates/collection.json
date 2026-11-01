@@ -1,0 +1,274 @@
+{
+ "sections": {
+  "ml_banner": {
+   "type": "ml-collection-banner",
+   "blocks": {
+    "hi_vis": {
+     "type": "banner",
+     "settings": {
+      "collection": "hi-vis",
+      "keywords": "hi-vis, hi-vist, reflective, ppe, safety-equip, glove, helmet, glasses, ear-muff, harness, mask, respirator, first-aid, mediq, fire",
+      "image": "",
+      "asset": "ml-banner-hi-vis-v2",
+      "tagline": "Be seen. Stay safe.",
+      "focus": "right"
+     }
+    },
+    "safety_boots": {
+     "type": "banner",
+     "settings": {
+      "collection": "safety-boots",
+      "keywords": "boot, footwear, footware, shoe, sock",
+      "image": "",
+      "asset": "ml-banner-safety-boots-v2",
+      "tagline": "Every step, protected.",
+      "focus": "right"
+     }
+    },
+    "tactical": {
+     "type": "banner",
+     "settings": {
+      "collection": "tactical-gear",
+      "keywords": "tactical, 5-11, plate-carrier, holster, outerwear, altama, swat, magnum, balaclava",
+      "image": "",
+      "asset": "ml-banner-tactical-v2",
+      "tagline": "Ready for every duty.",
+      "focus": "right"
+     }
+    },
+    "medical": {
+     "type": "banner",
+     "settings": {
+      "collection": "medical-uniforms",
+      "keywords": "medical, scrub, health, nurse, clinic, lab-coat, care",
+      "image": "",
+      "asset": "ml-banner-medical-v2",
+      "tagline": "Comfort for every shift.",
+      "focus": "right"
+     }
+    },
+    "hospitality": {
+     "type": "banner",
+     "settings": {
+      "collection": "hospitality",
+      "keywords": "hospitality, chef, apron, kitchen, food",
+      "image": "",
+      "asset": "ml-banner-hospitality-v2",
+      "tagline": "Kitchen tough, service sharp.",
+      "focus": "right"
+     }
+    },
+    "corporate": {
+     "type": "banner",
+     "settings": {
+      "collection": "business-corporate",
+      "keywords": "corporate, business, blazer, suit, blouse, skirt, dress, smart-casual, executive",
+      "image": "",
+      "asset": "ml-banner-corporate-v2",
+      "tagline": "Sharp from the first meeting.",
+      "focus": "right"
+     }
+    },
+    "activewear": {
+     "type": "banner",
+     "settings": {
+      "collection": "sportwear",
+      "keywords": "sport, football, soccer, jersey, team, athletic, active, gym, volleyball, basketball",
+      "image": "",
+      "asset": "ml-banner-activewear-v2",
+      "tagline": "Your team, your colours.",
+      "focus": "right"
+     }
+    },
+    "workwear": {
+     "type": "banner",
+     "settings": {
+      "collection": "kinggee-100",
+      "keywords": "workwear, kinggee, king-gee, hard-yakka, bisley, coverall, overall, bib-and-brace, work-, shirt, pant, hoodie, jacket, polo, -tee, singlet, bib-brace",
+      "image": "",
+      "asset": "ml-banner-workwear-v2",
+      "tagline": "Tough gear for long shifts.",
+      "focus": "right"
+     }
+    }
+   },
+   "block_order": [
+    "tactical",
+    "hi_vis",
+    "safety_boots",
+    "medical",
+    "hospitality",
+    "corporate",
+    "activewear",
+    "workwear"
+   ],
+   "settings": {
+    "height": "medium",
+    "show_accent": false,
+    "accent": "#e8501f",
+    "show_description": false,
+    "description_words": 40,
+    "default_image": "",
+    "default_asset": "ml-banner-all-products-v2",
+    "default_tagline": "Head to toe, stocked in Dili.",
+    "default_focus": "right"
+   }
+  },
+  "main": {
+   "type": "main-collection",
+   "blocks": {
+    "filters": {
+     "type": "filters",
+     "static": true,
+     "settings": {
+      "enable_filtering": true,
+      "filter_style": "vertical",
+      "filter_width": "centered",
+      "text_label_case": "default",
+      "show_swatch_label": false,
+      "show_filter_label": false,
+      "enable_sorting": true,
+      "enable_grid_density": true,
+      "padding-block-start": 8,
+      "padding-block-end": 8,
+      "padding-inline-start": 0,
+      "padding-inline-end": 0,
+      "facets_margin_bottom": 8,
+      "facets_margin_right": 20
+     },
+     "blocks": {}
+    },
+    "product-card": {
+     "type": "_product-card",
+     "static": true,
+     "settings": {
+      "product_card_gap": 6,
+      "border": "none",
+      "border_width": 1,
+      "border_opacity": 100,
+      "border_radius": 0,
+      "padding-block-start": 0,
+      "padding-block-end": 0,
+      "padding-inline-start": 0,
+      "padding-inline-end": 0
+     },
+     "blocks": {
+      "card-gallery": {
+       "type": "_product-card-gallery",
+       "settings": {
+        "image_ratio": "square",
+        "border": "none",
+        "border_width": 1,
+        "border_opacity": 100,
+        "border_radius": 0,
+        "padding-block-start": 0,
+        "padding-block-end": 0,
+        "padding-inline-start": 0,
+        "padding-inline-end": 0
+       },
+       "blocks": {}
+      },
+      "product_title_4nY4eT": {
+       "type": "product-title",
+       "name": "t:names.product_title",
+       "settings": {
+        "width": "100%",
+        "max_width": "normal",
+        "alignment": "left",
+        "type_preset": "rte",
+        "font": "var(--font-body--family)",
+        "font_size": "1rem",
+        "line_height": "normal",
+        "letter_spacing": "normal",
+        "case": "none",
+        "wrap": "pretty",
+        "background": false,
+        "background_color": "#00000026",
+        "corner_radius": 0,
+        "padding-block-start": 4,
+        "padding-block-end": 0,
+        "padding-inline-start": 0,
+        "padding-inline-end": 0
+       },
+       "blocks": {}
+      },
+      "price_EzJzMm": {
+       "type": "price",
+       "settings": {
+        "show_sale_price_first": true,
+        "show_installments": false,
+        "show_tax_info": false,
+        "type_preset": "custom",
+        "width": "100%",
+        "alignment": "left",
+        "font": "var(--font-heading--family)",
+        "font_size": "1.125rem",
+        "line_height": "normal",
+        "letter_spacing": "normal",
+        "case": "none",
+        "text_color": "{{ settings.color_palette.foreground }}",
+        "padding-block-start": 0,
+        "padding-block-end": 0,
+        "padding-inline-start": 0,
+        "padding-inline-end": 0
+       },
+       "blocks": {}
+      },
+      "meta_col": {
+       "type": "custom-liquid",
+       "name": "Sizes and colours",
+       "settings": {
+        "custom_liquid": "{% render 'ml-card-meta', p: closest.product %}"
+       },
+       "blocks": {}
+      }
+     },
+     "block_order": [
+      "card-gallery",
+      "product_title_4nY4eT",
+      "price_EzJzMm",
+      "meta_col"
+     ]
+    }
+   },
+   "settings": {
+    "layout_type": "grid",
+    "product_card_size": "medium",
+    "mobile_product_card_size": "small",
+    "product_grid_width": "centered",
+    "full_width_on_mobile": true,
+    "columns_gap_horizontal": 40,
+    "columns_gap_vertical": 48,
+    "padding-inline-start": 0,
+    "padding-inline-end": 0,
+    "background_color": "{{ settings.color_palette.background }}",
+    "padding-block-start": 32,
+    "padding-block-end": 32,
+    "enable_infinite_scroll": false,
+    "products_per_page": 20
+   }
+  },
+  "ml_breadcrumbs": {
+   "type": "ml-breadcrumbs",
+   "settings": {
+    "menu": "site-menu",
+    "tree_menu": "main-menu",
+    "show_back_to_top": true,
+    "show_trail": true,
+    "use_catalogue": true
+   }
+  },
+  "ml_subcategories": {
+   "type": "ml-subcategories",
+   "settings": {
+    "heading": "Shop by type"
+   }
+  }
+ },
+ "order": [
+  "ml_breadcrumbs",
+  "ml_banner",
+  "ml_subcategories",
+  "main"
+ ]
+}

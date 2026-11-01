@@ -1,0 +1,211 @@
+{
+ "sections": {
+  "ml_clients": {
+   "type": "ml-logos",
+   "settings": {
+    "anchor": "clients",
+    "eyebrow": "",
+    "heading": "Trusted across Timor-Leste.",
+    "categories": "Government, Construction, Oil, gas & energy, Logistics & ports, Hospitality, Health & medical, Education & sports",
+    "columns": 6,
+    "style": "white",
+    "accent": "#111111",
+    "footnote": "",
+    "heading_tag": "h1"
+   },
+   "blocks": {
+    "logo_1": {
+     "type": "logo",
+     "settings": {
+      "name": "Client logo"
+     }
+    },
+    "logo_2": {
+     "type": "logo",
+     "settings": {
+      "name": "Client logo"
+     }
+    },
+    "logo_3": {
+     "type": "logo",
+     "settings": {
+      "name": "Client logo"
+     }
+    },
+    "logo_4": {
+     "type": "logo",
+     "settings": {
+      "name": "Client logo"
+     }
+    },
+    "logo_5": {
+     "type": "logo",
+     "settings": {
+      "name": "Client logo"
+     }
+    },
+    "logo_6": {
+     "type": "logo",
+     "settings": {
+      "name": "Client logo"
+     }
+    },
+    "logo_7": {
+     "type": "logo",
+     "settings": {
+      "name": "Client logo"
+     }
+    },
+    "logo_8": {
+     "type": "logo",
+     "settings": {
+      "name": "Client logo"
+     }
+    },
+    "logo_9": {
+     "type": "logo",
+     "settings": {
+      "name": "Client logo"
+     }
+    },
+    "logo_10": {
+     "type": "logo",
+     "settings": {
+      "name": "Client logo"
+     }
+    },
+    "logo_11": {
+     "type": "logo",
+     "settings": {
+      "name": "Client logo"
+     }
+    },
+    "logo_12": {
+     "type": "logo",
+     "settings": {
+      "name": "Client logo"
+     }
+    },
+    "logo_13": {
+     "type": "logo",
+     "settings": {
+      "name": "Client logo"
+     }
+    },
+    "logo_14": {
+     "type": "logo",
+     "settings": {
+      "name": "Client logo"
+     }
+    },
+    "logo_15": {
+     "type": "logo",
+     "settings": {
+      "name": "Client logo"
+     }
+    },
+    "logo_16": {
+     "type": "logo",
+     "settings": {
+      "name": "Client logo"
+     }
+    },
+    "logo_17": {
+     "type": "logo",
+     "settings": {
+      "name": "Client logo"
+     }
+    },
+    "logo_18": {
+     "type": "logo",
+     "settings": {
+      "name": "Client logo"
+     }
+    }
+   },
+   "block_order": [
+    "logo_1",
+    "logo_2",
+    "logo_3",
+    "logo_4",
+    "logo_5",
+    "logo_6",
+    "logo_7",
+    "logo_8",
+    "logo_9",
+    "logo_10",
+    "logo_11",
+    "logo_12",
+    "logo_13",
+    "logo_14",
+    "logo_15",
+    "logo_16",
+    "logo_17",
+    "logo_18"
+   ]
+  },
+  "ml_brands": {
+   "type": "ml-logos",
+   "settings": {
+    "anchor": "brands",
+    "eyebrow": "",
+    "heading": "Premium brands chosen for top quality.",
+    "categories": "Workwear & uniforms, Hi vis & FR, Hand protection, Head & face, Footwear",
+    "columns": 6,
+    "style": "white",
+    "accent": "#111111",
+    "footnote": ""
+   },
+   "blocks": {
+    "logo_1": {
+     "type": "logo",
+     "settings": {
+      "name": "Brand logo"
+     }
+    },
+    "logo_2": {
+     "type": "logo",
+     "settings": {
+      "name": "Brand logo"
+     }
+    },
+    "logo_3": {
+     "type": "logo",
+     "settings": {
+      "name": "Brand logo"
+     }
+    },
+    "logo_4": {
+     "type": "logo",
+     "settings": {
+      "name": "Brand logo"
+     }
+    },
+    "logo_5": {
+     "type": "logo",
+     "settings": {
+      "name": "Brand logo"
+     }
+    },
+    "logo_6": {
+     "type": "logo",
+     "settings": {
+      "name": "Brand logo"
+     }
+    }
+   },
+   "block_order": [
+    "logo_1",
+    "logo_2",
+    "logo_3",
+    "logo_4",
+    "logo_5",
+    "logo_6"
+   ]
+  }
+ },
+ "order": [
+  "ml_clients",
+  "ml_brands"
+ ]
+}

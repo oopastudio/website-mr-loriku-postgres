@@ -1,0 +1,101 @@
+{
+ "sections": {
+  "ml_certs": {
+   "type": "ml-cards",
+   "settings": {
+    "anchor": "certifications",
+    "eyebrow": "",
+    "heading": "Compliance you can verify on site.",
+    "subheading": "Certification is held by the brand named on each product.",
+    "heading_alignment": "left",
+    "columns": 4,
+    "style": "list",
+    "overlay": 60,
+    "accent": "#111111",
+    "footnote": "",
+    "button_label": "",
+    "button_link": "",
+    "heading_tag": "h1"
+   },
+   "blocks": {
+    "card_1": {
+     "type": "card",
+     "settings": {
+      "title": "AS/NZS 4602.1",
+      "subtitle": "Hi vis garments",
+      "text": "Day/night hi vis design and taping."
+     }
+    },
+    "card_2": {
+     "type": "card",
+     "settings": {
+      "title": "AS/NZS 1906.4",
+      "subtitle": "Reflective tape",
+      "text": "Fluoro fabric and reflective tape performance."
+     }
+    },
+    "card_3": {
+     "type": "card",
+     "settings": {
+      "title": "AS/NZS 2210.3",
+      "subtitle": "Safety footwear",
+      "text": "Toe cap, penetration and slip ratings."
+     }
+    },
+    "card_4": {
+     "type": "card",
+     "settings": {
+      "title": "AS/NZS 2161",
+      "subtitle": "Hand protection",
+      "text": "Cut, impact and chemical resistance."
+     }
+    },
+    "card_5": {
+     "type": "card",
+     "settings": {
+      "title": "AS/NZS 1801",
+      "subtitle": "Head and eyewear",
+      "text": "Helmets, safety eyewear, face shields."
+     }
+    },
+    "card_6": {
+     "type": "card",
+     "settings": {
+      "title": "EN ISO 11612",
+      "subtitle": "Heat and flame",
+      "text": "FR clothing and electric arc protection."
+     }
+    },
+    "card_7": {
+     "type": "card",
+     "settings": {
+      "title": "OEKO-TEX",
+      "subtitle": "Safe textiles",
+      "text": "Tested for harmful substances."
+     }
+    },
+    "card_8": {
+     "type": "card",
+     "settings": {
+      "title": "ISO 9001",
+      "subtitle": "Quality systems",
+      "text": "Audited manufacturing and quality systems."
+     }
+    }
+   },
+   "block_order": [
+    "card_1",
+    "card_2",
+    "card_3",
+    "card_4",
+    "card_5",
+    "card_6",
+    "card_7",
+    "card_8"
+   ]
+  }
+ },
+ "order": [
+  "ml_certs"
+ ]
+}

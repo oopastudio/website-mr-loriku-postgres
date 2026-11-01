@@ -1,0 +1,83 @@
+{
+ "sections": {
+  "ml_ordering": {
+   "type": "ml-cards",
+   "settings": {
+    "anchor": "how-to-order",
+    "eyebrow": "",
+    "heading": "One list in, one delivery out.",
+    "subheading": "Branditall handles every step in between.",
+    "heading_alignment": "left",
+    "columns": 3,
+    "style": "list",
+    "overlay": 60,
+    "accent": "#111111",
+    "footnote": "",
+    "button_label": "Send us your list",
+    "button_link": "/pages/request-for-quote",
+    "heading_tag": "h1"
+   },
+   "blocks": {
+    "card_1": {
+     "type": "card",
+     "settings": {
+      "label": "01",
+      "title": "Send your request",
+      "text": "Share the list of items and quantities you require."
+     }
+    },
+    "card_2": {
+     "type": "card",
+     "settings": {
+      "label": "02",
+      "title": "We check stock",
+      "text": "We check our warehouse and confirm availability."
+     }
+    },
+    "card_3": {
+     "type": "card",
+     "settings": {
+      "label": "03",
+      "title": "Quote and approval",
+      "text": "You receive a proforma invoice and ETA, then approve."
+     }
+    },
+    "card_4": {
+     "type": "card",
+     "settings": {
+      "label": "04",
+      "title": "Items collected",
+      "text": "We gather your items and check them in at our shop."
+     }
+    },
+    "card_5": {
+     "type": "card",
+     "settings": {
+      "label": "05",
+      "title": "Branding applied",
+      "text": "We apply your logos and labels to each product."
+     }
+    },
+    "card_6": {
+     "type": "card",
+     "settings": {
+      "label": "06",
+      "title": "Payment and handover",
+      "text": "Settle the final invoice and collect your order."
+     }
+    }
+   },
+   "block_order": [
+    "card_1",
+    "card_2",
+    "card_3",
+    "card_4",
+    "card_5",
+    "card_6"
+   ]
+  }
+ },
+ "order": [
+  "ml_ordering"
+ ]
+}

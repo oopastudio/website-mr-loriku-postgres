@@ -1,0 +1,155 @@
+{
+ "sections": {
+  "ml_intro": {
+   "type": "ml-cards",
+   "blocks": {
+    "finish": {
+     "type": "card",
+     "settings": {
+      "title": "Raised, premium finish",
+      "text": "A textured, stitched logo that looks sharp on any uniform."
+     }
+    },
+    "lasting": {
+     "type": "card",
+     "settings": {
+      "title": "Made for work",
+      "text": "Stitched into the fabric, so it stands up to daily wear and washing."
+     }
+    },
+    "names": {
+     "type": "card",
+     "settings": {
+      "title": "Logos, names and numbers",
+      "text": "Company logos, staff names, roles and team numbers."
+     }
+    },
+    "fabrics": {
+     "type": "card",
+     "settings": {
+      "title": "Most garments",
+      "text": "Polos, shirts, jackets, hi vis, caps, bags and aprons."
+     }
+    }
+   },
+   "block_order": [
+    "finish",
+    "lasting",
+    "names",
+    "fabrics"
+   ],
+   "settings": {
+    "eyebrow": "",
+    "heading": "Your logo, stitched on every piece of kit.",
+    "heading_tag": "h1",
+    "subheading": "Embroidery done in house at our shop in Dili, on polos, jackets, caps, bags and workwear.",
+    "heading_alignment": "left",
+    "columns": 2,
+    "style": "white",
+    "anchor": "branding",
+    "side_image": "shopify://shop_images/ml-embroidery-machine.jpg",
+    "side_position": "right"
+   }
+  },
+  "ml_process": {
+   "type": "ml-cards",
+   "blocks": {
+    "logo": {
+     "type": "card",
+     "settings": {
+      "label": "01",
+      "title": "Send your logo",
+      "text": "Share your logo file, or ask us to draw the artwork in house."
+     }
+    },
+    "digitise": {
+     "type": "card",
+     "settings": {
+      "label": "02",
+      "title": "Artwork and proof",
+      "text": "We digitise your logo into a stitch file and send a proof with the size and thread colours for you to approve."
+     }
+    },
+    "stitch": {
+     "type": "card",
+     "settings": {
+      "label": "03",
+      "title": "Branded in house",
+      "text": "Hooped and stitched on our multi-needle machines at our shop in Fatumeta, Dili."
+     }
+    },
+    "handover": {
+     "type": "card",
+     "settings": {
+      "label": "04",
+      "title": "Collect or delivery",
+      "text": "Every piece is checked, then collect from our shop in Fatumeta, Dili, or we deliver bulk orders."
+     }
+    }
+   },
+   "block_order": [
+    "logo",
+    "digitise",
+    "stitch",
+    "handover"
+   ],
+   "settings": {
+    "eyebrow": "",
+    "heading": "How embroidery works.",
+    "heading_tag": "h2",
+    "heading_alignment": "left",
+    "columns": 4,
+    "style": "list",
+    "footnote": "Ready to brand your kit? Send your logo with your quote request.",
+    "button_label": "Get a quote",
+    "button_link": "/pages/request-for-quote",
+    "anchor": "embroidery-process",
+    "side_image": "shopify://shop_images/ml-embroidery-digitising-ohs.jpg",
+    "side_position": "left"
+   }
+  },
+  "ml_explore": {
+   "type": "ml-cards",
+   "blocks": {
+    "uv_dtf": {
+     "type": "card",
+     "settings": {
+      "title": "UV DTF stickers",
+      "text": "Full-colour logo stickers for hard hats, water bottles, toolboxes, vehicles and equipment.",
+      "link": "/pages/uv-dtf-stickers",
+      "link_label": "See UV DTF stickers",
+      "image": "shopify://shop_images/ml-uv-dtf-stickers-real.jpg"
+     }
+    },
+    "custom": {
+     "type": "card",
+     "settings": {
+      "title": "Custom uniforms",
+      "text": "Use garments from our shop, or bring your own. We brand them in house.",
+      "link": "/pages/custom",
+      "link_label": "See custom uniforms",
+      "image": "shopify://shop_images/ml-custom-hooping-hi-vis.jpg"
+     }
+    }
+   },
+   "block_order": [
+    "uv_dtf",
+    "custom"
+   ],
+   "settings": {
+    "eyebrow": "",
+    "heading": "Find out more.",
+    "heading_tag": "h2",
+    "heading_alignment": "left",
+    "columns": 2,
+    "style": "white",
+    "anchor": "explore"
+   }
+  }
+ },
+ "order": [
+  "ml_intro",
+  "ml_process",
+  "ml_explore"
+ ]
+}

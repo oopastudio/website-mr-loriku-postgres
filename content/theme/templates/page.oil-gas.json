@@ -1,0 +1,521 @@
+{
+ "sections": {
+  "hero": {
+   "type": "hero",
+   "blocks": {
+    "text_YLPk4p": {
+     "type": "text",
+     "name": "t:names.heading",
+     "settings": {
+      "text": "<h1>Fire-retardant workwear for oil and gas crews.</h1>",
+      "width": "fit-content",
+      "max_width": "normal",
+      "alignment": "left",
+      "type_preset": "h2",
+      "font": "var(--font-body--family)",
+      "font_size": "1rem",
+      "line_height": "normal",
+      "letter_spacing": "normal",
+      "case": "none",
+      "wrap": "pretty",
+      "text_color": "{{ settings.color_palette.background }}",
+      "background": false,
+      "background_color": "#00000026",
+      "corner_radius": 0,
+      "padding-block-start": 0,
+      "padding-block-end": 0,
+      "padding-inline-start": 0,
+      "padding-inline-end": 0
+     },
+     "blocks": {}
+    },
+    "text_sub01": {
+     "type": "text",
+     "name": "t:names.text",
+     "settings": {
+      "text": "<p>FR coveralls, shirts, trousers and PPE, supplied and branded in Dili.</p>",
+      "width": "fit-content",
+      "max_width": "normal",
+      "alignment": "left",
+      "type_preset": "paragraph",
+      "font": "var(--font-body--family)",
+      "font_size": "1rem",
+      "line_height": "normal",
+      "letter_spacing": "normal",
+      "case": "none",
+      "wrap": "pretty",
+      "text_color": "{{ settings.color_palette.background }}",
+      "background": false,
+      "background_color": "#00000026",
+      "corner_radius": 0,
+      "padding-block-start": 0,
+      "padding-block-end": 0,
+      "padding-inline-start": 0,
+      "padding-inline-end": 0
+     },
+     "blocks": {}
+    },
+    "group_ctas": {
+     "type": "group",
+     "name": "Buttons",
+     "settings": {
+      "content_direction": "row",
+      "vertical_on_mobile": false,
+      "horizontal_alignment": "center",
+      "vertical_alignment": "center",
+      "align_baseline": false,
+      "horizontal_alignment_flex_direction_column": "center",
+      "vertical_alignment_flex_direction_column": "center",
+      "gap": 12,
+      "width": "fill",
+      "custom_width": 100,
+      "width_mobile": "fill",
+      "custom_width_mobile": 100,
+      "height": "fit",
+      "custom_height": 100,
+      "background_media": "none",
+      "background_color": "",
+      "video_position": "cover",
+      "background_image_position": "cover",
+      "toggle_overlay": false,
+      "overlay_color": "#00000026",
+      "overlay_style": "solid",
+      "gradient_direction": "to top",
+      "border": "none",
+      "border_width": 1,
+      "border_opacity": 100,
+      "border_color": "",
+      "border_radius": 0,
+      "link": "",
+      "open_in_new_tab": false,
+      "placeholder": "",
+      "padding-block-start": 0,
+      "padding-block-end": 0,
+      "padding-inline-start": 0,
+      "padding-inline-end": 0
+     },
+     "blocks": {
+      "button_H9gpTf": {
+       "type": "button",
+       "name": "t:names.button",
+       "settings": {
+        "label": "Shop fire retardant",
+        "link": "shopify://collections/fire-retardant",
+        "open_in_new_tab": false,
+        "style_class": "button-custom",
+        "custom_button_background": "rgba(0,0,0,0)",
+        "custom_button_text": "{{ settings.color_palette.background }}",
+        "custom_button_border": "{{ settings.color_palette.background }}",
+        "link_text_color": "",
+        "width": "fit-content",
+        "custom_width": 100,
+        "width_mobile": "fit-content",
+        "custom_width_mobile": 100
+       },
+       "blocks": {}
+      },
+      "button_quote1": {
+       "type": "button",
+       "name": "t:names.button",
+       "settings": {
+        "label": "Get a quote",
+        "link": "/pages/request-for-quote",
+        "open_in_new_tab": false,
+        "style_class": "button-custom",
+        "custom_button_background": "rgba(0,0,0,0)",
+        "custom_button_text": "{{ settings.color_palette.background }}",
+        "custom_button_border": "{{ settings.color_palette.background }}",
+        "link_text_color": "",
+        "width": "fit-content",
+        "custom_width": 100,
+        "width_mobile": "fit-content",
+        "custom_width_mobile": 100
+       },
+       "blocks": {}
+      }
+     },
+     "block_order": [
+      "button_H9gpTf",
+      "button_quote1"
+     ]
+    }
+   },
+   "block_order": [
+    "text_YLPk4p",
+    "text_sub01",
+    "group_ctas"
+   ],
+   "name": "t:names.hero",
+   "settings": {
+    "media_type_1": "image",
+    "image_1": "shopify://shop_images/Untitled_design_5_6d169fdc-9fe2-4fe1-acd7-e5317ea26b66.png",
+    "media_type_2": "image",
+    "stack_media_on_mobile": false,
+    "custom_mobile_media": false,
+    "media_type_1_mobile": "image",
+    "media_type_2_mobile": "image",
+    "link": "",
+    "open_in_new_tab": false,
+    "content_direction": "column",
+    "vertical_on_mobile": true,
+    "horizontal_alignment": "space-between",
+    "vertical_alignment": "flex-end",
+    "align_baseline": true,
+    "horizontal_alignment_flex_direction_column": "center",
+    "vertical_alignment_flex_direction_column": "center",
+    "gap": 24,
+    "section_width": "full-width",
+    "section_height": "medium",
+    "section_height_custom": 50,
+    "background_color": "rgba(0,0,0,0)",
+    "toggle_overlay": true,
+    "overlay_color": "#12121266",
+    "overlay_style": "solid",
+    "gradient_direction": "to bottom",
+    "blurred_reflection": false,
+    "reflection_opacity": 75,
+    "padding-block-start": 100,
+    "padding-block-end": 72
+   }
+  },
+  "categories": {
+   "type": "ml-categories",
+   "blocks": {
+    "fr_coveralls": {
+     "type": "category",
+     "settings": {
+      "collection": "fire-coveralls",
+      "title": "Coveralls",
+      "subtitle": "FR and anti-static coveralls",
+      "product": "flame-resistant-light-weight-anti-static-coverall-280g"
+     }
+    },
+    "fr_shirts": {
+     "type": "category",
+     "settings": {
+      "collection": "fire-shirts-trousers",
+      "title": "Shirts and trousers",
+      "subtitle": "Taped FR shirts and work pants",
+      "product": "mens-orange-flame-hi-vis-open-front-shirt-hoop-taped"
+     }
+    },
+    "fr_jackets": {
+     "type": "category",
+     "settings": {
+      "collection": "fire-retardant",
+      "title": "Jackets and vests",
+      "subtitle": "Hi vis FR outer layers",
+      "product": "bizflame-work-hi-vis-multi-norm-contrast-fr-jacket"
+     }
+    },
+    "fr_ppe": {
+     "type": "category",
+     "settings": {
+      "collection": "safety-equipments",
+      "title": "Safety equipment",
+      "subtitle": "Helmets, gloves, glasses",
+      "product": "endurance-helmet"
+     }
+    }
+   },
+   "block_order": [
+    "fr_coveralls",
+    "fr_shirts",
+    "fr_jackets",
+    "fr_ppe"
+   ],
+   "settings": {
+    "eyebrow": "",
+    "heading": "Shop by type",
+    "link_label": "All fire retardant",
+    "link": "shopify://collections/fire-retardant",
+    "columns": 4
+   }
+  },
+  "products": {
+   "type": "product-list",
+   "blocks": {
+    "static-header": {
+     "type": "_product-list-content",
+     "name": "t:names.header",
+     "static": true,
+     "settings": {
+      "content_direction": "row",
+      "vertical_on_mobile": false,
+      "horizontal_alignment": "space-between",
+      "vertical_alignment": "flex-end",
+      "align_baseline": true,
+      "horizontal_alignment_flex_direction_column": "flex-start",
+      "vertical_alignment_flex_direction_column": "center",
+      "gap": 12,
+      "width": "fill",
+      "custom_width": 100,
+      "width_mobile": "fill",
+      "custom_width_mobile": 100,
+      "height": "fit",
+      "custom_height": 100,
+      "background_media": "none",
+      "background_color": "",
+      "video_position": "cover",
+      "background_image_position": "cover",
+      "border": "none",
+      "border_width": 1,
+      "border_opacity": 100,
+      "border_color": "",
+      "border_radius": 0,
+      "padding-block-start": 0,
+      "padding-block-end": 0,
+      "padding-inline-start": 0,
+      "padding-inline-end": 0
+     },
+     "blocks": {
+      "list_title_hv": {
+       "type": "_product-list-text",
+       "name": "t:names.collection_title",
+       "settings": {
+        "text": "<h3>Fire-retardant workwear</h3>",
+        "width": "fit-content",
+        "max_width": "normal",
+        "alignment": "left",
+        "type_preset": "h3",
+        "font": "var(--font-body--family)",
+        "font_size": "1rem",
+        "line_height": "normal",
+        "letter_spacing": "normal",
+        "case": "none",
+        "wrap": "pretty",
+        "text_color": "",
+        "background": false,
+        "background_color": "#00000026",
+        "corner_radius": 0,
+        "padding-block-start": 0,
+        "padding-block-end": 0,
+        "padding-inline-start": 0,
+        "padding-inline-end": 0
+       },
+       "blocks": {}
+      },
+      "list_button_hv": {
+       "type": "_product-list-text",
+       "name": "View all link",
+       "settings": {
+        "text": "<p><a href=\"/collections/fire-retardant\" title=\"View all fire-retardant workwear\">View all</a></p>",
+        "width": "fit-content",
+        "max_width": "normal",
+        "alignment": "left",
+        "type_preset": "paragraph",
+        "font": "var(--font-body--family)",
+        "font_size": "1rem",
+        "line_height": "normal",
+        "letter_spacing": "normal",
+        "case": "none",
+        "wrap": "pretty",
+        "text_color": "",
+        "background": false,
+        "background_color": "#00000026",
+        "corner_radius": 0,
+        "padding-block-start": 0,
+        "padding-block-end": 0,
+        "padding-inline-start": 0,
+        "padding-inline-end": 0
+       },
+       "blocks": {}
+      }
+     },
+     "block_order": [
+      "list_title_hv",
+      "list_button_hv"
+     ]
+    },
+    "static-product-card": {
+     "type": "_product-card",
+     "name": "t:names.product_card",
+     "static": true,
+     "settings": {
+      "product_card_gap": 6,
+      "background_color": "",
+      "border": "none",
+      "border_width": 1,
+      "border_opacity": 100,
+      "border_color": "",
+      "border_radius": 0,
+      "padding-block-start": 0,
+      "padding-block-end": 0,
+      "padding-inline-start": 0,
+      "padding-inline-end": 0
+     },
+     "blocks": {
+      "gallery_hv": {
+       "type": "_product-card-gallery",
+       "name": "t:names.product_card_media",
+       "settings": {
+        "image_ratio": "square",
+        "border": "none",
+        "border_width": 1,
+        "border_opacity": 100,
+        "border_color": "",
+        "border_radius": 0,
+        "padding-block-start": 0,
+        "padding-block-end": 0,
+        "padding-inline-start": 0,
+        "padding-inline-end": 0
+       },
+       "blocks": {}
+      },
+      "swatches_hv": {
+       "type": "swatches",
+       "name": "t:names.swatches",
+       "settings": {
+        "product_swatches_alignment": "flex-start",
+        "product_swatches_alignment_mobile": "flex-start",
+        "hide_padding": false,
+        "product_swatches_padding_top": 4,
+        "product_swatches_padding_bottom": 0,
+        "product_swatches_padding_left": 0,
+        "product_swatches_padding_right": 0
+       },
+       "blocks": {}
+      },
+      "title_hv": {
+       "type": "product-title",
+       "name": "t:names.product_title",
+       "settings": {
+        "width": "100%",
+        "max_width": "normal",
+        "alignment": "left",
+        "type_preset": "rte",
+        "font": "var(--font-body--family)",
+        "font_size": "1rem",
+        "line_height": "normal",
+        "letter_spacing": "normal",
+        "case": "none",
+        "wrap": "pretty",
+        "text_color": "",
+        "background": false,
+        "background_color": "#00000026",
+        "corner_radius": 0,
+        "padding-block-start": 4,
+        "padding-block-end": 0,
+        "padding-inline-start": 0,
+        "padding-inline-end": 0
+       },
+       "blocks": {}
+      },
+      "price_hv": {
+       "type": "price",
+       "name": "t:names.product_price",
+       "settings": {
+        "show_sale_price_first": true,
+        "show_installments": false,
+        "show_tax_info": false,
+        "type_preset": "custom",
+        "width": "100%",
+        "alignment": "left",
+        "font": "var(--font-heading--family)",
+        "font_size": "1.125rem",
+        "line_height": "normal",
+        "letter_spacing": "normal",
+        "case": "none",
+        "text_color": "{{ settings.color_palette.foreground }}",
+        "padding-block-start": 0,
+        "padding-block-end": 0,
+        "padding-inline-start": 0,
+        "padding-inline-end": 0
+       },
+       "blocks": {}
+      },
+      "meta_hv": {
+       "type": "custom-liquid",
+       "name": "Sizes and colours",
+       "settings": {
+        "custom_liquid": "{% render 'ml-card-meta', p: closest.product %}"
+       },
+       "blocks": {}
+      }
+     },
+     "block_order": [
+      "gallery_hv",
+      "swatches_hv",
+      "title_hv",
+      "price_hv",
+      "meta_hv"
+     ]
+    }
+   },
+   "name": "t:names.product_list",
+   "settings": {
+    "collection": "fire-retardant",
+    "layout_type": "grid",
+    "carousel_on_mobile": false,
+    "max_products": 8,
+    "columns": 4,
+    "mobile_columns": "2",
+    "mobile_card_size": "60cqw",
+    "columns_gap": 20,
+    "rows_gap": 36,
+    "icons_style": "arrow",
+    "icons_shape": "none",
+    "section_width": "page-width",
+    "horizontal_alignment": "flex-start",
+    "gap": 28,
+    "background_color": "{{ settings.color_palette.background }}",
+    "padding-block-start": 56,
+    "padding-block-end": 56
+   }
+  },
+  "order_steps": {
+   "type": "ml-cards",
+   "blocks": {
+    "step_1": {
+     "type": "card",
+     "settings": {
+      "label": "01",
+      "title": "Send your list",
+      "text": "Items, sizes and quantities for the whole crew."
+     }
+    },
+    "step_2": {
+     "type": "card",
+     "settings": {
+      "label": "02",
+      "title": "Get your quote",
+      "text": "A proforma invoice and ETA for you to approve."
+     }
+    },
+    "step_3": {
+     "type": "card",
+     "settings": {
+      "label": "03",
+      "title": "Branded and ready",
+      "text": "Logos embroidered in house, then handed over in Dili."
+     }
+    }
+   },
+   "block_order": [
+    "step_1",
+    "step_2",
+    "step_3"
+   ],
+   "settings": {
+    "anchor": "",
+    "eyebrow": "",
+    "heading": "Kitting out a site crew?",
+    "heading_tag": "h2",
+    "subheading": "Send us one list. We quote, brand it in house and hand it over in Dili.",
+    "heading_alignment": "left",
+    "columns": 3,
+    "style": "list",
+    "overlay": 60,
+    "accent": "#111111",
+    "button_label": "Get a quote",
+    "button_link": "/pages/request-for-quote"
+   }
+  }
+ },
+ "order": [
+  "hero",
+  "categories",
+  "products",
+  "order_steps"
+ ]
+}

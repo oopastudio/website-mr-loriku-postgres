@@ -1,0 +1,596 @@
+{
+ "sections": {
+  "ml_story": {
+   "type": "ml-story",
+   "settings": {
+    "layout": "full",
+    "anchor": "our-story",
+    "eyebrow": "",
+    "heading": "Uniforms, workwear and PPE, stocked and branded in Dili.",
+    "heading_tag": "h1",
+    "highlight": "",
+    "tagline": "Head to toe protection, from one shop.",
+    "body": "<p>Mr. Loriku is the uniform and PPE store of Branditall Unip. Lda. We supply workwear, safety gear, boots, tactical kit and corporate wear to workers, companies, hospitals, hotels and sports teams across Timor-Leste.</p><p>We brand it in house, too. Logo and name embroidery, UV DTF stickers and tagless care labels are all made at our shop in Fatumeta, so your team's kit is stocked, branded and handed over in one place.</p><p>Our name comes from the loriku, the Tetun word for the lorikeet.</p>",
+    "button_label": "Visit or contact us",
+    "button_link": "/pages/contact",
+    "image": "shopify://shop_images/ml-about-shop-interior.jpg",
+    "accent": "#111111"
+   }
+  },
+  "ml_stats": {
+   "type": "ml-stats",
+   "blocks": {
+    "products": {
+     "type": "stat",
+     "settings": {
+      "icon": "box",
+      "number": "4,000+",
+      "label": "Products in our range"
+     }
+    },
+    "brands": {
+     "type": "stat",
+     "settings": {
+      "icon": "check",
+      "number": "20+",
+      "label": "Workwear and safety brands"
+     }
+    },
+    "branding": {
+     "type": "stat",
+     "settings": {
+      "icon": "grid",
+      "number": "2",
+      "label": "Ways to brand, in house"
+     }
+    },
+    "online": {
+     "type": "stat",
+     "settings": {
+      "icon": "calendar",
+      "number": "2022",
+      "label": "Online since"
+     }
+    }
+   },
+   "block_order": [
+    "products",
+    "brands",
+    "branding",
+    "online"
+   ],
+   "settings": {
+    "heading": "",
+    "background": "#ffffff",
+    "text_color": "#111111",
+    "accent": "#111111"
+   }
+  },
+  "ml_mission": {
+   "type": "ml-cards",
+   "blocks": {
+    "mission": {
+     "type": "card",
+     "settings": {
+      "title": "Mission",
+      "subtitle": "Certified quality, within reach",
+      "text": "To supply the people of Timor-Leste with good quality, certified apparel and protective gear \u2013 correct for the job and stocked in Dili."
+     }
+    },
+    "vision": {
+     "type": "card",
+     "settings": {
+      "title": "Vision",
+      "subtitle": "Well-dressed, well protected",
+      "text": "A Timor-Leste where every site, office and household can buy correct, certified kit at home, and knows which item suits the task."
+     }
+    }
+   },
+   "block_order": [
+    "mission",
+    "vision"
+   ],
+   "settings": {
+    "anchor": "mission",
+    "eyebrow": "",
+    "heading": "Dress every job. Protect every worker.",
+    "heading_tag": "h2",
+    "subheading": "",
+    "heading_alignment": "left",
+    "columns": 2,
+    "style": "list",
+    "overlay": 60,
+    "accent": "#111111",
+    "side_image": "shopify://shop_images/photo-1742112125567-3e8967bad60f.jpg",
+    "side_position": "right",
+    "side_shape": "landscape"
+   }
+  },
+  "ml_whatwedo": {
+   "type": "ml-cards",
+   "blocks": {
+    "source": {
+     "type": "card",
+     "settings": {
+      "label": "01",
+      "title": "Source",
+      "text": "Uniforms, workwear, PPE, boots and hi vis, held in stock in Dili."
+     }
+    },
+    "design": {
+     "type": "card",
+     "settings": {
+      "label": "02",
+      "title": "Design",
+      "text": "Custom artwork for your team, drawn in house and proofed before print."
+     }
+    },
+    "brand": {
+     "type": "card",
+     "settings": {
+      "label": "03",
+      "title": "Brand",
+      "text": "Embroidery and UV DTF stickers, all under one roof.",
+      "link": "/pages/embroidery",
+      "link_label": "See branding"
+     }
+    },
+    "custom_fit": {
+     "type": "card",
+     "settings": {
+      "label": "04",
+      "title": "Custom fit",
+      "text": "Pick any line from our range, then we build it your way: your fit, fabric, colour and trim.",
+      "link": "/pages/custom",
+      "link_label": "Custom orders"
+     }
+    }
+   },
+   "block_order": [
+    "source",
+    "design",
+    "brand",
+    "custom_fit"
+   ],
+   "settings": {
+    "anchor": "what-we-do",
+    "eyebrow": "",
+    "heading": "Source. Design. Brand. Deliver.",
+    "heading_tag": "h2",
+    "subheading": "All of it in house, so your team is kitted out without the run around.",
+    "heading_alignment": "left",
+    "columns": 4,
+    "style": "list",
+    "overlay": 60,
+    "accent": "#111111",
+    "side_image": "shopify://shop_images/ml-design-digitising.jpg",
+    "side_position": "left",
+    "side_shape": "landscape"
+   }
+  },
+  "ml_why": {
+   "type": "ml-cards",
+   "blocks": {
+    "head_to_toe": {
+     "type": "card",
+     "settings": {
+      "title": "Head to toe",
+      "text": "Head, eye, ear, hand, fall and foot protection, plus the uniform, from one supplier."
+     }
+    },
+    "proof": {
+     "type": "card",
+     "settings": {
+      "title": "Proof before we start",
+      "text": "You approve a digital and a physical proof of your logo before anything is made."
+     }
+    },
+    "certified": {
+     "type": "card",
+     "settings": {
+      "title": "Certified gear",
+      "text": "Safety gear certified to Australian and New Zealand (AS/NZS) standards.",
+      "link": "/pages/about#certifications",
+      "link_label": "See the standards"
+     }
+    },
+    "brands": {
+     "type": "card",
+     "settings": {
+      "title": "Brands you know",
+      "text": "KingGee, Hard Yakka, Bisley, JB's Wear, Syzmik, 5.11 Tactical and more."
+     }
+    }
+   },
+   "block_order": [
+    "head_to_toe",
+    "proof",
+    "certified",
+    "brands"
+   ],
+   "settings": {
+    "anchor": "why-us",
+    "eyebrow": "",
+    "heading": "One shop for the whole team.",
+    "heading_tag": "h2",
+    "subheading": "",
+    "heading_alignment": "left",
+    "columns": 4,
+    "style": "white",
+    "overlay": 60,
+    "accent": "#111111",
+    "side_image": "shopify://shop_images/photo-1646324554833-f0b6a479fa5d.jpg",
+    "side_position": "right",
+    "side_shape": "landscape"
+   }
+  },
+  "ml_who": {
+   "type": "ml-cards",
+   "blocks": {
+    "companies": {
+     "type": "card",
+     "settings": {
+      "title": "Companies and institutions",
+      "text": "Matching uniforms across a whole workforce, with a proof, a per-unit price and an invoice."
+     }
+    },
+    "industry": {
+     "type": "card",
+     "settings": {
+      "title": "Sites and industry",
+      "text": "Hi vis, fire retardant clothing and PPE for construction, oil, gas and mining."
+     }
+    },
+    "care": {
+     "type": "card",
+     "settings": {
+      "title": "Hospitals, hotels and kitchens",
+      "text": "Scrubs, chef whites and aprons, with names embroidered."
+     }
+    },
+    "teams": {
+     "type": "card",
+     "settings": {
+      "title": "Teams and clubs",
+      "text": "Team kit and sportswear in your colours."
+     }
+    }
+   },
+   "block_order": [
+    "companies",
+    "industry",
+    "care",
+    "teams"
+   ],
+   "settings": {
+    "anchor": "who-we-serve",
+    "eyebrow": "",
+    "heading": "Dressed for the job.",
+    "heading_tag": "h2",
+    "subheading": "",
+    "heading_alignment": "left",
+    "columns": 2,
+    "style": "list",
+    "overlay": 60,
+    "accent": "#111111",
+    "side_image": "shopify://shop_images/photo-1652303518379-c0ef1c9fb2b1.jpg",
+    "side_position": "left",
+    "side_shape": "landscape"
+   }
+  },
+  "ml_clients": {
+   "type": "ml-clients",
+   "settings": {
+    "heading": "Trusted across Timor-Leste.",
+    "text": "",
+    "anchor": "clients"
+   }
+  },
+  "ml_certs": {
+   "type": "ml-cert-grid",
+   "blocks": {
+    "hi_vis": {
+     "type": "cert",
+     "settings": {
+      "title": "AS/NZS 4602.1",
+      "subtitle": "Hi vis garments",
+      "text": "Day/night hi vis design and taping.",
+      "product": "hi-vis-softshell-reflective-ripstop-work-vest",
+      "zoom_x": 50,
+      "zoom_y": 40,
+      "zoom": 220,
+      "image": "shopify://shop_images/ml-cert-hi-vis-v2.jpg"
+     }
+    },
+    "tape": {
+     "type": "cert",
+     "settings": {
+      "title": "AS/NZS 1906.4",
+      "subtitle": "Reflective tape",
+      "text": "Fluoro fabric and reflective tape performance.",
+      "product": "2-tone-open-front-shirt-l-s-50mm-reflective-tape",
+      "zoom_x": 45,
+      "zoom_y": 30,
+      "zoom": 200,
+      "image": "shopify://shop_images/ml-cert-tape-v2.jpg"
+     }
+    },
+    "footwear": {
+     "type": "cert",
+     "settings": {
+      "title": "AS/NZS 2210.3",
+      "subtitle": "Safety footwear",
+      "text": "Toe cap, penetration and slip ratings.",
+      "product": "southern-cross-zip-steel-toe-safety-boots",
+      "zoom_x": 60,
+      "zoom_y": 42,
+      "zoom": 200,
+      "image": "shopify://shop_images/ml-cert-footwear-v2.jpg"
+     }
+    },
+    "hands": {
+     "type": "cert",
+     "settings": {
+      "title": "AS/NZS 2161",
+      "subtitle": "Hand protection",
+      "text": "Cut, impact and chemical resistance.",
+      "product": "neo-c5-cut-resistant-glove",
+      "zoom_x": 72,
+      "zoom_y": 38,
+      "zoom": 240,
+      "image": "shopify://shop_images/ml-cert-hands-v2.jpg"
+     }
+    },
+    "head": {
+     "type": "cert",
+     "settings": {
+      "title": "AS/NZS 1801",
+      "subtitle": "Head protection",
+      "text": "Occupational safety helmets.",
+      "product": "maxisafe-vented-hard-hat-ratchet-harness",
+      "zoom_x": 44,
+      "zoom_y": 34,
+      "zoom": 220,
+      "image": "shopify://shop_images/ml-cert-head-v2.jpg"
+     }
+    },
+    "eyes": {
+     "type": "cert",
+     "settings": {
+      "title": "AS/NZS 1337.1",
+      "subtitle": "Eye and face protection",
+      "text": "Safety glasses, goggles and face shields.",
+      "product": "combat-smoke-safety-glasses",
+      "zoom_x": 47,
+      "zoom_y": 19,
+      "zoom": 240,
+      "image": "shopify://shop_images/ml-cert-eyes-v2.jpg"
+     }
+    },
+    "flame": {
+     "type": "cert",
+     "settings": {
+      "title": "EN ISO 11612",
+      "subtitle": "Heat and flame",
+      "text": "Fire retardant (FR) clothing.",
+      "product": "indura\u00ae-ultra-soft\u00ae-fire-retardant-coverall-3m-fr-reflective-tape",
+      "zoom_x": 40,
+      "zoom_y": 36,
+      "zoom": 220,
+      "image": "shopify://shop_images/ml-cert-flame-v2.jpg"
+     }
+    },
+    "textiles": {
+     "type": "cert",
+     "settings": {
+      "title": "OEKO-TEX",
+      "subtitle": "Safe textiles",
+      "text": "Tested for harmful substances.",
+      "product": "3056-zero-drawstring-work-short",
+      "zoom_x": 63,
+      "zoom_y": 51,
+      "zoom": 260,
+      "image": "shopify://shop_images/ml-cert-textiles-v2.jpg"
+     }
+    },
+    "quality": {
+     "type": "cert",
+     "settings": {
+      "title": "ISO 9001",
+      "subtitle": "Quality systems",
+      "text": "Audited manufacturing and quality systems.",
+      "product": "king-gee-workcool-pro-shirt-l-s",
+      "zoom_x": 39,
+      "zoom_y": 37,
+      "zoom": 260,
+      "image": "shopify://shop_images/ml-cert-quality-v2.jpg"
+     }
+    }
+   },
+   "block_order": [
+    "hi_vis",
+    "footwear",
+    "tape",
+    "hands",
+    "head",
+    "flame",
+    "eyes",
+    "textiles",
+    "quality"
+   ],
+   "settings": {
+    "anchor": "certifications",
+    "eyebrow": "",
+    "heading": "Compliance you can verify on site.",
+    "heading_tag": "h2",
+    "subheading": "Certification is held by the brand named on each product.",
+    "heading_alignment": "left"
+   }
+  },
+  "ml_ordering": {
+   "type": "ml-cards",
+   "blocks": {
+    "step_1": {
+     "type": "card",
+     "settings": {
+      "label": "01",
+      "title": "Send your request",
+      "text": "Share the list of items and quantities you require."
+     }
+    },
+    "step_2": {
+     "type": "card",
+     "settings": {
+      "label": "02",
+      "title": "We check stock",
+      "text": "We check our warehouse and confirm availability."
+     }
+    },
+    "step_3": {
+     "type": "card",
+     "settings": {
+      "label": "03",
+      "title": "Quote and approval",
+      "text": "You receive a proforma invoice and ETA, then approve."
+     }
+    },
+    "step_4": {
+     "type": "card",
+     "settings": {
+      "label": "04",
+      "title": "Items collected",
+      "text": "We gather your items and check them in at our shop."
+     }
+    },
+    "step_5": {
+     "type": "card",
+     "settings": {
+      "label": "05",
+      "title": "Branding applied",
+      "text": "We apply your logos and labels to each product."
+     }
+    },
+    "step_6": {
+     "type": "card",
+     "settings": {
+      "label": "06",
+      "title": "Payment and handover",
+      "text": "Settle the final invoice and collect your order."
+     }
+    }
+   },
+   "block_order": [
+    "step_1",
+    "step_2",
+    "step_3",
+    "step_4",
+    "step_5",
+    "step_6"
+   ],
+   "settings": {
+    "anchor": "how-to-order",
+    "eyebrow": "",
+    "heading": "One list in, one delivery out.",
+    "heading_tag": "h2",
+    "subheading": "We handle every step in between.",
+    "heading_alignment": "left",
+    "columns": 3,
+    "style": "list",
+    "overlay": 60,
+    "accent": "#111111",
+    "button_label": "Send us your list",
+    "button_link": "/pages/request-for-quote",
+    "side_image": "shopify://shop_images/photo-1667207591431-0366faabde1a.jpg",
+    "side_position": "right",
+    "side_shape": "landscape"
+   }
+  },
+  "ml_subnav": {
+   "type": "ml-subnav",
+   "blocks": {
+    "link_our_story": {
+     "type": "link",
+     "settings": {
+      "title": "Our story",
+      "anchor": "our-story"
+     }
+    },
+    "link_mission": {
+     "type": "link",
+     "settings": {
+      "title": "Mission",
+      "anchor": "mission"
+     }
+    },
+    "link_what_we_do": {
+     "type": "link",
+     "settings": {
+      "title": "What we do",
+      "anchor": "what-we-do"
+     }
+    },
+    "link_why_us": {
+     "type": "link",
+     "settings": {
+      "title": "Why us",
+      "anchor": "why-us"
+     }
+    },
+    "link_who_we_serve": {
+     "type": "link",
+     "settings": {
+      "title": "Who we serve",
+      "anchor": "who-we-serve"
+     }
+    },
+    "link_clients": {
+     "type": "link",
+     "settings": {
+      "title": "Clients",
+      "anchor": "clients"
+     }
+    },
+    "link_certifications": {
+     "type": "link",
+     "settings": {
+      "title": "Certifications",
+      "anchor": "certifications"
+     }
+    },
+    "link_how_to_order": {
+     "type": "link",
+     "settings": {
+      "title": "How to order",
+      "anchor": "how-to-order"
+     }
+    }
+   },
+   "block_order": [
+    "link_our_story",
+    "link_mission",
+    "link_what_we_do",
+    "link_why_us",
+    "link_who_we_serve",
+    "link_clients",
+    "link_certifications",
+    "link_how_to_order"
+   ],
+   "settings": {
+    "label": "About Mr. Loriku",
+    "accent": "#e8501f"
+   }
+  }
+ },
+ "order": [
+  "ml_subnav",
+  "ml_story",
+  "ml_stats",
+  "ml_mission",
+  "ml_whatwedo",
+  "ml_why",
+  "ml_who",
+  "ml_clients",
+  "ml_certs",
+  "ml_ordering"
+ ]
+}

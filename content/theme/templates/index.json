@@ -1,0 +1,1318 @@
+{
+ "sections": {
+  "ml_billboards": {
+   "type": "ml-billboards",
+   "blocks": {
+    "shop_hi_vis": {
+     "type": "slide",
+     "settings": {
+      "image": "",
+      "asset": "ml-billboard-hi-vis-v3",
+      "asset_4k": true,
+      "mobile_focus": 63,
+      "tone": "light",
+      "label": "",
+      "title": "Hi-vis for every site.",
+      "text": "Vests, shirts, jackets and pants, in stock in Dili.",
+      "button_label": "Shop hi-vis",
+      "link": "shopify://collections/hi-vis"
+     }
+    },
+    "shop_boots": {
+     "type": "slide",
+     "settings": {
+      "image": "",
+      "asset": "ml-billboard-safety-boots-v3",
+      "asset_4k": true,
+      "mobile_focus": 70,
+      "tone": "light",
+      "label": "",
+      "title": "Safety boots in your size.",
+      "text": "Steel toe, composite and gumboots from trusted brands.",
+      "button_label": "Shop safety boots",
+      "link": "shopify://collections/safety-boots"
+     }
+    },
+    "shop_corporate": {
+     "type": "slide",
+     "settings": {
+      "image": "",
+      "asset": "ml-billboard-corporate-v3",
+      "asset_4k": true,
+      "mobile_focus": 60,
+      "tone": "light",
+      "label": "",
+      "title": "Office uniforms that last.",
+      "text": "Shirts, blouses, trousers and blazers for the whole team.",
+      "button_label": "Shop corporate",
+      "link": "shopify://collections/business-corporate"
+     }
+    },
+    "shop_medical": {
+     "type": "slide",
+     "settings": {
+      "image": "",
+      "asset": "ml-billboard-medical-v3",
+      "asset_4k": true,
+      "mobile_focus": 72,
+      "tone": "light",
+      "label": "",
+      "title": "Scrubs for the whole clinic.",
+      "text": "Tops, pants and caps for every shift.",
+      "button_label": "Shop scrubs",
+      "link": "shopify://collections/medical-uniforms"
+     }
+    },
+    "shop_security": {
+     "type": "slide",
+     "settings": {
+      "image": "",
+      "asset": "ml-billboard-tactical-v3",
+      "asset_4k": true,
+      "mobile_focus": 81,
+      "tone": "light",
+      "label": "",
+      "title": "Duty-ready security uniforms.",
+      "text": "Shirts, pants, jackets and bags for guards and patrols.",
+      "button_label": "Shop security",
+      "link": "shopify://collections/tactical-gear"
+     }
+    },
+    "slide_team": {
+     "type": "slide",
+     "settings": {
+      "image": "shopify://shop_images/ml-hero-team-quote.jpg",
+      "asset": "",
+      "asset_4k": false,
+      "mobile_focus": 100,
+      "tone": "light",
+      "label": "",
+      "title": "One quote for the whole team.",
+      "text": "Tell us what your crew needs and we will price it.",
+      "button_label": "Get a team quote",
+      "link": "shopify://pages/request-for-quote"
+     }
+    }
+   },
+   "block_order": [
+    "shop_hi_vis",
+    "shop_boots",
+    "shop_corporate",
+    "shop_medical",
+    "shop_security",
+    "slide_team"
+   ],
+   "settings": {
+    "label": "Mr. Loriku",
+    "interval": 4,
+    "quote_label": "",
+    "quote_link": "shopify://pages/request-for-quote",
+    "first_heading_h1": false
+   },
+   "disabled": true
+  },
+  "hero_jVaWmY": {
+   "type": "hero",
+   "blocks": {
+    "text_YLPk4p": {
+     "type": "text",
+     "name": "t:names.heading",
+     "settings": {
+      "text": "<p>Suit up. Stay safe. Stand out.</p>",
+      "width": "fit-content",
+      "max_width": "normal",
+      "alignment": "left",
+      "type_preset": "h2",
+      "font": "var(--font-body--family)",
+      "font_size": "1rem",
+      "line_height": "normal",
+      "letter_spacing": "normal",
+      "case": "none",
+      "wrap": "pretty",
+      "text_color": "{{ settings.color_palette.background }}",
+      "background": false,
+      "background_color": "#00000026",
+      "corner_radius": 0,
+      "padding-block-start": 0,
+      "padding-block-end": 0,
+      "padding-inline-start": 0,
+      "padding-inline-end": 0
+     },
+     "blocks": {}
+    },
+    "text_sub01": {
+     "type": "text",
+     "name": "t:names.text",
+     "settings": {
+      "text": "<p>Uniforms, workwear and PPE - supplied, branded and delivered in Dili.</p>",
+      "width": "fit-content",
+      "max_width": "normal",
+      "alignment": "left",
+      "type_preset": "paragraph",
+      "font": "var(--font-body--family)",
+      "font_size": "1rem",
+      "line_height": "normal",
+      "letter_spacing": "normal",
+      "case": "none",
+      "wrap": "pretty",
+      "text_color": "{{ settings.color_palette.background }}",
+      "background": false,
+      "background_color": "#00000026",
+      "corner_radius": 0,
+      "padding-block-start": 0,
+      "padding-block-end": 0,
+      "padding-inline-start": 0,
+      "padding-inline-end": 0
+     },
+     "blocks": {}
+    },
+    "group_ctas": {
+     "type": "group",
+     "name": "Buttons",
+     "settings": {
+      "content_direction": "row",
+      "vertical_on_mobile": false,
+      "horizontal_alignment": "center",
+      "vertical_alignment": "center",
+      "align_baseline": false,
+      "horizontal_alignment_flex_direction_column": "center",
+      "vertical_alignment_flex_direction_column": "center",
+      "gap": 12,
+      "width": "fill",
+      "custom_width": 100,
+      "width_mobile": "fill",
+      "custom_width_mobile": 100,
+      "height": "fit",
+      "custom_height": 100,
+      "background_media": "none",
+      "background_color": "",
+      "video_position": "cover",
+      "background_image_position": "cover",
+      "toggle_overlay": false,
+      "overlay_color": "#00000026",
+      "overlay_style": "solid",
+      "gradient_direction": "to top",
+      "border": "none",
+      "border_width": 1,
+      "border_opacity": 100,
+      "border_color": "",
+      "border_radius": 0,
+      "link": "",
+      "open_in_new_tab": false,
+      "placeholder": "",
+      "padding-block-start": 0,
+      "padding-block-end": 0,
+      "padding-inline-start": 0,
+      "padding-inline-end": 0
+     },
+     "blocks": {
+      "button_H9gpTf": {
+       "type": "button",
+       "name": "t:names.button",
+       "settings": {
+        "label": "Shop products",
+        "link": "shopify://collections/all",
+        "open_in_new_tab": false,
+        "style_class": "button-custom",
+        "custom_button_background": "rgba(0,0,0,0)",
+        "custom_button_text": "{{ settings.color_palette.background }}",
+        "custom_button_border": "{{ settings.color_palette.background }}",
+        "link_text_color": "",
+        "width": "fit-content",
+        "custom_width": 100,
+        "width_mobile": "fit-content",
+        "custom_width_mobile": 100
+       },
+       "blocks": {}
+      },
+      "button_quote1": {
+       "type": "button",
+       "name": "t:names.button",
+       "settings": {
+        "label": "Get a quote",
+        "link": "/pages/request-for-quote",
+        "open_in_new_tab": false,
+        "style_class": "button-custom",
+        "custom_button_background": "rgba(0,0,0,0)",
+        "custom_button_text": "{{ settings.color_palette.background }}",
+        "custom_button_border": "{{ settings.color_palette.background }}",
+        "link_text_color": "",
+        "width": "fit-content",
+        "custom_width": 100,
+        "width_mobile": "fit-content",
+        "custom_width_mobile": 100
+       },
+       "blocks": {}
+      }
+     },
+     "block_order": [
+      "button_H9gpTf",
+      "button_quote1"
+     ]
+    }
+   },
+   "block_order": [
+    "text_YLPk4p",
+    "text_sub01",
+    "group_ctas"
+   ],
+   "name": "t:names.hero",
+   "settings": {
+    "media_type_1": "image",
+    "image_1": "shopify://shop_images/KGAU_October_Promo_-_Web_Banner.jpg",
+    "media_type_2": "image",
+    "stack_media_on_mobile": false,
+    "custom_mobile_media": false,
+    "media_type_1_mobile": "image",
+    "media_type_2_mobile": "image",
+    "link": "",
+    "open_in_new_tab": false,
+    "content_direction": "column",
+    "vertical_on_mobile": true,
+    "horizontal_alignment": "space-between",
+    "vertical_alignment": "flex-end",
+    "align_baseline": true,
+    "horizontal_alignment_flex_direction_column": "center",
+    "vertical_alignment_flex_direction_column": "center",
+    "gap": 24,
+    "section_width": "full-width",
+    "section_height": "large",
+    "section_height_custom": 50,
+    "background_color": "rgba(0,0,0,0)",
+    "toggle_overlay": true,
+    "overlay_color": "#12121266",
+    "overlay_style": "solid",
+    "gradient_direction": "to bottom",
+    "blurred_reflection": false,
+    "reflection_opacity": 75,
+    "padding-block-start": 100,
+    "padding-block-end": 72
+   },
+   "disabled": true
+  },
+  "ml_stats": {
+   "type": "ml-stats",
+   "blocks": {
+    "stat_0": {
+     "type": "stat",
+     "settings": {
+      "icon": "box",
+      "number": "4,000+",
+      "label": "Products in our range"
+     }
+    },
+    "stat_1": {
+     "type": "stat",
+     "settings": {
+      "icon": "check",
+      "number": "20+",
+      "label": "Workwear and safety brands"
+     }
+    },
+    "stat_2": {
+     "type": "stat",
+     "settings": {
+      "icon": "grid",
+      "number": "8",
+      "label": "Product categories"
+     }
+    },
+    "stat_3": {
+     "type": "stat",
+     "settings": {
+      "icon": "calendar",
+      "number": "2022",
+      "label": "Online since"
+     }
+    }
+   },
+   "block_order": [
+    "stat_0",
+    "stat_1",
+    "stat_2",
+    "stat_3"
+   ],
+   "settings": {
+    "heading": "Why Mr. Loriku",
+    "background": "#ffffff",
+    "text_color": "#111111",
+    "accent": "#111111"
+   },
+   "disabled": true
+  },
+  "ml_clients": {
+   "type": "ml-clients",
+   "settings": {
+    "heading": "Trusted by",
+    "text": ""
+   },
+   "disabled": true
+  },
+  "ml_services": {
+   "type": "ml-services",
+   "blocks": {
+    "svc_supply": {
+     "type": "service",
+     "settings": {
+      "icon": "supply",
+      "title": "Supply",
+      "text": "Workwear, PPE and boots in stock",
+      "link": "shopify://collections/all",
+      "link_label": "Shop products"
+     }
+    },
+    "svc_branding": {
+     "type": "service",
+     "settings": {
+      "icon": "branding",
+      "title": "Branding",
+      "text": "Embroidery and UV DTF stickers",
+      "link": "/pages/embroidery",
+      "link_label": "See branding"
+     }
+    },
+    "svc_custom": {
+     "type": "service",
+     "settings": {
+      "icon": "custom",
+      "title": "Custom uniforms",
+      "text": "Made to your colours and sizes",
+      "link": "/pages/custom",
+      "link_label": "Custom orders"
+     }
+    },
+    "svc_delivery": {
+     "type": "service",
+     "settings": {
+      "icon": "delivery",
+      "title": "Delivery",
+      "text": "Bulk orders delivered in Dili",
+      "link": "/pages/request-for-quote",
+      "link_label": "Request a quote"
+     }
+    }
+   },
+   "block_order": [
+    "svc_supply",
+    "svc_branding",
+    "svc_custom",
+    "svc_delivery"
+   ],
+   "settings": {
+    "eyebrow": "",
+    "heading": "",
+    "text": "",
+    "button_label": "",
+    "button_link": "/pages/request-for-quote"
+   },
+   "disabled": true
+  },
+  "ml_brands": {
+   "type": "ml-brands",
+   "settings": {
+    "heading": "Shop by brand",
+    "text": "",
+    "compact": false
+   },
+   "disabled": true
+  },
+  "ml_certs": {
+   "type": "ml-cert-grid",
+   "blocks": {
+    "hi_vis": {
+     "type": "cert",
+     "settings": {
+      "title": "AS/NZS 4602.1",
+      "subtitle": "Hi vis garments",
+      "text": "Day/night hi vis design and taping.",
+      "product": "hi-vis-softshell-reflective-ripstop-work-vest",
+      "zoom_x": 50,
+      "zoom_y": 40,
+      "zoom": 220,
+      "image": "shopify://shop_images/ml-cert-hi-vis-v2.jpg"
+     }
+    },
+    "tape": {
+     "type": "cert",
+     "settings": {
+      "title": "AS/NZS 1906.4",
+      "subtitle": "Reflective tape",
+      "text": "Fluoro fabric and reflective tape performance.",
+      "product": "2-tone-open-front-shirt-l-s-50mm-reflective-tape",
+      "zoom_x": 45,
+      "zoom_y": 30,
+      "zoom": 200,
+      "image": "shopify://shop_images/ml-cert-tape-v2.jpg"
+     }
+    },
+    "footwear": {
+     "type": "cert",
+     "settings": {
+      "title": "AS/NZS 2210.3",
+      "subtitle": "Safety footwear",
+      "text": "Toe cap, penetration and slip ratings.",
+      "product": "southern-cross-zip-steel-toe-safety-boots",
+      "zoom_x": 60,
+      "zoom_y": 42,
+      "zoom": 200,
+      "image": "shopify://shop_images/ml-cert-footwear-v2.jpg"
+     }
+    },
+    "hands": {
+     "type": "cert",
+     "settings": {
+      "title": "AS/NZS 2161",
+      "subtitle": "Hand protection",
+      "text": "Cut, impact and chemical resistance.",
+      "product": "neo-c5-cut-resistant-glove",
+      "zoom_x": 72,
+      "zoom_y": 38,
+      "zoom": 240,
+      "image": "shopify://shop_images/ml-cert-hands-v2.jpg"
+     }
+    },
+    "head": {
+     "type": "cert",
+     "settings": {
+      "title": "AS/NZS 1801",
+      "subtitle": "Head protection",
+      "text": "Occupational safety helmets.",
+      "product": "maxisafe-vented-hard-hat-ratchet-harness",
+      "zoom_x": 44,
+      "zoom_y": 34,
+      "zoom": 220,
+      "image": "shopify://shop_images/ml-cert-head-v2.jpg"
+     }
+    },
+    "eyes": {
+     "type": "cert",
+     "settings": {
+      "title": "AS/NZS 1337.1",
+      "subtitle": "Eye and face protection",
+      "text": "Safety glasses, goggles and face shields.",
+      "product": "combat-smoke-safety-glasses",
+      "zoom_x": 47,
+      "zoom_y": 19,
+      "zoom": 240,
+      "image": "shopify://shop_images/ml-cert-eyes-v2.jpg"
+     }
+    },
+    "flame": {
+     "type": "cert",
+     "settings": {
+      "title": "EN ISO 11612",
+      "subtitle": "Heat and flame",
+      "text": "Fire retardant (FR) clothing.",
+      "product": "indura\u00ae-ultra-soft\u00ae-fire-retardant-coverall-3m-fr-reflective-tape",
+      "zoom_x": 40,
+      "zoom_y": 36,
+      "zoom": 220,
+      "image": "shopify://shop_images/ml-cert-flame-v2.jpg"
+     }
+    },
+    "textiles": {
+     "type": "cert",
+     "settings": {
+      "title": "OEKO-TEX",
+      "subtitle": "Safe textiles",
+      "text": "Tested for harmful substances.",
+      "product": "3056-zero-drawstring-work-short",
+      "zoom_x": 63,
+      "zoom_y": 51,
+      "zoom": 260,
+      "image": "shopify://shop_images/ml-cert-textiles-v2.jpg"
+     }
+    },
+    "quality": {
+     "type": "cert",
+     "settings": {
+      "title": "ISO 9001",
+      "subtitle": "Quality systems",
+      "text": "Audited manufacturing and quality systems.",
+      "product": "king-gee-workcool-pro-shirt-l-s",
+      "zoom_x": 39,
+      "zoom_y": 37,
+      "zoom": 260,
+      "image": "shopify://shop_images/ml-cert-quality-v2.jpg"
+     }
+    }
+   },
+   "block_order": [
+    "hi_vis",
+    "footwear",
+    "tape",
+    "hands",
+    "head",
+    "flame",
+    "eyes",
+    "textiles",
+    "quality"
+   ],
+   "settings": {
+    "anchor": "certifications",
+    "eyebrow": "",
+    "heading": "Certifications",
+    "heading_tag": "h2",
+    "subheading": "The safety standards behind our gear. Certification is held by the brand named on each product.",
+    "heading_alignment": "left"
+   },
+   "disabled": true
+  },
+  "ml_sale": {
+   "type": "ml-sale-row",
+   "settings": {
+    "heading": "On sale",
+    "collection": "fast-sale",
+    "limit": 4,
+    "link_label": "View all",
+    "tint": true
+   },
+   "disabled": true
+  },
+  "ml_cta": {
+   "type": "ml-cta",
+   "settings": {
+    "eyebrow": "",
+    "heading": "Kitting out a team?",
+    "text": "<p>Send us your list of uniforms, PPE and sizes. We'll reply with prices, stock and lead times, with your logo embroidered or printed in house.</p>",
+    "button_label": "Request a quote",
+    "button_link": "/pages/request-for-quote",
+    "button2_label": "Custom uniforms",
+    "button2_link": "/pages/custom"
+   },
+   "disabled": true
+  },
+  "ml_collection_banners": {
+   "type": "ml-collection-banners",
+   "blocks": {
+    "workwear": {
+     "type": "banner",
+     "settings": {
+      "collection": "kinggee-100",
+      "image": "shopify://shop_images/ml-banner-workwear-v7.jpg",
+      "focus": 50,
+      "title": "Workwear",
+      "text": "Shirts, pants and overalls built for long days on site.",
+      "note": "Logo embroidery available",
+      "cta": "Shop now",
+      "show_products": true,
+      "count": 4,
+      "view_all": "View all"
+     }
+    },
+    "hi-vis": {
+     "type": "banner",
+     "settings": {
+      "collection": "hi-vis",
+      "image": "shopify://shop_images/ml-banner-hi-vis-v9.jpg",
+      "focus": 50,
+      "title": "Hi vis & PPE",
+      "text": "Certified hi vis vests, shirts and site safety gear.",
+      "note": "Branding available",
+      "cta": "Shop now",
+      "show_products": true,
+      "count": 4,
+      "view_all": "View all",
+      "products_collection": "home-hi-vis"
+     }
+    },
+    "safety-boots": {
+     "type": "banner",
+     "settings": {
+      "collection": "safety-boots",
+      "image": "shopify://shop_images/ml-banner-safety-boots-v8.jpg",
+      "focus": 50,
+      "title": "Safety boots",
+      "text": "Steel toe, composite and gumboots for every site.",
+      "note": "",
+      "cta": "Shop now",
+      "show_products": true,
+      "count": 4,
+      "view_all": "View all",
+      "products_collection": "home-safety-boots"
+     }
+    }
+   },
+   "block_order": [
+    "workwear",
+    "hi-vis",
+    "safety-boots"
+   ],
+   "settings": {
+    "heading": "",
+    "link_label": "All products",
+    "link": "shopify://collections/all",
+    "layout": "banners",
+    "tint": false
+   },
+   "disabled": true
+  },
+  "ml_category_tiles": {
+   "type": "ml-collection-banners",
+   "blocks": {
+    "wrk": {
+     "type": "banner",
+     "settings": {
+      "collection": "kinggee-100",
+      "image": "shopify://shop_images/ml-banner-workwear-v4.jpg",
+      "focus": 50,
+      "title": "Workwear",
+      "text": "Shirts, pants, coveralls and jackets for long days on site.",
+      "note": "",
+      "cta": "Shop now",
+      "show_products": false,
+      "count": 4,
+      "view_all": "View all"
+     }
+    },
+    "uni": {
+     "type": "banner",
+     "settings": {
+      "collection": "uniforms",
+      "image": "shopify://shop_images/ml-banner-corporate-v7.jpg",
+      "focus": 50,
+      "title": "Uniforms",
+      "text": "School, corporate, hospitality and security uniforms.",
+      "note": "",
+      "cta": "Shop now",
+      "show_products": false,
+      "count": 4,
+      "view_all": "View all"
+     }
+    },
+    "ppe": {
+     "type": "banner",
+     "settings": {
+      "collection": "safety-equipments",
+      "image": "shopify://shop_images/ml-cert-head-v2.jpg",
+      "focus": 50,
+      "title": "PPE",
+      "text": "Head to foot protection, rated to safety standards.",
+      "note": "",
+      "cta": "Shop now",
+      "show_products": false,
+      "count": 4,
+      "view_all": "View all"
+     }
+    },
+    "saf": {
+     "type": "banner",
+     "settings": {
+      "collection": "mediq",
+      "image": "shopify://shop_images/ml-cert-tape-v2.jpg",
+      "focus": 50,
+      "title": "Workplace safety",
+      "text": "First aid, signs and barriers, fire and spill.",
+      "note": "",
+      "cta": "Shop now",
+      "show_products": false,
+      "count": 4,
+      "view_all": "View all"
+     }
+    },
+    "acc": {
+     "type": "banner",
+     "settings": {
+      "collection": "accessories",
+      "image": "shopify://shop_images/ml-banner-tactical-v8.jpg",
+      "focus": 50,
+      "title": "Accessories",
+      "text": "Caps, socks, belts, bags and name badges.",
+      "note": "",
+      "cta": "Shop now",
+      "show_products": false,
+      "count": 4,
+      "view_all": "View all"
+     }
+    },
+    "srv": {
+     "type": "banner",
+     "settings": {
+      "image": "shopify://shop_images/ml-embroidery-machine.jpg",
+      "focus": 50,
+      "title": "Services",
+      "text": "Embroidery, name printing, logo setup and alterations.",
+      "note": "",
+      "cta": "Find out more",
+      "show_products": false,
+      "count": 4,
+      "view_all": "View all",
+      "link": "/pages/custom"
+     }
+    }
+   },
+   "block_order": [
+    "wrk",
+    "uni",
+    "ppe",
+    "saf",
+    "acc",
+    "srv"
+   ],
+   "settings": {
+    "heading": "",
+    "link_label": "",
+    "link": "",
+    "layout": "tiles",
+    "tint": false
+   },
+   "disabled": true
+  },
+  "ml_industry_tabs": {
+   "type": "ml-industry-tabs",
+   "settings": {
+    "heading": "Kits by industry",
+    "intro": "Pick your industry for a ready-made list of what your team needs.",
+    "button": "See the kit",
+    "tint": true
+   },
+   "disabled": true
+  },
+  "ml_editorial": {
+   "type": "ml-editorial",
+   "blocks": {
+    "business": {
+     "type": "row",
+     "settings": {
+      "image": "shopify://shop_images/ml-custom-hooping-hi-vis.jpg",
+      "title": "Business uniforms",
+      "text": "<p>One account for the whole team: uniforms, PPE and your logo, quoted together and ready to collect in Dili.</p>",
+      "button": "Open a business account",
+      "link": "/pages/request-for-quote"
+     }
+    },
+    "resellers": {
+     "type": "row",
+     "settings": {
+      "image": "shopify://shop_images/ml-shop-counter.jpg",
+      "title": "Resellers",
+      "text": "<p>Stock workwear and PPE for your own customers. Ask about trade pricing and regular orders.</p>",
+      "button": "Talk to us about trade",
+      "link": "/pages/contact"
+     }
+    }
+   },
+   "block_order": [
+    "business",
+    "resellers"
+   ],
+   "settings": {
+    "heading": "",
+    "tint": false
+   },
+   "disabled": true
+  },
+  "ml_rail_best": {
+   "type": "ml-product-rail",
+   "settings": {
+    "heading": "Bestsellers",
+    "collection": "best-selling-products",
+    "count": 8,
+    "columns": "4",
+    "link_label": "View all",
+    "tint": false
+   },
+   "disabled": true
+  },
+  "ml_rail_new": {
+   "type": "ml-product-rail",
+   "settings": {
+    "heading": "New arrivals",
+    "collection": "newest-products",
+    "count": 8,
+    "columns": "4",
+    "link_label": "View all",
+    "tint": false
+   },
+   "disabled": true
+  },
+  "ml_deals": {
+   "type": "ml-deals",
+   "settings": {
+    "heading": "On sale now",
+    "text": "Clearance on workwear, uniforms and scrubs while stock lasts.",
+    "collection": "fast-sale",
+    "count": 8,
+    "link_label": "Shop all deals"
+   },
+   "disabled": true
+  },
+  "ml_featured": {
+   "type": "ml-featured",
+   "blocks": {
+    "f1": {
+     "type": "product",
+     "settings": {
+      "product": "hi-vis-softshell-reflective-ripstop-work-vest"
+     }
+    },
+    "f2": {
+     "type": "product",
+     "settings": {
+      "product": "southern-cross-zip-steel-toe-safety-boots"
+     }
+    },
+    "f3": {
+     "type": "product",
+     "settings": {
+      "product": "combat-smoke-safety-glasses"
+     }
+    },
+    "f4": {
+     "type": "product",
+     "settings": {
+      "product": "neo-c5-cut-resistant-glove"
+     }
+    },
+    "f5": {
+     "type": "product",
+     "settings": {
+      "product": "koolgear-hi-vis-2-tone-taped-vented-long-sleeve-shirt"
+     }
+    },
+    "f6": {
+     "type": "product",
+     "settings": {
+      "product": "3056-zero-cuff-pant"
+     }
+    },
+    "f7": {
+     "type": "product",
+     "settings": {
+      "product": "cotton-drill-coverall-1"
+     }
+    },
+    "f8": {
+     "type": "product",
+     "settings": {
+      "product": "hi-vis-reflective-ripstop-fleece-lined-puffer-jacket"
+     }
+    }
+   },
+   "block_order": [
+    "f1",
+    "f2",
+    "f5",
+    "f6",
+    "f7",
+    "f8",
+    "f3",
+    "f4"
+   ],
+   "settings": {
+    "heading": "Featured this week",
+    "text": "Picked from our shelves in Dili: hi-vis, boots and site PPE.",
+    "link_label": "Shop all workwear",
+    "link": "shopify://collections/kinggee-100"
+   },
+   "disabled": true
+  },
+  "ml_promo_strip": {
+   "type": "ml-promo-strip",
+   "blocks": {
+    "p1": {
+     "type": "item",
+     "settings": {
+      "text": "Clearance deals on workwear and uniforms",
+      "link": "shopify://collections/fast-sale"
+     }
+    },
+    "p2": {
+     "type": "item",
+     "settings": {
+      "text": "Stocked, branded and delivered in Dili",
+      "link": "shopify://pages/how-to-order"
+     }
+    },
+    "p3": {
+     "type": "item",
+     "settings": {
+      "text": "Embroidery and UV DTF stickers",
+      "link": "shopify://pages/embroidery"
+     }
+    },
+    "p4": {
+     "type": "item",
+     "settings": {
+      "text": "Get a quote for your team",
+      "link": "shopify://pages/request-for-quote"
+     }
+    }
+   },
+   "block_order": [
+    "p1",
+    "p2",
+    "p3",
+    "p4"
+   ],
+   "settings": {},
+   "disabled": true
+  },
+  "ml_card_grid": {
+   "type": "ml-card-grid",
+   "settings": {
+    "heading": "",
+    "overlap": true
+   },
+   "blocks": {
+    "cat_workwear": {
+     "type": "category",
+     "settings": {
+      "category": "Workwear",
+      "title": "",
+      "link_label": "See more"
+     }
+    },
+    "cat_uniforms": {
+     "type": "category",
+     "settings": {
+      "category": "Uniforms",
+      "title": "",
+      "link_label": "See more"
+     }
+    },
+    "cat_ppe": {
+     "type": "category",
+     "settings": {
+      "category": "PPE",
+      "title": "",
+      "link_label": "See more"
+     }
+    },
+    "cat_workplace_safety": {
+     "type": "category",
+     "settings": {
+      "category": "Workplace safety",
+      "title": "",
+      "link_label": "See more"
+     }
+    },
+    "cat_accessories": {
+     "type": "category",
+     "settings": {
+      "category": "Accessories",
+      "title": "",
+      "link_label": "See more"
+     }
+    },
+    "deals": {
+     "type": "products",
+     "settings": {
+      "title": "Today's deals",
+      "collection": "fast-sale",
+      "sort": "discount",
+      "link_label": "See all deals"
+     }
+    },
+    "new": {
+     "type": "products",
+     "settings": {
+      "title": "New arrivals",
+      "collection": "newest-products",
+      "sort": "manual",
+      "link_label": "See what's new"
+     }
+    },
+    "services": {
+     "type": "photos",
+     "settings": {
+      "title": "Branding and custom orders",
+      "link": "shopify://pages/custom",
+      "link_label": "See our services",
+      "label_1": "Embroidery",
+      "image_1": "shopify://shop_images/ml-embroidery-machine.jpg",
+      "link_1": "shopify://pages/embroidery",
+      "label_2": "UV DTF stickers",
+      "image_2": "shopify://shop_images/ml-uv-dtf-stickers-real.jpg",
+      "link_2": "shopify://pages/uv-dtf-stickers",
+      "label_3": "Custom uniforms",
+      "image_3": "shopify://shop_images/ml-design-digitising.jpg",
+      "link_3": "shopify://pages/custom",
+      "label_4": "Team quotes",
+      "image_4": "shopify://shop_images/ml-hero-team-quote.jpg",
+      "link_4": "shopify://pages/request-for-quote"
+     }
+    }
+   },
+   "block_order": [
+    "cat_workwear",
+    "cat_uniforms",
+    "cat_ppe",
+    "cat_workplace_safety",
+    "cat_accessories",
+    "deals",
+    "new",
+    "services"
+   ],
+   "disabled": true
+  },
+  "ml_row_deals": {
+   "type": "ml-product-scroller",
+   "settings": {
+    "heading": "Today's deals",
+    "collection": "fast-sale",
+    "sort": "discount",
+    "count": 16,
+    "link_label": "See all deals",
+    "tint": false
+   },
+   "disabled": true
+  },
+  "ml_category_carousel": {
+   "type": "ml-category-carousel",
+   "settings": {
+    "heading": "Shop by category",
+    "tint": false,
+    "rows": 2
+   }
+  },
+  "ml_row_new": {
+   "type": "ml-product-scroller",
+   "settings": {
+    "heading": "New arrivals",
+    "collection": "newest-products",
+    "sort": "manual",
+    "count": 16,
+    "link_label": "See all",
+    "tint": false
+   }
+  },
+  "ml_row_best": {
+   "type": "ml-product-scroller",
+   "settings": {
+    "heading": "Bestsellers",
+    "collection": "best-selling-products",
+    "sort": "manual",
+    "count": 16,
+    "link_label": "See all",
+    "tint": false
+   }
+  },
+  "ml_lookbook": {
+   "type": "ml-lookbook",
+   "settings": {},
+   "blocks": {
+    "b1": {
+     "type": "panel",
+     "settings": {
+      "asset": "ml-billboard-hi-vis-v3",
+      "focus": 63,
+      "label": "Shop hi-vis",
+      "link": "shopify://collections/hi-vis"
+     }
+    },
+    "b2": {
+     "type": "panel",
+     "settings": {
+      "asset": "ml-billboard-safety-boots-v3",
+      "focus": 70,
+      "label": "Shop safety boots",
+      "link": "shopify://collections/safety-boots"
+     }
+    },
+    "b3": {
+     "type": "panel",
+     "settings": {
+      "asset": "ml-billboard-corporate-v3",
+      "focus": 60,
+      "label": "Shop corporate",
+      "link": "shopify://collections/business-corporate"
+     }
+    },
+    "b4": {
+     "type": "panel",
+     "settings": {
+      "asset": "ml-billboard-medical-v3",
+      "focus": 72,
+      "label": "Shop scrubs",
+      "link": "shopify://collections/medical-uniforms"
+     }
+    }
+   },
+   "block_order": [
+    "b1",
+    "b2",
+    "b3",
+    "b4"
+   ]
+  },
+  "ml_deal_tiles": {
+   "type": "ml-product-scroller",
+   "settings": {
+    "heading": "On sale now",
+    "collection": "fast-sale",
+    "sort": "discount",
+    "count": 16,
+    "link_label": "Shop all deals",
+    "style": "tiles",
+    "tint": false
+   }
+  },
+  "ml_price_tiles": {
+   "type": "ml-price-tiles",
+   "settings": {
+    "heading": "Shop by price",
+    "color": "#e8501f"
+   },
+   "blocks": {
+    "b1": {
+     "type": "tile",
+     "settings": {
+      "label": "Under $25",
+      "min": "",
+      "max": 25
+     }
+    },
+    "b2": {
+     "type": "tile",
+     "settings": {
+      "label": "$25 to $50",
+      "min": 25,
+      "max": 50
+     }
+    },
+    "b3": {
+     "type": "tile",
+     "settings": {
+      "label": "$50 to $100",
+      "min": 50,
+      "max": 100
+     }
+    },
+    "b4": {
+     "type": "tile",
+     "settings": {
+      "label": "$100 to $200",
+      "min": 100,
+      "max": 200
+     }
+    },
+    "b5": {
+     "type": "tile",
+     "settings": {
+      "label": "Over $200",
+      "min": 200,
+      "max": ""
+     }
+    }
+   },
+   "block_order": [
+    "b1",
+    "b2",
+    "b3",
+    "b4",
+    "b5"
+   ],
+   "disabled": true
+  },
+  "ml_offers_branding": {
+   "type": "ml-offer-panels",
+   "settings": {
+    "heading": "",
+    "style": "caption"
+   },
+   "blocks": {
+    "b1": {
+     "type": "panel",
+     "settings": {
+      "image": "shopify://shop_images/ml-embroidery-machine.jpg",
+      "heading": "Embroidery",
+      "text": "Your logo stitched on polos, jackets, caps, bags and workwear, done in house at our shop in Dili.",
+      "link_label": "Find out more",
+      "link": "shopify://pages/embroidery"
+     }
+    },
+    "b2": {
+     "type": "panel",
+     "settings": {
+      "image": "shopify://shop_images/ml-uv-dtf-stickers-real.jpg",
+      "heading": "UV DTF stickers",
+      "text": "Full-colour stickers for hard hats, tools and more, printed in house in Dili. Peel, stick, done.",
+      "link_label": "Find out more",
+      "link": "shopify://pages/uv-dtf-stickers"
+     }
+    }
+   },
+   "block_order": [
+    "b1",
+    "b2"
+   ]
+  },
+  "ml_offers_range": {
+   "type": "ml-offer-panels",
+   "settings": {
+    "heading": "Shop the range",
+    "style": "overlay"
+   },
+   "blocks": {
+    "b1": {
+     "type": "panel",
+     "settings": {
+      "image": "shopify://shop_images/ml-banner-workwear-v7.jpg",
+      "link_label": "Shop workwear",
+      "link": "shopify://collections/kinggee-100"
+     }
+    },
+    "b2": {
+     "type": "panel",
+     "settings": {
+      "image": "shopify://shop_images/ml-banner-hi-vis-v9.jpg",
+      "link_label": "Shop hi-vis",
+      "link": "shopify://collections/hi-vis"
+     }
+    },
+    "b3": {
+     "type": "panel",
+     "settings": {
+      "image": "shopify://shop_images/ml-banner-hospitality-v8.jpg",
+      "link_label": "Shop hospitality",
+      "link": "shopify://collections/hospitality"
+     }
+    }
+   },
+   "block_order": [
+    "b1",
+    "b2",
+    "b3"
+   ]
+  },
+  "ml_brand_tiles": {
+   "type": "ml-brand-tiles",
+   "settings": {
+    "heading": "Brands we love",
+    "count": 12
+   }
+  }
+ },
+ "order": [
+  "ml_lookbook",
+  "ml_deal_tiles",
+  "ml_category_carousel",
+  "ml_price_tiles",
+  "ml_offers_branding",
+  "ml_row_new",
+  "ml_offers_range",
+  "ml_row_best",
+  "ml_brand_tiles",
+  "ml_promo_strip",
+  "ml_billboards",
+  "ml_card_grid",
+  "ml_row_deals",
+  "ml_editorial",
+  "ml_industry_tabs",
+  "ml_brands",
+  "ml_category_tiles",
+  "ml_deals",
+  "ml_featured",
+  "ml_collection_banners",
+  "ml_rail_new",
+  "ml_rail_best",
+  "ml_sale",
+  "hero_jVaWmY",
+  "ml_clients",
+  "ml_stats",
+  "ml_services",
+  "ml_certs",
+  "ml_cta"
+ ]
+}
