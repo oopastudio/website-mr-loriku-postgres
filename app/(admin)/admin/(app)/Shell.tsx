@@ -112,15 +112,12 @@ export function Shell({ groups, bottom, path, user, labels, nextLang, signOut, s
             </button>
           </form>
           <div className="adm-user">
-            {/* Collapsed: the avatar opens notifications and carries their count */}
-            <a className="adm-avatar" href="/admin/notifications" tabIndex={collapsed ? 0 : -1} title={collapsed ? `${user.name} · ${user.role} · ${labels.notifications}` : undefined} aria-label={collapsed ? labels.notifications : undefined} aria-hidden={!collapsed}>
-              {user.initials}
-              {collapsed && user.unread > 0 && <b className="adm-avatar-badge">{user.unread > 9 ? '9+' : user.unread}</b>}
-            </a>
+            <span className="adm-avatar" title={collapsed ? `${user.name} · ${user.role}` : undefined} aria-hidden>{user.initials}</span>
             <span className="adm-user-text">
               <b>{user.name}</b>
               <small>{user.role}</small>
             </span>
+            {/* Collapsed: the bell stacks above the avatar */}
             <a className="adm-icon-btn adm-bell" href="/admin/notifications" aria-current={path.startsWith('/admin/notifications') ? 'page' : undefined} title={labels.notifications} aria-label={`${labels.notifications}${user.unread ? `, ${user.unread} unread` : ''}`}>
               <Bell size={19} strokeWidth={1.8} aria-hidden />
               {user.unread > 0 && <b className="adm-bell-badge">{user.unread > 9 ? '9+' : user.unread}</b>}

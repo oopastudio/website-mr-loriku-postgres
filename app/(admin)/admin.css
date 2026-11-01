@@ -242,10 +242,9 @@ a.adm-stat-card:hover { border-color: #cfcfcf; box-shadow: 0 4px 14px rgba(0, 0,
 .adm-nav-link { position: relative; }
 
 /* Notifications: a bell beside the account (collapsed: a count on the avatar) */
-.adm-user a.adm-avatar { text-decoration: none; position: relative; }
 .adm .adm-bell { position: relative; color: #b5b5b5; text-decoration: none; margin-right: -4px; }
 .adm .adm-bell[aria-current='page'] { color: #ff6a33; }
-.adm-bell-badge, .adm-avatar-badge { position: absolute; top: 2px; right: 1px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px; background: #ff4000; color: #fff; font-size: 10px; font-weight: 700; display: grid; place-items: center; line-height: 1; border: 2px solid #0b0b0b; box-sizing: content-box; }
-.adm-avatar-badge { top: -6px; right: -6px; }
-.is-collapsed .adm-bell { display: none; }
-@media (max-width: 900px) { .adm .is-collapsed .adm-bell { display: inline-grid; } .is-collapsed .adm-avatar-badge { display: none; } }
+.adm-bell-badge { position: absolute; top: -2px; left: calc(50% + 3px); right: auto; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px; background: #ff4000; color: #fff; font-size: 10px; font-weight: 700; display: grid; place-items: center; line-height: 1; border: 2px solid #0b0b0b; box-sizing: content-box; }
+.is-collapsed .adm-user { flex-direction: column; height: auto; gap: 8px; }
+.is-collapsed .adm-bell { order: -1; margin: 0 2px 0 0; } /* above the avatar, same centre */
+@media (max-width: 900px) { .is-collapsed .adm-user { flex-direction: row; height: 52px; gap: 10px; } .is-collapsed .adm-bell { order: 0; margin: 0 -4px 0 0; } }
