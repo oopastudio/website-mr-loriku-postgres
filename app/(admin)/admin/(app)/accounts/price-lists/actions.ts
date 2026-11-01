@@ -1,0 +1,64 @@
+'use server';
+
+import { redirect } from 'next/navigation';
+import { requireStaff } from '@/lib/auth/staff';
+import { PermissionDenied } from '@/lib/permissions';
+import { savePriceList, setCompanyPriceList, setPriceListItem, SetupError } from '@/modules/orders/setup';
+
+// Price lists: the list itself, its prices and which companies buy from it. The module checks
+// pricelist.manage and writes the audit row; errors come back as ?error= on the page.
+
+const str = (f: FormData, k: string) => String(f.get(k) ?? '').trim();
+const int = (f: FormData, k: string) => Math.round(Number(str(f, k) || 0));
+/** "12.50" → 1250 (minor units); blank → null. */
+const centsOrNull = (f: FormData, k: string) => { const t = str(f, k).replace(/[,\s$]/g, ''); if (t === '') return null; const v = Number(t); return Number.isFinite(v) ? Math.round(v * 100) : NaN; };
+const back = (path: string, p: Record<string, string>) => `${path}${path.includes('?') ? '&' : '?'}${new URLSearchParams(p)}`;
+const KINDS = ['company', 'reseller', 'school'] as const;
+const kind = (f: FormData) => (KINDS as readonly string[]).includes(str(f, 'kind')) ? str(f, 'kind') as (typeof KINDS)[number] : 'company';
+
+async function run(path: string, ok: string | ((r: unknown) => string), fn: () => Promise<unknown>, next?: (r: unknown) => string): Promise<never> {
+  let target: string;
+  try {
+    const r = await fn();
+    target = back(next ? next(r) : path, { ok: typeof ok === 'function' ? ok(r) : ok });
+  } catch (e) {
+    if (e instanceof PermissionDenied) target = back(path, { error: 'not_allowed' });
+    else if (e instanceof SetupError) target = back(path, { error: e.message });
+    else throw e;
+  }
+  redirect(target);
+}
+
+const list = (id: number) => `/admin/accounts/price-lists/${id}`;
+
+export async function createPriceListAction(f: FormData) {
+  const { actor } = await requireStaff();
+  await run('/admin/accounts/price-lists', 'Price list added. Now add its prices.', () => savePriceList(actor, { name: str(f, 'name'), kind: kind(f), active: true }), (r) => list((r as { id: number }).id));
+}
+
+export async function updatePriceListAction(f: FormData) {
+  const { actor } = await requireStaff();
+  const id = int(f, 'id');
+  await run(list(id), 'Saved.', () => savePriceList(actor, { name: str(f, 'name'), kind: kind(f), active: f.get('active') === 'on' }, id));
+}
+
+export async function setPriceListItemAction(f: FormData) {
+  const { actor } = await requireStaff();
+  const id = int(f, 'priceListId');
+  const price = centsOrNull(f, 'price');
+  await run(list(id), price == null ? 'Price removed.' : 'Price saved.', () => setPriceListItem(actor, id, { variantId: int(f, 'variantId'), minQty: int(f, 'minQty') || 1, priceCents: price }));
+}
+
+export async function removePriceListItemAction(f: FormData) {
+  const { actor } = await requireStaff();
+  const id = int(f, 'priceListId');
+  await run(list(id), 'Price removed.', () => setPriceListItem(actor, id, { variantId: int(f, 'variantId'), minQty: int(f, 'minQty') || 1, priceCents: null }));
+}
+
+export async function assignCompanyAction(f: FormData) {
+  const { actor } = await requireStaff();
+  const id = int(f, 'priceListId');
+  const companyId = int(f, 'companyId');
+  const remove = str(f, 'remove') === '1';
+  await run(list(id), remove ? 'Removed from this list.' : 'Account now buys from this list.', () => setCompanyPriceList(actor, companyId, remove ? null : id));
+}
