@@ -28,6 +28,12 @@ export const SETTINGS = {
   receipt_width_mm: { type: 'text', label: 'Receipt printer width (mm)', default: '80', options: ['58', '80'] },
   receipt_footer: { type: 'text', label: 'Receipt footer', default: 'Obrigadu! Thank you for shopping at Mr. Loriku.' },
   cash_discrepancy_threshold_cents: { type: 'number', label: 'Cash discrepancy that needs a note (US cents)', default: 500, min: 0 },
+  three_way_price_tolerance_percent: { type: 'number', label: 'Bill price difference allowed before it is flagged (%)', help: 'Three-way match: billed unit price against the purchase order.', default: 1, min: 0 },
+  landed_cost_window_days: { type: 'number', label: 'Freight, duty and fees can be added after receipt for (days)', default: 60, min: 1 },
+  exception_discount_percent: { type: 'number', label: 'Daily alert: staff discounts above (% of their sales)', default: 10, min: 0 },
+  business_hours: { type: 'text', label: 'Opening hours for after-hours alerts (HH-HH, Dili time)', default: '07-20' },
+  credit_hold_release_days: { type: 'number', label: 'A released credit hold lasts (days)', default: 7, min: 1 },
+  chart_of_accounts: { type: 'list', label: 'Accounting export: account codes', help: 'Comma separated role=code pairs used by the CSV journal.', default: ['sales=4000', 'tax=2200', 'cash=1000', 'bank=1010', 'wallet=1020', 'store_credit=2300', 'receivables=1100', 'inventory=1200', 'grni=2050', 'payables=2000', 'cogs=5000', 'fx=7900', 'cash_over_short=6900'] },
 } satisfies Record<string, SettingDef>;
 
 export type SettingKey = keyof typeof SETTINGS;

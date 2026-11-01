@@ -1,0 +1,259 @@
+// Business accounts, customer invoices, credit notes, payments, statements and credit hold (spec section
+// 12, phase 2). Invoices, credit notes and receipts are numbered from gap-free series; a mistake is voided
+// or corrected with a credit note, never deleted.
+//
+// Credit hold: an account is held automatically when an invoice is more than the set number of days
+// overdue (Settings, default 30) or the balance passes its credit limit. A held account can't be invoiced
+// on terms until the Owner or Accountant releases the hold (logged); a release lasts a set number of days.
+// A credit limit of 0 means no limit has been set.
+
+import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
+import { withOrg, type Tx } from '@/lib/db/client';
+import { writeAudit } from '@/lib/audit';
+import { allocate } from '@/lib/numbering';
+import { requirePermission, type Actor } from '@/lib/permissions';
+import { notify, staffWithRoles } from '@/modules/approvals/service';
+import { addDays, diliDay } from '@/modules/platform/fx';
+import { bucketOf, type Aged } from '@/modules/purchasing/payables';
+import { settingNumber } from '@/modules/purchasing/service';
+import { companies, creditNotes, customerAllocations, customerPayments, invoiceLines, invoices, type Company } from './schema';
+
+export class AccountsError extends Error {
+  readonly status = 400;
+}
+const fail = (m: string): never => { throw new AccountsError(m); };
+const isDay = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d);
+
+export type CompanyInput = { name: string; type: 'business' | 'reseller'; phone?: string; email?: string; address?: string; taxNumber?: string; paymentTermsDays: number; creditLimitCents: number };
+
+export async function createCompany(actor: Actor, input: CompanyInput, ctx: { ip?: string | null } = {}) {
+  requirePermission(actor, 'account.approve');
+  if (!input.name.trim()) fail('Enter the company name.');
+  if (!['business', 'reseller'].includes(input.type)) fail('Choose business or reseller.');
+  if (input.paymentTermsDays !== 0 || input.creditLimitCents !== 0) requirePermission(actor, 'credit.manage');
+  return withOrg(async (tx) => {
+    const { number: code } = await allocate(tx, actor.organisationId, input.type === 'reseller' ? 'reseller_account' : 'business_account');
+    const [c] = await tx.insert(companies).values({
+      organisationId: actor.organisationId, code, name: input.name.trim(), type: input.type, phone: input.phone?.trim() || null, email: input.email?.trim() || null,
+      address: input.address?.trim() || null, taxNumber: input.taxNumber?.trim() || null, paymentTermsDays: Math.max(0, Math.round(input.paymentTermsDays)), creditLimitCents: Math.max(0, Math.round(input.creditLimitCents)),
+    }).returning();
+    await writeAudit(tx, { organisationId: actor.organisationId, action: 'company.create', actorStaffId: actor.staffId, entityType: 'company', entityId: c.id, after: c, ip: ctx.ip });
+    return c;
+  }, actor.organisationId);
+}
+
+/** Terms and credit limit are credit.manage (Owner, Accountant); contact details are account.approve. */
+export async function updateCompany(actor: Actor, id: number, input: CompanyInput & { status?: string }, ctx: { ip?: string | null } = {}) {
+  requirePermission(actor, 'account.approve');
+  return withOrg(async (tx) => {
+    const [before] = await tx.select().from(companies).where(eq(companies.id, id));
+    if (!before) fail('Account not found.');
+    if (input.paymentTermsDays !== before.paymentTermsDays || input.creditLimitCents !== before.creditLimitCents) requirePermission(actor, 'credit.manage');
+    const [c] = await tx.update(companies).set({
+      name: input.name.trim() || before.name, phone: input.phone?.trim() || null, email: input.email?.trim() || null, address: input.address?.trim() || null, taxNumber: input.taxNumber?.trim() || null,
+      paymentTermsDays: Math.max(0, Math.round(input.paymentTermsDays)), creditLimitCents: Math.max(0, Math.round(input.creditLimitCents)), status: input.status ?? before.status,
+    }).where(eq(companies.id, id)).returning();
+    await writeAudit(tx, { organisationId: actor.organisationId, action: 'company.update', actorStaffId: actor.staffId, entityType: 'company', entityId: id, before, after: c, ip: ctx.ip });
+    return c;
+  }, actor.organisationId);
+}
+
+/** What the company owes now: open invoice balances less unallocated credit notes and payments. */
+export async function balanceOf(tx: Tx, companyId: number) {
+  const [r] = await tx.execute(sql`
+    select (select coalesce(sum(total_cents - paid_cents), 0) from invoices where company_id = ${companyId} and status in ('open','part_paid'))
+         - (select coalesce(sum(amount_cents - allocated_cents), 0) from credit_notes where company_id = ${companyId})
+         - (select coalesce(sum(amount_cents - allocated_cents), 0) from customer_payments where company_id = ${companyId}) as balance`) as unknown as { balance: string }[];
+  return Number(r?.balance ?? 0);
+}
+
+/** Whether new invoices on terms are blocked, and why. */
+export async function holdState(tx: Tx, c: Company, today = diliDay()) {
+  if (c.holdOverrideUntil && c.holdOverrideUntil >= today) return { held: false, reason: null as string | null };
+  const days = await settingNumber(tx, 'credit_hold_days_overdue', 30);
+  const [od] = await tx.select({ n: sql<number>`count(*)::int`, oldest: sql<string>`min(${invoices.dueOn})::text` }).from(invoices)
+    .where(and(eq(invoices.companyId, c.id), inArray(invoices.status, ['open', 'part_paid']), sql`${invoices.dueOn} < ${addDays(today, -days)}::date`));
+  if (Number(od.n)) return { held: true, reason: `${od.n} invoice${Number(od.n) === 1 ? '' : 's'} more than ${days} days overdue (oldest due ${od.oldest})` };
+  if (c.creditLimitCents > 0) {
+    const bal = await balanceOf(tx, c.id);
+    if (bal > c.creditLimitCents) return { held: true, reason: `Balance $${(bal / 100).toFixed(2)} is over the $${(c.creditLimitCents / 100).toFixed(2)} credit limit` };
+  }
+  return { held: false, reason: null };
+}
+
+export type InvoiceInput = { companyId: number; issuedOn?: string; customerPo?: string; note?: string; orderId?: number | null; lines: { description: string; variantId?: number | null; lotCode?: string; quantity: number; unitPriceCents: number }[] };
+
+/** Raises an invoice on terms (invoice.create). Refused while the account is on credit hold or it would pass the limit. */
+export async function createInvoice(actor: Actor, input: InvoiceInput, ctx: { ip?: string | null } = {}) {
+  requirePermission(actor, 'invoice.create');
+  const lines = input.lines.filter((l) => l.description.trim() && l.quantity);
+  if (!lines.length) fail('Add at least one line.');
+  if (lines.some((l) => !Number.isInteger(l.quantity) || l.quantity <= 0 || !Number.isInteger(l.unitPriceCents) || l.unitPriceCents < 0)) fail('Quantities are whole numbers and prices in cents.');
+  const issuedOn = input.issuedOn ?? diliDay();
+  if (!isDay(issuedOn) || issuedOn > diliDay()) fail('Enter the invoice date (not in the future).');
+  return withOrg(async (tx) => {
+    const [c] = await tx.select().from(companies).where(eq(companies.id, input.companyId)).for('update');
+    if (!c || c.status !== 'approved') fail('Choose an approved account.');
+    const hold = await holdState(tx, c, issuedOn);
+    if (c.onHold && !(c.holdOverrideUntil && c.holdOverrideUntil >= diliDay())) fail(`${c.name} is on credit hold: ${c.holdReason ?? hold.reason}. The Owner or Accountant can release it.`);
+    if (hold.held) fail(`${c.name} can’t be invoiced on terms: ${hold.reason}.`);
+    const subtotal = lines.reduce((n, l) => n + l.quantity * l.unitPriceCents, 0);
+    const taxRate = await settingNumber(tx, 'sales_tax_rate_percent', 0);
+    const tax = Math.round((subtotal * taxRate) / 100);
+    if (c.creditLimitCents > 0 && (await balanceOf(tx, c.id)) + subtotal + tax > c.creditLimitCents) fail(`This invoice would take ${c.name} over its credit limit of $${(c.creditLimitCents / 100).toFixed(2)}.`);
+    const { number } = await allocate(tx, actor.organisationId, 'invoice', { at: new Date(`${issuedOn}T12:00:00+09:00`) });
+    const [inv] = await tx.insert(invoices).values({
+      organisationId: actor.organisationId, number, companyId: c.id, orderId: input.orderId ?? null, customerPo: input.customerPo?.trim() || null, issuedOn, dueOn: addDays(issuedOn, c.paymentTermsDays),
+      subtotalCents: subtotal, taxCents: tax, totalCents: subtotal + tax, note: input.note?.trim() || null, createdBy: actor.staffId,
+    }).returning();
+    await tx.insert(invoiceLines).values(lines.map((l) => ({ organisationId: actor.organisationId, invoiceId: inv.id, description: l.description.trim(), variantId: l.variantId ?? null, lotCode: l.lotCode?.trim() || null, quantity: l.quantity, unitPriceCents: l.unitPriceCents, totalCents: l.quantity * l.unitPriceCents })));
+    await writeAudit(tx, { organisationId: actor.organisationId, action: 'invoice.create', actorStaffId: actor.staffId, entityType: 'invoice', entityId: inv.id, after: { number, company: c.code, total: inv.totalCents }, ip: ctx.ip });
+    return inv;
+  }, actor.organisationId);
+}
+
+/** Voids an invoice nothing has been paid against; the number stays used (gap-free series). */
+export async function voidInvoice(actor: Actor, id: number, reason: string, ctx: { ip?: string | null } = {}) {
+  requirePermission(actor, 'invoice.create');
+  if (!reason.trim()) fail('Say why the invoice is void.');
+  return withOrg(async (tx) => {
+    const [inv] = await tx.select().from(invoices).where(eq(invoices.id, id)).for('update');
+    if (!inv) fail('Invoice not found.');
+    if (inv.paidCents > 0) fail('Payments or credits are allocated to it. Issue a credit note instead.');
+    await tx.update(invoices).set({ status: 'void', note: `${inv.note ? `${inv.note}\n` : ''}Void: ${reason.trim()}` }).where(eq(invoices.id, id));
+    await writeAudit(tx, { organisationId: actor.organisationId, action: 'invoice.void', actorStaffId: actor.staffId, entityType: 'invoice', entityId: id, after: { reason }, ip: ctx.ip });
+  }, actor.organisationId);
+}
+
+async function settle(tx: Tx, organisationId: number, invoiceId: number, amount: number, from: { paymentId?: number; creditNoteId?: number }) {
+  const [inv] = await tx.select().from(invoices).where(eq(invoices.id, invoiceId)).for('update');
+  if (!inv || inv.status === 'void') return fail('Invoice not found.');
+  const left = inv.totalCents - inv.paidCents;
+  const take = Math.min(left, amount);
+  if (take <= 0) return 0;
+  await tx.insert(customerAllocations).values({ organisationId, invoiceId, paymentId: from.paymentId ?? null, creditNoteId: from.creditNoteId ?? null, amountCents: take });
+  const paid = inv.paidCents + take;
+  await tx.update(invoices).set({ paidCents: paid, status: paid >= inv.totalCents ? 'paid' : 'part_paid' }).where(eq(invoices.id, invoiceId));
+  return take;
+}
+
+/** Allocates to the given invoices, or else oldest due first. Returns the amount allocated. */
+async function allocateTo(tx: Tx, organisationId: number, companyId: number, amount: number, from: { paymentId?: number; creditNoteId?: number }, invoiceIds?: number[]) {
+  const open = await tx.select({ id: invoices.id }).from(invoices).where(and(eq(invoices.companyId, companyId), inArray(invoices.status, ['open', 'part_paid']), invoiceIds?.length ? inArray(invoices.id, invoiceIds) : sql`true`)).orderBy(asc(invoices.dueOn), asc(invoices.id));
+  let left = amount;
+  for (const i of open) { if (left <= 0) break; left -= await settle(tx, organisationId, i.id, left, from); }
+  return amount - left;
+}
+
+export async function createCreditNote(actor: Actor, input: { companyId: number; invoiceId?: number | null; amountCents: number; reason: string; issuedOn?: string }, ctx: { ip?: string | null } = {}) {
+  requirePermission(actor, 'invoice.create');
+  if (!Number.isInteger(input.amountCents) || input.amountCents <= 0) fail('Enter the amount.');
+  if (!input.reason.trim()) fail('Say what the credit is for.');
+  const issuedOn = input.issuedOn ?? diliDay();
+  return withOrg(async (tx) => {
+    const [c] = await tx.select().from(companies).where(eq(companies.id, input.companyId));
+    if (!c) fail('Account not found.');
+    const { number } = await allocate(tx, actor.organisationId, 'credit_note', { at: new Date(`${issuedOn}T12:00:00+09:00`) });
+    const [cn] = await tx.insert(creditNotes).values({ organisationId: actor.organisationId, number, companyId: c.id, invoiceId: input.invoiceId ?? null, issuedOn, amountCents: input.amountCents, reason: input.reason.trim(), createdBy: actor.staffId }).returning();
+    const used = input.invoiceId ? await allocateTo(tx, actor.organisationId, c.id, input.amountCents, { creditNoteId: cn.id }, [input.invoiceId]) : 0;
+    if (used) await tx.update(creditNotes).set({ allocatedCents: used }).where(eq(creditNotes.id, cn.id));
+    await writeAudit(tx, { organisationId: actor.organisationId, action: 'credit_note.create', actorStaffId: actor.staffId, entityType: 'credit_note', entityId: cn.id, after: { number, amount: input.amountCents, invoiceId: input.invoiceId, reason: input.reason }, ip: ctx.ip });
+    return cn;
+  }, actor.organisationId);
+}
+
+/** Money received on account. Allocated to the chosen invoices, or oldest first; anything left stays on account. */
+export async function recordCustomerPayment(actor: Actor, input: { companyId: number; receivedOn?: string; method: string; reference?: string; amountCents: number; invoiceIds?: number[] }, ctx: { ip?: string | null } = {}) {
+  requirePermission(actor, 'invoice.create');
+  if (!Number.isInteger(input.amountCents) || input.amountCents <= 0) fail('Enter the amount received.');
+  const receivedOn = input.receivedOn ?? diliDay();
+  if (!isDay(receivedOn) || receivedOn > diliDay()) fail('Enter the date it was received (not in the future).');
+  return withOrg(async (tx) => {
+    const [c] = await tx.select().from(companies).where(eq(companies.id, input.companyId)).for('update');
+    if (!c) fail('Account not found.');
+    const { number } = await allocate(tx, actor.organisationId, 'receipt', { at: new Date(`${receivedOn}T12:00:00+09:00`) });
+    const [p] = await tx.insert(customerPayments).values({ organisationId: actor.organisationId, number, companyId: c.id, receivedOn, method: input.method || 'bank_transfer', reference: input.reference?.trim() || null, amountCents: input.amountCents, createdBy: actor.staffId }).returning();
+    const used = await allocateTo(tx, actor.organisationId, c.id, input.amountCents, { paymentId: p.id }, input.invoiceIds);
+    await tx.update(customerPayments).set({ allocatedCents: used }).where(eq(customerPayments.id, p.id));
+    // Paying down may lift an automatic hold at once
+    if (c.onHold && !(await holdState(tx, { ...c, onHold: false })).held) await tx.update(companies).set({ onHold: false, holdReason: null }).where(eq(companies.id, c.id));
+    await writeAudit(tx, { organisationId: actor.organisationId, action: 'customer.payment', actorStaffId: actor.staffId, entityType: 'customer_payment', entityId: p.id, after: { number, amount: input.amountCents, allocated: used }, ip: ctx.ip });
+    return { payment: p, allocated: used };
+  }, actor.organisationId);
+}
+
+/** The Owner or Accountant releases a hold (credit.release), logged; it lasts the set number of days. */
+export async function releaseHold(actor: Actor, companyId: number, note: string, ctx: { ip?: string | null } = {}) {
+  requirePermission(actor, 'credit.release');
+  if (!note.trim()) fail('Say why the hold is released.');
+  return withOrg(async (tx) => {
+    const [c] = await tx.select().from(companies).where(eq(companies.id, companyId)).for('update');
+    if (!c) fail('Account not found.');
+    const until = addDays(diliDay(), await settingNumber(tx, 'credit_hold_release_days', 7));
+    await tx.update(companies).set({ onHold: false, releasedBy: actor.staffId, releasedAt: new Date(), holdOverrideUntil: until }).where(eq(companies.id, companyId));
+    await writeAudit(tx, { organisationId: actor.organisationId, action: 'credit.release', actorStaffId: actor.staffId, entityType: 'company', entityId: companyId, before: { onHold: c.onHold, reason: c.holdReason }, after: { until, note }, ip: ctx.ip });
+    return until;
+  }, actor.organisationId);
+}
+
+/** Nightly: holds accounts that are overdue or over their limit and tells the Owner and Accountant. */
+export async function runCreditHold(tx: Tx, organisationId: number, today = diliDay()) {
+  const held: string[] = [];
+  for (const c of await tx.select().from(companies).where(eq(companies.status, 'approved'))) {
+    const h = await holdState(tx, c, today);
+    if (h.held && !c.onHold) {
+      await tx.update(companies).set({ onHold: true, holdReason: h.reason, heldAt: new Date() }).where(eq(companies.id, c.id));
+      await writeAudit(tx, { organisationId, action: 'credit.hold', entityType: 'company', entityId: c.id, after: { reason: h.reason } });
+      held.push(`${c.name}: ${h.reason}`);
+    }
+  }
+  if (held.length) await notify(tx, organisationId, await staffWithRoles(tx, ['owner', 'accountant']), { type: 'credit.hold', title: `${held.length} account${held.length === 1 ? '' : 's'} put on credit hold`, body: held.slice(0, 5).join('; '), href: '/admin/accounts' });
+  return held;
+}
+
+export type StatementRow = { date: string; type: 'invoice' | 'credit_note' | 'payment'; number: string; detail: string; debit: number; credit: number; balance: number };
+
+/** A customer statement: opening balance, every document in the range, running balance. */
+export async function statement(tx: Tx, companyId: number, from: string, to: string) {
+  const docs = (await tx.execute(sql`
+    select issued_on::text as date, 'invoice' as type, number, coalesce(customer_po, '') as detail, total_cents as debit, 0 as credit from invoices where company_id = ${companyId} and status <> 'void'
+    union all select issued_on::text, 'credit_note', number, reason, 0, amount_cents from credit_notes where company_id = ${companyId}
+    union all select received_on::text, 'payment', number, concat_ws(' ', method, reference), 0, amount_cents from customer_payments where company_id = ${companyId}
+    order by 1, 3`)) as unknown as Omit<StatementRow, 'balance'>[];
+  let opening = 0;
+  const rows: StatementRow[] = [];
+  let bal = 0;
+  for (const d of docs) {
+    const delta = Number(d.debit) - Number(d.credit);
+    if (d.date < from) { opening += delta; bal = opening; continue; }
+    if (d.date > to) continue;
+    bal += delta;
+    rows.push({ ...d, debit: Number(d.debit), credit: Number(d.credit), balance: bal });
+  }
+  return { opening, rows, closing: bal };
+}
+
+/** Aged receivables: open invoice balances by how overdue they are, less unallocated credits per account. */
+export async function agedReceivables(tx: Tx, asOf = diliDay()) {
+  const open = await tx.select({ i: invoices, name: companies.name, code: companies.code }).from(invoices).innerJoin(companies, eq(companies.id, invoices.companyId))
+    .where(and(inArray(invoices.status, ['open', 'part_paid']), sql`${invoices.issuedOn} <= ${asOf}`)).orderBy(asc(companies.name));
+  const out = new Map<number, { companyId: number; company: string; code: string; total: number; unallocated: number } & Aged>();
+  for (const { i, name, code } of open) {
+    const row = out.get(i.companyId) ?? { companyId: i.companyId, company: name, code, total: 0, unallocated: 0, current: 0, d1_30: 0, d31_60: 0, d61_90: 0, d90_plus: 0 };
+    const left = i.totalCents - i.paidCents;
+    row[bucketOf(i.dueOn, asOf)] += left;
+    row.total += left;
+    out.set(i.companyId, row);
+  }
+  for (const row of out.values()) row.unallocated = row.total - (await balanceOf(tx, row.companyId));
+  return [...out.values()];
+}
+
+export async function companyWithDocs(tx: Tx, id: number) {
+  const [c] = await tx.select().from(companies).where(eq(companies.id, id));
+  if (!c) return null;
+  const inv = await tx.select().from(invoices).where(eq(invoices.companyId, id)).orderBy(desc(invoices.id)).limit(100);
+  const cns = await tx.select().from(creditNotes).where(eq(creditNotes.companyId, id)).orderBy(desc(creditNotes.id)).limit(50);
+  const pays = await tx.select().from(customerPayments).where(eq(customerPayments.companyId, id)).orderBy(desc(customerPayments.id)).limit(50);
+  return { company: c, invoices: inv, creditNotes: cns, payments: pays, balance: await balanceOf(tx, id), hold: await holdState(tx, c) };
+}

@@ -88,6 +88,8 @@ export const MATRIX = {
   'data.export': { owner: A, accountant: L({ approvalAboveRowsSetting: 'export_row_limit' }) },
   'device.manage': { owner: A, manager: A },
   'school_storefront.manage': { owner: A, manager: A },
+  // Not in the spec's tables: who raises customer invoices, credit notes and receipts (recorded in NOTES.md for Han to confirm)
+  'invoice.create': { owner: A, manager: A, accountant: A },
   // Not in the spec's tables: who reads the audit log (recorded in NOTES.md for Han to confirm)
   'audit.view': { owner: A, manager: A },
   // Also not in the spec's tables: everyone can look up products and stock (the till needs it); changes stay controlled

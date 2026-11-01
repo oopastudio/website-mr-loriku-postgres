@@ -13,6 +13,9 @@ import { enqueue } from '@/lib/outbox';
 import { notify, staffWithRoles } from '@/modules/approvals/service';
 import { approvalRequests } from '@/modules/approvals/schema';
 import { alertUnmatched } from '@/modules/finance/service';
+import { runCreditHold } from '@/modules/customers/service';
+import { salesDaily } from './schema';
+import { exceptionDigest, refreshSalesDaily, yesterday } from './summaries';
 import { dailyRuns } from '@/modules/finance/schema';
 import { lots, stockLevels } from '@/modules/inventory/schema';
 import { settings } from '@/modules/platform/schema';
@@ -127,7 +130,8 @@ async function claim(tx: Tx, organisationId: number, job: string, day: string) {
 
 /**
  * Worker job, every few minutes. Once a day after closing time (Settings, default 21:00 Dili) the Owner gets
- * the end-of-day summary; once a day the alerts go out (lots expiring in 90 and 30 days, transfers unmatched).
+ * the end-of-day summary; once a day the alerts go out (lots expiring in 90 and 30 days, transfers unmatched,
+ * credit holds, yesterday's exceptions) and the reporting summaries are rebuilt; they refresh every 15 minutes.
  */
 export async function runDailyJobs(organisationId: number, now = new Date()) {
   return withOrg(async (tx) => {
@@ -159,7 +163,20 @@ export async function runDailyJobs(organisationId: number, now = new Date()) {
         });
       }
       await alertUnmatched(tx, organisationId);
+      await runCreditHold(tx, organisationId, day);
+      await exceptionDigest(tx, organisationId, yesterday(day));
       done.push('alerts');
+    }
+    // Reporting summaries: rebuilt in full once a night, today and yesterday refreshed every 15 minutes
+    if (await claim(tx, organisationId, 'summaries_rebuild', day)) {
+      await refreshSalesDaily(tx, organisationId, null);
+      done.push('summaries_rebuild');
+    } else {
+      const [last] = await tx.select({ at: sql<Date>`max(refreshed_at)` }).from(salesDaily);
+      if (!last?.at || Date.now() - new Date(last.at).getTime() > 15 * 60_000) {
+        await refreshSalesDaily(tx, organisationId, yesterday(day));
+        done.push('summaries');
+      }
     }
     return done;
   }, organisationId);

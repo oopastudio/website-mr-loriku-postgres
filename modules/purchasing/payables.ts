@@ -1,0 +1,343 @@
+// Supplier bills, payments, credit notes and returns to supplier (spec section 12, phase 2).
+//
+// A bill is in the supplier's currency and is checked three ways: ordered (PO), received (receipts) and
+// billed quantities, and billed against ordered unit prices. Differences are flagged; a flagged bill can't
+// be paid until the Owner or Accountant accepts the variance with a note.
+//
+// The costed USD amount of a bill uses the rate stock was costed at (the receipt date's rate). When it is
+// paid, the USD that actually left the bank may differ: that difference is an exchange gain or loss on the
+// allocation, never pushed back into stock cost (spec section 7).
+
+import { and, asc, eq, inArray, sql } from 'drizzle-orm';
+import { withOrg, type Tx } from '@/lib/db/client';
+import { writeAudit } from '@/lib/audit';
+import { allocate } from '@/lib/numbering';
+import { requirePermission, type Actor } from '@/lib/permissions';
+import { notify, staffWithRoles } from '@/modules/approvals/service';
+import { lots, stockItems } from '@/modules/inventory/schema';
+import { applyMovement } from '@/modules/inventory/service';
+import { addDays, diliDay, rateOn, requireEnabled, toUsd } from '@/modules/platform/fx';
+import { poLines, purchaseOrders, receipts, returnsToSupplier, rtsLines, supplierAllocations, supplierBillLines, supplierBills, supplierPayments, suppliers, type SupplierBill } from './schema';
+import { PurchasingError, settingNumber } from './service';
+
+const fail = (m: string): never => { throw new PurchasingError(m); };
+const isDay = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d);
+
+export type Variance = { kind: 'over_received' | 'over_ordered' | 'price' | 'not_on_po' | 'not_received'; poLineId?: number | null; message: string };
+
+/**
+ * The three-way check for one bill's lines against its PO. `previous` is what earlier bills on the same PO
+ * already billed per PO line. Pure, so the tests can call it directly.
+ */
+export function threeWayMatch(
+  po: { lines: { id: number; quantity: number; unitCost: number; accepted: number }[] },
+  billLines: { poLineId?: number | null; quantity: number; unitCost: number; description?: string | null }[],
+  previous: Map<number, number>,
+  tolerancePercent: number,
+): Variance[] {
+  const out: Variance[] = [];
+  const billed = new Map<number, number>();
+  for (const b of billLines) {
+    const pl = b.poLineId ? po.lines.find((l) => l.id === b.poLineId) : undefined;
+    if (!pl) { if (b.poLineId !== undefined) out.push({ kind: 'not_on_po', poLineId: b.poLineId ?? null, message: `“${b.description ?? 'Line'}” isn’t on the purchase order.` }); continue; }
+    billed.set(pl.id, (billed.get(pl.id) ?? 0) + b.quantity);
+    const diff = pl.unitCost ? Math.abs(b.unitCost - pl.unitCost) / pl.unitCost * 100 : b.unitCost ? Infinity : 0;
+    if (diff > tolerancePercent) out.push({ kind: 'price', poLineId: pl.id, message: `Unit price ${(b.unitCost / 100).toFixed(2)} against ${(pl.unitCost / 100).toFixed(2)} ordered.` });
+  }
+  for (const [id, q] of billed) {
+    const pl = po.lines.find((l) => l.id === id)!;
+    const total = q + (previous.get(id) ?? 0);
+    if (total > pl.quantity) out.push({ kind: 'over_ordered', poLineId: id, message: `${total} billed, ${pl.quantity} ordered.` });
+    if (total > pl.accepted) out.push({ kind: pl.accepted ? 'over_received' : 'not_received', poLineId: id, message: `${total} billed, ${pl.accepted} received.` });
+  }
+  return out;
+}
+
+export type BillInput = {
+  supplierId: number;
+  poId?: number | null;
+  supplierRef: string;
+  billDate: string;
+  currency?: string;
+  lines: { poLineId?: number | null; description?: string; quantity: number; unitCost: number }[];
+  extras?: { description: string; amount: number }[]; // freight etc. billed on the same invoice, supplier currency
+};
+
+/** Records a supplier bill (supplier.bill_pay: Owner, Accountant) and runs the three-way check. */
+export async function createBill(actor: Actor, input: BillInput, ctx: { ip?: string | null } = {}) {
+  requirePermission(actor, 'supplier.bill_pay');
+  if (!input.supplierRef.trim()) fail('Enter the supplier’s invoice number.');
+  if (!isDay(input.billDate) || input.billDate > diliDay()) fail('Enter the bill date (not in the future).');
+  const lines = input.lines.filter((l) => l.quantity);
+  const extras = (input.extras ?? []).filter((x) => x.amount);
+  if (!lines.length && !extras.length) fail('Add at least one line.');
+  for (const l of lines) if (!Number.isInteger(l.quantity) || l.quantity < 0 || !Number.isInteger(l.unitCost) || l.unitCost < 0) fail('Quantities and prices are whole numbers of units and cents.');
+  return withOrg(async (tx) => {
+    const [s] = await tx.select().from(suppliers).where(eq(suppliers.id, input.supplierId));
+    if (!s) fail('Supplier not found.');
+    let currency = (input.currency || s.defaultCurrency).toUpperCase();
+    let variances: Variance[] = [];
+    let costRate: string;
+    let termsDays = s.termsDays;
+    if (input.poId) {
+      const [po] = await tx.select().from(purchaseOrders).where(eq(purchaseOrders.id, input.poId));
+      if (!po || po.supplierId !== s.id) fail('That purchase order is for a different supplier.');
+      currency = po.currency;
+      termsDays = po.termsDays;
+      const pls = await tx.select().from(poLines).where(eq(poLines.poId, po.id));
+      const prev = new Map<number, number>();
+      const earlier = await tx.select({ poLineId: supplierBillLines.poLineId, q: sql<number>`sum(${supplierBillLines.quantity})::int` }).from(supplierBillLines)
+        .innerJoin(supplierBills, eq(supplierBills.id, supplierBillLines.billId)).where(and(eq(supplierBills.poId, po.id), eq(supplierBills.kind, 'bill'), sql`${supplierBills.status} <> 'void'`)).groupBy(supplierBillLines.poLineId);
+      for (const e of earlier) if (e.poLineId) prev.set(e.poLineId, Number(e.q));
+      variances = threeWayMatch({ lines: pls }, lines.map((l) => ({ ...l, poLineId: l.poLineId ?? null })), prev, await settingNumber(tx, 'three_way_price_tolerance_percent', 1));
+      // Costed at the rate the goods were costed at: the latest receipt's
+      const [rec] = await tx.select({ rate: receipts.rateToUsd }).from(receipts).where(eq(receipts.poId, po.id)).orderBy(sql`${receipts.id} desc`).limit(1);
+      costRate = rec?.rate ?? (await rateOn(tx, currency, input.billDate));
+    } else {
+      await requireEnabled(tx, currency);
+      costRate = await rateOn(tx, currency, input.billDate);
+    }
+    const total = lines.reduce((n, l) => n + l.quantity * l.unitCost, 0) + extras.reduce((n, x) => n + x.amount, 0);
+    const { number } = await allocate(tx, actor.organisationId, 'supplier_bill');
+    const [bill] = await tx.insert(supplierBills).values({
+      organisationId: actor.organisationId, number, kind: 'bill', supplierId: s.id, poId: input.poId ?? null, supplierRef: input.supplierRef.trim(), billDate: input.billDate,
+      dueDate: addDays(input.billDate, termsDays), currency, total, costedUsdCents: toUsd(total, costRate), costRate, match: variances.length ? 'variance' : 'matched', variances, createdBy: actor.staffId,
+    }).onConflictDoNothing({ target: [supplierBills.organisationId, supplierBills.supplierId, supplierBills.kind, supplierBills.supplierRef] }).returning();
+    if (!bill) fail(`Bill ${input.supplierRef.trim()} from this supplier is already recorded.`);
+    const rows = [
+      ...lines.map((l) => ({ organisationId: actor.organisationId, billId: bill.id, poLineId: l.poLineId ?? null, description: l.description?.trim() || null, quantity: l.quantity, unitCost: l.unitCost })),
+      ...extras.map((x) => ({ organisationId: actor.organisationId, billId: bill.id, poLineId: null, description: x.description.trim() || 'Extra cost', quantity: 1, unitCost: x.amount })),
+    ];
+    if (rows.length) await tx.insert(supplierBillLines).values(rows);
+    if (variances.length) await notify(tx, actor.organisationId, await staffWithRoles(tx, ['owner', 'accountant']), { type: 'bill.variance', title: `${number} from ${s.name} doesn’t match the order`, body: variances.map((v) => v.message).join(' '), href: `/admin/purchasing/bills/${bill.id}` });
+    await writeAudit(tx, { organisationId: actor.organisationId, action: 'bill.create', actorStaffId: actor.staffId, entityType: 'supplier_bill', entityId: bill.id, after: { number, total, currency, match: bill.match, variances }, ip: ctx.ip });
+    return bill;
+  }, actor.organisationId);
+}
+
+/** The Owner or Accountant accepts a flagged difference, with a note, so the bill can be paid. */
+export async function acceptVariance(actor: Actor, billId: number, note: string, ctx: { ip?: string | null } = {}) {
+  requirePermission(actor, 'supplier.bill_pay');
+  if (!note.trim()) fail('Say why the difference is accepted.');
+  return withOrg(async (tx) => {
+    const [b] = await tx.select().from(supplierBills).where(eq(supplierBills.id, billId)).for('update');
+    if (!b || b.match !== 'variance') fail('This bill has no difference to accept.');
+    await tx.update(supplierBills).set({ match: 'accepted', varianceAcceptedBy: actor.staffId, varianceNote: note.trim() }).where(eq(supplierBills.id, billId));
+    await writeAudit(tx, { organisationId: actor.organisationId, action: 'bill.accept_variance', actorStaffId: actor.staffId, entityType: 'supplier_bill', entityId: billId, before: { variances: b.variances }, after: { note }, ip: ctx.ip });
+  }, actor.organisationId);
+}
+
+export async function voidBill(actor: Actor, billId: number, reason: string, ctx: { ip?: string | null } = {}) {
+  requirePermission(actor, 'supplier.bill_pay');
+  if (!reason.trim()) fail('Say why the bill is void.');
+  return withOrg(async (tx) => {
+    const [b] = await tx.select().from(supplierBills).where(eq(supplierBills.id, billId)).for('update');
+    if (!b) fail('Bill not found.');
+    if (b.paid) fail('A bill with payments or credits against it can’t be voided.');
+    await tx.update(supplierBills).set({ status: 'void', varianceNote: reason.trim() }).where(eq(supplierBills.id, billId));
+    await writeAudit(tx, { organisationId: actor.organisationId, action: 'bill.void', actorStaffId: actor.staffId, entityType: 'supplier_bill', entityId: billId, after: { reason }, ip: ctx.ip });
+  }, actor.organisationId);
+}
+
+const statusFor = (b: { total: number; paid: number }) => (b.paid >= b.total ? 'paid' : b.paid > 0 ? 'part_paid' : 'open');
+
+async function payable(tx: Tx, billId: number, supplierId: number, currency: string) {
+  const [b] = await tx.select().from(supplierBills).where(eq(supplierBills.id, billId)).for('update');
+  if (!b || b.kind !== 'bill' || b.supplierId !== supplierId) return fail('That bill isn’t from this supplier.');
+  if (b.currency !== currency) fail(`${b.number} is in ${b.currency}.`);
+  if (b.status === 'void' || b.status === 'paid') fail(`${b.number} is ${b.status}.`);
+  if (b.match === 'variance') fail(`${b.number} doesn’t match its purchase order. Accept the difference first.`);
+  return b;
+}
+
+/** Costed share of an allocation, with the rounding remainder on the last allocation that settles the bill. */
+async function costedShare(tx: Tx, b: SupplierBill, amount: number) {
+  if (b.paid + amount >= b.total) {
+    const [r] = await tx.select({ c: sql<number>`coalesce(sum(${supplierAllocations.costedUsdCents}), 0)::bigint` }).from(supplierAllocations).where(eq(supplierAllocations.billId, b.id));
+    return b.costedUsdCents - Number(r.c);
+  }
+  return Math.round((b.costedUsdCents * amount) / b.total);
+}
+
+/**
+ * A payment to a supplier (supplier.bill_pay): the amount in their currency and the USD actually paid,
+ * allocated to their bills. Each allocation records its exchange gain or loss.
+ */
+export async function recordSupplierPayment(actor: Actor, input: { supplierId: number; paidOn: string; currency: string; amount: number; usdCents: number; method?: string; reference?: string; allocations: { billId: number; amount: number }[] }, ctx: { ip?: string | null } = {}) {
+  requirePermission(actor, 'supplier.bill_pay');
+  if (!isDay(input.paidOn) || input.paidOn > diliDay()) fail('Enter the date it was paid (not in the future).');
+  if (!Number.isInteger(input.amount) || input.amount <= 0) fail('Enter the amount paid in the supplier’s currency.');
+  if (!Number.isInteger(input.usdCents) || input.usdCents <= 0) fail('Enter the US dollars that left the bank.');
+  const allocs = input.allocations.filter((a) => a.amount > 0);
+  if (allocs.reduce((n, a) => n + a.amount, 0) !== input.amount) fail('Allocate the whole payment to the bills it pays.');
+  const currency = input.currency.toUpperCase();
+  if (currency === 'USD' && input.usdCents !== input.amount) fail('A USD payment’s two amounts are the same.');
+  return withOrg(async (tx) => {
+    const { number } = await allocate(tx, actor.organisationId, 'supplier_payment');
+    const [pay] = await tx.insert(supplierPayments).values({ organisationId: actor.organisationId, number, supplierId: input.supplierId, paidOn: input.paidOn, currency, amount: input.amount, usdCents: input.usdCents, method: input.method || 'bank_transfer', reference: input.reference?.trim() || null, createdBy: actor.staffId }).returning();
+    const usdParts = allocs.map((a, i) => (i === allocs.length - 1 ? 0 : Math.round((input.usdCents * a.amount) / input.amount)));
+    usdParts[usdParts.length - 1] = input.usdCents - usdParts.reduce((n, x) => n + x, 0);
+    let fx = 0;
+    for (const [i, a] of allocs.entries()) {
+      const b = await payable(tx, a.billId, input.supplierId, currency);
+      if (a.amount > b.total - b.paid) fail(`${b.number} has only ${((b.total - b.paid) / 100).toFixed(2)} ${b.currency} left to pay.`);
+      const costed = await costedShare(tx, b, a.amount);
+      const gain = costed - usdParts[i];
+      fx += gain;
+      await tx.insert(supplierAllocations).values({ organisationId: actor.organisationId, billId: b.id, paymentId: pay.id, amount: a.amount, usdCents: usdParts[i], costedUsdCents: costed, fxGainCents: gain });
+      const paid = b.paid + a.amount;
+      await tx.update(supplierBills).set({ paid, status: statusFor({ total: b.total, paid }) }).where(eq(supplierBills.id, b.id));
+    }
+    await writeAudit(tx, { organisationId: actor.organisationId, action: 'supplier.pay', actorStaffId: actor.staffId, entityType: 'supplier_payment', entityId: pay.id, after: { number, amount: input.amount, currency, usdCents: input.usdCents, fxGainCents: fx, allocations: allocs }, ip: ctx.ip });
+    return { payment: pay, fxGainCents: fx };
+  }, actor.organisationId);
+}
+
+/** A supplier's credit note (for example from a return to supplier), in their currency. */
+export async function createSupplierCredit(tx: Tx, actor: Actor, input: { supplierId: number; supplierRef: string; billDate: string; currency: string; amount: number; rtsId?: number | null; poId?: number | null; costRate?: string }) {
+  const rate = input.costRate ?? (await rateOn(tx, input.currency, input.billDate));
+  const { number } = await allocate(tx, actor.organisationId, 'supplier_bill');
+  const [c] = await tx.insert(supplierBills).values({
+    organisationId: actor.organisationId, number, kind: 'credit', supplierId: input.supplierId, poId: input.poId ?? null, rtsId: input.rtsId ?? null, supplierRef: input.supplierRef.trim(),
+    billDate: input.billDate, dueDate: input.billDate, currency: input.currency, total: input.amount, costedUsdCents: toUsd(input.amount, rate), costRate: rate, createdBy: actor.staffId,
+  }).onConflictDoNothing({ target: [supplierBills.organisationId, supplierBills.supplierId, supplierBills.kind, supplierBills.supplierRef] }).returning();
+  if (!c) fail(`Credit note ${input.supplierRef.trim()} from this supplier is already recorded.`);
+  return c;
+}
+
+/** Applies a supplier credit note to one of their bills. The gain or loss is the bill's costed share less the credit's. */
+export async function applyCredit(actor: Actor, creditId: number, billId: number, amount: number, ctx: { ip?: string | null } = {}) {
+  requirePermission(actor, 'supplier.bill_pay');
+  if (!Number.isInteger(amount) || amount <= 0) fail('Enter the amount to apply.');
+  return withOrg(async (tx) => {
+    const [c] = await tx.select().from(supplierBills).where(eq(supplierBills.id, creditId)).for('update');
+    if (!c || c.kind !== 'credit' || c.status === 'void') fail('Credit note not found.');
+    if (amount > c.total - c.paid) fail('That is more than is left on the credit note.');
+    const b = await payable(tx, billId, c.supplierId, c.currency);
+    if (amount > b.total - b.paid) fail(`${b.number} has only ${((b.total - b.paid) / 100).toFixed(2)} ${b.currency} left to pay.`);
+    const costed = await costedShare(tx, b, amount);
+    const creditUsd = await costedShare(tx, c, amount);
+    await tx.insert(supplierAllocations).values({ organisationId: actor.organisationId, billId: b.id, creditId: c.id, amount, usdCents: creditUsd, costedUsdCents: costed, fxGainCents: costed - creditUsd });
+    await tx.insert(supplierAllocations).values({ organisationId: actor.organisationId, billId: c.id, creditId: c.id, amount, usdCents: creditUsd, costedUsdCents: creditUsd, fxGainCents: 0 });
+    await tx.update(supplierBills).set({ paid: b.paid + amount, status: statusFor({ total: b.total, paid: b.paid + amount }) }).where(eq(supplierBills.id, b.id));
+    await tx.update(supplierBills).set({ paid: c.paid + amount, status: statusFor({ total: c.total, paid: c.paid + amount }) }).where(eq(supplierBills.id, c.id));
+    await writeAudit(tx, { organisationId: actor.organisationId, action: 'supplier.apply_credit', actorStaffId: actor.staffId, entityType: 'supplier_bill', entityId: b.id, after: { credit: c.number, amount }, ip: ctx.ip });
+  }, actor.organisationId);
+}
+
+// ---- Returns to supplier ----
+
+export const RTS_REASONS = { faulty: 'Faulty', wrong_item: 'Wrong item', warranty: 'Customer warranty return', recall: 'Supplier recall' } as const;
+
+/** Creates a return and puts the units on hold at once (rts.create: Owner, Manager, Logistics). */
+export async function createRts(actor: Actor, input: { supplierId: number; poId?: number | null; locationId: number; reason: keyof typeof RTS_REASONS; note?: string; lines: { lotId: number; quantity: number }[] }, ctx: { ip?: string | null } = {}) {
+  requirePermission(actor, 'rts.create', { locationId: input.locationId });
+  if (!(input.reason in RTS_REASONS)) fail('Choose why the goods go back.');
+  const lines = input.lines.filter((l) => l.quantity > 0);
+  if (!lines.length) fail('Add the lots and quantities going back.');
+  return withOrg(async (tx) => {
+    const [s] = await tx.select().from(suppliers).where(eq(suppliers.id, input.supplierId));
+    if (!s) fail('Supplier not found.');
+    const lotRows = await tx.select().from(lots).where(inArray(lots.id, lines.map((l) => l.lotId)));
+    const { number } = await allocate(tx, actor.organisationId, 'return_to_supplier');
+    const [rts] = await tx.insert(returnsToSupplier).values({ organisationId: actor.organisationId, number, supplierId: s.id, poId: input.poId ?? null, locationId: input.locationId, status: 'on_hold', reason: input.reason, note: input.note?.trim() || null, createdBy: actor.staffId }).returning();
+    const move = lines.map((l) => {
+      const lot = lotRows.find((x) => x.id === l.lotId) ?? fail('Lot not found.');
+      return { stockItemId: lot.stockItemId, locationId: input.locationId, lotId: lot.id, deltas: { available: -l.quantity, on_hold: l.quantity } };
+    });
+    await tx.insert(rtsLines).values(move.map((m, i) => ({ organisationId: actor.organisationId, rtsId: rts.id, stockItemId: m.stockItemId, lotId: m.lotId, quantity: lines[i].quantity })));
+    await applyMovement(tx, { organisationId: actor.organisationId, reason: 'on_hold', staffId: actor.staffId, refType: 'rts', refId: number, note: RTS_REASONS[input.reason] }, move);
+    await writeAudit(tx, { organisationId: actor.organisationId, action: 'rts.create', actorStaffId: actor.staffId, locationId: input.locationId, entityType: 'rts', entityId: rts.id, after: { number, lines }, ip: ctx.ip });
+    return rts;
+  }, actor.organisationId);
+}
+
+async function lockRts(tx: Tx, id: number) {
+  const [r] = await tx.select().from(returnsToSupplier).where(eq(returnsToSupplier.id, id)).for('update');
+  return r ?? fail('Return not found.');
+}
+
+/** The goods leave: on hold → out, valued at average cost (which doesn't change). */
+export async function sendRts(actor: Actor, id: number, ctx: { ip?: string | null } = {}) {
+  return withOrg(async (tx) => {
+    const r = await lockRts(tx, id);
+    requirePermission(actor, 'rts.create', { locationId: r.locationId });
+    if (r.status !== 'on_hold') fail('Only a return on hold can be sent.');
+    const lines = await tx.select().from(rtsLines).where(eq(rtsLines.rtsId, id));
+    for (const l of lines) {
+      const [si] = await tx.select({ avg: stockItems.avgCostCents }).from(stockItems).where(eq(stockItems.id, l.stockItemId));
+      await tx.update(rtsLines).set({ unitCostUsdCents: si.avg }).where(eq(rtsLines.id, l.id));
+    }
+    await applyMovement(tx, { organisationId: actor.organisationId, reason: 'returned_to_supplier', staffId: actor.staffId, refType: 'rts', refId: r.number }, lines.map((l) => ({ stockItemId: l.stockItemId, locationId: r.locationId, lotId: l.lotId, deltas: { on_hold: -l.quantity } })));
+    await tx.update(returnsToSupplier).set({ status: 'sent', sentAt: new Date() }).where(eq(returnsToSupplier.id, id));
+    await writeAudit(tx, { organisationId: actor.organisationId, action: 'rts.send', actorStaffId: actor.staffId, locationId: r.locationId, entityType: 'rts', entityId: id, ip: ctx.ip });
+  }, actor.organisationId);
+}
+
+/** Changed our mind before sending: the units go back to available. */
+export async function cancelRts(actor: Actor, id: number, ctx: { ip?: string | null } = {}) {
+  return withOrg(async (tx) => {
+    const r = await lockRts(tx, id);
+    requirePermission(actor, 'rts.create', { locationId: r.locationId });
+    if (r.status !== 'on_hold') fail('Only a return still on hold can be cancelled.');
+    const lines = await tx.select().from(rtsLines).where(eq(rtsLines.rtsId, id));
+    await applyMovement(tx, { organisationId: actor.organisationId, reason: 'released', staffId: actor.staffId, refType: 'rts', refId: r.number }, lines.map((l) => ({ stockItemId: l.stockItemId, locationId: r.locationId, lotId: l.lotId, deltas: { on_hold: -l.quantity, available: l.quantity } })));
+    await tx.update(returnsToSupplier).set({ status: 'cancelled' }).where(eq(returnsToSupplier.id, id));
+    await writeAudit(tx, { organisationId: actor.organisationId, action: 'rts.cancel', actorStaffId: actor.staffId, entityType: 'rts', entityId: id, ip: ctx.ip });
+  }, actor.organisationId);
+}
+
+/** The supplier's credit note arrives (supplier.bill_pay); a replacement order can be linked. */
+export async function creditRts(actor: Actor, id: number, input: { supplierRef: string; billDate: string; currency: string; amount: number; replacementPoId?: number | null }, ctx: { ip?: string | null } = {}) {
+  requirePermission(actor, 'supplier.bill_pay');
+  if (!input.supplierRef.trim()) fail('Enter the supplier’s credit note number.');
+  if (!isDay(input.billDate)) fail('Enter the credit note date.');
+  return withOrg(async (tx) => {
+    const r = await lockRts(tx, id);
+    if (r.status !== 'sent') fail('Record the credit once the goods have been sent back.');
+    const credit = await createSupplierCredit(tx, actor, { supplierId: r.supplierId, supplierRef: input.supplierRef, billDate: input.billDate, currency: input.currency.toUpperCase(), amount: input.amount, rtsId: r.id, poId: r.poId });
+    await tx.update(returnsToSupplier).set({ status: 'credited', creditBillId: credit.id, replacementPoId: input.replacementPoId ?? null }).where(eq(returnsToSupplier.id, id));
+    await writeAudit(tx, { organisationId: actor.organisationId, action: 'rts.credit', actorStaffId: actor.staffId, entityType: 'rts', entityId: id, after: { credit: credit.number, amount: input.amount, currency: input.currency }, ip: ctx.ip });
+    return credit;
+  }, actor.organisationId);
+}
+
+// ---- Reports ----
+
+export const BUCKETS = ['current', 'd1_30', 'd31_60', 'd61_90', 'd90_plus'] as const;
+export type Aged = Record<(typeof BUCKETS)[number], number>;
+
+export function bucketOf(dueOn: string, asOf: string): (typeof BUCKETS)[number] {
+  const days = Math.round((Date.parse(`${asOf}T00:00:00Z`) - Date.parse(`${dueOn}T00:00:00Z`)) / 86_400_000);
+  return days <= 0 ? 'current' : days <= 30 ? 'd1_30' : days <= 60 ? 'd31_60' : days <= 90 ? 'd61_90' : 'd90_plus';
+}
+
+/** Aged payables per supplier and currency, in the supplier's currency and at costed USD (spec section 12). */
+export async function agedPayables(tx: Tx, asOf = diliDay()) {
+  const rows = await tx.select({ b: supplierBills, name: suppliers.name, code: suppliers.code }).from(supplierBills).innerJoin(suppliers, eq(suppliers.id, supplierBills.supplierId))
+    .where(and(inArray(supplierBills.status, ['open', 'part_paid']), sql`${supplierBills.billDate} <= ${asOf}`)).orderBy(asc(suppliers.name));
+  const out = new Map<string, { supplier: string; code: string; currency: string; usd: number; total: number } & Aged>();
+  for (const { b, name, code } of rows) {
+    const sign = b.kind === 'credit' ? -1 : 1;
+    const left = sign * (b.total - b.paid);
+    const key = `${code}:${b.currency}`;
+    const row = out.get(key) ?? { supplier: name, code, currency: b.currency, usd: 0, total: 0, current: 0, d1_30: 0, d31_60: 0, d61_90: 0, d90_plus: 0 };
+    row[b.kind === 'credit' ? 'current' : bucketOf(b.dueDate, asOf)] += left;
+    row.total += left;
+    row.usd += Math.round((b.costedUsdCents * left) / b.total);
+    out.set(key, row);
+  }
+  return [...out.values()];
+}
+
+/** Purchases received per supplier in a range, in the PO currency and USD at the receipt rate. */
+export async function purchasesBySupplier(tx: Tx, from: string, to: string) {
+  return (await tx.execute(sql`
+    select s.code, s.name, po.currency, count(distinct po.id)::int as orders,
+      coalesce(sum(rl.accepted * pl.unit_cost), 0)::bigint as amount,
+      coalesce(sum(rl.accepted * rl.landed_unit_usd_cents), 0)::bigint as landed_usd
+    from receipt_lines rl join receipts r on r.id = rl.receipt_id join po_lines pl on pl.id = rl.po_line_id
+    join purchase_orders po on po.id = r.po_id join suppliers s on s.id = po.supplier_id
+    where r.received_on between ${from}::date and ${to}::date
+    group by s.code, s.name, po.currency order by s.name`)) as unknown as { code: string; name: string; currency: string; orders: number; amount: number; landed_usd: number }[];
+}

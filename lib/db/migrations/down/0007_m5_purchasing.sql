@@ -1,0 +1,2 @@
+-- Down for 0007: phase 2 purchasing, customer accounts and invoicing, reporting summaries
+DROP TABLE IF EXISTS "suppliers", "supplier_items", "purchase_orders", "po_lines", "po_extra_costs", "transfers", "transfer_lines", "receipts", "receipt_lines", "cost_adjustments", "supplier_bills", "supplier_bill_lines", "supplier_payments", "supplier_allocations", "returns_to_supplier", "rts_lines", "stock_rules", "companies", "invoices", "invoice_lines", "credit_notes", "customer_payments", "customer_allocations", "sales_daily";
