@@ -15,8 +15,8 @@ export default async function SchoolsPage({ searchParams }: { searchParams: Flas
   if (!can(s.actor, 'school_storefront.manage')) return <NotAllowed />;
   const rows = await withOrg((tx) => tx.select({
     c: companies,
-    items: sql<number>`(select count(*)::int from ${schoolItems} where ${schoolItems.companyId} = ${companies.id} and ${schoolItems.active})`,
-    parents: sql<number>`(select count(*)::int from ${customerAccounts} where ${customerAccounts.schoolId} = ${companies.id} and ${customerAccounts.deletedAt} is null)`,
+    items: sql<number>`(select count(*)::int from ${schoolItems} where ${schoolItems.companyId} = "companies"."id" and ${schoolItems.active})`,
+    parents: sql<number>`(select count(*)::int from ${customerAccounts} where ${customerAccounts.schoolId} = "companies"."id" and ${customerAccounts.deletedAt} is null)`,
   }).from(companies).where(eq(companies.type, 'school')).orderBy(asc(companies.name)), s.actor.organisationId);
 
   return (

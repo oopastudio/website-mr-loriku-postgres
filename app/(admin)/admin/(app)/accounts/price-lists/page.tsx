@@ -17,8 +17,8 @@ export default async function PriceListsPage({ searchParams }: { searchParams: F
   if (!can(s.actor, 'pricelist.manage')) return <NotAllowed />;
   const rows = await withOrg((tx) => tx.select({
     p: priceLists,
-    items: sql<number>`(select count(*)::int from ${priceListItems} where ${priceListItems.priceListId} = ${priceLists.id})`,
-    accounts: sql<number>`(select count(*)::int from ${companies} where ${companies.priceListId} = ${priceLists.id})`,
+    items: sql<number>`(select count(*)::int from ${priceListItems} where ${priceListItems.priceListId} = "price_lists"."id")`,
+    accounts: sql<number>`(select count(*)::int from ${companies} where ${companies.priceListId} = "price_lists"."id")`,
   }).from(priceLists).orderBy(asc(priceLists.name)), s.actor.organisationId);
 
   return (

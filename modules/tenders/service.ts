@@ -231,6 +231,6 @@ export async function runTenderAlerts(tx: Tx, organisationId: number, now = new 
 
 /** For the tender list: tenders with their document progress. */
 export async function tenderList(tx: Tx) {
-  return tx.select({ t: tenders, docs: sql<number>`(select count(*) from tender_documents d where d.tender_id = ${tenders.id})::int`, ready: sql<number>`(select count(*) from tender_documents d where d.tender_id = ${tenders.id} and d.status in ('ready','submitted'))::int` })
+  return tx.select({ t: tenders, docs: sql<number>`(select count(*) from tender_documents d where d.tender_id = "tenders"."id")::int`, ready: sql<number>`(select count(*) from tender_documents d where d.tender_id = "tenders"."id" and d.status in ('ready','submitted'))::int` })
     .from(tenders).orderBy(asc(tenders.deadline));
 }
