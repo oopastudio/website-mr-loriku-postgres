@@ -18,6 +18,7 @@ import { devices, loginAttempts, staff, type Staff } from '@/modules/identity/sc
 import { loadActor, LOCKOUT } from '@/modules/identity/service';
 import { pinLookup, verifySecret } from '@/modules/identity/passwords';
 import { applyMovement } from '@/modules/inventory/service';
+import { isClosed } from '@/modules/finance/service';
 import { lotLevels, lots, stockItems, stockLevels } from '@/modules/inventory/schema';
 import { locations, settings } from '@/modules/platform/schema';
 import { cashMovements, cashSessions, orderLines, orders, payments, tills, type Till } from './schema';
@@ -185,7 +186,11 @@ async function sessionByClient(tx: Tx, ctx: TillContext, clientId: string) {
   return s;
 }
 
-function runOp(tx: Tx, ctx: TillContext, op: TillOp): Promise<unknown> {
+async function runOp(tx: Tx, ctx: TillContext, original: TillOp): Promise<unknown> {
+  // Period lock (spec section 12): something done on the till in a month that has since been closed is
+  // posted today instead, and the sale is flagged.
+  let op = original;
+  if (await isClosed(tx, ctx.organisationId, new Date(op.at))) op = { ...op, at: new Date().toISOString(), ...(op.kind === 'sale' ? { postedLate: true } : {}) } as TillOp;
   switch (op.kind) {
     case 'open_session': return openSession(tx, ctx, op);
     case 'cash_move': return cashMove(tx, ctx, op);
@@ -327,14 +332,17 @@ async function recordSale(tx: Tx, ctx: TillContext, op: z.infer<typeof Sale>) {
   // Payments: any number of split tenders; offline only cash, bank transfer reference and store credit
   const paid = op.payments.reduce((n, p) => n + p.amountCents, 0);
   if (paid > total) throw new SaleError('Payments add up to more than the total.');
+  // A bank transfer with no reference waits for the statement (spec section 12, bank transfer matching)
+  const awaiting = (p: (typeof op.payments)[number]) => p.method === 'bank_transfer' && !p.reference;
+  const captured = op.payments.filter((p) => !awaiting(p)).reduce((n, p) => n + p.amountCents, 0);
   if (op.offline && op.payments.some((p) => p.method === 'wallet')) throw new SaleError('Mobile wallets can’t be taken offline.');
   for (const p of op.payments) if (p.method === 'cash' && p.tenderedCents != null && p.tenderedCents < p.amountCents) throw new SaleError('Cash handed over is less than the amount.');
   const at = new Date(op.at);
-  const flags: string[] = [];
+  const flags: string[] = (op as { postedLate?: boolean }).postedLate ? ['posted_after_close'] : [];
   const [order] = await tx.insert(orders).values({
     organisationId: ctx.organisationId, clientId: op.id, number: op.number, channel: 'till', locationId: loc, tillId: ctx.till.id, cashSessionId: s.id, staffId: op.staffId,
     customerName: op.customer?.name?.trim() || null, customerPhone: op.customer?.phone?.trim() || null, status: paid >= total ? 'completed' : 'open',
-    paymentStatus: paid >= total ? 'paid' : paid > 0 ? 'partially_paid' : 'unpaid', fulfilmentStatus: 'fulfilled', subtotalCents: subtotal, discountCents: discount, taxCents: tax, totalCents: total, paidCents: paid,
+    paymentStatus: captured >= total ? 'paid' : captured > 0 ? 'partially_paid' : 'unpaid', fulfilmentStatus: 'fulfilled', subtotalCents: subtotal, discountCents: discount, taxCents: tax, totalCents: total, paidCents: captured,
     training: op.training, offline: op.offline, createdAt: at, completedAt: paid >= total ? at : null,
   }).returning();
 
@@ -372,7 +380,7 @@ async function recordSale(tx: Tx, ctx: TillContext, op: z.infer<typeof Sale>) {
   if (op.payments.length) {
     await tx.insert(payments).values(op.payments.map((p) => ({
       organisationId: ctx.organisationId, orderId: order.id, method: p.method, tender: p.tender ?? null, amountCents: p.amountCents, tenderedCents: p.tenderedCents ?? null, reference: p.reference ?? null,
-      status: p.method === 'bank_transfer' && !p.reference ? 'awaiting' : 'captured', cashSessionId: s.id, staffId: op.staffId, createdAt: at,
+      status: awaiting(p) ? 'awaiting' : 'captured', cashSessionId: s.id, staffId: op.staffId, createdAt: at,
     })));
   }
   if (flags.length) await tx.update(orders).set({ flags }).where(eq(orders.id, order.id));

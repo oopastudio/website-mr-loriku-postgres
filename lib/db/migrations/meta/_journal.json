@@ -43,6 +43,13 @@
       "when": 1793519529596,
       "tag": "0005_m3_till_approvals",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1793521731468,
+      "tag": "0006_m4_finance",
+      "breakpoints": true
     }
   ]
 }

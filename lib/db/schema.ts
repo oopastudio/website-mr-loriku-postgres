@@ -9,3 +9,4 @@ export * from '../idempotency/schema';
 export * from '../../modules/inventory/schema';
 export * from '../../modules/sales/schema';
 export * from '../../modules/approvals/schema';
+export * from '../../modules/finance/schema';

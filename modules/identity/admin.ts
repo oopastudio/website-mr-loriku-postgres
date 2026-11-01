@@ -2,7 +2,10 @@
 // Each function checks the actor's permission itself and writes its audit row in the same transaction,
 // so the rule holds whether it's called from a page, an API route, a script or a test.
 
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, inArray, isNull } from 'drizzle-orm';
+import { approvalRequests } from '@/modules/approvals/schema';
+import { notify, staffWithRoles } from '@/modules/approvals/service';
+import { cashSessions } from '@/modules/sales/schema';
 import { withOrg, type Tx } from '@/lib/db/client';
 import { randomToken, sha256 } from '@/lib/crypto';
 import { writeAudit } from '@/lib/audit';
@@ -100,6 +103,10 @@ export async function deactivateStaff(actor: Actor, staffId: number, ctx: { ip?:
     if (!before || before.status !== 'active') return;
     await tx.update(staff).set({ status: 'deactivated', deactivatedAt: new Date(), pinHash: null, pinLookup: null, pinOffline: null, totpSecret: null, totpEnabledAt: null, updatedAt: new Date() }).where(eq(staff.id, staffId));
     await revokeAllSessions(tx, staffId);
+    // Open approval requests they made are withdrawn; an open cash session is flagged to Managers
+    await tx.update(approvalRequests).set({ status: 'cancelled' }).where(and(eq(approvalRequests.requestedBy, staffId), inArray(approvalRequests.status, ['pending', 'approved', 'approved_with_changes'])));
+    const open = await tx.select({ id: cashSessions.id, number: cashSessions.number }).from(cashSessions).where(and(eq(cashSessions.openedBy, staffId), eq(cashSessions.status, 'open')));
+    if (open.length) await notify(tx, actor.organisationId, await staffWithRoles(tx, ['owner', 'manager']), { type: 'staff.offboarded', title: `Close cash session ${open.map((o) => o.number).join(', ')}: opened by someone just deactivated`, href: '/admin/cash-sessions' });
     await writeAudit(tx, { organisationId: actor.organisationId, action: 'staff.deactivate', actorStaffId: actor.staffId, entityType: 'staff', entityId: staffId, before, after: { status: 'deactivated' }, ip: ctx.ip });
   }, actor.organisationId);
 }

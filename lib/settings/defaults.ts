@@ -20,6 +20,8 @@ export const SETTINGS = {
   po_manager_approval_limit_cents: { type: 'number', label: 'Manager purchase order approval limit (US cents)', help: 'Above this, purchase orders need the Owner. Default $500.', default: 50000, min: 0 },
   export_row_limit: { type: 'number', label: 'Export rows before approval', help: 'Accountant exports above this many rows need approval.', default: 5000, min: 1 },
   till_idle_lock_seconds: { type: 'number', label: 'Till locks after idle (seconds)', default: 120, min: 30 },
+  end_of_day_hour: { type: 'number', label: 'Send the end-of-day summary at (hour, Dili time)', default: 21, min: 0 },
+  bank_accounts: { type: 'list', label: 'Bank accounts for statements', help: 'Comma separated.', default: ['BNCTL', 'Mandiri'] },
   approval_escalation_minutes: { type: 'number', label: 'Alert the Owner when a request waits (minutes)', default: 10, min: 1 },
   offline_limit_hours: { type: 'number', label: 'Till may trade offline for (hours)', help: 'After this the till must reconnect before selling.', default: 24, min: 1 },
   discount_free_limit_percent: { type: 'number', label: 'Discount staff can give without approval (%)', help: 'For roles whose discounts need approval (Cashier, Sales Staff). 0 = every discount needs approval.', default: 0, min: 0 },
