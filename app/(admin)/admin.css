@@ -272,3 +272,7 @@ a.adm-stat-card:hover { border-color: #cfcfcf; box-shadow: 0 4px 14px rgba(0, 0,
 .adm-bubble.out { align-self: flex-end; background: #e8eefc; }
 .adm-bubble.note { align-self: stretch; max-width: none; background: #fff1dc; }
 .adm-bubble > .adm-sub { display: block; margin-top: 4px; font-size: 12px; white-space: normal; }
+
+/* Progress bar (dashboard tender progress) */
+.adm-progress { height: 8px; border-radius: 999px; background: var(--line); overflow: hidden; margin: 4px 0 4px; }
+.adm-progress span { display: block; height: 100%; border-radius: inherit; background: var(--accent); }

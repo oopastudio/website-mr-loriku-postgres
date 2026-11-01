@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import type { Metadata } from 'next';
 import { and, desc, eq, gt, inArray, isNull, sql } from 'drizzle-orm';
 import { requireStaff } from '@/lib/auth/staff';
@@ -15,6 +16,7 @@ import { cashSessions, orders, payments } from '@/modules/sales/schema';
 import { companies, invoices } from '@/modules/customers/schema';
 import { purchaseOrders, supplierBills } from '@/modules/purchasing/schema';
 import { toReceive } from '@/modules/purchasing/transfers';
+import { companyDocuments, contractMilestones, shipments, tenders } from '@/modules/tenders/schema';
 import { fmtDate } from './data';
 
 export const metadata: Metadata = { title: 'Dashboard' };
@@ -26,6 +28,8 @@ const money = (c: number) => `$${(c / 100).toLocaleString('en-AU', { minimumFrac
 const n = sql<number>`count(*)::int`;
 const DILI_TODAY = sql`(now() at time zone 'Asia/Dili')::date`;
 const isToday = (col: unknown) => sql`(${col} at time zone 'Asia/Dili')::date = ${DILI_TODAY}`;
+const TENDER_STATUS: Record<string, string> = { open: 'Open', preparing: 'Preparing', submitted: 'Submitted', won: 'Won', delivering: 'Delivering' };
+type TenderRow = { id: number; number: string; title: string; status: string; deadline: Date; docs: number; ready: number; missing: number; milestones: number; done: number; nextDue: string | null; overdue: number; shipping: number; late: number };
 
 export default async function Dashboard() {
   const s = await requireStaff();
@@ -118,6 +122,27 @@ export default async function Dashboard() {
       });
     }
 
+    if (can(s.actor, 'tender.manage')) {
+      const live = await one(tx.select({ v: n }).from(tenders).where(inArray(tenders.status, ['open', 'preparing'])));
+      const soon = await one(tx.select({ v: n }).from(tenders).where(and(inArray(tenders.status, ['open', 'preparing']), sql`${tenders.deadline} <= now() + interval '7 days'`)));
+      const awaiting = await one(tx.select({ v: n }).from(tenders).where(eq(tenders.status, 'submitted')));
+      const [contracts] = await tx.select({ count: n, value: sql<number>`coalesce(sum(${tenders.valueCents}), 0)::bigint` }).from(tenders).where(inArray(tenders.status, ['won', 'delivering']));
+      const overdue = await one(tx.select({ v: n }).from(contractMilestones).innerJoin(tenders, eq(tenders.id, contractMilestones.tenderId)).where(and(isNull(contractMilestones.doneOn), sql`${contractMilestones.dueOn} < ${DILI_TODAY}`, inArray(tenders.status, ['won', 'delivering']))));
+      const lateShips = await one(tx.select({ v: n }).from(shipments).where(and(sql`${shipments.status} not in ('received', 'delivered_to_client')`, sql`${shipments.eta} < ${DILI_TODAY}`)));
+      const expiring = await one(tx.select({ v: n }).from(companyDocuments).where(sql`${companyDocuments.expiresOn} <= ${DILI_TODAY} + 30`));
+      out.push({
+        label: 'Tenders',
+        stats: [
+          { label: 'Being prepared', value: String(live), note: soon ? `${soon} due within 7 days` : 'None due this week', href: '/admin/tenders', bad: soon > 0 },
+          { label: 'Waiting for a result', value: String(awaiting), href: '/admin/tenders?status=submitted' },
+          { label: 'Contracts running', value: String(contracts.count), note: contracts.count ? `${money(Number(contracts.value))} in all` : undefined, href: '/admin/tenders?status=won' },
+          { label: 'Milestones overdue', value: String(overdue), href: '/admin/tenders', bad: overdue > 0 },
+          { label: 'Shipments late', value: String(lateShips), href: '/admin/shipments', bad: lateShips > 0 },
+          { label: 'Library documents expiring in 30 days', value: String(expiring), href: '/admin/tenders/library', bad: expiring > 0 },
+        ],
+      });
+    }
+
     if (has('owner')) {
       out.push({
         label: 'System',
@@ -132,9 +157,73 @@ export default async function Dashboard() {
     return out;
   }, s.actor.organisationId);
 
+  // Progress of every live tender: documents while preparing, milestones and shipments once won
+  const tenderRows: TenderRow[] = can(s.actor, 'tender.manage')
+    ? await withOrg(async (tx) => {
+      const rows = await tx.select({
+        t: tenders,
+        docs: sql<number>`(select count(*) from tender_documents d where d.tender_id = "tenders"."id" and d.required)::int`,
+        ready: sql<number>`(select count(*) from tender_documents d where d.tender_id = "tenders"."id" and d.required and d.status in ('ready', 'submitted'))::int`,
+        missing: sql<number>`(select count(*) from tender_documents d where d.tender_id = "tenders"."id" and d.required and d.status = 'missing')::int`,
+        milestones: sql<number>`(select count(*) from contract_milestones m where m.tender_id = "tenders"."id")::int`,
+        done: sql<number>`(select count(*) from contract_milestones m where m.tender_id = "tenders"."id" and m.done_on is not null)::int`,
+        nextDue: sql<string | null>`(select min(m.due_on)::text from contract_milestones m where m.tender_id = "tenders"."id" and m.done_on is null)`,
+        overdue: sql<number>`(select count(*) from contract_milestones m where m.tender_id = "tenders"."id" and m.done_on is null and m.due_on < ${DILI_TODAY})::int`,
+        shipping: sql<number>`(select count(*) from shipments x where x.tender_id = "tenders"."id" and x.status not in ('received', 'delivered_to_client'))::int`,
+        late: sql<number>`(select count(*) from shipments x where x.tender_id = "tenders"."id" and x.status not in ('received', 'delivered_to_client') and x.eta < ${DILI_TODAY})::int`,
+      }).from(tenders).where(inArray(tenders.status, ['open', 'preparing', 'submitted', 'won', 'delivering'])).orderBy(tenders.deadline).limit(12);
+      return rows.map(({ t, ...r }) => ({ id: t.id, number: t.number, title: t.title, status: t.status, deadline: t.deadline, ...r }));
+    }, s.actor.organisationId)
+    : [];
+  const daysLeft = (d: Date) => Math.ceil((d.getTime() - Date.now()) / 86_400_000);
+
   const recent = can(s.actor, 'audit.view')
     ? await withOrg((tx) => tx.select({ e: auditEvents, actor: staff.name }).from(auditEvents).leftJoin(staff, eq(staff.id, auditEvents.actorStaffId)).orderBy(desc(auditEvents.id)).limit(8), s.actor.organisationId)
     : [];
+
+  const tenderProgress = tenderRows.length > 0 && (
+    <section className="adm-section">
+      <div className="adm-between" style={{ marginBottom: 12 }}>
+        <h2 className="adm-section-label" style={{ margin: 0 }}>Tender progress</h2>
+        <a href="/admin/tenders" className="adm-muted">All tenders</a>
+      </div>
+      <div className="adm-table-wrap">
+        <table className="adm-table">
+          <thead><tr><th>Tender</th><th>Status</th><th>Deadline</th><th>Progress</th><th>Needs attention</th></tr></thead>
+          <tbody>
+            {tenderRows.map((r) => {
+              const preparing = ['open', 'preparing'].includes(r.status);
+              const total = preparing ? r.docs : r.milestones;
+              const doneCount = preparing ? r.ready : r.done;
+              const pct = total ? Math.round((doneCount / total) * 100) : 0;
+              const left = daysLeft(r.deadline);
+              const issues = [
+                preparing && r.missing ? `${r.missing} document${r.missing === 1 ? '' : 's'} missing` : null,
+                r.overdue ? `${r.overdue} milestone${r.overdue === 1 ? '' : 's'} overdue` : null,
+                r.late ? `${r.late} shipment${r.late === 1 ? '' : 's'} late` : null,
+              ].filter(Boolean);
+              return (
+                <tr key={r.id}>
+                  <td><a href={`/admin/tenders/${r.id}`}>{r.number}</a><div className="adm-sub">{r.title}</div></td>
+                  <td>{TENDER_STATUS[r.status] ?? r.status}</td>
+                  <td style={{ whiteSpace: 'nowrap' }}>{fmtDate(r.deadline)}{preparing && <div className="adm-sub">{left < 0 ? 'Passed' : left === 0 ? 'Today' : `${left} day${left === 1 ? '' : 's'} left`}</div>}</td>
+                  <td style={{ minWidth: 180 }}>
+                    {total ? (
+                      <>
+                        <div className="adm-progress" role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={doneCount} aria-label={preparing ? 'Documents ready' : 'Milestones done'}><span style={{ width: `${pct}%` }} /></div>
+                        <div className="adm-sub">{doneCount} of {total} {preparing ? 'documents ready' : 'milestones done'}{!preparing && r.nextDue ? ` · next ${r.nextDue}` : ''}{r.shipping ? ` · ${r.shipping} shipping` : ''}</div>
+                      </>
+                    ) : <span className="adm-muted">{preparing ? 'No documents listed' : r.status === 'submitted' ? 'Waiting for the result' : 'No milestones yet'}</span>}
+                  </td>
+                  <td>{issues.length ? issues.map((x) => <span key={x} className="adm-pill bad" style={{ marginRight: 4 }}>{x}</span>) : <span className="adm-muted">—</span>}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
 
   return (
     <>
@@ -143,16 +232,19 @@ export default async function Dashboard() {
         <p>{t('dash.subtitle')}</p>
       </div>
       {sections.map((sec) => (
-        <section key={sec.label} className="adm-section">
-          <h2 className="adm-section-label">{sec.label}</h2>
-          <div className="adm-stats">
-            {sec.stats.map((st) => {
-              const body = <><span>{st.label}</span><b>{st.value}</b>{st.note && <small>{st.note}</small>}</>;
-              const cls = `adm-stat-card${st.bad ? ' bad' : ''}`;
-              return st.href ? <a key={st.label} href={st.href} className={cls}>{body}</a> : <div key={st.label} className={cls}>{body}</div>;
-            })}
-          </div>
-        </section>
+        <Fragment key={sec.label}>
+          <section className="adm-section">
+            <h2 className="adm-section-label">{sec.label}</h2>
+            <div className="adm-stats">
+              {sec.stats.map((st) => {
+                const body = <><span>{st.label}</span><b>{st.value}</b>{st.note && <small>{st.note}</small>}</>;
+                const cls = `adm-stat-card${st.bad ? ' bad' : ''}`;
+                return st.href ? <a key={st.label} href={st.href} className={cls}>{body}</a> : <div key={st.label} className={cls}>{body}</div>;
+              })}
+            </div>
+          </section>
+          {sec.label === 'Tenders' && tenderProgress}
+        </Fragment>
       ))}
       {!sections.length && <p className="adm-muted">Your role’s work appears here as its modules arrive.</p>}
       {recent.length > 0 && (
