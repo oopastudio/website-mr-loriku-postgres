@@ -9,6 +9,7 @@ import { NotAllowed } from '../NotAllowed';
 import { Pager, withParams } from '../Pager';
 import { listLocations } from '../data';
 import { PAGE_SIZE, pageOf } from './queries';
+import { canCounts } from '../access';
 
 export const metadata: Metadata = { title: 'Stock' };
 
@@ -49,7 +50,7 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
       <div className="adm-between">
         <h1>Stock</h1>
         <div className="adm-row">
-          <a className="adm-btn ghost" href="/admin/inventory/counts">Stock counts</a>
+          {canCounts(s.actor) && <a className="adm-btn ghost" href="/admin/inventory/counts">Stock counts</a>}
           <a className="adm-btn ghost" href="/admin/inventory/ledger">Stock history</a>
         </div>
       </div>
@@ -66,7 +67,7 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
         <button className="adm-btn ghost">Filter</button>
       </form>
       {show === 'stocked' && !list.length && !sp.q && (
-        <p className="adm-msg info">No stock recorded yet. Opening stock goes in through a <a href="/admin/inventory/counts">stock count</a>, which a Manager approves; or search &ldquo;All items&rdquo; to add stock to one item.</p>
+        <p className="adm-msg info">No stock recorded yet. Opening stock goes in through a {canCounts(s.actor) ? <a href="/admin/inventory/counts">stock count</a> : 'stock count'}, which a Manager approves; or search &ldquo;All items&rdquo; to add stock to one item.</p>
       )}
       <div className="adm-table-wrap">
         <table className="adm-table">

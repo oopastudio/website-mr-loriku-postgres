@@ -187,6 +187,15 @@ Other values M1 had to pick (not in A7, confirm with Han):
   - Tests: 459 in all. M7 acceptance: connector syncs logged and retried (send, unchanged skipped, changed resent in place, 503 retried, 400 held then retried, token refresh), plus reorder arithmetic, dismiss and accept, and insights figures against known sales.
   - Checked in the browser: reorder page (2 suggestions from local sales), Xero sync page without credentials, Insights at 1280 and 375 with no sideways scrolling, chart rendered with sample data.
 
+- 2026-11-01 Role simulation and fixes (`ROLE-SIMULATION.md`): all six test roles opened every back-office page and ran a quote, a count, an approval and a return; 25 findings, fixed in six commits:
+  - Till sales can be returned: lines saved as handed over; migration 0010 backfills existing till lines (down path tested on staging; both local databases backed up first). **Production: ask Han before running 0010.**
+  - Page access in one file (`app/(admin)/admin/(app)/access.ts`) used by pages and the sidebar: supplier bills and customer accounts no longer open to Cashier, Logistics or Sales Staff through any report scope; counts, transfers, replenishment, reorder and roles go to the roles that act on them. Re-crawl: no page in a role's sidebar says "Not available", none it can open is missing, no links into pages it can't open.
+  - One item search (`modules/catalogue/search.ts`): every word must match, size words match the size exactly, sizes sort XS→5XL, 24 results with a "narrow it" hint.
+  - Counts and purchase orders waiting are on Approvals and its badge; counts notify approvers and the counter.
+  - Wording and format: dates as "15 Nov 2026", phones as +670 7723 4567, capitalised status pills, plurals, role-specific dashboard text, Xero page lists the account codes.
+  - Left as is: document number padding follows the brief's table (5 digits for ORD/QT/RET/APR, 4 for PO/TR/CNT/TND, 6 for till sales).
+  - **Confirm with Han:** the catalogue's SKUs come from Shopify, one per product (47,546 variants, 12,858 SKUs, no barcodes); the brief's SKU format is per variant ({category}-{subcategory}-{style}-{colour}-{size}). Generating SKUs and printing barcodes needs categories first (1,351 products have none).
+
 ## How to run locally
 
 ```bash
@@ -205,6 +214,7 @@ Back office: http://localhost:3103/admin (sign in with a test account from `scri
 ## Next
 
 0. Han reviews and approves M1–M7 (and the "confirm" points under Assumptions, including the M6 and M7 permissions). M7 is the last phase in the brief's build order.
+0c. Catalogue: per-variant SKUs in the brief's format and barcodes, after categorising the 1,351 products without one (see Role simulation above).
 0b. M7 follow-ups: create the Xero app (developer.xero.com), set the XERO_* variables and connect from Finance → Xero sync once Xero is chosen; check the account codes match Xero's chart.
 0a. M6 follow-ups: connect a WhatsApp provider and approve message templates (their parameter names); add file uploads (artwork, proofs, documents, message media); a customer accounts page in the back office; copy purchase order lines into a new shipment.
 1. Decide the Shopify export route (decision 4) and create the GitHub repository.
