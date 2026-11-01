@@ -27,6 +27,6 @@ export const getCustomerSession = cache(async (): Promise<CustomerSession | null
 
 export async function requireCustomer(next = '/account'): Promise<CustomerSession> {
   const s = await getCustomerSession();
-  if (!s) redirect(`/account/sign-in?next=${encodeURIComponent(next)}`);
+  if (!s) redirect(`/account/login?next=${encodeURIComponent(next)}`);
   return s;
 }

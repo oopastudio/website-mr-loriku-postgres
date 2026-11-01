@@ -1,34 +1,25 @@
-import { LoginForm } from '@/components/account/AccountForms.client';
+import { redirect } from 'next/navigation';
+import { LoginForm, PhoneSignInForm } from '@/components/account/AccountForms.client';
+import { getCustomerSession } from '@/lib/auth/customer';
 
-export const metadata = { title: 'Log in', robots: { index: false } };
+export const metadata = { title: 'Sign in', robots: { index: false } };
 
-export default function LoginPage() {
+export default async function LoginPage() {
+  if (await getCustomerSession()) redirect('/account');
   return (
     <div className="ml-acct">
       <div className="ml-acct__wrap ml-acct__wrap--split">
-        <section className="ml-acct__panel" aria-labelledby="login-h">
-          <h1 id="login-h" className="ml-acct__title">
-            Log in
-          </h1>
-          <p className="ml-acct__sub">Welcome back. Sign in with your email and password.</p>
-          <LoginForm />
+        <section className="ml-acct__panel" aria-labelledby="phone-h">
+          <h1 id="phone-h" className="ml-acct__title">Sign in with your phone</h1>
+          <p className="ml-acct__sub">For your own orders and your school&apos;s uniform shop. No password: we send a code on WhatsApp.</p>
+          <PhoneSignInForm />
         </section>
-        <section className="ml-acct__panel ml-acct__panel--tint" aria-labelledby="new-h">
-          <h2 id="new-h" className="ml-acct__title">
-            New to Mr. Loriku?
-          </h2>
-          <p className="ml-acct__sub">Create an account to:</p>
-          <ul className="ml-acct__perks">
-            <li>Check out faster next time</li>
-            <li>See your orders and quotes in one place</li>
-            <li>Keep your favorites on every device</li>
-            <li>Order for your whole team under one login</li>
-          </ul>
-          <a className="ml-acct__submit ml-acct__submit--outline" href="/account/register">
-            Create an account
-          </a>
+        <section className="ml-acct__panel ml-acct__panel--tint" aria-labelledby="biz-h">
+          <h2 id="biz-h" className="ml-acct__title">Business account</h2>
+          <p className="ml-acct__sub">For companies, resellers and government offices: your prices, payment terms and team orders.</p>
+          <LoginForm />
           <p className="ml-acct__small">
-            Just browsing? You can shop and <a href="/pages/request-for-quote">request a quote</a> without an account.
+            No business account yet? <a href="/account/register">Apply for one</a>.
           </p>
         </section>
       </div>

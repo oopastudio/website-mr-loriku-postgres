@@ -4,7 +4,7 @@
 // their own table and cookie, and nothing in the back office reads them.
 
 import { and, eq, gt, isNull, sql } from 'drizzle-orm';
-import { randomInt } from 'node:crypto';
+import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
 import { writeAudit } from '@/lib/audit';
 import { randomToken, sha256 } from '@/lib/crypto';
 import { currentOrgId, withOrg, type Tx } from '@/lib/db/client';
@@ -247,5 +247,42 @@ export async function deleteCustomerAccount(accountId: number, ctx: Ctx = {}) {
     await tx.update(companyAddresses).set({ active: false, address: '(removed)', contactName: null, contactPhone: null }).where(eq(companyAddresses.accountId, accountId));
     await tx.execute(sql`update orders set customer_name = null, customer_phone = null, customer_email = null, delivery_address = null where account_id = ${accountId}`);
     await writeAudit(tx, { organisationId: a.organisationId, action: 'customer.erase', entityType: 'customer_account', entityId: accountId, ip: ctx.ip });
+  });
+}
+
+// ---- Password reset (business, reseller, school users) ----
+// A signed link, valid for an hour, that stops working once the password changes (the signature covers
+// the current password hash). Nothing to store; the response is the same whether or not the email exists.
+
+const RESET_TTL_MS = 60 * 60 * 1000;
+const resetSig = (accountId: number, expires: number, passwordHash: string) =>
+  createHmac('sha256', process.env.APP_SECRET ?? '').update(`${accountId}.${expires}.${passwordHash}`).digest('base64url');
+
+export async function requestPasswordReset(emailInput: string) {
+  const email = normaliseEmail(emailInput);
+  return withOrg(async (tx) => {
+    const [acc] = await tx.select().from(customerAccounts).where(eq(customerAccounts.email, email));
+    if (!acc?.passwordHash || acc.status === 'deleted') return null;
+    const expires = Date.now() + RESET_TTL_MS;
+    const token = `${acc.id}.${expires}.${resetSig(acc.id, expires, acc.passwordHash)}`;
+    await enqueue(tx, acc.organisationId, 'email.send', { to: email, template: 'password_reset', params: { name: acc.name, link: `/account/reset?token=${token}` } });
+    return token;
+  });
+}
+
+export async function resetPassword(token: string, password: string) {
+  const [id, exp, sig] = token.split('.');
+  const accountId = Number(id), expires = Number(exp);
+  if (!accountId || !expires || !sig || expires < Date.now()) fail('This link has expired. Ask for a new one.', 'expired');
+  const weak = passwordProblem(password);
+  if (weak) fail(weak, 'password');
+  const passwordHash = await hashSecret(password);
+  return withOrg(async (tx) => {
+    const [acc] = await tx.select().from(customerAccounts).where(eq(customerAccounts.id, accountId)).for('update');
+    const want = acc?.passwordHash ? resetSig(accountId, expires, acc.passwordHash) : '';
+    if (!acc || want.length !== sig.length || !timingSafeEqual(Buffer.from(want), Buffer.from(sig))) return fail('This link has expired. Ask for a new one.', 'expired');
+    await tx.update(customerAccounts).set({ passwordHash }).where(eq(customerAccounts.id, accountId));
+    await tx.update(customerSessions).set({ revokedAt: new Date() }).where(and(eq(customerSessions.accountId, accountId), isNull(customerSessions.revokedAt)));
+    await writeAudit(tx, { organisationId: acc.organisationId, action: 'customer.password_reset', entityType: 'customer_account', entityId: accountId });
   });
 }

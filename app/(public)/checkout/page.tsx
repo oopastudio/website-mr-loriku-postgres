@@ -1,20 +1,18 @@
-import Link from 'next/link';
+import { Checkout } from '@/components/checkout/Checkout.client';
+import { getCustomerSession } from '@/lib/auth/customer';
+import { checkoutOptions } from '@/modules/orders/storefront';
 
-export const metadata = { title: 'Checkout' };
+export const metadata = { title: 'Checkout', robots: { index: false } };
+export const dynamic = 'force-dynamic';
 
-// TODO(backend): checkout moves to the new backend. Until then this page only explains that.
-export default function CheckoutPage() {
+export default async function CheckoutPage() {
+  const session = await getCustomerSession();
+  const options = await checkoutOptions(session);
+  const a = session?.account;
   return (
-    <div className="section section--page-width">
-      <div className="spacing-style" style={{ paddingBlock: '64px', textAlign: 'center' }}>
-        <h1 className="h3">Checkout is coming soon</h1>
-        <p>Online checkout will be available with our new store backend. Your cart is saved on this device.</p>
-        <p>
-          <Link className="button" href="/cart">
-            Back to cart
-          </Link>
-        </p>
-      </div>
-    </div>
+    <Checkout
+      options={options}
+      customer={a ? { name: a.name === a.phone ? '' : a.name, phone: a.phone ?? session?.company?.phone ?? '', email: a.email ?? '', company: session?.company?.name ?? null, signedIn: true } : null}
+    />
   );
 }

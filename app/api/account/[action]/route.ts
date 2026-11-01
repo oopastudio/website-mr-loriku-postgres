@@ -1,15 +1,21 @@
 import { NextResponse } from 'next/server';
+import { headers } from 'next/headers';
+import { clearCustomerCookie, customerToken, setCustomerCookie } from '@/lib/auth/customer';
+import { applyForAccount, PortalError, requestCode, requestPasswordReset, resetPassword, signInWithPassword, signOutCustomer, verifyCode } from '@/modules/portal/auth';
 
-// Account endpoints for the log in, create account and reset password forms.
-// TODO(backend): replace with the real customer accounts service (sessions, password hashing,
-// email verification, reset emails). Until then the input is validated and the response says plainly
-// that online accounts aren't switched on yet, so nobody thinks they're signed in when they aren't.
-
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const NOT_READY = "Online accounts aren't switched on yet. You can still shop as a guest, or call or WhatsApp us on +670 7407 7799.";
+// Customer account endpoints for the storefront forms: sign in with a WhatsApp code (individuals) or
+// email and password (business users), apply for a business or reseller account, reset a password,
+// sign out. Errors come back per field so the form can show them next to the input.
 
 type Body = Record<string, unknown>;
 const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
+const DEV = process.env.NODE_ENV !== 'production';
+
+async function ctx() {
+  const h = await headers();
+  return { ip: h.get('x-forwarded-for')?.split(',')[0].trim() || h.get('x-real-ip') || null, userAgent: h.get('user-agent') };
+}
+const bad = (errors: Record<string, string>, status = 400) => NextResponse.json({ ok: false, errors }, { status });
 
 export async function POST(req: Request, { params }: { params: Promise<{ action: string }> }) {
   const { action } = await params;
@@ -17,23 +23,56 @@ export async function POST(req: Request, { params }: { params: Promise<{ action:
   try {
     body = (await req.json()) as Body;
   } catch {
-    return NextResponse.json({ ok: false, errors: { form: 'Something went wrong. Please try again.' } }, { status: 400 });
+    return bad({ form: 'Something went wrong. Please try again.' });
   }
-  const errors: Record<string, string> = {};
-  const email = str(body.email);
-  if (!email) errors.email = 'Enter your email address.';
-  else if (!EMAIL.test(email)) errors.email = 'Enter an email address like name@example.com.';
-
-  if (action === 'login') {
-    if (!str(body.password)) errors.password = 'Enter your password.';
-  } else if (action === 'register') {
-    if (!str(body.firstName)) errors.firstName = 'Enter your first name.';
-    if (!str(body.lastName)) errors.lastName = 'Enter your last name.';
-    if (str(body.password).length < 8) errors.password = 'Use at least 8 characters for your password.';
-  } else if (action !== 'reset') {
-    return NextResponse.json({ ok: false }, { status: 404 });
+  try {
+    switch (action) {
+      case 'code': {
+        const { phone, code } = await requestCode(str(body.phone), await ctx());
+        // Until a WhatsApp provider is connected, development shows the code on screen
+        return NextResponse.json({ ok: true, phone, ...(DEV ? { devCode: code } : {}) });
+      }
+      case 'verify': {
+        const r = await verifyCode(str(body.phone), str(body.code), { name: str(body.name), language: str(body.language), whatsappOptIn: body.whatsappOptIn === true || body.whatsappOptIn === 'yes' }, await ctx());
+        if (!r.ok) return bad({ code: 'That code isn’t right. Check the message and try again.' });
+        await setCustomerCookie(r.token);
+        return NextResponse.json({ ok: true, created: r.created });
+      }
+      case 'login': {
+        const r = await signInWithPassword(str(body.email), str(body.password), await ctx());
+        if (r.ok) {
+          await setCustomerCookie(r.token);
+          return NextResponse.json({ ok: true });
+        }
+        const msg = { invalid: 'That email and password don’t match.', locked: 'Too many tries. Wait 15 minutes and try again.', pending: 'Your application is waiting for us to approve it. We’ll email you.', closed: 'This account is closed. Call or WhatsApp us for help.' }[r.reason];
+        return bad({ form: msg }, r.reason === 'locked' ? 429 : 400);
+      }
+      case 'register': {
+        const type = str(body.type) === 'reseller' ? 'reseller' : 'business';
+        await applyForAccount({ type, companyName: str(body.companyName), taxNumber: str(body.taxNumber), contactName: str(body.contactName), email: str(body.email), phone: str(body.phone), password: str(body.password), address: str(body.address), expectedVolume: str(body.expectedVolume), language: str(body.language) }, await ctx());
+        return NextResponse.json({ ok: true, notice: 'Thank you. We check new accounts within one working day and will email you when yours is ready.' });
+      }
+      case 'reset': {
+        if (str(body.token)) {
+          await resetPassword(str(body.token), str(body.password));
+          return NextResponse.json({ ok: true, notice: 'Your password is changed. Sign in with the new one.' });
+        }
+        await requestPasswordReset(str(body.email));
+        return NextResponse.json({ ok: true, notice: 'If that email has an account, a reset link is on its way. It works for one hour.' });
+      }
+      case 'logout': {
+        await signOutCustomer(await customerToken());
+        await clearCustomerCookie();
+        return NextResponse.json({ ok: true });
+      }
+      default:
+        return bad({ form: 'Not found.' }, 404);
+    }
+  } catch (e) {
+    if (e instanceof PortalError) {
+      const field = ['phone', 'email', 'password', 'companyName', 'contactName', 'code'].includes(e.code) ? e.code : 'form';
+      return bad({ [field]: e.message }, e.code === 'rate_limited' ? 429 : 400);
+    }
+    throw e;
   }
-  if (Object.keys(errors).length) return NextResponse.json({ ok: false, errors }, { status: 422 });
-
-  return NextResponse.json({ ok: false, notReady: true, errors: { form: NOT_READY } }, { status: 501 });
 }
