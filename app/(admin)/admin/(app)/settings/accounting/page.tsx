@@ -1,7 +1,9 @@
 import type { Metadata } from 'next';
 import { requireStaff } from '@/lib/auth/staff';
 import { can } from '@/lib/permissions';
+import { withOrg } from '@/lib/db/client';
 import { connectorOverview } from '@/modules/finance/connectors';
+import { accounts } from '@/modules/finance/journal';
 import { xeroConfig } from '@/modules/finance/xero';
 import { Flash, type FlashParams } from '../../Flash';
 import { NotAllowed } from '../../NotAllowed';
@@ -9,6 +11,7 @@ import { connectorAction, connectXeroAction } from './actions';
 
 export const metadata: Metadata = { title: 'Xero sync' };
 
+const ACCOUNT_LABELS: Record<string, string> = { sales: 'Sales', tax: 'Tax collected', cash: 'Cash', bank: 'Bank', wallet: 'Mobile wallet', store_credit: 'Store credit', receivables: 'Accounts receivable', inventory: 'Inventory', grni: 'Goods received not invoiced', payables: 'Accounts payable', cogs: 'Cost of goods sold', fx: 'Exchange differences', cash_over_short: 'Cash over and short' };
 const STATUS: Record<string, string> = { queued: 'Waiting to send', sent: 'Sent', failed: 'Failed' };
 const when = (d: Date | null) => (d ? d.toLocaleString('en-GB', { timeZone: 'Asia/Dili', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—');
 const money = (c: number) => `$${(c / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -16,7 +19,7 @@ const money = (c: number) => `$${(c / 100).toLocaleString('en-US', { minimumFrac
 export default async function AccountingSyncPage({ searchParams }: { searchParams: FlashParams }) {
   const s = await requireStaff();
   if (!can(s.actor, 'accounting.sync')) return <NotAllowed />;
-  const { connector: c, log, counts } = await connectorOverview(s.actor);
+  const [{ connector: c, log, counts }, codes] = await Promise.all([connectorOverview(s.actor), withOrg(accounts, s.actor.organisationId)]);
   const owner = can(s.actor, 'settings.manage');
   const configured = !!xeroConfig();
   const connected = c?.status === 'connected';
@@ -25,7 +28,7 @@ export default async function AccountingSyncPage({ searchParams }: { searchParam
     <>
       <h1>Xero sync</h1>
       <p className="adm-muted" style={{ maxWidth: '72ch' }}>
-        Sends the accounting journal to Xero as manual journals: till takings per shop and day, cost of goods per month, goods received, supplier bills and payments, customer invoices and receipts. The same entries as the <a href="/admin/finance/export">CSV export</a>, in US dollars, on the account codes in <a href="/admin/settings">Settings</a>; those codes must exist in Xero. An entry that changes later is sent again and replaces the one in Xero.
+        Sends the accounting journal to Xero as manual journals: till takings per shop and day, cost of goods per month, goods received, supplier bills and payments, customer invoices and receipts. The same entries as the <a href="/admin/finance/export">CSV export</a>, in US dollars, on the account codes below{owner ? <> (change them in <a href="/admin/settings">Settings</a>)</> : ' (the Owner changes them in Settings)'}; those codes must exist in Xero. An entry that changes later is sent again and replaces the one in Xero.
       </p>
       <Flash {...await searchParams} />
 
@@ -91,6 +94,15 @@ export default async function AccountingSyncPage({ searchParams }: { searchParam
           </div>
         </>
       )}
+      <section className="adm-section" style={{ maxWidth: 720 }}>
+        <h2 className="adm-section-label">Account codes</h2>
+        <div className="adm-table-wrap">
+          <table className="adm-table">
+            <thead><tr><th>Used for</th><th>Code</th></tr></thead>
+            <tbody>{Object.entries(codes).map(([k, v]) => <tr key={k}><td>{ACCOUNT_LABELS[k] ?? k}</td><td>{v}</td></tr>)}</tbody>
+          </table>
+        </div>
+      </section>
     </>
   );
 }

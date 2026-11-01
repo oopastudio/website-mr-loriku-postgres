@@ -25,7 +25,8 @@ export const metadata: Metadata = { title: 'Dashboard' };
 
 // Role dashboards (spec section 12): each role's home shows its own work. Someone with several roles sees
 // each role's section. Every card links to where the work is done.
-type Stat = { label: string; value: string; note?: string; href?: string; bad?: boolean };
+// `alert` is how a red card reads in the Needs attention list, where it stands without its section's context
+type Stat = { label: string; value: string; note?: string; href?: string; bad?: boolean; alert?: string; alertValue?: string };
 const money = (c: number) => `$${(c / 100).toLocaleString('en-AU', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const n = sql<number>`count(*)::int`;
 const DILI_TODAY = sql`(now() at time zone 'Asia/Dili')::date`;
@@ -71,7 +72,7 @@ export default async function Dashboard() {
       out.push({
         label: 'My shift',
         stats: [
-          { label: 'My sales today', value: money(mine.total), note: `${mine.count} sales`, href: '/admin/orders' },
+          { label: 'My sales today', value: money(mine.total), note: `${mine.count} sale${mine.count === 1 ? '' : 's'}`, href: '/admin/orders' },
           { label: 'My requests waiting', value: String(waiting), href: '/admin/approvals' },
           { label: 'Approved, ready to use', value: String(ready), note: ready ? 'Finish them at the till' : undefined, href: '/admin/approvals?show=open' },
           ...(has('cashier') ? [{ label: 'Cash session', value: session ? 'Open' : 'Closed', note: session?.number, href: '/till' }] : []),
@@ -91,7 +92,7 @@ export default async function Dashboard() {
         label: 'Stock',
         stats: [
           { label: 'To receive', value: String(due.po.length + due.tr.length), note: `${due.po.length} purchase order${due.po.length === 1 ? '' : 's'}, ${due.tr.length} transfer${due.tr.length === 1 ? '' : 's'}${late ? ` · ${late} late` : ''}`, href: '/admin/purchasing/orders?status=ordered', bad: late > 0 },
-          { label: 'Counts to approve', value: String(counts), href: '/admin/inventory/counts', bad: counts > 0 && lead },
+          { label: lead ? 'Counts to approve' : 'Counts waiting for approval', value: String(counts), href: '/admin/inventory/counts', bad: counts > 0 && lead },
           { label: 'Items below zero', value: String(negative), note: 'Sold more than recorded: count them', href: '/admin/inventory?show=negative', bad: negative > 0 },
           { label: 'Lots expiring in 30 days', value: String(await expiring(30)), note: `${await expiring(90)} within 90 days`, href: '/admin/reports?r=stock' },
           { label: 'Products without a category', value: unplaced.toLocaleString(), href: '/admin/products?category=none' },
@@ -114,7 +115,7 @@ export default async function Dashboard() {
         label: 'Finance',
         stats: [
           { label: 'Bank lines unmatched', value: String(unmatched), href: '/admin/finance/bank', bad: unmatched > 0 },
-          { label: 'Transfers waiting', value: money(awaiting.sum), note: `${awaiting.count} payments`, href: '/admin/finance/bank' },
+          { label: 'Transfers waiting', value: money(awaiting.sum), note: `${awaiting.count} payment${awaiting.count === 1 ? '' : 's'}`, href: '/admin/finance/bank' },
           { label: 'Overdue invoices', value: money(overdue.sum), note: `${overdue.count} invoice${overdue.count === 1 ? '' : 's'}${held ? ` · ${held} account${held === 1 ? '' : 's'} on hold` : ''}`, href: '/admin/accounts', bad: overdue.count > 0 },
           { label: 'Supplier bills due in 7 days', value: String(billsDue), note: variances ? `${variances} don’t match their order` : undefined, href: '/admin/purchasing/bills', bad: variances > 0 },
           ...(toApprove ? [{ label: 'Purchase orders to approve', value: String(toApprove), href: '/admin/purchasing/orders?status=submitted', bad: true }] : []),
@@ -135,7 +136,7 @@ export default async function Dashboard() {
       out.push({
         label: 'Tenders',
         stats: [
-          { label: 'Being prepared', value: String(live), note: soon ? `${soon} due within 7 days` : 'None due this week', href: '/admin/tenders', bad: soon > 0 },
+          { label: 'Being prepared', value: String(live), note: soon ? `${soon} due within 7 days` : 'None due this week', href: '/admin/tenders', bad: soon > 0, alert: `Tender${soon === 1 ? '' : 's'} due within 7 days`, alertValue: String(soon) },
           { label: 'Waiting for a result', value: String(awaiting), href: '/admin/tenders?status=submitted' },
           { label: 'Contracts running', value: String(contracts.count), note: contracts.count ? `${money(Number(contracts.value))} in all` : undefined, href: '/admin/tenders?status=won' },
           { label: 'Milestones overdue', value: String(overdue), href: '/admin/tenders', bad: overdue > 0 },
@@ -263,11 +264,11 @@ export default async function Dashboard() {
               <ul>
                 {attention.map((a) => (
                   <li key={`${a.section}-${a.label}`}>
-                    {a.href ? <a href={a.href}><span>{a.label}<small>{a.section}{a.note ? ` · ${a.note}` : ''}</small></span><b>{a.value}</b></a> : <div><span>{a.label}<small>{a.section}</small></span><b>{a.value}</b></div>}
+                    {a.href ? <a href={a.href}><span>{a.alert ?? a.label}<small>{a.alert ? a.section : `${a.section}${a.note ? ` · ${a.note}` : ''}`}</small></span><b>{a.alertValue ?? a.value}</b></a> : <div><span>{a.alert ?? a.label}<small>{a.section}</small></span><b>{a.value}</b></div>}
                   </li>
                 ))}
               </ul>
-            ) : <p className="adm-muted">Nothing waiting on you: no approvals, late deliveries, unmatched bank lines or stock problems.</p>}
+            ) : <p className="adm-muted">Nothing on this page needs you right now.</p>}
           </section>
         </div>
       )}

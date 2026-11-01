@@ -21,7 +21,8 @@ export type JournalLine = { date: string; journal: string; reference: string; ac
 const DEFAULT_ACCOUNTS: Record<string, string> = { sales: '4000', tax: '2200', cash: '1000', bank: '1010', wallet: '1020', store_credit: '2300', receivables: '1100', inventory: '1200', grni: '2050', payables: '2000', cogs: '5000', fx: '7900', cash_over_short: '6900' };
 const TENDER_ACCOUNT: Record<string, string> = { cash: 'cash', bank_transfer: 'bank', wallet: 'wallet', store_credit: 'store_credit' };
 
-async function accounts(tx: Tx) {
+/** The account code for each journal role (sales, cash, cogs…), from Settings over the defaults. */
+export async function accounts(tx: Tx) {
   const [r] = await tx.select({ value: settings.value }).from(settings).where(eq(settings.key, 'chart_of_accounts'));
   const map = { ...DEFAULT_ACCOUNTS };
   for (const pair of (Array.isArray(r?.value) ? r.value : []) as string[]) {

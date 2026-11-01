@@ -10,7 +10,7 @@ import { itemNames } from '../../purchasing/data';
 import { Flash } from '../../Flash';
 import { NotAllowed } from '../../NotAllowed';
 import { listLocations } from '../../data';
-import { canReorder } from '../../access';
+import { canReorder, canReplenishment } from '../../access';
 
 export const metadata: Metadata = { title: 'Reorder suggestions' };
 
@@ -46,7 +46,7 @@ export default async function ReorderPage({ searchParams }: { searchParams: Prom
         )}
       </div>
       <p className="adm-muted">
-        Minimum and maximum worked out from the last {setup.lookback} days of sales at each location. The minimum covers the supplier’s lead time plus {setup.safety} days of safety stock; the maximum adds {setup.cover} days of sales, rounded up to the case pack. Accepting one sets the level that <a href="/admin/inventory/replenishment">Replenishment</a> tops up to. Recalculated every night; the look-back and days are in <a href="/admin/settings">Settings</a>.
+        Minimum and maximum worked out from the last {setup.lookback} days of sales at each location. The minimum covers the supplier’s lead time plus {setup.safety} days of safety stock; the maximum adds {setup.cover} days of sales, rounded up to the case pack. Accepting one sets the level that {canReplenishment(s.actor) ? <a href="/admin/inventory/replenishment">Replenishment</a> : 'Replenishment'} tops up to. Recalculated every night; the look-back and days are in {can(s.actor, 'settings.manage') ? <a href="/admin/settings">Settings</a> : 'Settings, which the Owner changes'}.
       </p>
       <Flash ok={sp.ok} error={sp.error} />
       <form className="adm-filters">
