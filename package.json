@@ -16,7 +16,9 @@
     "check": "npm run typecheck && npm run lint && npm run db:check && NEXT_DIST_DIR=.next-check next build --turbopack",
     "db:backup": "scripts/db-backup.sh backup",
     "db:down": "tsx scripts/db-down.ts",
-    "worker": "tsx scripts/worker.ts"
+    "worker": "tsx scripts/worker.ts",
+    "db:seed": "tsx scripts/seed.ts",
+    "dev:totp": "tsx scripts/dev-totp.ts"
   },
   "dependencies": {
     "@node-rs/argon2": "^2.2.2",
