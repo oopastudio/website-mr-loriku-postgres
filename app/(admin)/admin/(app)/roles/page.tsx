@@ -1,0 +1,57 @@
+import type { Metadata } from 'next';
+import { eq } from 'drizzle-orm';
+import { requireStaff } from '@/lib/auth/staff';
+import { withOrg } from '@/lib/db/client';
+import { PERMISSIONS, ROLE_NAMES, ROLES, type RoleKey } from '@/lib/permissions/matrix';
+import { rolePermissions, roles } from '@/modules/identity/schema';
+
+export const metadata: Metadata = { title: 'Roles and permissions' };
+
+// Read-only view of the permission matrix as stored in the database (seeded from lib/permissions/matrix.ts).
+// Changing the matrix is a code change with tests, not a screen, so it can't drift silently.
+export default async function RolesPage() {
+  const s = await requireStaff();
+  const rows = await withOrg(
+    (tx) => tx.select({ role: roles.key, permission: rolePermissions.permission, effect: rolePermissions.effect, rule: rolePermissions.rule }).from(rolePermissions).innerJoin(roles, eq(roles.id, rolePermissions.roleId)),
+    s.actor.organisationId,
+  );
+  const cell = new Map(rows.map((r) => [`${r.role}|${r.permission}`, r]));
+  const mine = new Set(s.actor.roles.map((r) => r.role));
+
+  return (
+    <>
+      <h1>Roles and permissions</h1>
+      <p className="adm-muted">
+        ✓ allowed · <span className="adm-pill warn">Approval</span> becomes a request for a Manager or Owner · <span className="adm-pill lim">Limited</span> allowed within a rule (hover for it) · – not allowed. Your roles are highlighted.
+      </p>
+      <div className="adm-table-wrap" style={{ maxHeight: '75vh' }}>
+        <table className="adm-table">
+          <thead>
+            <tr>
+              <th>Permission</th>
+              {ROLES.map((r) => <th key={r} style={mine.has(r) ? { color: 'var(--accent)' } : undefined}>{ROLE_NAMES[r].en}</th>)}
+            </tr>
+          </thead>
+          <tbody>
+            {PERMISSIONS.map((p) => (
+              <tr key={p}>
+                <td><code>{p}</code></td>
+                {ROLES.map((r: RoleKey) => {
+                  const c = cell.get(`${r}|${p}`);
+                  return (
+                    <td key={r}>
+                      {!c ? <span className="adm-muted">–</span>
+                        : c.effect === 'allow' ? '✓'
+                        : c.effect === 'approval' ? <span className="adm-pill warn">Approval</span>
+                        : <span className="adm-pill lim" title={JSON.stringify(c.rule)}>Limited</span>}
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
+  );
+}

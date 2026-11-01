@@ -86,6 +86,8 @@ export const MATRIX = {
   'data.export': { owner: A, accountant: L({ approvalAboveRowsSetting: 'export_row_limit' }) },
   'device.manage': { owner: A, manager: A },
   'school_storefront.manage': { owner: A, manager: A },
+  // Not in the spec's tables: who reads the audit log (recorded in NOTES.md for Han to confirm)
+  'audit.view': { owner: A, manager: A },
   'training_mode.use': { owner: A, manager: A, cashier: A, sales_staff: A, logistics: A },
 } satisfies Record<string, Row>;
 

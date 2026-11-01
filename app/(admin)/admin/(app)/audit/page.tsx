@@ -1,0 +1,60 @@
+import type { Metadata } from 'next';
+import { and, desc, eq, like, lt, type SQL } from 'drizzle-orm';
+import { requireStaff } from '@/lib/auth/staff';
+import { withOrg } from '@/lib/db/client';
+import { auditEvents } from '@/lib/audit/schema';
+import { can } from '@/lib/permissions';
+import { staff } from '@/modules/identity/schema';
+import { NotAllowed } from '../NotAllowed';
+import { fmtDate } from '../data';
+
+export const metadata: Metadata = { title: 'Audit log' };
+const PAGE = 50;
+
+export default async function AuditPage({ searchParams }: { searchParams: Promise<{ action?: string; before?: string }> }) {
+  const s = await requireStaff();
+  if (!can(s.actor, 'audit.view')) return <NotAllowed />;
+  const { action, before } = await searchParams;
+  const where: SQL[] = [];
+  if (action) where.push(like(auditEvents.action, `${action.replace(/[%_]/g, '')}%`));
+  if (before && /^\d+$/.test(before)) where.push(lt(auditEvents.id, Number(before)));
+  const rows = await withOrg(
+    (tx) => tx.select({ e: auditEvents, actor: staff.name }).from(auditEvents).leftJoin(staff, eq(staff.id, auditEvents.actorStaffId)).where(where.length ? and(...where) : undefined).orderBy(desc(auditEvents.id)).limit(PAGE),
+    s.actor.organisationId,
+  );
+  const last = rows.at(-1)?.e.id;
+
+  return (
+    <>
+      <h1>Audit log</h1>
+      <p className="adm-muted">Every controlled action, newest first. Entries can’t be edited or deleted.</p>
+      <form className="adm-row" style={{ marginBottom: 14 }}>
+        <input name="action" placeholder="Filter by action, e.g. auth. or staff." defaultValue={action} style={{ maxWidth: 320 }} />
+        <button className="adm-btn ghost">Filter</button>
+      </form>
+      <div className="adm-table-wrap">
+        <table className="adm-table">
+          <thead><tr><th>#</th><th>When</th><th>Action</th><th>Actor</th><th>Entity</th><th>Before</th><th>After</th><th>IP</th></tr></thead>
+          <tbody>
+            {rows.map(({ e, actor }) => (
+              <tr key={e.id}>
+                <td>{e.id}</td>
+                <td style={{ whiteSpace: 'nowrap' }}>{fmtDate(e.createdAt)}</td>
+                <td><code>{e.action}</code></td>
+                <td>{actor ?? '—'}</td>
+                <td>{e.entityType} {e.entityId}</td>
+                <td><code className="adm-json">{e.before ? JSON.stringify(e.before) : ''}</code></td>
+                <td><code className="adm-json">{e.after ? JSON.stringify(e.after) : ''}</code></td>
+                <td>{e.ip}</td>
+              </tr>
+            ))}
+            {!rows.length && <tr><td colSpan={8} className="adm-muted">No entries.</td></tr>}
+          </tbody>
+        </table>
+      </div>
+      {rows.length === PAGE && last && (
+        <p><a href={`/admin/audit?${new URLSearchParams({ ...(action ? { action } : {}), before: String(last) })}`}>Older →</a></p>
+      )}
+    </>
+  );
+}

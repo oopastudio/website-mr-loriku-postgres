@@ -1,0 +1,170 @@
+// Back-office administration: staff, role assignments, offboarding, devices and settings.
+// Each function checks the actor's permission itself and writes its audit row in the same transaction,
+// so the rule holds whether it's called from a page, an API route, a script or a test.
+
+import { and, eq, isNull } from 'drizzle-orm';
+import { withOrg, type Tx } from '@/lib/db/client';
+import { randomToken, sha256 } from '@/lib/crypto';
+import { writeAudit } from '@/lib/audit';
+import { allocate } from '@/lib/numbering';
+import { PermissionDenied, requirePermission, type Actor, type Decision } from '@/lib/permissions';
+import type { RoleKey } from '@/lib/permissions/matrix';
+import { SETTINGS, type SettingKey } from '@/lib/settings/defaults';
+import { settings } from '@/modules/platform/schema';
+import { hashSecret, isPin, passwordProblem } from './passwords';
+import { revokeAllSessions } from './service';
+import { devices, roles, staff, staffRoles } from './schema';
+
+export class InputError extends Error {
+  readonly status = 400;
+}
+
+/** A Manager's staff.manage is limited to some roles (spec section 4); everyone else is allow or deny. */
+function assertRolesAllowed(d: Decision, keys: string[]) {
+  if (d.outcome !== 'limited') return;
+  const allowed = (d.rule.roles as string[] | undefined) ?? [];
+  if (keys.some((k) => !allowed.includes(k))) throw new PermissionDenied('staff.manage');
+}
+
+async function rolesOf(tx: Tx, staffId: number): Promise<string[]> {
+  const rows = await tx.select({ key: roles.key }).from(staffRoles).innerJoin(roles, eq(roles.id, staffRoles.roleId)).where(eq(staffRoles.staffId, staffId));
+  return rows.map((r) => r.key);
+}
+
+async function roleId(tx: Tx, key: string): Promise<number> {
+  const [r] = await tx.select({ id: roles.id }).from(roles).where(eq(roles.key, key));
+  if (!r) throw new InputError(`Unknown role ${key}`);
+  return r.id;
+}
+
+export type NewStaff = { name: string; email: string; password: string; pin?: string; language?: 'tet' | 'en'; role: RoleKey; locationId: number | null };
+
+export async function createStaff(actor: Actor, input: NewStaff, ctx: { ip?: string | null } = {}) {
+  const d = requirePermission(actor, 'staff.manage');
+  assertRolesAllowed(d, [input.role]);
+  const email = input.email.trim().toLowerCase();
+  if (!input.name.trim() || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new InputError('Enter a name and a valid email.');
+  const pw = passwordProblem(input.password);
+  if (pw) throw new InputError(pw);
+  if (input.pin && !isPin(input.pin)) throw new InputError('The PIN must be 4 digits.');
+  const passwordHash = await hashSecret(input.password);
+  const pinHash = input.pin ? await hashSecret(input.pin) : null;
+  return withOrg(async (tx) => {
+    const [dupe] = await tx.select({ id: staff.id }).from(staff).where(eq(staff.email, email));
+    if (dupe) throw new InputError('A staff member already uses that email.');
+    const { number: code } = await allocate(tx, actor.organisationId, 'staff');
+    const [s] = await tx.insert(staff).values({ organisationId: actor.organisationId, code, name: input.name.trim(), email, passwordHash, pinHash, language: input.language ?? 'tet' }).returning();
+    await tx.insert(staffRoles).values({ organisationId: actor.organisationId, staffId: s.id, roleId: await roleId(tx, input.role), locationId: input.locationId });
+    await writeAudit(tx, { organisationId: actor.organisationId, action: 'staff.create', actorStaffId: actor.staffId, entityType: 'staff', entityId: s.id, after: { code, name: s.name, email, role: input.role, locationId: input.locationId }, ip: ctx.ip });
+    return s;
+  }, actor.organisationId);
+}
+
+export async function assignRole(actor: Actor, staffId: number, role: RoleKey, locationId: number | null, ctx: { ip?: string | null } = {}) {
+  const d = requirePermission(actor, 'staff.manage');
+  return withOrg(async (tx) => {
+    assertRolesAllowed(d, [...(await rolesOf(tx, staffId)), role]);
+    const id = await roleId(tx, role);
+    const inserted = await tx.insert(staffRoles).values({ organisationId: actor.organisationId, staffId, roleId: id, locationId }).onConflictDoNothing().returning({ id: staffRoles.id });
+    if (inserted.length) await writeAudit(tx, { organisationId: actor.organisationId, action: 'role.assign', actorStaffId: actor.staffId, entityType: 'staff', entityId: staffId, after: { role, locationId }, ip: ctx.ip });
+  }, actor.organisationId);
+}
+
+export async function removeRole(actor: Actor, staffRoleId: number, ctx: { ip?: string | null } = {}) {
+  const d = requirePermission(actor, 'staff.manage');
+  return withOrg(async (tx) => {
+    const [row] = await tx.select({ staffId: staffRoles.staffId, role: roles.key, locationId: staffRoles.locationId }).from(staffRoles).innerJoin(roles, eq(roles.id, staffRoles.roleId)).where(eq(staffRoles.id, staffRoleId));
+    if (!row) return;
+    assertRolesAllowed(d, await rolesOf(tx, row.staffId));
+    if (row.staffId === actor.staffId && row.role === 'owner') throw new InputError('You can’t remove your own Owner role.');
+    await tx.delete(staffRoles).where(eq(staffRoles.id, staffRoleId));
+    await writeAudit(tx, { organisationId: actor.organisationId, action: 'role.remove', actorStaffId: actor.staffId, entityType: 'staff', entityId: row.staffId, before: { role: row.role, locationId: row.locationId }, ip: ctx.ip });
+  }, actor.organisationId);
+}
+
+/** Offboarding (spec section 12): sessions end, PIN and two-factor are cleared, history is kept. */
+export async function deactivateStaff(actor: Actor, staffId: number, ctx: { ip?: string | null } = {}) {
+  const d = requirePermission(actor, 'staff.manage');
+  if (staffId === actor.staffId) throw new InputError('You can’t deactivate yourself.');
+  return withOrg(async (tx) => {
+    assertRolesAllowed(d, await rolesOf(tx, staffId));
+    const [before] = await tx.select({ status: staff.status }).from(staff).where(eq(staff.id, staffId));
+    if (!before || before.status !== 'active') return;
+    await tx.update(staff).set({ status: 'deactivated', deactivatedAt: new Date(), pinHash: null, totpSecret: null, totpEnabledAt: null, updatedAt: new Date() }).where(eq(staff.id, staffId));
+    await revokeAllSessions(tx, staffId);
+    await writeAudit(tx, { organisationId: actor.organisationId, action: 'staff.deactivate', actorStaffId: actor.staffId, entityType: 'staff', entityId: staffId, before, after: { status: 'deactivated' }, ip: ctx.ip });
+  }, actor.organisationId);
+}
+
+/** Sets a new temporary password and/or PIN, and (optionally) makes them set up two-factor again. */
+export async function resetCredentials(actor: Actor, staffId: number, input: { password?: string; pin?: string; resetTwoFactor?: boolean }, ctx: { ip?: string | null } = {}) {
+  const d = requirePermission(actor, 'staff.manage');
+  if (input.password) {
+    const pw = passwordProblem(input.password);
+    if (pw) throw new InputError(pw);
+  }
+  if (input.pin && !isPin(input.pin)) throw new InputError('The PIN must be 4 digits.');
+  const set: Partial<typeof staff.$inferInsert> = { updatedAt: new Date() };
+  if (input.password) set.passwordHash = await hashSecret(input.password);
+  if (input.pin) set.pinHash = await hashSecret(input.pin);
+  if (input.resetTwoFactor) Object.assign(set, { totpSecret: null, totpEnabledAt: null });
+  return withOrg(async (tx) => {
+    assertRolesAllowed(d, await rolesOf(tx, staffId));
+    await tx.update(staff).set(set).where(eq(staff.id, staffId));
+    if (input.password || input.resetTwoFactor) await revokeAllSessions(tx, staffId);
+    await writeAudit(tx, { organisationId: actor.organisationId, action: 'staff.reset_credentials', actorStaffId: actor.staffId, entityType: 'staff', entityId: staffId, after: { password: !!input.password, pin: !!input.pin, twoFactor: !!input.resetTwoFactor }, ip: ctx.ip });
+  }, actor.organisationId);
+}
+
+/** Registers a till, tablet or computer. Returns the device token once; only its hash is stored. */
+export async function registerDevice(actor: Actor, input: { name: string; type: 'till' | 'tablet' | 'computer'; locationId: number | null }, ctx: { ip?: string | null } = {}) {
+  requirePermission(actor, 'device.manage', { locationId: input.locationId });
+  if (!input.name.trim()) throw new InputError('Give the device a name.');
+  const token = randomToken();
+  return withOrg(async (tx) => {
+    const { number: code } = await allocate(tx, actor.organisationId, 'device');
+    const [dev] = await tx.insert(devices).values({ organisationId: actor.organisationId, code, name: input.name.trim(), type: input.type, locationId: input.locationId, tokenHash: sha256(token), registeredBy: actor.staffId }).returning();
+    await writeAudit(tx, { organisationId: actor.organisationId, action: 'device.register', actorStaffId: actor.staffId, entityType: 'device', entityId: dev.id, after: { code, name: dev.name, type: dev.type, locationId: dev.locationId }, locationId: dev.locationId, ip: ctx.ip });
+    return { device: dev, token };
+  }, actor.organisationId);
+}
+
+export async function revokeDevice(actor: Actor, deviceId: number, ctx: { ip?: string | null } = {}) {
+  return withOrg(async (tx) => {
+    const [dev] = await tx.select().from(devices).where(and(eq(devices.id, deviceId), isNull(devices.revokedAt)));
+    if (!dev) return;
+    requirePermission(actor, 'device.manage', { locationId: dev.locationId });
+    await tx.update(devices).set({ status: 'revoked', revokedAt: new Date(), tokenHash: null }).where(eq(devices.id, deviceId));
+    await writeAudit(tx, { organisationId: actor.organisationId, action: 'device.revoke', actorStaffId: actor.staffId, entityType: 'device', entityId: dev.id, before: { status: dev.status }, after: { status: 'revoked' }, locationId: dev.locationId, ip: ctx.ip });
+  }, actor.organisationId);
+}
+
+/** Validates against the setting's definition, saves, audits the before and after values. */
+export async function updateSetting(actor: Actor, key: SettingKey, raw: string, ctx: { ip?: string | null } = {}) {
+  requirePermission(actor, 'settings.manage');
+  const def = SETTINGS[key];
+  if (!def) throw new InputError('Unknown setting');
+  let value: unknown;
+  if (def.type === 'number') {
+    const n = Number(raw);
+    if (!Number.isFinite(n) || ('min' in def && def.min != null && n < def.min)) throw new InputError(`${def.label}: enter a number${'min' in def && def.min != null ? ` of at least ${def.min}` : ''}.`);
+    value = n;
+  } else if (def.type === 'list') {
+    value = raw.split(',').map((s) => s.trim()).filter(Boolean);
+  } else {
+    const v = raw.trim();
+    if ('options' in def && def.options && !def.options.includes(v)) throw new InputError(`${def.label}: choose one of ${def.options.join(', ')}.`);
+    value = v;
+  }
+  return withOrg(async (tx) => {
+    const [before] = await tx.select({ value: settings.value }).from(settings).where(eq(settings.key, key));
+    if (JSON.stringify(before?.value) === JSON.stringify(value)) return;
+    await tx.insert(settings).values({ organisationId: actor.organisationId, key, value: value as object, updatedBy: actor.staffId })
+      .onConflictDoUpdate({ target: [settings.organisationId, settings.key], set: { value: value as object, updatedBy: actor.staffId, updatedAt: new Date() } });
+    await writeAudit(tx, { organisationId: actor.organisationId, action: 'settings.update', actorStaffId: actor.staffId, entityType: 'setting', entityId: key, before: before?.value ?? null, after: value, ip: ctx.ip });
+  }, actor.organisationId);
+}
+
+export async function setLanguage(actor: Actor, lang: 'tet' | 'en') {
+  await withOrg((tx) => tx.update(staff).set({ language: lang }).where(eq(staff.id, actor.staffId)), actor.organisationId);
+}

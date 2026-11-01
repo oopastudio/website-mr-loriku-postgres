@@ -1,6 +1,39 @@
 import type { NextConfig } from 'next';
 
+const dev = process.env.NODE_ENV !== 'production';
+
+// Security headers (spec section 10). The back office also gets a strict Content Security Policy;
+// the storefront's CSP comes with its checkout work (it loads third-party payment and map scripts).
+const common = [
+  { key: 'X-Content-Type-Options', value: 'nosniff' },
+  { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+  { key: 'Permissions-Policy', value: 'camera=(self), microphone=(), geolocation=(), payment=()' },
+  { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+  ...(dev ? [] : [{ key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains; preload' }]),
+];
+const adminCsp = [
+  "default-src 'self'",
+  `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ''}`,
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "connect-src 'self'",
+  "font-src 'self'",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+].join('; ');
+
 const nextConfig: NextConfig = {
+  poweredByHeader: false,
+  devIndicators: { position: 'bottom-right' }, // bottom-left covers the back office's sign-out button
+  async headers() {
+    return [
+      { source: '/:path*', headers: common },
+      { source: '/admin/:path*', headers: [{ key: 'Content-Security-Policy', value: adminCsp }, { key: 'X-Frame-Options', value: 'DENY' }, { key: 'Cache-Control', value: 'no-store' }] },
+      { source: '/admin', headers: [{ key: 'Content-Security-Policy', value: adminCsp }, { key: 'X-Frame-Options', value: 'DENY' }, { key: 'Cache-Control', value: 'no-store' }] },
+    ];
+  },
   // `npm run check` builds into its own folder so it doesn't disturb a running dev server
   distDir: process.env.NEXT_DIST_DIR || '.next',
   // Shopify URL redirects that the site's own menus still link to.
