@@ -8,14 +8,15 @@ Running log of decisions, assumptions, progress and next steps for the backend b
 |---|---|
 | M0 Audit | Done (AUDIT.md, MIGRATION_PLAN.md, this file) |
 | B0.2 Move to PostgreSQL | **Done locally** 2026-11-01 |
-| B0.1, B0.3, B0.4 Baseline commit, staging/production databases, CI | Not started |
+| B0.1 Baseline commit | Done 2026-11-01 on `feature/m0-baseline` (local only, no remote yet) |
+| B0.3, B0.4 Staging/production databases, CI | Not started |
 | M1 Foundation | Not started |
 
 ## Decisions needed from Han before M1
 
 1. ~~Database engine~~: decided, PostgreSQL (see below).
 2. ~~Hosting~~: decided, GoDaddy VPS (see below). Still open: VPS plan and region, who administers it, and the backup target for nightly backups and point-in-time recovery.
-3. **Committing the current site**: all V2 work is uncommitted on `main`. Approve committing it as a baseline on `feature/m0-baseline` (no code changes).
+3. ~~Committing the current site~~: done on `feature/m0-baseline`. Still open: a GitHub repository to push to, so pull requests and CI can run.
 4. **Full Shopify export**: drafts, archived products, the 407 URL redirects, customers and orders need a Shopify Admin API token (custom app) or CSV exports from Shopify admin. Which, and who provides it?
 5. Open decisions in spec section 11 (stock outside the shop, tenders, tax, tills, default language, brand, WhatsApp owner, payment gateway, translations, exchange rates) and the four added in section 12. Until answered, the A7 defaults below apply.
 
@@ -48,8 +49,8 @@ None used yet: they apply from M1. When used they'll be listed here: one locatio
 
 ## Next
 
-1. Approve the baseline commit (decision 3) and the Shopify export route (decision 4).
-2. Baseline commit and pull request (B0.1).
+1. Decide the Shopify export route (decision 4) and create the GitHub repository.
+2. Push `feature/m0-baseline` and open the pull request (B0.1).
 3. GoDaddy VPS: install PostgreSQL 17 and Node, create staging and production databases, set up nightly backups and WAL archiving (B0.3); CI (B0.4).
 4. After the move is confirmed: drop the old MariaDB database (separate approval).
 5. M1 Foundation on `feature/m1-foundation`.
