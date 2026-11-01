@@ -1,0 +1,67 @@
+import type { Metadata } from 'next';
+import { requireStaff } from '@/lib/auth/staff';
+import { withOrg } from '@/lib/db/client';
+import { can } from '@/lib/permissions';
+import { addDays, diliDay } from '@/modules/platform/fx';
+import { settingNumber } from '@/modules/purchasing/service';
+import { saveLibraryDocumentAction } from '../actions';
+import { Flash, type FlashParams } from '../../Flash';
+import { NotAllowed } from '../../NotAllowed';
+import { fmtDate } from '../../data';
+import { fmtDay, listLibrary } from '../data';
+
+export const metadata: Metadata = { title: 'Document library' };
+
+export default async function LibraryPage({ searchParams }: { searchParams: FlashParams }) {
+  const s = await requireStaff();
+  if (!can(s.actor, 'tender.manage')) return <NotAllowed />;
+  const orgId = s.actor.organisationId;
+  const [docs, warnDays] = await Promise.all([listLibrary(orgId), withOrg((tx) => settingNumber(tx, 'document_expiry_warning_days', 30), orgId)]);
+  const today = diliDay();
+  const soon = addDays(today, warnDays);
+
+  return (
+    <>
+      <p><a href="/admin/tenders">← Tenders</a></p>
+      <h1>Document library</h1>
+      <p className="adm-muted">Company documents used again and again in tenders: registration, tax clearance, bank letters, certificates. Managers are told {warnDays} days before one expires.</p>
+      <Flash {...await searchParams} />
+      <div className="adm-table-wrap">
+        <table className="adm-table">
+          <thead><tr><th>Document</th><th>File</th><th>Expires</th><th /></tr></thead>
+          <tbody>
+            {docs.map((d) => {
+              const f = `lib-${d.id}`;
+              const expired = d.expiresOn && d.expiresOn < today;
+              const expiring = !expired && d.expiresOn && d.expiresOn <= soon;
+              return (
+                <tr key={d.id}>
+                  <td><input form={f} name="name" required defaultValue={d.name} aria-label="Document name" style={{ minWidth: 200 }} /><div className="adm-sub">Added {fmtDate(d.createdAt)}</div></td>
+                  <td><input form={f} name="file" defaultValue={d.file ?? ''} placeholder="Link to the file" aria-label="File link" style={{ minWidth: 200 }} />{d.file && <div className="adm-sub"><a href={d.file}>Open file</a></div>}</td>
+                  <td style={{ whiteSpace: 'nowrap' }}>
+                    <input form={f} name="expiresOn" type="date" defaultValue={d.expiresOn ?? ''} aria-label="Expires on" style={{ width: 170 }} />
+                    {expired && <div><span className="adm-pill bad">Expired {fmtDay(d.expiresOn)}</span></div>}
+                    {expiring && <div><span className="adm-pill warn">Expires soon</span></div>}
+                    {!d.expiresOn && <div className="adm-sub">Doesn’t expire</div>}
+                  </td>
+                  <td><form id={f} action={saveLibraryDocumentAction}><input type="hidden" name="id" value={d.id} /><button className="adm-btn small ghost">Save</button></form></td>
+                </tr>
+              );
+            })}
+            {!docs.length && <tr><td colSpan={4} className="adm-muted">No documents yet. Add the ones most tenders ask for.</td></tr>}
+          </tbody>
+        </table>
+      </div>
+
+      <section className="adm-card" style={{ marginTop: 24 }}>
+        <h2 style={{ marginTop: 0 }}>Add a document</h2>
+        <form action={saveLibraryDocumentAction} className="adm-filters" style={{ marginBottom: 0 }}>
+          <label className="grow">Name <input name="name" required placeholder="Business registration certificate" /></label>
+          <label className="grow">File <input name="file" placeholder="Link to the file" /></label>
+          <label>Expires on <input name="expiresOn" type="date" /></label>
+          <button className="adm-btn">Add document</button>
+        </form>
+      </section>
+    </>
+  );
+}
