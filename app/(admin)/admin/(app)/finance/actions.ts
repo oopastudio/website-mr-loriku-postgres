@@ -1,0 +1,62 @@
+'use server';
+
+import { redirect } from 'next/navigation';
+import { clientIp, requireStaff } from '@/lib/auth/staff';
+import { PermissionDenied } from '@/lib/permissions';
+import { closePeriod, FinanceError, ignoreLine, importStatement, markReceived, matchLine, reopenPeriod } from '@/modules/finance/service';
+
+const back = (path: string, p: Record<string, string>) => `${path}?${new URLSearchParams(p)}`;
+
+async function run(path: string, ok: string, fn: () => Promise<unknown>): Promise<never> {
+  let target = back(path, { ok });
+  try {
+    await fn();
+  } catch (e) {
+    if (e instanceof PermissionDenied) target = back(path, { error: 'not_allowed' });
+    else if (e instanceof FinanceError) target = back(path, { error: e.message });
+    else throw e;
+  }
+  redirect(target);
+}
+
+export async function importStatementAction(f: FormData) {
+  const { actor } = await requireStaff();
+  const file = f.get('file');
+  let target: string;
+  try {
+    if (!(file instanceof File) || !file.size) throw new FinanceError('Choose the CSV file from the bank.');
+    if (file.size > 5_000_000) throw new FinanceError('That file is over 5 MB.');
+    const r = await importStatement(actor, { account: String(f.get('account') ?? ''), fileName: file.name, csv: await file.text() }, { ip: await clientIp() });
+    target = back('/admin/finance/bank', { ok: `${r.lines} lines read, ${r.newLines} new, ${r.matched} matched automatically.` });
+  } catch (e) {
+    if (e instanceof PermissionDenied) target = back('/admin/finance/bank', { error: 'not_allowed' });
+    else if (e instanceof FinanceError) target = back('/admin/finance/bank', { error: e.message });
+    else throw e;
+  }
+  redirect(target);
+}
+
+export async function matchAction(f: FormData) {
+  const { actor } = await requireStaff();
+  await run('/admin/finance/bank', 'Matched.', () => matchLine(actor, Number(f.get('lineId')), Number(f.get('paymentId'))));
+}
+
+export async function markReceivedAction(f: FormData) {
+  const { actor } = await requireStaff();
+  await run('/admin/finance/bank', 'Marked as received.', () => markReceived(actor, Number(f.get('paymentId')), String(f.get('reference') ?? '')));
+}
+
+export async function ignoreAction(f: FormData) {
+  const { actor } = await requireStaff();
+  await run('/admin/finance/bank', 'Line set aside.', () => ignoreLine(actor, Number(f.get('lineId')), String(f.get('note') ?? '')));
+}
+
+export async function closePeriodAction(f: FormData) {
+  const { actor } = await requireStaff();
+  await run('/admin/finance/periods', `${f.get('period')} closed.`, () => closePeriod(actor, String(f.get('period')), {}));
+}
+
+export async function reopenPeriodAction(f: FormData) {
+  const { actor } = await requireStaff();
+  await run('/admin/finance/periods', `${f.get('period')} reopened.`, () => reopenPeriod(actor, String(f.get('period')), String(f.get('reason') ?? '')));
+}

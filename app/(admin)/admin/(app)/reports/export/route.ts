@@ -1,0 +1,32 @@
+import { getStaffSession } from '@/lib/auth/staff';
+import { writeAudit } from '@/lib/audit';
+import { withOrg } from '@/lib/db/client';
+import { paymentsByTender, salesByDay, salesByProduct, stockValue } from '@/modules/reporting/service';
+import { reportAccess, type ReportKey } from '../access';
+
+// Every report exports to CSV (spec section 8); exports are logged.
+const cell = (v: unknown) => { const s = v == null ? '' : String(v); return `"${(/^[=+\-@]/.test(s) ? `'${s}` : s).replace(/"/g, '""')}"`; };
+const dollars = (c: unknown) => (Number(c) / 100).toFixed(2);
+
+export async function GET(req: Request) {
+  const s = await getStaffSession();
+  if (!s?.twoFactorPassed) return new Response('Sign in first', { status: 401 });
+  const access = reportAccess(s.actor);
+  const q = Object.fromEntries(new URL(req.url).searchParams);
+  const key = q.r as ReportKey;
+  if (!access.keys.includes(key) || key === 'day') return new Response('Not available', { status: 403 });
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dili' }).format(new Date());
+  const range = { from: /^\d{4}-\d{2}-\d{2}$/.test(q.from ?? '') ? q.from : `${today.slice(0, 8)}01`, to: /^\d{4}-\d{2}-\d{2}$/.test(q.to ?? '') ? q.to : today, locationId: Number(q.location) || null, staffId: access.ownOnly ? s.staff.id : null };
+  const rows: unknown[][] = await withOrg(async (tx) => {
+    let out: unknown[][];
+    if (key === 'sales') out = [['day', 'sales', 'gross', 'discounts', 'net', 'tax', 'total', 'cost', 'gross_profit', 'net_without_cost'], ...(await salesByDay(tx, range)).map((r) => [r.day, r.orders, dollars(r.gross), dollars(r.discounts), dollars(r.net), dollars(r.tax), dollars(r.total), dollars(r.cost), dollars(r.profit), dollars(r.uncovered)])];
+    else if (key === 'tenders') out = [['tender', 'status', 'payments', 'amount'], ...(await paymentsByTender(tx, range)).map((r) => [r.method, r.status, r.count, dollars(r.amount)])];
+    else if (key === 'products') out = [['sku', 'item', 'units', 'net_sales', 'cost'], ...(await salesByProduct(tx, range, 5000)).map((r) => [r.sku, r.title, r.qty, dollars(r.net), dollars(r.cost)])];
+    else out = [['category', 'units_on_hand', 'value_at_average_cost', 'items_without_cost'], ...(await stockValue(tx, range.locationId)).map((r) => [r.category, r.units, dollars(r.value), r.uncosted])];
+    await writeAudit(tx, { organisationId: s.actor.organisationId, action: 'data.export', actorStaffId: s.staff.id, entityType: 'report', entityId: key, after: { rows: out.length - 1, range } });
+    return out;
+  }, s.actor.organisationId);
+  return new Response(rows.map((r) => r.map(cell).join(',')).join('\r\n'), {
+    headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="${key}_${range.from}_${range.to}.csv"`, 'Cache-Control': 'no-store' },
+  });
+}

@@ -32,6 +32,14 @@ const GROUPS: { key: Key | null; items: Entry[] }[] = [
     ],
   },
   {
+    key: 'nav.group.finance',
+    items: [
+      { href: '/admin/reports', key: 'nav.reports', icon: 'reports', permission: 'report.view' },
+      { href: '/admin/finance/bank', key: 'nav.bank', icon: 'bank', permission: 'bank.match' },
+      { href: '/admin/finance/periods', key: 'nav.periods', icon: 'periods', permission: 'period.close' },
+    ],
+  },
+  {
     key: 'nav.group.catalogue',
     items: [
       { href: '/admin/products', key: 'nav.products', icon: 'products', permission: 'product.view' },

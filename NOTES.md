@@ -13,6 +13,7 @@ Running log of decisions, assumptions, progress and next steps for the backend b
 | M1 Foundation | **Built locally** 2026-11-01 on `feature/m1-foundation`, awaiting Han's approval |
 | M2 Catalogue and inventory | **Built locally** 2026-11-01 on `feature/m2-catalogue-inventory` (branched from M1, started before M1's approval at Nandi's request), awaiting Han's approval |
 | M3 Till and approvals | **Built locally** 2026-11-01 on `feature/m3-till-approvals` (branched from M2), awaiting Han's approval |
+| M4 Finance basics and reporting | **Built locally** 2026-11-01 on `feature/m4-finance-reporting` (branched from M3), awaiting Han's approval |
 
 ## Decisions needed from Han before M1
 
@@ -69,6 +70,11 @@ Other values M1 had to pick (not in A7, confirm with Han):
 - **Discounts**: for Cashier and Sales Staff every discount needs approval unless Settings › "Discount staff can give without approval" is raised (default 0%). A price change or custom item needs approval the same way.
 - **Offline**: tenders are cash, bank transfer reference and store credit (mobile wallets need a connection); cash-outs and voids need a connection; the till stops selling after the offline limit (default 24 hours). A sale made offline is always recorded when it syncs; if stock was short it is flagged (stock conflict) and Managers and Logistics are notified, never silently overwritten.
 - **Receipts** print from the browser on 58 or 80 mm printers; WhatsApp receipts come with the messaging provider (open decision 8).
+- **Bank transfers**: a till transfer with a reference counts as received; without one it waits for the statement and the sale shows unpaid until matched. Statement CSVs are read flexibly (Date, Description, Reference, Amount or Credit columns; day-first dates as local banks print them). Matching needs the sale number in the description or reference and the exact amount; anything else is matched or set aside by hand, with a note. Accounts default to BNCTL and Mandiri (Settings).
+- **Period lock**: the Accountant or Owner closes a month that has ended; only the Owner reopens, with a reason. The database refuses any sale, payment, cash movement, cash session or stock movement dated in a closed month; a till sale made offline in a closed month posts today, flagged "posted after close".
+- **Reports** follow Shopify's definitions (spec section 8). Gross profit counts only lines with a cost; costs arrive with purchasing (M5), so most profit shows as "net without cost" for now. Report access follows the report.view scopes: Cashier sees their own sales, Sales Staff sales and products, Logistics stock, Accountant tenders and stock value, Owner and Manager everything.
+- **End-of-day summary** goes to the Owner in-app (and email via the outbox) once a day after closing time, Settings › 21:00 by default; daily alerts cover lots expiring in 90 and 30 days and bank lines unmatched for 2 days. The worker (`npm run worker`) must be running for these.
+- **Offboarding** also withdraws the person's open approval requests and tells Managers about a cash session they left open. Devices aren't assigned to people yet, so there are none to disable; tenders get reassigned when tenders arrive (M6).
 - **Prices**: integer cents columns were added and filled from the dollar prices; the storefront still reads dollars until it's wired to the backend (M6).
 - **Tetun strings** (role names in `lib/permissions/matrix.ts`, back-office text in `lib/i18n`) are first drafts; a Tetun speaker should check them before launch.
 - **WhatsApp and email providers** aren't chosen (spec open decision 8): outbox messages for them are written to the worker's log and count as sent until a provider is configured (`lib/outbox/handlers.ts`).
@@ -113,6 +119,15 @@ Other values M1 had to pick (not in A7, confirm with Han):
   - Tests: 366 in all. M3 acceptance: a 24-hour offline simulation (two shifts, 120 sales, split tenders, Manager PIN approvals, cash in, closes) synced in overlapping chunks and again in full: no duplicates, stock and cash exact. Approval rules: refused without approval, approve-with-changes amount, wrong cart, single use, expiry, offline approver must be a Manager, cash-out offline refused, Cashier void refused, Manager void restocks and refunds, training touches nothing, escalation.
   - Checked in the browser: registered a till, connected it, Cashier PIN, opened a $100 float, sold two polos with a $2 discount approved on the till by the Manager's PIN, cash with $1.60 change; sale, approval, session and stock all correct on the server.
 
+- 2026-11-01 M4 Finance basics and reporting, locally:
+  - Bank transfer matching (import CSV, automatic and manual matching, set aside with a note, mark received with a reference, duplicate lines ignored, customer notified via the outbox).
+  - Period lock enforced by database triggers on orders, payments, cash movements, cash sessions and the stock ledger; Closing months screen.
+  - Reports: daily sales with gross profit, payments by tender, sales by product, stock on hand and value at average cost by category, end of day; all export to CSV (logged).
+  - Role dashboards: Today (Owner, Manager), My shift (Cashier, Sales Staff), Stock (Logistics, Manager, Owner), Finance (Accountant, Owner), System (Owner).
+  - Daily jobs in the worker: end-of-day summary, expiring-lot and unmatched-transfer alerts, each once a day.
+  - Migration 0006 with down path (staging round trip 45 → 41 → 45 tables, sales kept).
+  - Tests: 376 in all. M4 acceptance: the database refuses payments, ledger rows and date moves into a closed month; a late till sale posts today; only Owner/Accountant close and only the Owner reopens; stock report units equal the ledger per location and overall; sales report totals equal the sales made and the order rows; tenders equal payments taken; bank matching by number and amount, once; daily summary once; offboarding withdraws requests.
+
 ## How to run locally
 
 ```bash
@@ -130,7 +145,7 @@ Back office: http://localhost:3103/admin (sign in with a test account from `scri
 
 ## Next
 
-0. Han reviews and approves M1, M2 and M3; then M4 (finance basics and reporting).
+0. Han reviews and approves M1–M4; then M5 (purchasing, suppliers, invoices, multi-currency).
 1. Decide the Shopify export route (decision 4) and create the GitHub repository.
 2. Push `feature/m0-baseline` and open the pull request (B0.1).
 3. Later, when the VPS and GitHub exist: PostgreSQL 17 and Node on the VPS, staging and production databases, nightly backups and WAL archiving (B0.3); GitHub CI running `npm run check` (B0.4).
