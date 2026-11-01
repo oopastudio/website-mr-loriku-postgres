@@ -50,8 +50,8 @@
 .adm-group summary:hover { color: #cfcfcf; }
 
 .adm-side form { margin: 0; }
-.adm-side button.adm-nav-link { width: 100%; background: none; font: inherit; font-weight: 600; font-size: 14px; cursor: pointer; text-align: left; }
-.adm-nav-link { display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 var(--inset); border-radius: 10px; border: 1px solid transparent; color: #d4d4d4; text-decoration: none; font-weight: 600; font-size: 14px; white-space: nowrap; }
+.adm-side button.adm-nav-link { width: 100%; background: none; font: inherit; font-weight: 600; font-size: 13px; cursor: pointer; text-align: left; }
+.adm-nav-link { display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 var(--inset); border-radius: 10px; border: 1px solid transparent; color: #d4d4d4; text-decoration: none; font-weight: 600; font-size: 13px; white-space: nowrap; }
 .adm-nav-link svg { flex: none; width: 18px; height: 18px; color: #8f8f8f; }
 .adm-nav-link span { overflow: hidden; text-overflow: ellipsis; }
 .adm-nav-link:hover { background: #171717; color: #fff; }
@@ -63,7 +63,7 @@
 .adm-user { display: flex; align-items: center; gap: 10px; height: 52px; padding-left: var(--inset); margin-top: 8px; border-top: 1px solid #1f1f1f; padding-top: 12px; box-sizing: content-box; }
 .adm-avatar { width: 34px; height: 34px; border-radius: 9px; background: #ff4000; color: #fff; font-weight: 700; font-size: 13px; display: grid; place-items: center; flex: none; margin-left: -6px; } /* centred on the icon column */
 .adm-user-text { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
-.adm-user-text b { color: #fff; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.adm-user-text b { color: #fff; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .adm-user-text small { color: #7a7a7a; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Collapsed: the same rows at the same heights, only the text is hidden, so nothing moves when
