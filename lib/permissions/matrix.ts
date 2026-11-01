@@ -88,6 +88,10 @@ export const MATRIX = {
   'data.export': { owner: A, accountant: L({ approvalAboveRowsSetting: 'export_row_limit' }) },
   'device.manage': { owner: A, manager: A },
   'school_storefront.manage': { owner: A, manager: A },
+  // M6, not in the spec's tables (recorded in NOTES.md for Han to confirm): portal orders, tenders, shipments
+  'order.manage': { owner: A, manager: A, sales_staff: A },
+  'tender.manage': { owner: A, manager: A, sales_staff: A },
+  'shipment.manage': { owner: A, manager: A, sales_staff: A, logistics: A },
   // Not in the spec's tables: who raises customer invoices, credit notes and receipts (recorded in NOTES.md for Han to confirm)
   'invoice.create': { owner: A, manager: A, accountant: A },
   // Not in the spec's tables: who reads the audit log (recorded in NOTES.md for Han to confirm)

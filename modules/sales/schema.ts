@@ -75,13 +75,32 @@ export const orders = pgTable(
     organisationId: orgId(),
     clientId: uuid('client_id').notNull(),
     number: varchar('number', { length: 30 }).notNull(), // S-T1-26-000451 (till) | ORD-26-00218
-    channel: varchar('channel', { length: 12 }).notNull(), // till | portal | whatsapp
+    channel: varchar('channel', { length: 12 }).notNull(), // till | portal | whatsapp | exchange
     locationId: bigint('location_id', { mode: 'number' }).notNull(),
     tillId: bigint('till_id', { mode: 'number' }),
     cashSessionId: bigint('cash_session_id', { mode: 'number' }),
-    staffId: bigint('staff_id', { mode: 'number' }).notNull(),
-    customerName: varchar('customer_name', { length: 200 }), // customer accounts arrive in M6
+    staffId: bigint('staff_id', { mode: 'number' }), // who took it; null for a portal order
+    customerName: varchar('customer_name', { length: 200 }),
     customerPhone: varchar('customer_phone', { length: 30 }),
+    customerEmail: varchar('customer_email', { length: 200 }),
+    accountId: bigint('account_id', { mode: 'number' }), // customer account (portal)
+    companyId: bigint('company_id', { mode: 'number' }), // business, reseller or school
+    addressId: bigint('address_id', { mode: 'number' }), // company branch or delivery address
+    clientPo: varchar('client_po', { length: 60 }),
+    quoteId: bigint('quote_id', { mode: 'number' }),
+    tenderId: bigint('tender_id', { mode: 'number' }),
+    approval: varchar('approval', { length: 16 }).notNull().default('none'), // none | buyer | staff | rejected: who must approve before stock is committed
+    paymentMethod: varchar('payment_method', { length: 20 }), // portal: bank_transfer | pay_at_pickup | wallet | terms
+    fulfilment: varchar('fulfilment', { length: 10 }).notNull().default('pickup'), // pickup | delivery | counter
+    pickupSlotId: bigint('pickup_slot_id', { mode: 'number' }),
+    pickupCode: varchar('pickup_code', { length: 16 }), // the QR on the ready notice
+    deliveryZoneId: bigint('delivery_zone_id', { mode: 'number' }),
+    deliveryAddress: text('delivery_address'),
+    deliveryFeeCents: integer('delivery_fee_cents').notNull().default(0),
+    depositDueCents: integer('deposit_due_cents').notNull().default(0),
+    depositRuleId: bigint('deposit_rule_id', { mode: 'number' }),
+    promotionCodes: jsonb('promotion_codes').$type<string[]>().notNull().default([]),
+    language: varchar('language', { length: 3 }),
     status: varchar('status', { length: 12 }).notNull().default('open'), // open | completed | cancelled
     paymentStatus: varchar('payment_status', { length: 20 }).notNull().default('unpaid'), // unpaid | partially_paid | paid | partially_refunded | refunded
     fulfilmentStatus: varchar('fulfilment_status', { length: 20 }).notNull().default('unfulfilled'),
@@ -124,6 +143,16 @@ export const orderLines = pgTable(
     custom: boolean('custom').notNull().default(false),
     lots: jsonb('lots').$type<{ lotId: number; quantity: number }[]>(), // which lots the stock came from
     attributedStaffId: bigint('attributed_staff_id', { mode: 'number' }),
+    // M6: order lines that wait, are customised, or are services
+    committed: integer('committed').notNull().default(0), // units set aside for this line
+    fulfilled: integer('fulfilled').notNull().default(0), // units handed over or delivered
+    backordered: integer('backordered').notNull().default(0), // units waiting for stock
+    special: boolean('special').notNull().default(false), // special order: a purchase order line is raised for it
+    poLineId: bigint('po_line_id', { mode: 'number' }),
+    names: jsonb('names').$type<string[]>(), // per-unit personalisation (one entry per unit)
+    service: varchar('service', { length: 20 }), // embroidery | printing | alterations (a service line)
+    jobId: bigint('job_id', { mode: 'number' }),
+    returned: integer('returned').notNull().default(0),
   },
   (t) => [index('order_lines_order_idx').on(t.orderId), index('order_lines_variant_idx').on(t.variantId)],
 );
@@ -135,13 +164,14 @@ export const payments = pgTable(
     organisationId: orgId(),
     orderId: bigint('order_id', { mode: 'number' }).notNull(),
     method: varchar('method', { length: 20 }).notNull(), // cash | bank_transfer | wallet | store_credit (+ named custom tenders)
+    kind: varchar('kind', { length: 10 }).notNull().default('payment'), // payment | deposit | refund
     tender: varchar('tender', { length: 60 }), // name of a custom tender, e.g. a mobile wallet
     amountCents: integer('amount_cents').notNull(), // negative for a refund
     tenderedCents: integer('tendered_cents'), // cash handed over (change = tendered − amount)
     reference: varchar('reference', { length: 120 }),
     status: varchar('status', { length: 12 }).notNull().default('captured'), // captured | awaiting | refunded
     cashSessionId: bigint('cash_session_id', { mode: 'number' }),
-    staffId: bigint('staff_id', { mode: 'number' }).notNull(),
+    staffId: bigint('staff_id', { mode: 'number' }), // null for a portal payment matched from the bank
     createdAt: ts('created_at').notNull(),
   },
   (t) => [index('payments_order_idx').on(t.orderId), index('payments_session_idx').on(t.cashSessionId)],

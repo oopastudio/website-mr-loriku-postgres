@@ -13,3 +13,7 @@ export * from '../../modules/finance/schema';
 export * from '../../modules/purchasing/schema';
 export * from '../../modules/customers/schema';
 export * from '../../modules/reporting/schema';
+export * from '../../modules/portal/schema';
+export * from '../../modules/orders/schema';
+export * from '../../modules/tenders/schema';
+export * from '../../modules/messaging/schema';

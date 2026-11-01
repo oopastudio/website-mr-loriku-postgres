@@ -34,6 +34,17 @@ export const SETTINGS = {
   business_hours: { type: 'text', label: 'Opening hours for after-hours alerts (HH-HH, Dili time)', default: '07-20' },
   credit_hold_release_days: { type: 'number', label: 'A released credit hold lasts (days)', default: 7, min: 1 },
   chart_of_accounts: { type: 'list', label: 'Accounting export: account codes', help: 'Comma separated role=code pairs used by the CSV journal.', default: ['sales=4000', 'tax=2200', 'cash=1000', 'bank=1010', 'wallet=1020', 'store_credit=2300', 'receivables=1100', 'inventory=1200', 'grni=2050', 'payables=2000', 'cogs=5000', 'fx=7900', 'cash_over_short=6900'] },
+  // M6: portal, orders and fulfilment
+  portal_location_code: { type: 'text', label: 'Website orders are packed at (location code)', help: 'Empty = the first shop.', default: '' },
+  return_window_days: { type: 'number', label: 'Returns accepted within (days)', help: 'Customised items can be returned only when faulty.', default: 14, min: 0 },
+  low_stock_threshold: { type: 'number', label: 'Show "low stock" on the website at or below', default: 3, min: 0 },
+  quote_valid_days: { type: 'number', label: 'Quotes are valid for (days)', default: 14, min: 1 },
+  pickup_hold_days: { type: 'number', label: 'Ready orders are held for pickup (days)', default: 7, min: 1 },
+  machine_hourly_rate_cents: { type: 'number', label: 'Embroidery and print machine cost per hour (US cents)', help: 'Used for the job cost of customisation.', default: 1500, min: 0 },
+  chat_retention_days: { type: 'number', label: 'Keep WhatsApp conversations for (days)', default: 730, min: 30 },
+  shipment_overdue_days: { type: 'number', label: 'Alert when a shipment is late by (days)', default: 3, min: 1 },
+  document_expiry_warning_days: { type: 'number', label: 'Warn before a company document expires (days)', default: 30, min: 1 },
+  bank_transfer_details: { type: 'text', label: 'Bank transfer details shown at checkout', default: 'BNCTL, Mr. Loriku Unipessoal Lda. Put your order number in the reference.' },
 } satisfies Record<string, SettingDef>;
 
 export type SettingKey = keyof typeof SETTINGS;

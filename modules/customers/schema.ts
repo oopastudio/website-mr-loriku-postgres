@@ -1,4 +1,4 @@
-import { bigint, bigserial, boolean, date, index, integer, pgTable, text, timestamp, unique, varchar } from 'drizzle-orm/pg-core';
+import { bigint, bigserial, boolean, date, index, integer, jsonb, pgTable, text, timestamp, unique, varchar } from 'drizzle-orm/pg-core';
 
 // Business and reseller accounts (spec section 2 "Company") with what phase 2 needs from them: payment
 // terms, credit limit and credit hold. Customer invoices, credit notes, payments and their allocation
@@ -15,8 +15,8 @@ export const companies = pgTable(
     organisationId: orgId(),
     code: varchar('code', { length: 20 }).notNull(), // B-0001 or RS-0001
     name: varchar('name', { length: 200 }).notNull(),
-    type: varchar('type', { length: 10 }).notNull().default('business'), // business | reseller
-    status: varchar('status', { length: 12 }).notNull().default('approved'), // applied | approved | suspended
+    type: varchar('type', { length: 10 }).notNull().default('business'), // business | reseller | school
+    status: varchar('status', { length: 12 }).notNull().default('approved'), // applied | approved | declined | suspended
     phone: varchar('phone', { length: 40 }),
     email: varchar('email', { length: 200 }),
     address: text('address'),
@@ -29,6 +29,12 @@ export const companies = pgTable(
     releasedBy: bigint('released_by', { mode: 'number' }),
     releasedAt: ts('released_at'),
     holdOverrideUntil: date('hold_override_until', { mode: 'string' }), // a release lasts until this day
+    priceListId: bigint('price_list_id', { mode: 'number' }), // company price list (M6)
+    showPricesOnDockets: boolean('show_prices_on_dockets').notNull().default(false),
+    invoicePer: varchar('invoice_per', { length: 8 }).notNull().default('order'), // order | docket
+    joinCode: varchar('join_code', { length: 20 }), // schools: parents join with this code or link
+    language: varchar('language', { length: 3 }).notNull().default('tet'),
+    expectedVolume: varchar('expected_volume', { length: 100 }), // from the application
     createdAt: ts('created_at').notNull().defaultNow(),
   },
   (t) => [unique('companies_org_code_unique').on(t.organisationId, t.code)],
@@ -43,6 +49,7 @@ export const invoices = pgTable(
     number: varchar('number', { length: 20 }).notNull(),
     companyId: bigint('company_id', { mode: 'number' }).notNull(),
     orderId: bigint('order_id', { mode: 'number' }),
+    docketIds: jsonb('docket_ids').$type<number[]>().notNull().default([]), // the dockets this invoice covers
     customerPo: varchar('customer_po', { length: 60 }), // the business's own PO number
     issuedOn: date('issued_on', { mode: 'string' }).notNull(),
     dueOn: date('due_on', { mode: 'string' }).notNull(),
