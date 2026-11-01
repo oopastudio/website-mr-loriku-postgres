@@ -55,9 +55,9 @@
 .till-input.big { font-size: 24px; font-weight: 600; }
 select.till-input, .till-cart-head select {
   appearance: none; -webkit-appearance: none; font: inherit; font-size: 14px; border: 1px solid #ccc; border-radius: 10px; background-color: #fff;
-  padding: 9px calc(var(--field-x) + 22px) 9px var(--field-x);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23555' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
-  background-repeat: no-repeat; background-position: right var(--field-x) center; background-size: 14px;
+  line-height: 22px; padding: 8px calc(var(--field-x) + 16px + 8px) 8px var(--field-x);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23555' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right var(--field-x) center; background-size: 16px;
 }
 .till-sum { display: flex; justify-content: space-between; align-items: center; font-variant-numeric: tabular-nums; }
 .till-sum small { color: var(--muted); }
@@ -132,3 +132,6 @@ select.till-input, .till-cart-head select {
   .till-cat { max-height: 50dvh; }
   .till-pay, .till-menu { grid-template-columns: 1fr; }
 }
+
+/* A compact dropdown inside a row (e.g. Void on a past sale): smaller, same inset rule */
+select.till-input.small { width: auto; padding-top: 4px; padding-bottom: 4px; }

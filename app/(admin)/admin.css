@@ -137,7 +137,7 @@ a.adm-stat-card:hover { border-color: #cfcfcf; box-shadow: 0 4px 14px rgba(0, 0,
 .adm-stat b { display: block; font-size: 26px; }
 .adm-stat span { color: var(--muted); font-size: 13px; }
 .adm-muted { color: var(--muted); }
-.adm-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.adm-row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
 .adm-between { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
 .adm-between h1 { margin: 0; }
 
@@ -158,28 +158,30 @@ a.adm-stat-card:hover { border-color: #cfcfcf; box-shadow: 0 4px 14px rgba(0, 0,
 .adm form.adm-form { display: grid; gap: 14px; max-width: 520px; }
 .adm label { display: grid; gap: 4px; font-weight: 600; font-size: 14px; }
 .adm label small { font-weight: 400; color: var(--muted); }
-.adm input, .adm select, .adm textarea { font: inherit; padding: 9px 11px; border: 1px solid #ccc; border-radius: 8px; background: #fff; color: var(--ink); width: 100%; }
+.adm input, .adm select, .adm textarea { font: inherit; line-height: 22px; padding: 8px var(--field-x); border: 1px solid #ccc; border-radius: 8px; background: #fff; color: var(--ink); width: 100%; }
 /* Dropdowns: our own chevron, inset from the right edge by the same amount as the text from the left
    (--field-x), with room reserved so long options never run under it. Rule for every dropdown. */
-.adm { --field-x: 11px; --chevron: 14px; }
+.adm { --field-x: 12px; --chevron: 16px; }
 .adm select {
   appearance: none; -webkit-appearance: none;
   padding-left: var(--field-x);
   padding-right: calc(var(--field-x) + var(--chevron) + 8px);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23555' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23555' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right var(--field-x) center;
   background-size: var(--chevron) var(--chevron);
   text-overflow: ellipsis;
 }
-.adm select[multiple] { background-image: none; padding-right: var(--field-x); }
+.adm select[multiple] { background-image: none; padding-right: var(--field-x); height: auto; }
+/* One field height (40px) for text, date and select controls, so a filter row lines up */
+.adm input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=hidden]), .adm select { box-sizing: border-box; height: 40px; }
 .adm input:focus, .adm select:focus, .adm textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: transparent; }
-.adm .adm-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; font: inherit; font-weight: 600; padding: 9px 16px; border-radius: 8px; border: 1px solid var(--ink); background: var(--ink); color: #fff; cursor: pointer; text-decoration: none; }
+.adm .adm-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; font: inherit; font-weight: 600; line-height: 22px; padding: 8px 16px; border-radius: 8px; border: 1px solid var(--ink); background: var(--ink); color: #fff; cursor: pointer; text-decoration: none; }
 .adm .adm-btn:hover { background: #333; }
 .adm .adm-btn.ghost { background: #fff; color: var(--ink); }
 .adm .adm-btn.ghost:hover { background: #f0f0f0; }
 .adm .adm-btn.danger { background: #fff; color: var(--bad); border-color: var(--bad); }
-.adm .adm-btn.small { padding: 4px 10px; font-size: 13px; }
+.adm .adm-btn.small { line-height: 20px; padding: 4px 12px; font-size: 13px; }
 .adm-inline { display: inline; }
 
 .adm-msg { padding: 10px 14px; border-radius: 8px; margin-bottom: 16px; font-size: 14px; }
@@ -222,7 +224,7 @@ a.adm-stat-card:hover { border-color: #cfcfcf; box-shadow: 0 4px 14px rgba(0, 0,
 .adm-json { overflow-wrap: anywhere; display: inline-block; max-width: 340px; }
 
 /* Lists: filters, pager, thumbnails */
-.adm-filters { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; margin-bottom: 16px; }
+.adm-filters { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; margin-bottom: 16px; }
 .adm-filters input, .adm-filters select { width: auto; min-width: 180px; }
 .adm-filters .grow { flex: 1; min-width: 220px; }
 .adm-pager { display: flex; justify-content: space-between; align-items: center; margin-top: 16px; }

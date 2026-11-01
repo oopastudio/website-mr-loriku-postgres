@@ -710,7 +710,7 @@ function Menu({ boot, user, online, queue, problems, recent, session, lastSyncAt
           {recent.slice(0, 12).map((r) => (
             <div key={r.id} className="till-sum">
               <span>{r.number}<small> · {new Date(r.at).toLocaleTimeString()}</small></span>
-              <span>{money(r.total)} {r.voided ? <em>voided</em> : canVoid && online && <select className="till-input" style={{ width: 'auto', padding: '4px 30px 4px 10px' }} value="" aria-label="Void this sale" onChange={(e) => e.target.value && onVoid(r.id, e.target.value)}><option value="">Void…</option>{['Wrong items', 'Customer changed mind', 'Payment problem', 'Duplicate sale'].map((x) => <option key={x}>{x}</option>)}</select>}</span>
+              <span>{money(r.total)} {r.voided ? <em>voided</em> : canVoid && online && <select className="till-input small" value="" aria-label="Void this sale" onChange={(e) => e.target.value && onVoid(r.id, e.target.value)}><option value="">Void…</option>{['Wrong items', 'Customer changed mind', 'Payment problem', 'Duplicate sale'].map((x) => <option key={x}>{x}</option>)}</select>}</span>
             </div>
           ))}
           {!recent.length && <p className="till-muted">No sales yet on this till.</p>}
