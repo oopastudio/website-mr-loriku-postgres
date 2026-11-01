@@ -11,6 +11,7 @@ Running log of decisions, assumptions, progress and next steps for the backend b
 | B0.1 Baseline commit | Done 2026-11-01 on `feature/m0-baseline` (local only, no remote yet) |
 | B0.3, B0.4 Staging database, backups, checks | **Done locally** 2026-11-01 (VPS and GitHub CI later) |
 | M1 Foundation | **Built locally** 2026-11-01 on `feature/m1-foundation`, awaiting Han's approval |
+| M2 Catalogue and inventory | **Built locally** 2026-11-01 on `feature/m2-catalogue-inventory` (branched from M1, started before M1's approval at Nandi's request), awaiting Han's approval |
 
 ## Decisions needed from Han before M1
 
@@ -55,6 +56,12 @@ Other values M1 had to pick (not in A7, confirm with Han):
 - The category tree and codes hard-coded in `components/layout/catalogue.ts` are the intended starting tree (they match spec section 2).
 - Product ids, variant ids and handles from Shopify are kept as the primary keys of the migrated catalogue, so existing links keep working.
 - **Who reads the audit log**: the spec's tables don't say. M1 adds `audit.view` for Owner and Manager. Confirm.
+- **Viewing products and stock**: not in the spec's tables either. M2 adds `product.view` and `stock.view` for every role (the till needs lookups); every change stays controlled. Confirm.
+- **Category placement**: imported products are placed by the storefront collection they belong to (first match in menu order). 1,005 of 2,356 were placed; 1,351 are listed under Products › "Needs a category" for staff to move (bulk move supported). Level-3 category codes the spec doesn't give were derived from the names and are now fixed. Category and attribute Tetun names are still the English ones, marked "to translate".
+- **Opening stock**: the Shopify export has no quantities, so every item starts at zero. Opening stock goes in through a stock count (approved by a second person) or an Owner/Manager correction, each with its lot.
+- **Logistics stock adjustments** need approval per the matrix; until approval requests exist (M3) the screen tells them to ask a Manager.
+- **Labels** print from the browser at 50 × 25 mm (Code 128 barcode of the barcode, else the SKU; lot and expiry), and "Save as PDF" gives the PDF.
+- **Prices**: integer cents columns were added and filled from the dollar prices; the storefront still reads dollars until it's wired to the backend (M6).
 - **Tetun strings** (role names in `lib/permissions/matrix.ts`, back-office text in `lib/i18n`) are first drafts; a Tetun speaker should check them before launch.
 - **WhatsApp and email providers** aren't chosen (spec open decision 8): outbox messages for them are written to the worker's log and count as sent until a provider is configured (`lib/outbox/handlers.ts`).
 - **Role matrix is code, not a screen**: the back office shows it read-only; changing it is an edit to `lib/permissions/matrix.ts` plus `npm run db:seed`, and the generated tests follow. Prevents silent drift.
@@ -81,11 +88,19 @@ Other values M1 had to pick (not in A7, confirm with Han):
   - Security headers on every response; strict CSP, `DENY` framing and `no-store` on the back office.
   - Tests (`npm test`, against staging): 320, including every role × permission from the matrix and from the seeded database, audit rows for controlled actions, 40 concurrent invoice numbers gap-free, rollback returns a number, idempotent replay (also concurrent), outbox rollback/retry/dead/no double claim, sign-in, enrollment, lockout, deactivation, PIN. `npm run check` now runs them too.
 
+- 2026-11-01 M2 Catalogue and inventory, locally:
+  - Catalogue: category tree (90, three levels, codes and paths, expiry-required and not-stocked flags), 10 attributes linked to categories, product category, variant barcode and cents prices, collection kind/rules. Moves between categories are audited; barcodes unique.
+  - Inventory: stock items (one per variant, cost lives here), stock levels per location with versions, lots with expiry, lot levels, append-only ledger, stock counts. Migration 0004 with a tested down path (staging round trip 33 → 22 → 33 tables).
+  - The ledger rule is enforced by the database: ledger rows compute their own running balance, can't be edited or deleted, and any stock or lot level that doesn't equal the ledger at commit rolls the transaction back.
+  - One service writes stock (`modules/inventory/service.ts`): version check, idempotency key, lot required, no negative stock outside an allowed till sale; adjustments (correction, shrinkage, damaged, hold, release, write-off) with notes; counts with submit → approve by a different person → one ledger group of differences.
+  - Back office: Products (search, filter, "needs a category", bulk move), product page (category, barcodes, stock), Categories (tree with roll-up counts, attributes), Stock (per location, all states), stock item page (lots with expiry, history, change stock), Stock counts, Stock history with filters and CSV export (audited, `data.export`, Accountant row limit), barcode and lot labels.
+  - Tests: 347 in all; the new inventory tests cover levels = ledger after 120 random movements and 20 concurrent ones, the database rejecting a level without ledger rows and a faked balance, append-only ledger, version conflicts, idempotent replay, no negative stock, who may adjust, expiry-required lots, the count flow, no self-approval, locked submitted counts.
+
 ## How to run locally
 
 ```bash
 brew services start postgresql@17     # database (starts automatically after the first time)
-npm run dev                           # site on http://localhost:3000 (or -- -p 3001)
+npm run dev -- -p 3103                # site on http://localhost:3103
 npm run check                         # everything CI will run
 npm run db:seed -- test-staff         # roles, matrix, settings and one test account per role (dev only)
 npm run dev:totp                      # current two-factor codes for the test accounts
@@ -94,11 +109,11 @@ npm test                              # tests, against the staging database
 npm run db:backup                     # back up the main database (add "staging" via scripts/db-backup.sh backup staging)
 ```
 
-Back office: http://localhost:3001/admin (sign in with a test account from `scripts/seed.ts`).
+Back office: http://localhost:3103/admin (sign in with a test account from `scripts/seed.ts`).
 
 ## Next
 
-0. Han reviews and approves M1; then M2 (catalogue and inventory).
+0. Han reviews and approves M1 and M2; then M3 (till and approvals).
 1. Decide the Shopify export route (decision 4) and create the GitHub repository.
 2. Push `feature/m0-baseline` and open the pull request (B0.1).
 3. Later, when the VPS and GitHub exist: PostgreSQL 17 and Node on the VPS, staging and production databases, nightly backups and WAL archiving (B0.3); GitHub CI running `npm run check` (B0.4).

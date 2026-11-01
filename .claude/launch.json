@@ -6,9 +6,12 @@
       "runtimeExecutable": "npm",
       "runtimeArgs": [
         "run",
-        "dev"
+        "dev",
+        "--",
+        "-p",
+        "3103"
       ],
-      "port": 3000
+      "port": 3103
     },
     {
       "name": "v2-prod",
