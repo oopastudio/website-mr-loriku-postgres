@@ -44,3 +44,6 @@ next-env.d.ts
 # database backups (scripts/db-backup.sh)
 /backups/
 /.next-check/
+
+# Local test logins (generated from scripts/seed.ts)
+/TEST_LOGINS.md
