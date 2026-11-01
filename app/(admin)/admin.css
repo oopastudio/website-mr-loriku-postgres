@@ -236,7 +236,7 @@ a.adm-stat-card:hover { border-color: #cfcfcf; box-shadow: 0 4px 14px rgba(0, 0,
 .adm-neg { color: var(--bad); font-weight: 600; }
 .adm-pos { color: var(--ok); font-weight: 600; }
 .adm-two { display: grid; gap: 20px; grid-template-columns: minmax(0, 1.4fr) minmax(300px, 1fr); align-items: start; }
-@media (max-width: 1100px) { .adm-two { grid-template-columns: 1fr; } }
+@media (max-width: 1100px) { .adm-two { grid-template-columns: minmax(0, 1fr); } }
 .adm-sub { color: var(--muted); font-size: 13px; }
 .adm-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
 .adm-badge { margin-left: auto; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: #ff4000; color: #fff; font-size: 12px; font-weight: 700; display: inline-grid; place-items: center; }
@@ -250,3 +250,19 @@ a.adm-stat-card:hover { border-color: #cfcfcf; box-shadow: 0 4px 14px rgba(0, 0,
 .is-collapsed .adm-user { flex-direction: column; height: auto; gap: 8px; }
 .is-collapsed .adm-bell { order: -1; margin: 0 2px 0 0; } /* above the avatar, same centre */
 @media (max-width: 900px) { .is-collapsed .adm-user { flex-direction: row; height: 52px; gap: 10px; } .is-collapsed .adm-bell { order: 0; margin: 0 -4px 0 0; } }
+
+/* Boards: one column per status (customisation), side by side on desktop, stacked on phones */
+.adm-board { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(240px, 1fr); gap: 12px; align-items: start; overflow-x: auto; padding-bottom: 8px; }
+.adm-board-col { display: grid; gap: 8px; align-content: start; }
+.adm-board-col h2 { display: flex; justify-content: space-between; font-size: 14px; margin: 0 0 4px; }
+.adm-board .adm-card { padding: 12px; font-size: 14px; }
+.adm-board .adm-card .adm-between { margin-bottom: 4px; }
+@media (max-width: 900px) { .adm-board { grid-auto-flow: row; grid-auto-columns: auto; overflow-x: visible; } }
+
+/* WhatsApp inbox thread: customer on the left, us on the right, staff notes full width.
+   column-reverse (messages rendered newest first) keeps the scroll pinned to the latest message. */
+.adm-thread { display: flex; flex-direction: column-reverse; gap: 8px; padding: 16px; max-height: 60vh; overflow-y: auto; }
+.adm-bubble { align-self: flex-start; max-width: 76%; padding: 8px 12px; border-radius: var(--r); background: #f0f0f0; font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.adm-bubble.out { align-self: flex-end; background: #e8eefc; }
+.adm-bubble.note { align-self: stretch; max-width: none; background: #fff1dc; }
+.adm-bubble > .adm-sub { display: block; margin-top: 4px; font-size: 12px; white-space: normal; }

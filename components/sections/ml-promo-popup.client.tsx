@@ -124,6 +124,8 @@ export function MlPromoPopupClient(props: Props) {
   }, [remember]);
 
   useEffect(() => {
+    // Never interrupt checkout, the account pages, or an order, quote or proof link
+    if (/^\/(checkout|account|order|quote|proof)(\/|$)/.test(window.location.pathname)) return;
     if (seenRecently()) return;
     const timer = window.setTimeout(open, delay * 1000);
     return () => window.clearTimeout(timer);
