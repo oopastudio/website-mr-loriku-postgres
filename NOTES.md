@@ -10,7 +10,7 @@ Running log of decisions, assumptions, progress and next steps for the backend b
 | B0.2 Move to PostgreSQL | **Done locally** 2026-11-01 |
 | B0.1 Baseline commit | Done 2026-11-01 on `feature/m0-baseline` (local only, no remote yet) |
 | B0.3, B0.4 Staging database, backups, checks | **Done locally** 2026-11-01 (VPS and GitHub CI later) |
-| M1 Foundation | Not started |
+| M1 Foundation | **Built locally** 2026-11-01 on `feature/m1-foundation`, awaiting Han's approval |
 
 ## Decisions needed from Han before M1
 
@@ -34,13 +34,32 @@ Running log of decisions, assumptions, progress and next steps for the backend b
 
 ## Defaults in use (brief A7)
 
-None used yet: they apply from M1. When used they'll be listed here: one location (the shop, `DIL-01`); tenders cash, bank transfer, store credit; tax rate per location, default 0; default language Tetun; exchange rates entered manually; credit hold at 30 days overdue; 30-minute pickup slots; CSV accounting export; labels as 50 × 25 mm PDF.
+Seeded as settings in M1 (`lib/settings/defaults.ts`, editable by the Owner in the back office): one location (the shop, `DIL-01`, Asia/Dili); tenders cash, bank transfer, store credit; sales tax 0%; default language Tetun; exchange rates entered manually; credit hold at 30 days overdue; 30-minute pickup slots, 5 orders each; CSV journal export; labels 50 × 25 mm. Currencies USD (base), EUR, AUD.
+
+Other values M1 had to pick (not in A7, confirm with Han):
+
+| Setting | Default |
+|---|---|
+| Manager's purchase-order approval limit | $500 |
+| Accountant export rows before approval | 5,000 |
+| Till idle lock | 120 seconds (spec section 4: 2 minutes) |
+| Cash discrepancy that needs a note | $5 |
+| Sign-in lockout | 5 failures per account (password, two-factor or PIN) or 30 per IP in 15 minutes |
+| Two-factor | TOTP (authenticator app), 6 digits, 30 s, one step of clock drift; must be finished within 10 minutes of the password |
+| Back-office session | 12 hours idle (spec), cookie HttpOnly, SameSite=Strict, Secure and `__Host-` in production |
+| Passwords | Argon2id (19 MiB, 2 iterations), at least 10 characters |
 
 ## Assumptions
 
 - Han approves milestones; Nandi runs the build day to day.
 - The category tree and codes hard-coded in `components/layout/catalogue.ts` are the intended starting tree (they match spec section 2).
 - Product ids, variant ids and handles from Shopify are kept as the primary keys of the migrated catalogue, so existing links keep working.
+- **Who reads the audit log**: the spec's tables don't say. M1 adds `audit.view` for Owner and Manager. Confirm.
+- **Tetun strings** (role names in `lib/permissions/matrix.ts`, back-office text in `lib/i18n`) are first drafts; a Tetun speaker should check them before launch.
+- **WhatsApp and email providers** aren't chosen (spec open decision 8): outbox messages for them are written to the worker's log and count as sent until a provider is configured (`lib/outbox/handlers.ts`).
+- **Role matrix is code, not a screen**: the back office shows it read-only; changing it is an edit to `lib/permissions/matrix.ts` plus `npm run db:seed`, and the generated tests follow. Prevents silent drift.
+- **Devices** get a one-time device key at registration (only its hash is stored); the till will present it from M3.
+- **Test accounts** (one per role, `@mrloriku.test`) and their passwords and PINs are in `scripts/seed.ts`, development and staging only; the seed refuses them when `NODE_ENV=production`. They have two-factor pre-enrolled; `npm run dev:totp` prints current codes. Never create them on the VPS's production database.
 
 ## Done
 
@@ -50,19 +69,37 @@ None used yet: they apply from M1. When used they'll be listed here: one locatio
 
 - 2026-11-01 B0.3/B0.4 locally: staging database `mrloriku_staging` (migrated and imported; `STAGING_DATABASE_URL` in `.env.local`); `scripts/db-backup.sh` (`npm run db:backup`) with backup, restore and list, round trip tested on staging (deleted 22,558 rows, restored all); `npm run check` runs type check, lint, `drizzle-kit check` and a production build into `.next-check`; production build run locally on port 3002 and 17 routes smoke-tested (200s, 404 for a missing page, 422 for an invalid contact form), catalogue loaded from PostgreSQL.
 
+- 2026-11-01 M1 Foundation, locally:
+  - Tables: organisations, locations, settings, currencies, exchange rates, number sequences, staff, roles, role permissions, staff roles (per location), sessions, devices, sign-in attempts, audit events, outbox, idempotency keys. Every table carries `organisation_id` with row-level security; the site connects as `mrloriku_app`, which can't bypass it. Migrations 0001–0003 with tested down paths (round trip run on staging again after M1: 22 → 6 → 22 tables, catalogue intact).
+  - Permission matrix as data (`lib/permissions/matrix.ts`, 47 permissions × 6 roles, 136 grants), `requirePermission()` on every back-office action, menus filtered with `can()`.
+  - Audit log: append-only (trigger + grants), written in the same transaction as the change; secrets redacted.
+  - Numbering (`lib/numbering`): every series in the spec; gap-free yearly invoices, credit notes and receipts.
+  - Outbox and worker (`npm run worker`): `FOR UPDATE SKIP LOCKED`, exponential backoff, dead after max attempts.
+  - Idempotency helper for writes that tills and retries may repeat.
+  - Staff sign-in: email + password, mandatory two-factor with QR enrollment, sessions, till PIN check, lockout, sign-in/out and failures audited. Offboarding ends sessions and clears PIN and two-factor.
+  - Back office at `/admin`: dashboard, staff (add, roles per location, reset password/PIN/two-factor, deactivate), roles matrix, devices (register, revoke), settings, audit log. Own layout and CSS; Tetun/English switch.
+  - Security headers on every response; strict CSP, `DENY` framing and `no-store` on the back office.
+  - Tests (`npm test`, against staging): 320, including every role × permission from the matrix and from the seeded database, audit rows for controlled actions, 40 concurrent invoice numbers gap-free, rollback returns a number, idempotent replay (also concurrent), outbox rollback/retry/dead/no double claim, sign-in, enrollment, lockout, deactivation, PIN. `npm run check` now runs them too.
+
 ## How to run locally
 
 ```bash
 brew services start postgresql@17     # database (starts automatically after the first time)
 npm run dev                           # site on http://localhost:3000 (or -- -p 3001)
 npm run check                         # everything CI will run
+npm run db:seed -- test-staff         # roles, matrix, settings and one test account per role (dev only)
+npm run dev:totp                      # current two-factor codes for the test accounts
+npm run worker                        # sends outbox messages (add "-- once" to run one batch)
+npm test                              # tests, against the staging database
 npm run db:backup                     # back up the main database (add "staging" via scripts/db-backup.sh backup staging)
 ```
 
+Back office: http://localhost:3001/admin (sign in with a test account from `scripts/seed.ts`).
+
 ## Next
 
+0. Han reviews and approves M1; then M2 (catalogue and inventory).
 1. Decide the Shopify export route (decision 4) and create the GitHub repository.
 2. Push `feature/m0-baseline` and open the pull request (B0.1).
 3. Later, when the VPS and GitHub exist: PostgreSQL 17 and Node on the VPS, staging and production databases, nightly backups and WAL archiving (B0.3); GitHub CI running `npm run check` (B0.4).
 4. After the move is confirmed: drop the old MariaDB database (separate approval).
-5. M1 Foundation on `feature/m1-foundation`.
