@@ -9,7 +9,7 @@ Running log of decisions, assumptions, progress and next steps for the backend b
 | M0 Audit | Done (AUDIT.md, MIGRATION_PLAN.md, this file) |
 | B0.2 Move to PostgreSQL | **Done locally** 2026-11-01 |
 | B0.1 Baseline commit | Done 2026-11-01 on `feature/m0-baseline` (local only, no remote yet) |
-| B0.3, B0.4 Staging/production databases, CI | Not started |
+| B0.3, B0.4 Staging database, backups, checks | **Done locally** 2026-11-01 (VPS and GitHub CI later) |
 | M1 Foundation | Not started |
 
 ## Decisions needed from Han before M1
@@ -29,6 +29,7 @@ Running log of decisions, assumptions, progress and next steps for the backend b
 | 2026-10-31 | Import only the already-exported published catalogue for now (2,356 products) | Nandi |
 | 2026-11-01 | **PostgreSQL** (MIGRATION_PLAN.md option A) | Nandi |
 | 2026-11-01 | **Hosting on a GoDaddy VPS**, running the Next.js app and PostgreSQL together (option A.2): backups and point-in-time recovery are ours to set up (WAL archiving to off-server storage) | Nandi |
+| 2026-11-01 | **Run everything locally first**: no GitHub remote or VPS yet; local staging database, local backups and `npm run check` stand in for staging, backups and CI until then | Nandi |
 | 2026-11-01 | Drizzle ORM (the spec allows Prisma or Drizzle; Drizzle has no binary engine and is already in use) | Assumed, confirm with Han |
 
 ## Defaults in use (brief A7)
@@ -47,10 +48,21 @@ None used yet: they apply from M1. When used they'll be listed here: one locatio
 
 - 2026-11-01 B0.2: moved the catalogue database from MariaDB to PostgreSQL 17 (local, Homebrew). Drizzle schema converted to `pg-core` (jsonb, timestamptz, numeric); migration `0000_init` regenerated for PostgreSQL; catalogue re-imported with matching counts (2,356 products, 47,546 variants, 14,429 images, 4,564 options, 305 collections, 22,558 collection links); site verified loading from PostgreSQL (home, collection, product, search, favorites, content page, `/api/products` all 200). `mysql2` removed; added `.env.example`. The MariaDB database `mrloriku` is untouched and its address is kept, commented out, in `.env.local` until this move is confirmed.
 
+- 2026-11-01 B0.3/B0.4 locally: staging database `mrloriku_staging` (migrated and imported; `STAGING_DATABASE_URL` in `.env.local`); `scripts/db-backup.sh` (`npm run db:backup`) with backup, restore and list, round trip tested on staging (deleted 22,558 rows, restored all); `npm run check` runs type check, lint, `drizzle-kit check` and a production build into `.next-check`; production build run locally on port 3002 and 17 routes smoke-tested (200s, 404 for a missing page, 422 for an invalid contact form), catalogue loaded from PostgreSQL.
+
+## How to run locally
+
+```bash
+brew services start postgresql@17     # database (starts automatically after the first time)
+npm run dev                           # site on http://localhost:3000 (or -- -p 3001)
+npm run check                         # everything CI will run
+npm run db:backup                     # back up the main database (add "staging" via scripts/db-backup.sh backup staging)
+```
+
 ## Next
 
 1. Decide the Shopify export route (decision 4) and create the GitHub repository.
 2. Push `feature/m0-baseline` and open the pull request (B0.1).
-3. GoDaddy VPS: install PostgreSQL 17 and Node, create staging and production databases, set up nightly backups and WAL archiving (B0.3); CI (B0.4).
+3. Later, when the VPS and GitHub exist: PostgreSQL 17 and Node on the VPS, staging and production databases, nightly backups and WAL archiving (B0.3); GitHub CI running `npm run check` (B0.4).
 4. After the move is confirmed: drop the old MariaDB database (separate approval).
 5. M1 Foundation on `feature/m1-foundation`.

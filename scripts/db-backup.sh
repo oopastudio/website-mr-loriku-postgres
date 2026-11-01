@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+# Database backup and restore (brief rule A1.6: back up before every migration).
+#
+#   scripts/db-backup.sh backup  [staging]          -> backups/<database>-<UTC time>.dump
+#   scripts/db-backup.sh restore <file> [staging]   -> replaces that database's contents with the dump
+#   scripts/db-backup.sh list
+#
+# Reads DATABASE_URL (or STAGING_DATABASE_URL with "staging") from the environment or .env.local.
+# Dumps are PostgreSQL custom-format files (pg_dump -Fc); backups/ is git-ignored.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+# PostgreSQL tools: on PATH (the VPS) or Homebrew's keg-only install (local Mac)
+for dir in "" /opt/homebrew/opt/postgresql@17/bin/ /usr/local/opt/postgresql@17/bin/; do
+  if command -v "${dir}pg_dump" >/dev/null 2>&1; then PG="$dir"; break; fi
+done
+: "${PG?pg_dump not found: install PostgreSQL 17 client tools}"
+
+env_value() { # env_value NAME: from the environment, else from .env.local
+  local v="${!1:-}"
+  if [[ -z "$v" && -f .env.local ]]; then v="$(grep -E "^$1=" .env.local | tail -1 | cut -d= -f2-)"; fi
+  printf '%s' "$v"
+}
+
+url_for() { if [[ "${1:-}" == "staging" ]]; then env_value STAGING_DATABASE_URL; else env_value DATABASE_URL; fi; }
+
+mkdir -p backups
+case "${1:-}" in
+  backup)
+    url="$(url_for "${2:-}")"; [[ -n "$url" ]] || { echo "No database URL set" >&2; exit 1; }
+    db="${url##*/}"; db="${db%%\?*}"
+    file="backups/${db}-$(date -u +%Y%m%dT%H%M%SZ).dump"
+    "${PG}pg_dump" --format=custom --no-owner --file="$file" "$url"
+    echo "Backed up $db to $file ($(du -h "$file" | cut -f1))"
+    ;;
+  restore)
+    file="${2:-}"; [[ -f "$file" ]] || { echo "Usage: $0 restore <file> [staging]" >&2; exit 1; }
+    url="$(url_for "${3:-}")"; [[ -n "$url" ]] || { echo "No database URL set" >&2; exit 1; }
+    db="${url##*/}"; db="${db%%\?*}"
+    read -r -p "Replace the contents of database '$db' with $file? Type the database name to confirm: " answer
+    [[ "$answer" == "$db" ]] || { echo "Cancelled"; exit 1; }
+    "${PG}pg_restore" --clean --if-exists --no-owner --dbname="$url" "$file"
+    echo "Restored $file into $db"
+    ;;
+  list)
+    ls -lh backups/ 2>/dev/null || true
+    ;;
+  *)
+    sed -n '2,9p' "$0"; exit 1
+    ;;
+esac

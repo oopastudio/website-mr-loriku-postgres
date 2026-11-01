@@ -10,7 +10,11 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:import": "tsx scripts/import-catalog.ts",
-    "db:studio": "drizzle-kit studio"
+    "db:studio": "drizzle-kit studio",
+    "typecheck": "tsc --noEmit",
+    "db:check": "drizzle-kit check",
+    "check": "npm run typecheck && npm run lint && npm run db:check && NEXT_DIST_DIR=.next-check next build --turbopack",
+    "db:backup": "scripts/db-backup.sh backup"
   },
   "dependencies": {
     "drizzle-orm": "^0.45.4",
