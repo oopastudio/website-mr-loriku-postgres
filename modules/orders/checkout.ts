@@ -377,7 +377,9 @@ export async function changeDeposit(actor: Actor, orderId: number, cents: number
     if (cents > o.totalCents) fail('The deposit can’t be more than the order.');
     if (d.outcome === 'approval') {
       if (!approvalId) fail('Your role needs a Manager’s approval to change a deposit. Ask for one first.');
-      await consumeApproval(tx, actor.organisationId, approvalId!, { type: 'deposit_change', refType: 'order', refId: String(o.id), staffId: actor.staffId });
+      const a = await consumeApproval(tx, actor.organisationId, approvalId!, { type: 'deposit_change', refType: 'order', refId: String(o.id), staffId: actor.staffId });
+      // The approval is for one deposit amount, not any change
+      if (a.approvedAmountCents != null && a.approvedAmountCents !== cents) fail(`The approval is for a deposit of $${(a.approvedAmountCents / 100).toFixed(2)}.`);
     }
     await tx.update(orders).set({ depositDueCents: cents }).where(eq(orders.id, o.id));
     // An awaiting transfer for the old deposit follows the new amount

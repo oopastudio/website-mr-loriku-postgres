@@ -212,7 +212,7 @@ export async function createFromSuggestionsAction(f: FormData) {
 
 // ---- Accounts, invoices, payments ----
 
-const companyInput = (f: FormData) => ({ name: str(f, 'name'), type: (str(f, 'type') === 'reseller' ? 'reseller' : 'business') as 'business' | 'reseller', phone: str(f, 'phone'), email: str(f, 'email'), address: str(f, 'address'), taxNumber: str(f, 'taxNumber'), paymentTermsDays: int(f, 'termsDays'), creditLimitCents: str(f, 'creditLimit') ? cents(f, 'creditLimit') : 0 });
+const companyInput = (f: FormData) => ({ name: str(f, 'name'), type: (['reseller', 'school'].includes(str(f, 'type')) ? str(f, 'type') : 'business') as 'business' | 'reseller' | 'school', phone: str(f, 'phone'), email: str(f, 'email'), address: str(f, 'address'), taxNumber: str(f, 'taxNumber'), paymentTermsDays: int(f, 'termsDays'), creditLimitCents: str(f, 'creditLimit') ? cents(f, 'creditLimit') : 0 });
 
 export async function createCompanyAction(f: FormData) {
   const { actor } = await requireStaff();

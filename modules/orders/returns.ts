@@ -83,7 +83,7 @@ export async function createReturn(who: { staff: Actor; source: 'till' | 'back_o
       const l = avail.find((x) => x.line.id === w.orderLineId)!.line;
       return { organisationId: orgId, returnId: r.id, orderLineId: w.orderLineId, quantity: w.quantity, reason: w.reason, lotId: l.lots?.[0]?.lotId ?? null, refundCents: refundOf(w.orderLineId, w.quantity) };
     }));
-    if (!staff) await notify(tx, orgId, await staffWithRoles(tx, ['manager', 'sales_staff'], o.locationId), { type: 'return.requested', title: `Return request ${number} for ${o.number}`, href: `/admin/returns/${r.id}`, refType: 'return', refId: r.id });
+    if (!staff) await notify(tx, orgId, await staffWithRoles(tx, ['manager', 'sales_staff'], o.locationId), { type: 'return.requested', title: `Return request ${number} for ${o.number}`, href: `/admin/customer-returns/${r.id}`, refType: 'return', refId: r.id });
     await writeAudit(tx, { organisationId: orgId, action: 'return.create', actorStaffId: staff?.staffId ?? null, entityType: 'return', entityId: r.id, after: { number, order: o.number, lines: want, refundTo: input.refundTo, total } });
     return r;
   }, orgId);

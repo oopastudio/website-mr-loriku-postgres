@@ -24,15 +24,15 @@ export class AccountsError extends Error {
 const fail = (m: string): never => { throw new AccountsError(m); };
 const isDay = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d);
 
-export type CompanyInput = { name: string; type: 'business' | 'reseller'; phone?: string; email?: string; address?: string; taxNumber?: string; paymentTermsDays: number; creditLimitCents: number };
+export type CompanyInput = { name: string; type: 'business' | 'reseller' | 'school'; phone?: string; email?: string; address?: string; taxNumber?: string; paymentTermsDays: number; creditLimitCents: number };
 
 export async function createCompany(actor: Actor, input: CompanyInput, ctx: { ip?: string | null } = {}) {
   requirePermission(actor, 'account.approve');
   if (!input.name.trim()) fail('Enter the company name.');
-  if (!['business', 'reseller'].includes(input.type)) fail('Choose business or reseller.');
+  if (!['business', 'reseller', 'school'].includes(input.type)) fail('Choose business, reseller or school.');
   if (input.paymentTermsDays !== 0 || input.creditLimitCents !== 0) requirePermission(actor, 'credit.manage');
   return withOrg(async (tx) => {
-    const { number: code } = await allocate(tx, actor.organisationId, input.type === 'reseller' ? 'reseller_account' : 'business_account');
+    const { number: code } = await allocate(tx, actor.organisationId, input.type === 'reseller' ? 'reseller_account' : input.type === 'school' ? 'school_account' : 'business_account');
     const [c] = await tx.insert(companies).values({
       organisationId: actor.organisationId, code, name: input.name.trim(), type: input.type, phone: input.phone?.trim() || null, email: input.email?.trim() || null,
       address: input.address?.trim() || null, taxNumber: input.taxNumber?.trim() || null, paymentTermsDays: Math.max(0, Math.round(input.paymentTermsDays)), creditLimitCents: Math.max(0, Math.round(input.creditLimitCents)),

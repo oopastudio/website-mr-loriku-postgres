@@ -70,13 +70,21 @@ export async function setTenderDocument(actor: Actor, tenderId: number, input: {
   requirePermission(actor, 'tender.manage');
   if (!input.name.trim()) fail('Name the document.');
   return withOrg(async (tx) => {
-    const values = { name: input.name.trim(), required: input.required ?? true, status: input.libraryDocumentId || input.file ? input.status ?? 'ready' : input.status ?? 'missing', responsibleId: input.responsibleId ?? null, file: input.file ?? null, libraryDocumentId: input.libraryDocumentId ?? null };
+    const [t] = await tx.select({ id: tenders.id }).from(tenders).where(eq(tenders.id, tenderId));
+    if (!t) return fail('Tender not found.');
+    // A document with a file or a library copy is ready unless someone says it is still being worked on
+    const attached = !!(input.libraryDocumentId || input.file);
+    const status = attached ? (input.status === 'in_progress' ? 'in_progress' : 'ready') : input.status ?? 'missing';
+    const values = { name: input.name.trim(), required: input.required ?? true, status, responsibleId: input.responsibleId ?? null, file: input.file ?? null, libraryDocumentId: input.libraryDocumentId ?? null };
+    let d;
     if (input.id) {
-      const [d] = await tx.update(tenderDocuments).set(values).where(and(eq(tenderDocuments.id, input.id), eq(tenderDocuments.tenderId, tenderId))).returning();
-      return d ?? fail('Document not found.');
+      [d] = await tx.update(tenderDocuments).set(values).where(and(eq(tenderDocuments.id, input.id), eq(tenderDocuments.tenderId, tenderId))).returning();
+      if (!d) return fail('Document not found.');
+    } else {
+      const [{ pos }] = await tx.select({ pos: max(tenderDocuments.position) }).from(tenderDocuments).where(eq(tenderDocuments.tenderId, tenderId));
+      [d] = await tx.insert(tenderDocuments).values({ organisationId: actor.organisationId, tenderId, position: (pos ?? 0) + 1, ...values }).returning();
     }
-    const [{ pos }] = await tx.select({ pos: max(tenderDocuments.position) }).from(tenderDocuments).where(eq(tenderDocuments.tenderId, tenderId));
-    const [d] = await tx.insert(tenderDocuments).values({ organisationId: actor.organisationId, tenderId, position: (pos ?? 0) + 1, ...values }).returning();
+    await writeAudit(tx, { organisationId: actor.organisationId, action: 'tender.document', actorStaffId: actor.staffId, entityType: 'tender', entityId: tenderId, after: { documentId: d.id, ...values } });
     return d;
   }, actor.organisationId);
 }
@@ -100,6 +108,7 @@ export async function addMilestone(actor: Actor, tenderId: number, input: { kind
     const [t] = await tx.select().from(tenders).where(eq(tenders.id, tenderId));
     if (!t || !['won', 'delivering'].includes(t.status)) return fail('Milestones are for won tenders.');
     const [m] = await tx.insert(contractMilestones).values({ organisationId: actor.organisationId, tenderId, kind: input.kind, description: input.description.trim(), dueOn: input.dueOn, amountCents: input.amountCents ?? null }).returning();
+    await writeAudit(tx, { organisationId: actor.organisationId, action: 'tender.milestone_add', actorStaffId: actor.staffId, entityType: 'tender', entityId: tenderId, after: { milestoneId: m.id, ...input } });
     return m;
   }, actor.organisationId);
 }

@@ -39,6 +39,7 @@ export const SERIES = {
   customer: { scope: () => 'all', format: (n) => `C-${pad(n, 6)}` },
   business_account: { scope: () => 'all', format: (n) => `B-${pad(n, 4)}` },
   reseller_account: { scope: () => 'all', format: (n) => `RS-${pad(n, 4)}` },
+  school_account: { scope: () => 'all', format: (n) => `SC-${pad(n, 4)}` },
   device: { scope: () => 'all', format: (n) => `DEV-${pad(n, 3)}` },
   supplier: { scope: (c) => c.country ?? 'XX', format: (n, c) => `SUP-${c.country ?? 'XX'}-${pad(n, 3)}` },
 } satisfies Record<string, Series>;

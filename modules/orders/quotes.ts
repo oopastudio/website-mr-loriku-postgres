@@ -29,7 +29,7 @@ const fail = (m: string): never => { throw new QuoteError(m); };
 export type QuoteInput = {
   companyId?: number | null; accountId?: number | null; customerName?: string; customerPhone?: string;
   lines: { variantId?: number | null; title: string; sku?: string | null; quantity: number; unitPriceCents: number; service?: string | null; note?: string | null }[];
-  termsDays?: number | null; validUntil?: string; depositDueCents?: number; note?: string;
+  termsDays?: number | null; validUntil?: string; discountCents?: number; depositDueCents?: number; note?: string;
 };
 
 function check(input: QuoteInput) {
@@ -45,7 +45,9 @@ function check(input: QuoteInput) {
 async function writeVersion(tx: Tx, actor: Actor, number: string, version: number, input: QuoteInput) {
   const lines = check(input);
   const subtotal = lines.reduce((n, l) => n + l.quantity * l.unitPriceCents, 0);
-  if ((input.depositDueCents ?? 0) > subtotal) fail('The deposit can’t be more than the quote.');
+  const discount = Math.round(input.discountCents ?? 0);
+  if (discount < 0 || discount > subtotal) fail('The discount must be between nothing and the quote’s subtotal.');
+  if ((input.depositDueCents ?? 0) > subtotal - discount) fail('The deposit can’t be more than the quote.');
   if (input.termsDays && input.companyId) {
     const [c] = await tx.select().from(companies).where(eq(companies.id, input.companyId));
     if (!c || c.creditLimitCents <= 0) fail('This account has no payment terms; quote it as pay on order.');
@@ -53,7 +55,7 @@ async function writeVersion(tx: Tx, actor: Actor, number: string, version: numbe
   const validUntil = input.validUntil ?? addDays(diliDay(), await settingNumber(tx, 'quote_valid_days', 14));
   const [q] = await tx.insert(quotes).values({
     organisationId: actor.organisationId, number, version, companyId: input.companyId ?? null, accountId: input.accountId ?? null, customerName: input.customerName?.trim() || null,
-    customerPhone: input.customerPhone ? normalisePhone(input.customerPhone) : null, validUntil, termsDays: input.termsDays ?? null, subtotalCents: subtotal, totalCents: subtotal,
+    customerPhone: input.customerPhone ? normalisePhone(input.customerPhone) : null, validUntil, termsDays: input.termsDays ?? null, subtotalCents: subtotal, discountCents: discount, totalCents: subtotal - discount,
     depositDueCents: Math.max(0, input.depositDueCents ?? 0), note: input.note?.trim() || null, accessToken: sha256(randomToken()), createdBy: actor.staffId,
   }).returning();
   await tx.insert(quoteLines).values(lines.map((l, i) => ({ organisationId: actor.organisationId, quoteId: q.id, position: i + 1, variantId: l.variantId ?? null, title: l.title.trim(), sku: l.sku ?? null, quantity: l.quantity, unitPriceCents: l.unitPriceCents, service: l.service ?? null, note: l.note?.trim() || null })));
