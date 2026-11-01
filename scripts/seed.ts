@@ -17,7 +17,7 @@ import { PERMISSIONS, ROLE_NAMES, ROLES, cell, effectOf, type RoleKey } from '..
 import { SETTINGS, SETTING_KEYS } from '../lib/settings/defaults';
 import { allocate } from '../lib/numbering';
 import { encrypt } from '../lib/crypto';
-import { hashSecret, newTotpSecret } from '../modules/identity/passwords';
+import { hashSecret, newTotpSecret, pinFields } from '../modules/identity/passwords';
 import { ATTRIBUTES, categoryTree } from '../modules/catalogue/tree';
 import { ensureStockItems } from '../modules/inventory/stock-items';
 import { sql } from 'drizzle-orm';
@@ -104,14 +104,27 @@ async function main() {
     const [unplaced] = (await tx.execute(sql`select count(*)::int as n from products where organisation_id = ${organisationId} and category_id is null`)) as unknown as { n: number }[];
     console.log(`Categories: ${idByPath.size}, attributes: ${ATTRIBUTES.length}, products placed now: ${placed}, still to place: ${unplaced.n}`);
 
+    // Till devices registered before tills existed (M3) get their till code
+    await tx.execute(sql`
+      insert into tills (organisation_id, location_id, device_id, code, name)
+      select d.organisation_id, d.location_id, d.id, l.code || '-T' || (row_number() over (order by d.id)
+               + (select count(*) from tills t where t.organisation_id = d.organisation_id)), d.name
+      from devices d join locations l on l.id = d.location_id
+      where d.organisation_id = ${organisationId} and d.type = 'till' and d.status = 'active'
+        and not exists (select 1 from tills t where t.device_id = d.id)`);
+
     if (withStaff) {
       for (const t of TEST_STAFF) {
-        const [existing] = await tx.select({ id: staff.id }).from(staff).where(and(eq(staff.organisationId, organisationId), eq(staff.email, t.email)));
-        if (existing) continue;
+        const [existing] = await tx.select({ id: staff.id, pinLookup: staff.pinLookup }).from(staff).where(and(eq(staff.organisationId, organisationId), eq(staff.email, t.email)));
+        if (existing) {
+          // Accounts seeded before M3 get the PIN lookup and offline copy
+          if (!existing.pinLookup) await tx.update(staff).set(await pinFields(t.pin, organisationId)).where(eq(staff.id, existing.id));
+          continue;
+        }
         const { number: code } = await allocate(tx, organisationId, 'staff');
         const [s] = await tx.insert(staff).values({
           organisationId, code, name: t.name, email: t.email, language: 'en',
-          passwordHash: await hashSecret(t.password), pinHash: await hashSecret(t.pin),
+          passwordHash: await hashSecret(t.password), ...(await pinFields(t.pin, organisationId)),
           totpSecret: encrypt(newTotpSecret()), totpEnabledAt: new Date(),
         }).returning();
         await tx.insert(staffRoles).values({ organisationId, staffId: s.id, roleId: roleId.get(t.role)!, locationId: null });

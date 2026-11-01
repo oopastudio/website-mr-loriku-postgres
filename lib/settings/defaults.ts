@@ -20,6 +20,11 @@ export const SETTINGS = {
   po_manager_approval_limit_cents: { type: 'number', label: 'Manager purchase order approval limit (US cents)', help: 'Above this, purchase orders need the Owner. Default $500.', default: 50000, min: 0 },
   export_row_limit: { type: 'number', label: 'Export rows before approval', help: 'Accountant exports above this many rows need approval.', default: 5000, min: 1 },
   till_idle_lock_seconds: { type: 'number', label: 'Till locks after idle (seconds)', default: 120, min: 30 },
+  approval_escalation_minutes: { type: 'number', label: 'Alert the Owner when a request waits (minutes)', default: 10, min: 1 },
+  offline_limit_hours: { type: 'number', label: 'Till may trade offline for (hours)', help: 'After this the till must reconnect before selling.', default: 24, min: 1 },
+  discount_free_limit_percent: { type: 'number', label: 'Discount staff can give without approval (%)', help: 'For roles whose discounts need approval (Cashier, Sales Staff). 0 = every discount needs approval.', default: 0, min: 0 },
+  receipt_width_mm: { type: 'text', label: 'Receipt printer width (mm)', default: '80', options: ['58', '80'] },
+  receipt_footer: { type: 'text', label: 'Receipt footer', default: 'Obrigadu! Thank you for shopping at Mr. Loriku.' },
   cash_discrepancy_threshold_cents: { type: 'number', label: 'Cash discrepancy that needs a note (US cents)', default: 500, min: 0 },
 } satisfies Record<string, SettingDef>;
 

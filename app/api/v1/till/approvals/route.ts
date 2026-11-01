@@ -1,0 +1,62 @@
+import { inArray } from 'drizzle-orm';
+import { z } from 'zod';
+import { withOrg } from '@/lib/db/client';
+import { PermissionDenied } from '@/lib/permissions';
+import { approvalRequests } from '@/modules/approvals/schema';
+import { ApprovalError, decideRequest, requestApproval, TYPES } from '@/modules/approvals/service';
+import { pinLookup, verifySecret } from '@/modules/identity/passwords';
+import { loadActor } from '@/modules/identity/service';
+import { staff } from '@/modules/identity/schema';
+import { eq } from 'drizzle-orm';
+import { json, tillFromRequest } from '../auth';
+
+// Approval requests from the till (online). GET ?ids=1,2 polls their status.
+const Ask = z.object({
+  action: z.literal('request'), staffId: z.number().int(), type: z.enum(Object.keys(TYPES) as [keyof typeof TYPES]), refType: z.string().max(30), refId: z.string().max(60),
+  amountCents: z.number().int().min(0).nullable(), details: z.record(z.string(), z.unknown()), reason: z.string().max(60), note: z.string().max(500).optional(), clientId: z.string().max(60),
+});
+const OnTill = z.object({ action: z.literal('decide_on_till'), approvalId: z.number().int(), pin: z.string(), decision: z.enum(['approve', 'reject']), approvedAmountCents: z.number().int().min(0).optional(), note: z.string().max(500).optional() });
+
+export async function GET(req: Request) {
+  const ctx = await tillFromRequest(req);
+  if (ctx instanceof Response) return ctx;
+  const ids = (new URL(req.url).searchParams.get('ids') ?? '').split(',').map(Number).filter(Number.isSafeInteger).slice(0, 50);
+  const rows = ids.length ? await withOrg((tx) => tx.select().from(approvalRequests).where(inArray(approvalRequests.id, ids)), ctx.organisationId) : [];
+  return json({ approvals: rows.filter((r) => r.tillId === ctx.till.id).map((r) => ({ id: r.id, number: r.number, status: r.status, approvedAmountCents: r.approvedAmountCents, decisionNote: r.decisionNote, expiresAt: r.expiresAt })) });
+}
+
+export async function POST(req: Request) {
+  const ctx = await tillFromRequest(req);
+  if (ctx instanceof Response) return ctx;
+  const body = await req.json().catch(() => null);
+  try {
+    const ask = Ask.safeParse(body);
+    if (ask.success) {
+      const a = ask.data;
+      const r = await withOrg(async (tx) => {
+        const [s] = await tx.select().from(staff).where(eq(staff.id, a.staffId));
+        if (!s || s.status !== 'active') throw new ApprovalError('Unknown staff member.');
+        const actor = await loadActor(tx, s);
+        return requestApproval(tx, actor, { type: a.type, refType: a.refType, refId: a.refId, amountCents: a.amountCents, details: a.details, reason: a.reason, note: a.note, locationId: ctx.till.locationId, tillId: ctx.till.id, clientId: a.clientId });
+      }, ctx.organisationId);
+      return json({ id: r.id, number: r.number, status: r.status });
+    }
+    const on = OnTill.safeParse(body);
+    if (on.success) {
+      // A Manager or Owner standing at the till approves with their PIN; still recorded as an approval
+      const d = on.data;
+      const r = await withOrg(async (tx) => {
+        const [s] = /^\d{4}$/.test(d.pin) ? await tx.select().from(staff).where(eq(staff.pinLookup, pinLookup(d.pin, ctx.organisationId))) : [];
+        if (!s || s.status !== 'active' || !(await verifySecret(s.pinHash, d.pin))) throw new ApprovalError('That PIN didn’t match a Manager or the Owner.');
+        const approver = await loadActor(tx, s);
+        return decideRequest(tx, approver, d.approvalId, { decision: d.decision, approvedAmountCents: d.approvedAmountCents, note: d.note }, { onTill: true });
+      }, ctx.organisationId);
+      return json({ id: r.id, status: r.status, approvedAmountCents: r.approvedAmountCents });
+    }
+    return json({ error: 'Invalid request' }, 400);
+  } catch (e) {
+    if (e instanceof PermissionDenied) return json({ error: 'That person can’t approve this.' }, 403);
+    if (e instanceof ApprovalError) return json({ error: e.message }, 400);
+    throw e;
+  }
+}

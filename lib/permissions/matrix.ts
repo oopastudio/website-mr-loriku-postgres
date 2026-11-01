@@ -35,6 +35,8 @@ export const MATRIX = {
   'sale.create': { owner: A, manager: A, cashier: A, sales_staff: A },
   'discount.apply': { owner: A, manager: A, cashier: P, sales_staff: P },
   'sale.custom_item': { owner: A, manager: A, cashier: P, sales_staff: P },
+  // Spec section 4 "Approval requests" table: voiding a completed sale
+  'sale.void': { owner: A, manager: A, cashier: P, sales_staff: P },
   'return.create': { owner: A, manager: A, cashier: P, sales_staff: P },
   'cash.session.open_close': { owner: A, manager: A, cashier: A },
   'cash.session.adjust': { owner: A, manager: A, cashier: P },
