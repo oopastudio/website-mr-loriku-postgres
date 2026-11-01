@@ -18,6 +18,9 @@ import { SETTINGS, SETTING_KEYS } from '../lib/settings/defaults';
 import { allocate } from '../lib/numbering';
 import { encrypt } from '../lib/crypto';
 import { hashSecret, newTotpSecret } from '../modules/identity/passwords';
+import { ATTRIBUTES, categoryTree } from '../modules/catalogue/tree';
+import { ensureStockItems } from '../modules/inventory/stock-items';
+import { sql } from 'drizzle-orm';
 
 config({ path: '.env.local' });
 
@@ -70,6 +73,36 @@ async function main() {
     );
     await tx.insert(rolePermissions).values(grants);
     console.log(`Roles: ${ROLES.length}, permission grants: ${grants.length}`);
+
+    // Category tree and attributes (spec section 2). Existing rows keep their codes and names.
+    const { categories, attributeDefinitions, categoryAttributes } = schema;
+    const idByPath = new Map<string, number>();
+    for (const n of categoryTree()) {
+      const parentId = n.parentPath ? idByPath.get(n.parentPath)! : null;
+      await tx.insert(categories).values({ organisationId, parentId, code: n.code, path: n.path, depth: n.depth, nameEn: n.nameEn, nameTet: n.nameTet, position: n.position, stockTracked: n.stockTracked, expiryRequired: n.expiryRequired }).onConflictDoNothing();
+      const [row] = await tx.select({ id: categories.id }).from(categories).where(and(eq(categories.organisationId, organisationId), eq(categories.path, n.path)));
+      idByPath.set(n.path, row.id);
+    }
+    for (const a of ATTRIBUTES) {
+      await tx.insert(attributeDefinitions).values({ organisationId, code: a.code, nameEn: a.nameEn, nameTet: a.nameTet, type: a.type, allowedValues: a.values ?? null, variantAxis: a.variantAxis }).onConflictDoNothing();
+      const [row] = await tx.select({ id: attributeDefinitions.id }).from(attributeDefinitions).where(and(eq(attributeDefinitions.organisationId, organisationId), eq(attributeDefinitions.code, a.code)));
+      for (const path of a.categories) if (idByPath.has(path)) await tx.insert(categoryAttributes).values({ organisationId, categoryId: idByPath.get(path)!, attributeId: row.id }).onConflictDoNothing();
+    }
+    // Place imported products: the first leaf category (in menu order) whose collection holds the product.
+    // Products already placed are left alone; the rest show under "Needs a category" in the back office.
+    let placed = 0;
+    for (const n of categoryTree()) {
+      for (const handle of n.collectionHandles) {
+        const r = await tx.execute(sql`
+          update products p set category_id = ${idByPath.get(n.path)!}
+          where p.organisation_id = ${organisationId} and p.category_id is null
+            and p.id in (select cp.product_id from collection_products cp join collections c on c.id = cp.collection_id where c.handle = ${handle})`);
+        placed += (r as unknown as { count: number }).count ?? 0;
+      }
+    }
+    await ensureStockItems(tx, organisationId);
+    const [unplaced] = (await tx.execute(sql`select count(*)::int as n from products where organisation_id = ${organisationId} and category_id is null`)) as unknown as { n: number }[];
+    console.log(`Categories: ${idByPath.size}, attributes: ${ATTRIBUTES.length}, products placed now: ${placed}, still to place: ${unplaced.n}`);
 
     if (withStaff) {
       for (const t of TEST_STAFF) {

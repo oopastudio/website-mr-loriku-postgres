@@ -88,6 +88,9 @@ export const MATRIX = {
   'school_storefront.manage': { owner: A, manager: A },
   // Not in the spec's tables: who reads the audit log (recorded in NOTES.md for Han to confirm)
   'audit.view': { owner: A, manager: A },
+  // Also not in the spec's tables: everyone can look up products and stock (the till needs it); changes stay controlled
+  'product.view': { owner: A, manager: A, cashier: A, sales_staff: A, logistics: A, accountant: A },
+  'stock.view': { owner: A, manager: A, cashier: A, sales_staff: A, logistics: A, accountant: A },
   'training_mode.use': { owner: A, manager: A, cashier: A, sales_staff: A, logistics: A },
 } satisfies Record<string, Row>;
 
