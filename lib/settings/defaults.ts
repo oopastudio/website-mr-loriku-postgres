@@ -45,6 +45,10 @@ export const SETTINGS = {
   shipment_overdue_days: { type: 'number', label: 'Alert when a shipment is late by (days)', default: 3, min: 1 },
   document_expiry_warning_days: { type: 'number', label: 'Warn before a company document expires (days)', default: 30, min: 1 },
   bank_transfer_details: { type: 'text', label: 'Bank transfer details shown at checkout', default: 'BNCTL, Mr. Loriku Unipessoal Lda. Put your order number in the reference.' },
+  // M7: reorder suggestions and accounting connectors
+  reorder_lookback_days: { type: 'number', label: 'Reorder suggestions: sales looked at (days)', default: 90, min: 14 },
+  reorder_safety_days: { type: 'number', label: 'Reorder suggestions: safety stock (days of sales)', help: 'Added to the supplier lead time for the reorder point.', default: 7, min: 0 },
+  reorder_cover_days: { type: 'number', label: 'Reorder suggestions: order enough for (days)', help: 'The maximum is the reorder point plus this many days of sales.', default: 30, min: 1 },
 } satisfies Record<string, SettingDef>;
 
 export type SettingKey = keyof typeof SETTINGS;

@@ -167,6 +167,12 @@ export async function runDailyJobs(organisationId: number, now = new Date()) {
       await exceptionDigest(tx, organisationId, yesterday(day));
       done.push('alerts');
     }
+    // Reorder suggestions from the latest sales, once a day
+    if (await claim(tx, organisationId, 'reorder', day)) {
+      const { refreshSuggestions } = await import('@/modules/purchasing/reorder');
+      await refreshSuggestions(tx, organisationId, now);
+      done.push('reorder');
+    }
     // Reporting summaries: rebuilt in full once a night, today and yesterday refreshed every 15 minutes
     if (await claim(tx, organisationId, 'summaries_rebuild', day)) {
       await refreshSalesDaily(tx, organisationId, null);

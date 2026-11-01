@@ -9,6 +9,7 @@ import { InventoryError } from '@/modules/inventory/service';
 import { FxError, setCurrencyEnabled, setRate } from '@/modules/platform/fx';
 import { acceptVariance, applyCredit, cancelRts, createBill, createRts, creditRts, recordSupplierPayment, sendRts, voidBill, RTS_REASONS } from '@/modules/purchasing/payables';
 import { addExtraCost, cancelPo, closePo, createPo, createSupplier, decidePo, EXTRA_TYPES, markOrdered, PurchasingError, receivePo, REJECT_REASONS, setPoLine, setSupplierItem, submitPo, updateSupplier } from '@/modules/purchasing/service';
+import { acceptSuggestion, dismissSuggestion, recalculate } from '@/modules/purchasing/reorder';
 import { cancelTransfer, createFromSuggestions, createTransfer, markReady, receiveTransfer, setStockRule, shipTransfer, type Suggestion } from '@/modules/purchasing/transfers';
 
 // Server actions for purchasing, transfers, accounts and exchange rates. Every one re-checks the
@@ -208,6 +209,15 @@ export async function createFromSuggestionsAction(f: FormData) {
   const { actor } = await requireStaff();
   const picked = f.getAll('pick').map((v) => JSON.parse(String(v)) as Suggestion);
   await run('/admin/inventory/replenishment', (r) => { const m = r as { transfers: string[]; orders: string[] }; return `Drafted ${[...m.transfers, ...m.orders].join(', ') || 'nothing'}.`; }, () => createFromSuggestions(actor, picked));
+}
+
+export async function reorderAction(f: FormData) {
+  const { actor } = await requireStaff();
+  const path = '/admin/inventory/reorder';
+  const id = int(f, 'id');
+  if (str(f, 'step') === 'recalculate') await run(path, (r) => `Recalculated: ${r as number} new.`, () => recalculate(actor));
+  if (str(f, 'step') === 'dismiss') await run(path, 'Dismissed. It comes back only if the numbers change.', () => dismissSuggestion(actor, id));
+  await run(path, 'Minimum and maximum saved.', () => acceptSuggestion(actor, id, { minQty: int(f, 'minQty'), maxQty: int(f, 'maxQty') }));
 }
 
 // ---- Accounts, invoices, payments ----

@@ -78,6 +78,7 @@ const GROUPS: { key: Key | null; items: Entry[] }[] = [
       { href: '/admin/inventory/counts', key: 'nav.counts', icon: 'counts', permission: 'stock.view' },
       { href: '/admin/inventory/transfers', key: 'nav.transfers', icon: 'transfers', permission: 'stock.view' },
       { href: '/admin/inventory/replenishment', key: 'nav.replenishment', icon: 'replenishment', permission: 'stock.view' },
+      { href: '/admin/inventory/reorder', key: 'nav.reorder', icon: 'reorder', permission: 'stock.view' },
       { href: '/admin/inventory/ledger', key: 'nav.ledger', icon: 'ledger', permission: 'stock.view' },
     ],
   },
