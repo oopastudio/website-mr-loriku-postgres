@@ -92,13 +92,6 @@
   .is-collapsed .adm-user { flex-direction: row; padding: 12px 6px 2px 8px; }
   .adm-main { padding: 0 8px 8px; }
   .adm-panel { border-radius: 18px; padding: 24px 16px 48px; min-height: calc(100vh - 66px); }
-  .adm-welcome h1 { font-size: 24px; }
-  .adm-welcome p { margin-bottom: 24px; font-size: 15px; }
-  .adm-stats { grid-template-columns: 1fr 1fr; gap: 12px; }
-  .adm-stat-card { min-height: 0; padding: 16px; }
-  .adm-stat-card span { font-size: 14px; }
-  .adm-stat-card b { font-size: 24px; margin: 8px 0 4px; }
-  .adm-stat-card small { font-size: 12px; }
 }
 
 /* Page heading and dashboard */
@@ -113,6 +106,15 @@ a.adm-stat-card:hover { border-color: #cfcfcf; box-shadow: 0 4px 14px rgba(0, 0,
 .adm-stat-card b { display: block; font-size: 30px; margin: 12px 0 6px; letter-spacing: -.3px; font-variant-numeric: tabular-nums; }
 .adm-stat-card small { display: block; color: #767676; font-size: 13px; }
 .adm-stat-card.bad b { color: var(--bad); }
+@media (max-width: 900px) {
+  .adm-welcome h1 { font-size: 24px; }
+  .adm-welcome p { margin-bottom: 24px; font-size: 15px; }
+  .adm-stats { grid-template-columns: 1fr 1fr; gap: 12px; }
+  .adm-stat-card { min-height: 0; padding: 16px; }
+  .adm-stat-card span { font-size: 14px; }
+  .adm-stat-card b { font-size: 24px; margin: 8px 0 4px; }
+  .adm-stat-card small { font-size: 12px; }
+}
 
 /* Building blocks */
 .adm-card { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 18px 20px; }
