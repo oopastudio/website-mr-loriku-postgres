@@ -9,6 +9,7 @@ import { Flash, type FlashParams } from '../../Flash';
 import { NotAllowed } from '../../NotAllowed';
 import { label, listSuppliers, money } from '../data';
 import { canBills } from '../../access';
+import { fmtDay } from '../../data';
 
 export const metadata: Metadata = { title: 'Supplier bills' };
 export const BILL_PILL: Record<string, string> = { open: 'warn', part_paid: 'warn', paid: 'ok', void: '' };
@@ -69,7 +70,7 @@ export default async function BillsPage({ searchParams }: { searchParams: FlashP
                 <td><a href={`/admin/purchasing/bills/${b.id}`}>{b.number}</a>{b.kind === 'credit' && <div className="adm-sub">credit note</div>}</td>
                 <td>{supplier}</td>
                 <td>{b.supplierRef}</td>
-                <td>{b.billDate}</td>
+                <td>{fmtDay(b.billDate)}</td>
                 <td>{b.kind === 'bill' ? b.dueDate : ''}</td>
                 <td className="adm-num">{money(b.kind === 'credit' ? -b.total : b.total, b.currency)}</td>
                 <td className="adm-num">{b.status === 'void' ? '' : money(b.total - b.paid, b.currency)}</td>

@@ -14,6 +14,7 @@ import { label, money } from '../../quotes/data';
 import { Flash } from '../../Flash';
 import { NotAllowed } from '../../NotAllowed';
 import { fmtDate } from '../../data';
+import { phone } from '@/lib/format';
 
 export const metadata: Metadata = { title: 'Start a return' };
 
@@ -72,7 +73,7 @@ export default async function NewReturnPage({ searchParams }: { searchParams: Pr
         <div className="adm-between">
           <div>
             <b><a href={`/admin/orders/${o.id}`}>{o.number}</a></b> <span className="adm-sub">· {fmtDate(o.completedAt ?? o.createdAt)} · {label(o.status)}</span>
-            <div className="adm-sub">{o.customerName ?? 'Walk-in'}{o.customerPhone && ` · ${o.customerPhone}`}{o.accountId ? ' · has a customer account' : ''}</div>
+            <div className="adm-sub">{o.customerName ?? 'Walk-in'}{o.customerPhone && ` · ${phone(o.customerPhone)}`}{o.accountId ? ' · has a customer account' : ''}</div>
           </div>
           <b>{money(o.totalCents)}</b>
         </div>

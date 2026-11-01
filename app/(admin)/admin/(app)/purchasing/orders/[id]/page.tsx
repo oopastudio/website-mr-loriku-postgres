@@ -11,7 +11,7 @@ import { canSeeCost, EXTRA_TYPES, poWithLines, REJECT_REASONS } from '@/modules/
 import { addExtraCostAction, cancelPoAction, closePoAction, decidePoAction, markOrderedAction, receivePoAction, setPoLineAction, submitPoAction } from '../../actions';
 import { Flash } from '../../../Flash';
 import { NotAllowed } from '../../../NotAllowed';
-import { fmtDate, listLocations } from '../../../data';
+import { fmtDate, fmtDay, listLocations } from '../../../data';
 import { canPurchasing, findItems, itemNames, label, listCurrencies, money, PO_PILL, plain } from '../../data';
 import { FindMore } from '../../../FindMore';
 
@@ -53,7 +53,7 @@ export default async function PoPage({ params, searchParams }: { params: Promise
         <div>
           <h1 style={{ margin: 0 }}>{po.number}</h1>
           <div className="adm-sub">
-            <a href={`/admin/purchasing/suppliers/${sup.id}`}>{sup.name}</a> · to {dest?.code} · {po.currency} · {po.termsDays} days{po.reference && ` · ref ${po.reference}`}{po.expectedOn && ` · expected ${po.expectedOn}`}
+            <a href={`/admin/purchasing/suppliers/${sup.id}`}>{sup.name}</a> · to {dest?.code} · {po.currency} · {po.termsDays} days{po.reference && ` · ref ${po.reference}`}{po.expectedOn && ` · expected ${fmtDay(po.expectedOn)}`}
           </div>
         </div>
         <span className={`adm-pill ${PO_PILL[po.status] ?? ''}`}>{label(po.status)}</span>
@@ -200,7 +200,7 @@ export default async function PoPage({ params, searchParams }: { params: Promise
               <tbody>
                 {receiptLines.map((r) => { const rec = receipts.find((x) => x.id === r.receiptId); const n = names.get(r.stockItemId); return (
                   <tr key={r.id}>
-                    <td>{rec?.receivedOn}{cost && rec?.rateToUsd && <div className="adm-sub">1 {po.currency} = {Number(rec.rateToUsd)}</div>}</td>
+                    <td>{rec?.receivedOn && fmtDay(rec.receivedOn)}{cost && rec?.rateToUsd && <div className="adm-sub">1 {po.currency} = {Number(rec.rateToUsd)}</div>}</td>
                     <td>{n?.product}<div className="adm-sub">{n?.variant}</div>{r.overReceived > 0 && <span className="adm-pill warn">{r.overReceived} over</span>}</td>
                     <td className="adm-num">{r.accepted}</td>
                     <td className="adm-num">{r.rejected ? <>{r.rejected}<div className="adm-sub">{REJECT_REASONS[r.rejectReason as keyof typeof REJECT_REASONS] ?? ''}</div></> : ''}</td>

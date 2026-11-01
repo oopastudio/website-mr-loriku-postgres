@@ -8,6 +8,7 @@ import { xeroConfig } from '@/modules/finance/xero';
 import { Flash, type FlashParams } from '../../Flash';
 import { NotAllowed } from '../../NotAllowed';
 import { connectorAction, connectXeroAction } from './actions';
+import { fmtDay } from '../../data';
 
 export const metadata: Metadata = { title: 'Xero sync' };
 
@@ -81,7 +82,7 @@ export default async function AccountingSyncPage({ searchParams }: { searchParam
                 {log.map((l) => (
                   <tr key={l.id}>
                     <td>{l.reference.split(':').slice(1).join(':')}<div className="adm-sub">{l.journal.replace('_', ' ')}</div></td>
-                    <td style={{ whiteSpace: 'nowrap' }}>{l.day}</td>
+                    <td style={{ whiteSpace: 'nowrap' }}>{fmtDay(l.day)}</td>
                     <td className="adm-num">{money(l.debitCents)}</td>
                     <td><span className={`adm-pill${l.status === 'failed' ? ' bad' : l.status === 'sent' ? ' ok' : ''}`}>{STATUS[l.status] ?? l.status}</span>{l.lastError && <div className="adm-sub">{l.lastError}</div>}</td>
                     <td className="adm-num">{l.attempts}</td>

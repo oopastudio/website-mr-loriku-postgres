@@ -99,7 +99,7 @@ export default async function StaffDetail({ params, searchParams }: { params: Pr
               <form action={deactivateStaffAction} style={{ marginTop: 18, borderTop: '1px solid var(--line)', paddingTop: 14 }}>
                 <input type="hidden" name="staffId" value={p.id} />
                 <p className="adm-muted" style={{ marginTop: 0 }}>Offboarding ends all their sessions and clears their PIN and two-factor. Their history stays.</p>
-                <button className="adm-btn danger">Deactivate {p.name.split(' ')[0]}</button>
+                <button className="adm-btn danger">Deactivate {p.name}</button>
               </form>
             )}
           </div>

@@ -11,7 +11,7 @@ import { lotLevels, lots, stockCountLines, stockCounts, stockItems } from '@/mod
 import { decideCountAction, removeCountLineAction, setCountLineAction, submitCountAction } from '../../actions';
 import { Flash } from '../../../Flash';
 import { NotAllowed } from '../../../NotAllowed';
-import { fmtDate, listLocations } from '../../../data';
+import { fmtDate, fmtDay, listLocations } from '../../../data';
 import { canCounts } from '../../../access';
 import { FindMore } from '../../../FindMore';
 
@@ -114,7 +114,7 @@ export default async function CountPage({ params, searchParams }: { params: Prom
               <input type="hidden" name="stockItemId" value={f.id} />
               <div className="grow"><b>{f.product}</b><div className="adm-sub">{f.variant} · {f.sku}</div></div>
               <select name="lotId" defaultValue={foundLots.find((l) => l.item === f.id)?.id ?? 'new'} aria-label="Lot">
-                {foundLots.filter((l) => l.item === f.id).map((l) => <option key={l.id} value={l.id}>{l.code}{l.expires ? ` · exp ${l.expires}` : ''}</option>)}
+                {foundLots.filter((l) => l.item === f.id).map((l) => <option key={l.id} value={l.id}>{l.code}{l.expires ? ` · exp ${fmtDay(l.expires)}` : ''}</option>)}
                 <option value="new">New lot</option>
               </select>
               <input name="lotCode" placeholder="New lot code (optional)" style={{ minWidth: 150 }} aria-label="New lot code" />

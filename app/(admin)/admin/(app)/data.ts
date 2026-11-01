@@ -16,3 +16,5 @@ export const staffRoleRows = (orgId: number, staffId?: number) =>
   );
 
 export const fmtDate = (d: Date | null | undefined) => (d ? d.toLocaleString('en-AU', { timeZone: 'Asia/Dili', dateStyle: 'medium', timeStyle: 'short' }) : '—');
+/** A calendar day stored as YYYY-MM-DD, shown like fmtDate's date part: "15 Nov 2026". */
+export const fmtDay = (d: string | null | undefined) => (d ? new Date(`${d.slice(0, 10)}T00:00:00Z`).toLocaleDateString('en-AU', { timeZone: 'UTC', dateStyle: 'medium' }) : '—');

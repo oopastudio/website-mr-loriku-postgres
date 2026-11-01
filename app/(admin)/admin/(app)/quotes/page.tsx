@@ -9,8 +9,9 @@ import { diliDay } from '@/modules/platform/fx';
 import { Flash } from '../Flash';
 import { NotAllowed } from '../NotAllowed';
 import { Pager, withParams } from '../Pager';
-import { fmtDate } from '../data';
+import { fmtDate, fmtDay } from '../data';
 import { label, money, QUOTE_PILL } from './data';
+import { phone } from '@/lib/format';
 
 export const metadata: Metadata = { title: 'Quotes' };
 const PAGE = 50;
@@ -54,9 +55,9 @@ export default async function QuotesPage({ searchParams }: { searchParams: Promi
             {list.map(({ q, company }) => (
               <tr key={q.id}>
                 <td style={{ whiteSpace: 'nowrap' }}><a href={`/admin/quotes/${q.id}`}>{q.number}</a>{q.version > 1 && <span className="adm-sub"> · version {q.version}</span>}</td>
-                <td>{company ?? q.customerName}{company && q.customerName && <div className="adm-sub">{q.customerName}</div>}{q.customerPhone && <div className="adm-sub">{q.customerPhone}</div>}</td>
+                <td>{company ?? q.customerName}{company && q.customerName && <div className="adm-sub">{q.customerName}</div>}{q.customerPhone && <div className="adm-sub">{phone(q.customerPhone)}</div>}</td>
                 <td style={{ whiteSpace: 'nowrap' }}>{fmtDate(q.createdAt)}</td>
-                <td style={{ whiteSpace: 'nowrap' }}>{q.validUntil}{q.status === 'sent' && q.validUntil < today && <div className="adm-sub">past its date</div>}</td>
+                <td style={{ whiteSpace: 'nowrap' }}>{fmtDay(q.validUntil)}{q.status === 'sent' && q.validUntil < today && <div className="adm-sub">past its date</div>}</td>
                 <td className="adm-num">{money(q.totalCents)}</td>
                 <td><span className={`adm-pill ${QUOTE_PILL[q.status] ?? ''}`}>{label(q.status)}</span></td>
               </tr>

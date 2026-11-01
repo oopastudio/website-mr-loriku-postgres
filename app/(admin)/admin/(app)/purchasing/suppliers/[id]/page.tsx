@@ -11,6 +11,7 @@ import { NotAllowed } from '../../../NotAllowed';
 import { canEditSuppliers, canPurchasing, findItems, itemNames, label, listCurrencies, money, PO_PILL, plain } from '../../data';
 import { SupplierFields } from '../page';
 import { FindMore } from '../../../FindMore';
+import { fmtDay } from '../../../data';
 
 export const metadata: Metadata = { title: 'Supplier' };
 
@@ -105,7 +106,7 @@ export default async function SupplierPage({ params, searchParams }: { params: P
             {pos.map((p) => (
               <tr key={p.id}>
                 <td><a href={`/admin/purchasing/orders/${p.id}`}>{p.number}</a></td>
-                <td>{p.expectedOn ?? '—'}</td>
+                <td>{fmtDay(p.expectedOn)}</td>
                 {cost && <td className="adm-num">{money(p.goodsTotal, p.currency)}</td>}
                 <td><span className={`adm-pill ${PO_PILL[p.status] ?? ''}`}>{label(p.status)}</span></td>
               </tr>

@@ -15,7 +15,8 @@ import { Editor, FindItems } from '../Editor';
 import { findVariants, label, listCompanies, money, QUOTE_PILL, SERVICES } from '../data';
 import { Flash } from '../../Flash';
 import { NotAllowed } from '../../NotAllowed';
-import { fmtDate } from '../../data';
+import { fmtDate, fmtDay } from '../../data';
+import { phone } from '@/lib/format';
 
 export const metadata: Metadata = { title: 'Quote' };
 
@@ -77,7 +78,7 @@ export default async function QuotePage({ params, searchParams }: { params: Prom
         </div>
       )}
       {!isLatest && <p className="adm-msg info">This is an older version. <a href={`/admin/quotes/${latest.id}`}>Open version {latest.version}</a> to change or send it.</p>}
-      {q.status === 'sent' && expired && <p className="adm-msg info">This quote passed its date on {q.validUntil}. Save a new version with a later date to send it again.</p>}
+      {q.status === 'sent' && expired && <p className="adm-msg info">This quote passed its date on {fmtDay(q.validUntil)}. Save a new version with a later date to send it again.</p>}
       {q.orderId && <p className="adm-msg ok">Converted to order <a href={`/admin/orders/${q.orderId}`}>{data.order}</a>.</p>}
 
       <div className="adm-two">
@@ -100,9 +101,9 @@ export default async function QuotePage({ params, searchParams }: { params: Prom
         </div>
         <aside className="adm-card">
           <h2 style={{ marginTop: 0 }}>Customer</h2>
-          <p>{data.company && <>{data.company}<br /></>}{q.customerName}{q.customerName && <br />}{q.customerPhone ?? data.companyPhone ?? <span className="adm-muted">No phone: the link can’t go by WhatsApp</span>}</p>
+          <p>{data.company && <>{data.company}<br /></>}{q.customerName}{q.customerName && <br />}{phone(q.customerPhone ?? data.companyPhone) || <span className="adm-muted">No phone: the link can’t go by WhatsApp</span>}</p>
           <h2>Terms</h2>
-          <p>{q.termsDays ? `${q.termsDays} days on account` : 'Pay on order'}<br />Valid until {q.validUntil}</p>
+          <p>{q.termsDays ? `${q.termsDays} days on account` : 'Pay on order'}<br />Valid until {fmtDay(q.validUntil)}</p>
           {q.note && <p className="adm-sub" style={{ whiteSpace: 'pre-line' }}>{q.note}</p>}
           {canSend && (
             <form action={sendQuoteAction}>

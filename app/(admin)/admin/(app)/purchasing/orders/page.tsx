@@ -7,7 +7,7 @@ import { canSeeCost } from '@/modules/purchasing/service';
 import { purchaseOrders, suppliers } from '@/modules/purchasing/schema';
 import { Flash } from '../../Flash';
 import { NotAllowed } from '../../NotAllowed';
-import { fmtDate, listLocations } from '../../data';
+import { fmtDate, fmtDay, listLocations } from '../../data';
 import { canPurchasing, label, money, PO_PILL } from '../data';
 
 export const metadata: Metadata = { title: 'Purchase orders' };
@@ -55,7 +55,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                 <td><a href={`/admin/purchasing/orders/${p.id}`}>{p.number}</a></td>
                 <td>{supplier}</td>
                 <td>{loc.get(p.destinationId)}</td>
-                <td>{p.expectedOn ?? '—'}</td>
+                <td>{fmtDay(p.expectedOn)}</td>
                 {cost && <td className="adm-num">{money(p.goodsTotal, p.currency)}</td>}
                 {cost && <td className="adm-num">{p.estUsdCents == null ? '—' : money(p.estUsdCents)}</td>}
                 <td>{fmtDate(p.createdAt)}</td>

@@ -64,3 +64,11 @@ export function pageKind(path: string): string {
 }
 
 export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ');
+
+/** A stored phone number for reading: Timor-Leste mobiles as "+670 7723 4567", others left as stored. */
+export function phone(p: string | null | undefined): string {
+  if (!p) return '';
+  const d = p.replace(/[^\d+]/g, '');
+  const m = d.match(/^\+670(\d{4})(\d{4})$/);
+  return m ? `+670 ${m[1]} ${m[2]}` : p;
+}

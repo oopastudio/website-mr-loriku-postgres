@@ -12,7 +12,7 @@ export const DOC_LABELS: Record<string, string> = { missing: 'Missing', in_progr
 export const DOC_PILL: Record<string, string> = { missing: 'bad', in_progress: 'warn', ready: 'ok', submitted: 'ok' };
 
 /** "2026-11-01" → "1 Nov 2026". */
-export const fmtDay = (d: string | null | undefined) => (d ? new Date(`${d}T00:00:00Z`).toLocaleDateString('en-AU', { timeZone: 'UTC', dateStyle: 'medium' }) : '—');
+export { fmtDay } from '../data';
 /** A deadline as a datetime-local value in Dili time. */
 export const diliInput = (d: Date) => new Date(d.getTime() + 9 * 3_600_000).toISOString().slice(0, 16);
 

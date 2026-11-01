@@ -12,7 +12,7 @@ import { ADJUST_KINDS } from '@/modules/inventory/service';
 import { adjustStockAction } from '../actions';
 import { Flash } from '../../Flash';
 import { NotAllowed } from '../../NotAllowed';
-import { fmtDate, listLocations } from '../../data';
+import { fmtDate, fmtDay, listLocations } from '../../data';
 
 export const metadata: Metadata = { title: 'Stock item' };
 
@@ -80,7 +80,7 @@ export default async function StockItemPage({ params, searchParams }: { params: 
                 {lotRows.map(({ lot, ll }) => (
                   <tr key={lot.id}>
                     <td><code>{lot.code}</code>{lot.supplierLot && <div className="adm-sub">Supplier {lot.supplierLot}</div>}</td>
-                    <td>{lot.expiresOn ? <span className={lot.expiresOn < today ? 'adm-neg' : undefined}>{lot.expiresOn}</span> : '—'}</td>
+                    <td>{lot.expiresOn ? <span className={lot.expiresOn < today ? 'adm-neg' : undefined}>{fmtDay(lot.expiresOn)}</span> : '—'}</td>
                     <td className="adm-num">{ll?.available ?? 0}</td><td className="adm-num">{ll?.committed ?? 0}</td><td className="adm-num">{ll?.damaged ?? 0}</td><td className="adm-num">{ll?.onHold ?? 0}</td>
                     <td><a href={`/admin/labels?item=${id}&lot=${lot.id}&qty=${Math.max(1, ll?.available ?? 1)}`} target="_blank" rel="noopener">Labels</a></td>
                   </tr>
@@ -134,7 +134,7 @@ export default async function StockItemPage({ params, searchParams }: { params: 
               </label>
               <label>Lot
                 <select name="lotId" defaultValue={lotRows[0]?.lot.id ?? 'new'}>
-                  {lotRows.map(({ lot, ll }) => <option key={lot.id} value={lot.id}>{lot.code}{lot.expiresOn ? ` · exp ${lot.expiresOn}` : ''} · {ll?.available ?? 0} available</option>)}
+                  {lotRows.map(({ lot, ll }) => <option key={lot.id} value={lot.id}>{lot.code}{lot.expiresOn ? ` · exp ${fmtDay(lot.expiresOn)}` : ''} · {ll?.available ?? 0} available</option>)}
                   <option value="new">New lot (adding stock)</option>
                 </select>
               </label>

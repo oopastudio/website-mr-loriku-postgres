@@ -13,6 +13,7 @@ import { canDockets } from '../../access';
 import { NotAllowed } from '../../NotAllowed';
 import { fmtDate } from '../../data';
 import { DOCKET_PILL, DOCKET_STATUS, EXCEPTION } from '../data';
+import { phone } from '@/lib/format';
 
 export const metadata: Metadata = { title: 'Delivery docket' };
 const CONDITION: Record<string, string> = { all_correct: 'Everything correct', short: 'Something missing or refused', damaged: 'Something damaged' };
@@ -73,7 +74,7 @@ export default async function DocketPage({ params, searchParams }: { params: Pro
         <aside className="adm-card">
           <h2 style={{ marginTop: 0 }}>Delivery</h2>
           <p>
-            {company?.name ?? o.customerName}{o.customerPhone && <><br />{o.customerPhone}</>}
+            {company?.name ?? o.customerName}{o.customerPhone && <><br />{phone(o.customerPhone)}</>}
             {d.clientPo && <><br /><span className="adm-sub">Their PO {d.clientPo}</span></>}
           </p>
           <p style={{ whiteSpace: 'pre-line' }}>{d.deliveryAddress ?? <span className="adm-muted">No address on the docket.</span>}</p>

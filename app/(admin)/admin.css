@@ -207,6 +207,7 @@ a.adm-stat-card:hover { border-color: #cfcfcf; box-shadow: 0 4px 14px rgba(0, 0,
 .adm-table code { font-size: 12px; }
 
 .adm-pill { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; background: #eee; white-space: nowrap; }
+.adm-pill::first-letter { text-transform: uppercase; } /* statuses are stored lower case: "part paid" reads "Part paid" */
 .adm-pill.ok { background: #e3f3e8; color: var(--ok); }
 .adm-pill.warn { background: #fff1dc; color: var(--warn); }
 .adm-pill.bad { background: #fbe4e2; color: var(--bad); }

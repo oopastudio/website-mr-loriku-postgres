@@ -15,9 +15,10 @@ import { poLines, purchaseOrders } from '@/modules/purchasing/schema';
 import { cashSessions, orderLines, orders, payments, tills } from '@/modules/sales/schema';
 import { Flash } from '../../Flash';
 import { canDockets } from '../../access';
-import { fmtDate } from '../../data';
+import { fmtDate, fmtDay } from '../../data';
 import { DOCKET_PILL, DOCKET_STATUS } from '../../dockets/data';
 import { cancelOrderAction, changeDepositAction, createDocketAction, handOverAction, markReadyAction, requestDepositApprovalAction, specialOrderAction, staffDecisionAction } from '../actions';
+import { phone } from '@/lib/format';
 
 export const metadata: Metadata = { title: 'Sale' };
 const money = (c: number) => `${c < 0 ? '−' : ''}$${(Math.abs(c) / 100).toFixed(2)}`;
@@ -179,7 +180,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
             <>
               <h2>Customer</h2>
               <p>
-                {o.customerName}{o.customerName && <br />}{o.customerPhone}{o.customerEmail && <><br />{o.customerEmail}</>}
+                {o.customerName}{o.customerName && <br />}{phone(o.customerPhone)}{o.customerEmail && <><br />{o.customerEmail}</>}
                 {x?.company && <><br /><a href={`/admin/accounts/${x.company.id}`}>{x.company.name}</a></>}
                 {o.clientPo && <><br /><span className="adm-sub">Their PO {o.clientPo}</span></>}
               </p>
@@ -278,7 +279,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
                 <div className="adm-between"><h2 style={{ margin: 0 }}>Customisation</h2>{can(s.actor, 'customisation.view') && <a href="/admin/customisation">All jobs</a>}</div>
                 {x.view.jobs.map((j) => (
                   <div key={j.id} className="adm-between" style={{ marginTop: 8 }}>
-                    <span>{j.number} <span className="adm-sub">{label(j.service)}{j.dueOn && ` · due ${j.dueOn}`}</span></span>
+                    <span>{j.number} <span className="adm-sub">{label(j.service)}{j.dueOn && ` · due ${fmtDay(j.dueOn)}`}</span></span>
                     <span className={`adm-pill ${JOB_PILL[j.status] ?? 'lim'}`}>{label(j.status)}</span>
                   </div>
                 ))}

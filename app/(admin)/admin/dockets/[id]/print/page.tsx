@@ -7,6 +7,7 @@ import { can } from '@/lib/permissions';
 import { docketForPrint } from '@/modules/orders/fulfilment';
 import { locations } from '@/modules/platform/schema';
 import { PrintButton } from '../../../labels/PrintButton';
+import { phone } from '@/lib/format';
 
 export const metadata: Metadata = { title: 'Print docket' };
 const money = (c: number) => `$${(c / 100).toFixed(2)}`;
@@ -60,7 +61,7 @@ export default async function PrintDocketPage({ params }: { params: Promise<{ id
         <div className="dkt-head">
           <div>
             <img src="/assets/ml-logo-wide-dark.png" alt="Mr. Loriku" />
-            {from && <div className="dkt-small">{from.name}{from.address && <><br />{from.address}</>}{from.phone && <><br />{from.phone}</>}</div>}
+            {from && <div className="dkt-small">{from.name}{from.address && <><br />{from.address}</>}{from.phone && <><br />{phone(from.phone)}</>}</div>}
           </div>
           <div className="dkt-meta">
             <h1>Delivery docket</h1>
@@ -76,7 +77,7 @@ export default async function PrintDocketPage({ params }: { params: Promise<{ id
             <div className="dkt-label">Deliver to</div>
             <div><b>{company?.name ?? o.customerName}</b></div>
             {company && o.customerName && <div>Attn: {o.customerName}</div>}
-            {o.customerPhone && <div>{o.customerPhone}</div>}
+            {o.customerPhone && <div>{phone(o.customerPhone)}</div>}
             <div style={{ whiteSpace: 'pre-line' }}>{d.deliveryAddress}</div>
           </div>
           <div>

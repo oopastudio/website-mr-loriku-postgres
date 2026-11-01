@@ -8,7 +8,7 @@ import { paymentsByTender, salesByDay, salesByProduct, stockValue } from '@/modu
 import { profitByCategory } from '@/modules/reporting/summaries';
 import { NotAllowed } from '../NotAllowed';
 import { withParams } from '../Pager';
-import { listLocations } from '../data';
+import { fmtDay, listLocations } from '../data';
 import { REPORTS, reportAccess, type ReportKey } from './access';
 
 export const metadata: Metadata = { title: 'Reports' };
@@ -48,7 +48,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
           <table className="adm-table">
             <thead><tr><th>Day</th><th className="adm-num">Sales</th><th className="adm-num">Gross</th><th className="adm-num">Discounts</th><th className="adm-num">Net</th><th className="adm-num">Tax</th><th className="adm-num">Total</th><th className="adm-num">Gross profit</th><th className="adm-num">Net without cost</th></tr></thead>
             <tbody>
-              {rows.map((r) => <tr key={r.day}><td>{r.day}</td>{cells(r).map((c, i) => <td key={i} className="adm-num">{c}</td>)}</tr>)}
+              {rows.map((r) => <tr key={r.day}><td>{fmtDay(r.day)}</td>{cells(r).map((c, i) => <td key={i} className="adm-num">{c}</td>)}</tr>)}
               {!rows.length && <tr><td colSpan={9} className="adm-muted">No sales in this range.</td></tr>}
               {rows.length > 1 && <tr><td><b>Total</b></td>{cells(sum).map((c, i) => <td key={i} className="adm-num"><b>{c}</b></td>)}</tr>}
             </tbody>

@@ -111,7 +111,7 @@ export default async function TenderPage({ params, searchParams }: { params: Pro
                         <td>
                           <select form={f} name="libraryDocumentId" defaultValue={d.libraryDocumentId ?? ''} aria-label="Library document" disabled={locked}>
                             <option value="">Not from the library</option>
-                            {library.map((x) => <option key={x.id} value={x.id}>{x.name}{x.expiresOn ? ` · ${x.expiresOn < today ? 'expired' : 'expires'} ${x.expiresOn}` : ''}</option>)}
+                            {library.map((x) => <option key={x.id} value={x.id}>{x.name}{x.expiresOn ? ` · ${x.expiresOn < today ? 'expired' : 'expires'} ${fmtDay(x.expiresOn)}` : ''}</option>)}
                           </select>
                           {linked?.expiresOn && linked.expiresOn < today && <div><span className="adm-pill bad">Library copy expired {fmtDay(linked.expiresOn)}</span></div>}
                           <input form={f} name="file" defaultValue={d.file ?? ''} placeholder="Link to the file" aria-label="File link" disabled={locked} style={{ marginTop: 4 }} />

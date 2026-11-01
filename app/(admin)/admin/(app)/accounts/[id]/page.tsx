@@ -11,6 +11,7 @@ import { Flash } from '../../Flash';
 import { NotAllowed } from '../../NotAllowed';
 import { canAccounts } from '../../access';
 import { CompanyFields } from '../page';
+import { fmtDay } from '../../data';
 
 export const metadata: Metadata = { title: 'Account' };
 const INV_PILL: Record<string, string> = { open: 'warn', part_paid: 'warn', paid: 'ok', void: '' };
@@ -59,8 +60,8 @@ export default async function AccountPage({ params, searchParams }: { params: Pr
           <tbody>
             {invoices.map((i) => (
               <tr key={i.id}>
-                <td>{i.number}</td><td>{i.issuedOn}</td>
-                <td className={i.dueOn < today && ['open', 'part_paid'].includes(i.status) ? 'adm-neg' : ''}>{i.dueOn}</td>
+                <td>{i.number}</td><td>{fmtDay(i.issuedOn)}</td>
+                <td className={i.dueOn < today && ['open', 'part_paid'].includes(i.status) ? 'adm-neg' : ''}>{fmtDay(i.dueOn)}</td>
                 <td>{i.customerPo}</td>
                 <td className="adm-num">{money(i.totalCents)}</td>
                 <td className="adm-num">{i.status === 'void' ? '' : money(i.totalCents - i.paidCents)}</td>
@@ -142,7 +143,7 @@ export default async function AccountPage({ params, searchParams }: { params: Pr
             <tr><td>{from}</td><td colSpan={4}>Opening balance</td><td className="adm-num">{money(st.opening)}</td></tr>
             {st.rows.map((r) => (
               <tr key={`${r.type}${r.number}`}>
-                <td>{r.date}</td><td>{r.number}<div className="adm-sub">{label(r.type)}</div></td><td>{label(r.detail)}</td>
+                <td>{fmtDay(r.date)}</td><td>{r.number}<div className="adm-sub">{label(r.type)}</div></td><td>{label(r.detail)}</td>
                 <td className="adm-num">{r.debit ? money(r.debit) : ''}</td><td className="adm-num">{r.credit ? money(r.credit) : ''}</td><td className="adm-num">{money(r.balance)}</td>
               </tr>
             ))}

@@ -10,7 +10,7 @@ import { returnsToSupplier, rtsLines, supplierBills, suppliers } from '@/modules
 import { createRtsAction, rtsStepAction } from '../actions';
 import { Flash } from '../../Flash';
 import { NotAllowed } from '../../NotAllowed';
-import { fmtDate, listLocations } from '../../data';
+import { fmtDate, fmtDay, listLocations } from '../../data';
 import { canPurchasing, findLots, itemNames, label, listCurrencies, listSuppliers } from '../data';
 import { FindMore } from '../../FindMore';
 
@@ -103,7 +103,7 @@ export default async function ReturnsPage({ searchParams }: { searchParams: Prom
                     {found.map((f) => (
                       <tr key={f.lotId}>
                         <td>{f.product}<div className="adm-sub">{f.variant} · {f.sku}</div><input type="hidden" name="lotId" value={f.lotId} /></td>
-                        <td><code>{f.code}</code>{f.expires && <div className="adm-sub">exp {f.expires}</div>}</td>
+                        <td><code>{f.code}</code>{f.expires && <div className="adm-sub">exp {fmtDay(f.expires)}</div>}</td>
                         <td className="adm-num">{f.available}</td>
                         <td><input name={`qty_${f.lotId}`} type="number" min={0} max={f.available} defaultValue={0} aria-label="Quantity to return" style={{ width: 90 }} /></td>
                       </tr>

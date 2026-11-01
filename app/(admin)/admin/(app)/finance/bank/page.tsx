@@ -10,6 +10,7 @@ import { ignoreAction, importStatementAction, markReceivedAction, matchAction } 
 import { Flash, type FlashParams } from '../../Flash';
 import { NotAllowed } from '../../NotAllowed';
 import { fmtDate } from '../../data';
+import { phone } from '@/lib/format';
 
 export const metadata: Metadata = { title: 'Bank transfers' };
 const money = (c: number) => `$${(c / 100).toFixed(2)}`;
@@ -82,7 +83,7 @@ export default async function BankPage({ searchParams }: { searchParams: FlashPa
               <tbody>
                 {waiting.map((w) => (
                   <tr key={w.p.id}>
-                    <td><a href={`/admin/orders/${w.orderId}`}>{w.number}</a><div className="adm-sub">{fmtDate(w.p.createdAt)}{w.customer && ` · ${w.customer}`}{w.phone && ` · ${w.phone}`}</div></td>
+                    <td><a href={`/admin/orders/${w.orderId}`}>{w.number}</a><div className="adm-sub">{fmtDate(w.p.createdAt)}{w.customer && ` · ${w.customer}`}{w.phone && ` · ${phone(w.phone)}`}</div></td>
                     <td className="adm-num">{money(w.p.amountCents)}</td>
                     <td>
                       <form action={markReceivedAction} className="adm-row" style={{ flexWrap: 'nowrap' }}>

@@ -14,6 +14,7 @@ import { Flash } from '../../Flash';
 import { NotAllowed } from '../../NotAllowed';
 import { fmtDate } from '../../data';
 import { assignAction, noteAction, replyAction, statusAction, templateAction } from '../actions';
+import { phone } from '@/lib/format';
 
 export const metadata: Metadata = { title: 'Conversation' };
 const STATUS_PILL: Record<string, string> = { queued: 'warn', sent: '', delivered: 'lim', read: 'ok', failed: 'bad' };
@@ -55,7 +56,7 @@ export default async function ConversationPage({ params, searchParams }: { param
       <div className="adm-between">
         <div>
           <h1 style={{ margin: 0 }}>{c.name ?? c.phone}</h1>
-          <div className="adm-sub">{c.phone} · {c.status === 'open' ? 'open' : 'closed'} · {c.assignedTo ? `assigned to ${mine ? 'you' : name.get(c.assignedTo) ?? 'someone else'}` : 'not assigned'}</div>
+          <div className="adm-sub">{phone(c.phone)} · {c.status === 'open' ? 'open' : 'closed'} · {c.assignedTo ? `assigned to ${mine ? 'you' : name.get(c.assignedTo) ?? 'someone else'}` : 'not assigned'}</div>
         </div>
         <div className="adm-row">
           {!mine && <form action={assignAction}><input type="hidden" name="conversationId" value={c.id} /><input type="hidden" name="assignedTo" value="me" /><button className="adm-btn ghost">Assign to me</button></form>}

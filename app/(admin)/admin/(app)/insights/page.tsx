@@ -4,7 +4,7 @@ import { withOrg } from '@/lib/db/client';
 import { addDays, diliDay } from '@/modules/platform/fx';
 import { byChannel, categoryCover, change, salesSeries, slowMovers, topProducts, totals } from '@/modules/reporting/insights';
 import { NotAllowed } from '../NotAllowed';
-import { listLocations } from '../data';
+import { fmtDay, listLocations } from '../data';
 import { canInsights } from '../access';
 import { SalesChart } from './SalesChart';
 
@@ -144,7 +144,7 @@ export default async function InsightsPage({ searchParams }: { searchParams: Pro
             <thead><tr><th>Item</th><th className="adm-num">On hand</th><th className="adm-num">Value at cost</th><th>Last sold</th></tr></thead>
             <tbody>
               {data.slow.map((x, i) => (
-                <tr key={i}><td>{x.title}<div className="adm-sub">{x.variant}{x.sku ? ` · ${x.sku}` : ''}</div></td><td className="adm-num">{x.on_hand}</td><td className="adm-num">{money(x.value)}</td><td>{x.last_sold ?? <span className="adm-muted">Never</span>}</td></tr>
+                <tr key={i}><td>{x.title}<div className="adm-sub">{x.variant}{x.sku ? ` · ${x.sku}` : ''}</div></td><td className="adm-num">{x.on_hand}</td><td className="adm-num">{money(x.value)}</td><td>{x.last_sold ? fmtDay(x.last_sold) : <span className="adm-muted">Never</span>}</td></tr>
               ))}
               {!data.slow.length && <tr><td colSpan={4} className="adm-muted">Everything in stock has sold recently.</td></tr>}
             </tbody>

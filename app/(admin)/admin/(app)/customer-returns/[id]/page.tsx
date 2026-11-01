@@ -18,6 +18,7 @@ import { Flash } from '../../Flash';
 import { NotAllowed } from '../../NotAllowed';
 import { fmtDate } from '../../data';
 import { FindMore } from '../../FindMore';
+import { phone } from '@/lib/format';
 
 export const metadata: Metadata = { title: 'Customer return' };
 const TENDER: Record<string, string> = { cash: 'cash', bank_transfer: 'bank transfer', wallet: 'mobile wallet', store_credit: 'store credit', terms: 'account' };
@@ -94,7 +95,7 @@ export default async function CustomerReturnPage({ params, searchParams }: { par
         </div>
         <aside className="adm-card">
           <h2 style={{ marginTop: 0 }}>Sale</h2>
-          <p><a href={`/admin/orders/${o.id}`}>{o.number}</a><br />{o.customerName ?? 'Walk-in'}{o.customerPhone && <><br />{o.customerPhone}</>}</p>
+          <p><a href={`/admin/orders/${o.id}`}>{o.number}</a><br />{o.customerName ?? 'Walk-in'}{o.customerPhone && <><br />{phone(o.customerPhone)}</>}</p>
           <h2>Refund</h2>
           <p>{REFUND_TO[r.refundTo] ?? r.refundTo}<br /><span className="adm-sub">{destination}</span></p>
           {data.exchange && <><h2>Exchange order</h2><p><a href={`/admin/orders/${data.exchange.id}`}>{data.exchange.number}</a> <span className="adm-sub">· {money(data.exchange.totalCents)}</span></p></>}

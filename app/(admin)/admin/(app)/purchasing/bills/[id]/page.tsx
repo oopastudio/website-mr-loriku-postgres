@@ -13,6 +13,7 @@ import { NotAllowed } from '../../../NotAllowed';
 import { itemNames, label, money, plain } from '../../data';
 import { BILL_PILL, MATCH_PILL } from '../page';
 import { canBills } from '../../../access';
+import { fmtDay } from '../../../data';
 
 export const metadata: Metadata = { title: 'Supplier bill' };
 
@@ -52,7 +53,7 @@ export default async function BillPage({ params, searchParams }: { params: Promi
         <div>
           <h1 style={{ margin: 0 }}>{b.number}{b.kind === 'credit' && ' (credit note)'}</h1>
           <div className="adm-sub">
-            <a href={`/admin/purchasing/suppliers/${sup.id}`}>{sup.name}</a> · their ref {b.supplierRef} · dated {b.billDate}{b.kind === 'bill' && ` · due ${b.dueDate}`}
+            <a href={`/admin/purchasing/suppliers/${sup.id}`}>{sup.name}</a> · their ref {b.supplierRef} · dated {fmtDay(b.billDate)}{b.kind === 'bill' && ` · due ${fmtDay(b.dueDate)}`}
             {po && <> · <a href={`/admin/purchasing/orders/${po.id}`}>{po.number}</a></>}
           </div>
         </div>
