@@ -6,6 +6,7 @@ import { isLang, translator, type Key } from '@/lib/i18n';
 import type { Permission } from '@/lib/permissions/matrix';
 import { signOutAction } from '../auth-actions';
 import { switchLanguageAction } from './actions';
+import { reportAccess } from './reports/access';
 import { Shell, type IconName, type NavGroup, type NavItem } from './Shell';
 import { withOrg } from '@/lib/db/client';
 import { approvalRequests } from '@/modules/approvals/schema';
@@ -47,6 +48,7 @@ const GROUPS: { key: Key | null; items: Entry[] }[] = [
     key: 'nav.group.finance',
     items: [
       { href: '/admin/reports', key: 'nav.reports', icon: 'reports', permission: 'report.view' },
+      { href: '/admin/insights', key: 'nav.insights', icon: 'insights', permission: 'report.view' },
       { href: '/admin/accounts', key: 'nav.accounts', icon: 'accounts', permission: 'invoice.create' },
       { href: '/admin/schools', key: 'nav.schools', icon: 'schools', permission: 'school_storefront.manage' },
       { href: '/admin/finance/bank', key: 'nav.bank', icon: 'bank', permission: 'bank.match' },
@@ -112,7 +114,10 @@ export default async function AdminAppLayout({ children }: { children: React.Rea
   const collapsed = (await cookies()).get('adm-collapsed')?.value === '1';
   // Pages open to more roles than their menu permission: purchase orders also for approvers and receivers
   const also: Record<string, Permission[]> = { '/admin/orders': ['report.view', 'order.pick_pack_dispatch'], '/admin/purchasing/orders': ['po.approve', 'po.receive', 'supplier.bill_pay'], '/admin/accounts': ['credit.manage', 'credit.release', 'account.approve'], '/admin/dockets': ['delivery.record'], '/admin/customisation': ['customisation.update_status'] };
-  const allowed = (e: Entry) => !e.permission || can(s.actor, e.permission) || (also[e.href] ?? []).some((p) => can(s.actor, p));
+  // Insights mixes sales, stock and profit: only for those who see both the product and the profit reports
+  const full = reportAccess(s.actor).keys;
+  const insightsOk = full.includes('profit') && full.includes('products');
+  const allowed = (e: Entry) => (e.href !== '/admin/insights' || insightsOk) && (!e.permission || can(s.actor, e.permission) || (also[e.href] ?? []).some((p) => can(s.actor, p)));
   const approver = s.actor.roles.some((r) => r.role === 'owner' || r.role === 'manager');
   const [unread, [{ pending }]] = await Promise.all([
     unreadCount(s.staff.id, s.actor.organisationId),
