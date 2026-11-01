@@ -34,8 +34,11 @@ const GROUPS: { key: Key | null; items: Entry[] }[] = [
     key: 'nav.group.finance',
     items: [
       { href: '/admin/reports', key: 'nav.reports', icon: 'reports', permission: 'report.view' },
+      { href: '/admin/accounts', key: 'nav.accounts', icon: 'accounts', permission: 'invoice.create' },
       { href: '/admin/finance/bank', key: 'nav.bank', icon: 'bank', permission: 'bank.match' },
+      { href: '/admin/finance/rates', key: 'nav.rates', icon: 'rates', permission: 'cost.edit' },
       { href: '/admin/finance/periods', key: 'nav.periods', icon: 'periods', permission: 'period.close' },
+      { href: '/admin/finance/export', key: 'nav.export', icon: 'export', permission: 'data.export' },
     ],
   },
   {
@@ -46,10 +49,21 @@ const GROUPS: { key: Key | null; items: Entry[] }[] = [
     ],
   },
   {
+    key: 'nav.group.purchasing',
+    items: [
+      { href: '/admin/purchasing/orders', key: 'nav.purchase_orders', icon: 'purchaseOrders', permission: 'po.draft' },
+      { href: '/admin/purchasing/suppliers', key: 'nav.suppliers', icon: 'suppliers', permission: 'supplier.manage' },
+      { href: '/admin/purchasing/bills', key: 'nav.bills', icon: 'bills', permission: 'supplier.bill_pay' },
+      { href: '/admin/purchasing/returns', key: 'nav.returns', icon: 'returns', permission: 'transfer.create' },
+    ],
+  },
+  {
     key: 'nav.group.inventory',
     items: [
       { href: '/admin/inventory', key: 'nav.stock', icon: 'stock', permission: 'stock.view' },
       { href: '/admin/inventory/counts', key: 'nav.counts', icon: 'counts', permission: 'stock.view' },
+      { href: '/admin/inventory/transfers', key: 'nav.transfers', icon: 'transfers', permission: 'stock.view' },
+      { href: '/admin/inventory/replenishment', key: 'nav.replenishment', icon: 'replenishment', permission: 'stock.view' },
       { href: '/admin/inventory/ledger', key: 'nav.ledger', icon: 'ledger', permission: 'stock.view' },
     ],
   },
@@ -75,7 +89,9 @@ export default async function AdminAppLayout({ children }: { children: React.Rea
   const lang = isLang(s.staff.language) ? s.staff.language : 'tet';
   const t = translator(lang);
   const path = (await headers()).get('x-pathname') ?? '/admin';
-  const allowed = (e: Entry) => !e.permission || can(s.actor, e.permission) || (e.href === '/admin/orders' && can(s.actor, 'report.view'));
+  // Pages open to more roles than their menu permission: purchase orders also for approvers and receivers
+  const also: Record<string, Permission[]> = { '/admin/orders': ['report.view'], '/admin/purchasing/orders': ['po.approve', 'po.receive', 'supplier.bill_pay'], '/admin/accounts': ['credit.manage', 'credit.release'] };
+  const allowed = (e: Entry) => !e.permission || can(s.actor, e.permission) || (also[e.href] ?? []).some((p) => can(s.actor, p));
   const approver = s.actor.roles.some((r) => r.role === 'owner' || r.role === 'manager');
   const [unread, [{ pending }]] = await Promise.all([
     unreadCount(s.staff.id, s.actor.organisationId),

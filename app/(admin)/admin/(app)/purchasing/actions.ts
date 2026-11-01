@@ -1,0 +1,271 @@
+'use server';
+
+import { randomUUID } from 'node:crypto';
+import { redirect } from 'next/navigation';
+import { clientIp, requireStaff } from '@/lib/auth/staff';
+import { PermissionDenied } from '@/lib/permissions';
+import { AccountsError, createCompany, createCreditNote, createInvoice, recordCustomerPayment, releaseHold, updateCompany, voidInvoice } from '@/modules/customers/service';
+import { InventoryError } from '@/modules/inventory/service';
+import { FxError, setCurrencyEnabled, setRate } from '@/modules/platform/fx';
+import { acceptVariance, applyCredit, cancelRts, createBill, createRts, creditRts, recordSupplierPayment, sendRts, voidBill, RTS_REASONS } from '@/modules/purchasing/payables';
+import { addExtraCost, cancelPo, closePo, createPo, createSupplier, decidePo, EXTRA_TYPES, markOrdered, PurchasingError, receivePo, REJECT_REASONS, setPoLine, setSupplierItem, submitPo, updateSupplier } from '@/modules/purchasing/service';
+import { cancelTransfer, createFromSuggestions, createTransfer, markReady, receiveTransfer, setStockRule, shipTransfer, type Suggestion } from '@/modules/purchasing/transfers';
+
+// Server actions for purchasing, transfers, accounts and exchange rates. Every one re-checks the
+// permission in the module it calls; errors come back as ?error= on the page.
+
+const str = (f: FormData, k: string) => String(f.get(k) ?? '').trim();
+const num = (f: FormData, k: string) => (str(f, k) === '' ? null : Number(str(f, k)));
+const int = (f: FormData, k: string) => Math.round(Number(str(f, k) || 0));
+/** "12.50" → 1250 (minor units). */
+const cents = (f: FormData, k: string) => { const v = Number(str(f, k).replace(/[,\s$]/g, '')); return Number.isFinite(v) ? Math.round(v * 100) : NaN; };
+const back = (path: string, p: Record<string, string>) => `${path}${path.includes('?') ? '&' : '?'}${new URLSearchParams(p)}`;
+
+async function run(path: string, ok: string | ((r: unknown) => string), fn: () => Promise<unknown>, next?: (r: unknown) => string): Promise<never> {
+  let target: string;
+  try {
+    const r = await fn();
+    target = back(next ? next(r) : path, { ok: typeof ok === 'function' ? ok(r) : ok });
+  } catch (e) {
+    if (e instanceof PermissionDenied) target = back(path, { error: 'not_allowed' });
+    else if (e instanceof PurchasingError || e instanceof AccountsError || e instanceof FxError || e instanceof InventoryError) target = back(path, { error: e.message });
+    else throw e;
+  }
+  redirect(target);
+}
+
+// ---- Suppliers ----
+
+const supplierInput = (f: FormData) => ({ name: str(f, 'name'), country: str(f, 'country'), phone: str(f, 'phone'), email: str(f, 'email'), defaultCurrency: str(f, 'currency') || 'USD', termsDays: int(f, 'termsDays'), leadTimeDays: int(f, 'leadTimeDays'), note: str(f, 'note') });
+
+export async function createSupplierAction(f: FormData) {
+  const { actor } = await requireStaff();
+  const ip = await clientIp();
+  await run('/admin/purchasing/suppliers', 'Supplier added.', () => createSupplier(actor, supplierInput(f), { ip }), (r) => `/admin/purchasing/suppliers/${(r as { id: number }).id}`);
+}
+
+export async function updateSupplierAction(f: FormData) {
+  const { actor } = await requireStaff();
+  const id = int(f, 'id');
+  await run(`/admin/purchasing/suppliers/${id}`, 'Saved.', async () => updateSupplier(actor, id, { ...supplierInput(f), active: f.get('active') === 'on' }, { ip: await clientIp() }));
+}
+
+export async function setSupplierItemAction(f: FormData) {
+  const { actor } = await requireStaff();
+  const id = int(f, 'supplierId');
+  await run(`/admin/purchasing/suppliers/${id}`, 'Item saved.', () => setSupplierItem(actor, id, { stockItemId: int(f, 'stockItemId'), supplierSku: str(f, 'supplierSku'), casePack: int(f, 'casePack') || 1, minOrder: int(f, 'minOrder') || 1, leadTimeDays: num(f, 'leadTimeDays'), lastCost: str(f, 'lastCost') ? cents(f, 'lastCost') : null, preferred: f.get('preferred') === 'on' }));
+}
+
+// ---- Purchase orders ----
+
+const po = (id: number) => `/admin/purchasing/orders/${id}`;
+
+export async function createPoAction(f: FormData) {
+  const { actor } = await requireStaff();
+  const ip = await clientIp();
+  await run('/admin/purchasing/orders/new', 'Draft created. Add the lines.', () => createPo(actor, { supplierId: int(f, 'supplierId'), destinationId: int(f, 'destinationId'), currency: str(f, 'currency') || undefined, reference: str(f, 'reference'), expectedOn: str(f, 'expectedOn') || null, note: str(f, 'note') }, { ip }), (r) => po((r as { id: number }).id));
+}
+
+export async function setPoLineAction(f: FormData) {
+  const { actor } = await requireStaff();
+  const id = int(f, 'poId');
+  await run(po(id), 'Line saved.', () => setPoLine(actor, id, { stockItemId: int(f, 'stockItemId'), quantity: int(f, 'quantity'), unitCost: cents(f, 'unitCost') }));
+}
+
+export async function addExtraCostAction(f: FormData) {
+  const { actor } = await requireStaff();
+  const id = int(f, 'poId');
+  await run(po(id), (r) => ((r as { adjustment: unknown }).adjustment ? 'Landed cost adjustment posted: average costs updated.' : 'Cost added.'), async () => addExtraCost(actor, id, { type: str(f, 'type') as keyof typeof EXTRA_TYPES, description: str(f, 'description'), amount: cents(f, 'amount'), currency: str(f, 'currency') }, { ip: await clientIp() }));
+}
+
+export async function submitPoAction(f: FormData) {
+  const { actor } = await requireStaff();
+  const id = int(f, 'poId');
+  await run(po(id), 'Sent for approval.', async () => submitPo(actor, id, { ip: await clientIp() }));
+}
+
+export async function decidePoAction(f: FormData) {
+  const { actor } = await requireStaff();
+  const id = int(f, 'poId');
+  const d = str(f, 'decision') === 'approve' ? 'approve' : 'reject';
+  await run(po(id), d === 'approve' ? 'Approved: the rate is fixed on the order.' : 'Sent back to draft.', async () => decidePo(actor, id, d, str(f, 'note'), { ip: await clientIp() }));
+}
+
+export async function markOrderedAction(f: FormData) {
+  const { actor } = await requireStaff();
+  const id = int(f, 'poId');
+  await run(po(id), (r) => `Marked as sent. ${(r as { number: string }).number} is waiting to be received.`, async () => markOrdered(actor, id, { ip: await clientIp() }));
+}
+
+export async function cancelPoAction(f: FormData) {
+  const { actor } = await requireStaff();
+  const id = int(f, 'poId');
+  await run(po(id), 'Cancelled.', async () => cancelPo(actor, id, str(f, 'reason'), { ip: await clientIp() }));
+}
+
+export async function closePoAction(f: FormData) {
+  const { actor } = await requireStaff();
+  const id = int(f, 'poId');
+  await run(po(id), 'Closed.', () => closePo(actor, id));
+}
+
+export async function receivePoAction(f: FormData) {
+  const { actor } = await requireStaff();
+  const id = int(f, 'poId');
+  const ids = f.getAll('lineId').map(Number);
+  const lines = ids.map((lid) => ({
+    poLineId: lid, accept: int(f, `accept_${lid}`), reject: int(f, `reject_${lid}`), cancel: int(f, `cancel_${lid}`),
+    rejectReason: (str(f, `reason_${lid}`) || undefined) as keyof typeof REJECT_REASONS | undefined, supplierLot: str(f, `lot_${lid}`) || undefined, expiresOn: str(f, `expires_${lid}`) || null,
+  }));
+  await run(po(id), (r) => { const x = r as { done: boolean; overReceived: number }; return `${x.done ? 'Received in full.' : 'Receipt recorded.'}${x.overReceived ? ` ${x.overReceived} more units than ordered: flagged.` : ''}`; },
+    async () => receivePo(actor, id, { lines, idempotencyKey: str(f, 'key') || randomUUID() }, { ip: await clientIp() }));
+}
+
+// ---- Bills and payments ----
+
+export async function createBillAction(f: FormData) {
+  const { actor } = await requireStaff();
+  const poId = num(f, 'poId');
+  const ids = f.getAll('poLineId').map(Number);
+  const lines = ids.map((lid) => ({ poLineId: lid, quantity: int(f, `qty_${lid}`), unitCost: cents(f, `cost_${lid}`) })).filter((l) => l.quantity);
+  if (str(f, 'desc')) lines.push({ poLineId: null as unknown as number, quantity: int(f, 'descQty') || 1, unitCost: cents(f, 'descCost') });
+  const extras = str(f, 'extraAmount') ? [{ description: str(f, 'extraDesc') || 'Freight and fees', amount: cents(f, 'extraAmount') }] : [];
+  const from = poId ? `/admin/purchasing/bills/new?po=${poId}` : `/admin/purchasing/bills/new?supplier=${str(f, 'supplierId')}`;
+  await run(from, (r) => ((r as { match: string }).match === 'matched' ? 'Bill recorded: it matches the order.' : 'Bill recorded, but it doesn’t match the order. Check the differences.'),
+    async () => createBill(actor, { supplierId: int(f, 'supplierId'), poId, supplierRef: str(f, 'supplierRef'), billDate: str(f, 'billDate'), currency: str(f, 'currency') || undefined, lines: lines.map((l) => ({ ...l, description: l.poLineId ? undefined : str(f, 'desc') })), extras }, { ip: await clientIp() }),
+    (r) => `/admin/purchasing/bills/${(r as { id: number }).id}`);
+}
+
+export async function acceptVarianceAction(f: FormData) {
+  const { actor } = await requireStaff();
+  const id = int(f, 'billId');
+  await run(`/admin/purchasing/bills/${id}`, 'Difference accepted. The bill can be paid.', async () => acceptVariance(actor, id, str(f, 'note'), { ip: await clientIp() }));
+}
+
+export async function voidBillAction(f: FormData) {
+  const { actor } = await requireStaff();
+  const id = int(f, 'billId');
+  await run(`/admin/purchasing/bills/${id}`, 'Bill voided.', async () => voidBill(actor, id, str(f, 'reason'), { ip: await clientIp() }));
+}
+
+export async function payBillAction(f: FormData) {
+  const { actor } = await requireStaff();
+  const id = int(f, 'billId');
+  const amount = cents(f, 'amount');
+  await run(`/admin/purchasing/bills/${id}`, (r) => { const g = (r as { fxGainCents: number }).fxGainCents; return `Payment recorded.${g ? ` Exchange ${g > 0 ? 'gain' : 'loss'} $${(Math.abs(g) / 100).toFixed(2)}.` : ''}`; },
+    async () => recordSupplierPayment(actor, { supplierId: int(f, 'supplierId'), paidOn: str(f, 'paidOn'), currency: str(f, 'currency'), amount, usdCents: str(f, 'currency') === 'USD' ? amount : cents(f, 'usd'), method: str(f, 'method'), reference: str(f, 'reference'), allocations: [{ billId: id, amount }] }, { ip: await clientIp() }));
+}
+
+export async function applyCreditAction(f: FormData) {
+  const { actor } = await requireStaff();
+  const id = int(f, 'billId');
+  await run(`/admin/purchasing/bills/${id}`, 'Credit applied.', async () => applyCredit(actor, int(f, 'creditId'), id, cents(f, 'amount'), { ip: await clientIp() }));
+}
+
+// ---- Returns to supplier ----
+
+export async function createRtsAction(f: FormData) {
+  const { actor } = await requireStaff();
+  const lots = f.getAll('lotId').map(Number);
+  await run('/admin/purchasing/returns', 'Return created: the units are on hold.', async () => createRts(actor, { supplierId: int(f, 'supplierId'), locationId: int(f, 'locationId'), reason: str(f, 'reason') as keyof typeof RTS_REASONS, note: str(f, 'note'), lines: lots.map((l) => ({ lotId: l, quantity: int(f, `qty_${l}`) })).filter((l) => l.quantity > 0) }, { ip: await clientIp() }));
+}
+
+export async function rtsStepAction(f: FormData) {
+  const { actor } = await requireStaff();
+  const id = int(f, 'rtsId');
+  const step = str(f, 'step');
+  if (step === 'send') await run('/admin/purchasing/returns', 'Sent back to the supplier.', async () => sendRts(actor, id, { ip: await clientIp() }));
+  if (step === 'cancel') await run('/admin/purchasing/returns', 'Return cancelled: units are available again.', async () => cancelRts(actor, id, { ip: await clientIp() }));
+  await run('/admin/purchasing/returns', 'Credit note recorded.', async () => creditRts(actor, id, { supplierRef: str(f, 'supplierRef'), billDate: str(f, 'billDate'), currency: str(f, 'currency'), amount: cents(f, 'amount'), replacementPoId: num(f, 'replacementPoId') }, { ip: await clientIp() }));
+}
+
+// ---- Transfers and replenishment ----
+
+export async function createTransferAction(f: FormData) {
+  const { actor } = await requireStaff();
+  const lots = f.getAll('lotId').map(Number);
+  await run('/admin/inventory/transfers', 'Transfer drafted.', async () => createTransfer(actor, { originId: int(f, 'originId'), destinationId: int(f, 'destinationId'), note: str(f, 'note'), lines: lots.map((l) => ({ lotId: l, quantity: int(f, `qty_${l}`) })).filter((l) => l.quantity > 0) }, { ip: await clientIp() }), (r) => `/admin/inventory/transfers/${(r as { id: number }).id}`);
+}
+
+export async function transferStepAction(f: FormData) {
+  const { actor } = await requireStaff();
+  const id = int(f, 'transferId');
+  const path = `/admin/inventory/transfers/${id}`;
+  const step = str(f, 'step');
+  if (step === 'ready') await run(path, 'Ready: the units are set aside.', () => markReady(actor, id));
+  if (step === 'ship') await run(path, 'Shipped.', () => shipTransfer(actor, id));
+  if (step === 'cancel') await run(path, 'Cancelled.', () => cancelTransfer(actor, id));
+  const lines = f.getAll('lineId').map(Number).map((lid) => ({ lineId: lid, accept: int(f, `accept_${lid}`), reject: int(f, `reject_${lid}`), cancel: int(f, `cancel_${lid}`) }));
+  await run(path, (r) => ((r as { done: boolean }).done ? 'Received in full.' : 'Receipt recorded.'), async () => receiveTransfer(actor, id, { lines }, { ip: await clientIp() }));
+}
+
+export async function setStockRuleAction(f: FormData) {
+  const { actor } = await requireStaff();
+  await run('/admin/inventory/replenishment', 'Saved.', () => setStockRule(actor, { stockItemId: int(f, 'stockItemId'), locationId: int(f, 'locationId'), minQty: int(f, 'minQty'), maxQty: int(f, 'maxQty') }));
+}
+
+export async function createFromSuggestionsAction(f: FormData) {
+  const { actor } = await requireStaff();
+  const picked = f.getAll('pick').map((v) => JSON.parse(String(v)) as Suggestion);
+  await run('/admin/inventory/replenishment', (r) => { const m = r as { transfers: string[]; orders: string[] }; return `Drafted ${[...m.transfers, ...m.orders].join(', ') || 'nothing'}.`; }, () => createFromSuggestions(actor, picked));
+}
+
+// ---- Accounts, invoices, payments ----
+
+const companyInput = (f: FormData) => ({ name: str(f, 'name'), type: (str(f, 'type') === 'reseller' ? 'reseller' : 'business') as 'business' | 'reseller', phone: str(f, 'phone'), email: str(f, 'email'), address: str(f, 'address'), taxNumber: str(f, 'taxNumber'), paymentTermsDays: int(f, 'termsDays'), creditLimitCents: str(f, 'creditLimit') ? cents(f, 'creditLimit') : 0 });
+
+export async function createCompanyAction(f: FormData) {
+  const { actor } = await requireStaff();
+  const ip = await clientIp();
+  await run('/admin/accounts', 'Account added.', () => createCompany(actor, companyInput(f), { ip }), (r) => `/admin/accounts/${(r as { id: number }).id}`);
+}
+
+export async function updateCompanyAction(f: FormData) {
+  const { actor } = await requireStaff();
+  const id = int(f, 'id');
+  await run(`/admin/accounts/${id}`, 'Saved.', async () => updateCompany(actor, id, { ...companyInput(f), status: str(f, 'status') || undefined }, { ip: await clientIp() }));
+}
+
+export async function createInvoiceAction(f: FormData) {
+  const { actor } = await requireStaff();
+  const id = int(f, 'companyId');
+  const lines = [0, 1, 2, 3, 4].map((i) => ({ description: str(f, `desc_${i}`), lotCode: str(f, `lot_${i}`), quantity: int(f, `qty_${i}`), unitPriceCents: cents(f, `price_${i}`) })).filter((l) => l.description);
+  await run(`/admin/accounts/${id}`, (r) => `Invoice ${(r as { number: string }).number} raised.`, async () => createInvoice(actor, { companyId: id, customerPo: str(f, 'customerPo'), note: str(f, 'note'), lines }, { ip: await clientIp() }));
+}
+
+export async function voidInvoiceAction(f: FormData) {
+  const { actor } = await requireStaff();
+  const id = int(f, 'companyId');
+  await run(`/admin/accounts/${id}`, 'Invoice voided.', async () => voidInvoice(actor, int(f, 'invoiceId'), str(f, 'reason'), { ip: await clientIp() }));
+}
+
+export async function creditNoteAction(f: FormData) {
+  const { actor } = await requireStaff();
+  const id = int(f, 'companyId');
+  await run(`/admin/accounts/${id}`, (r) => `Credit note ${(r as { number: string }).number} issued.`, async () => createCreditNote(actor, { companyId: id, invoiceId: num(f, 'invoiceId'), amountCents: cents(f, 'amount'), reason: str(f, 'reason') }, { ip: await clientIp() }));
+}
+
+export async function customerPaymentAction(f: FormData) {
+  const { actor } = await requireStaff();
+  const id = int(f, 'companyId');
+  await run(`/admin/accounts/${id}`, (r) => { const x = r as { payment: { number: string; amountCents: number }; allocated: number }; return `Payment ${x.payment.number} recorded${x.allocated < x.payment.amountCents ? `; $${((x.payment.amountCents - x.allocated) / 100).toFixed(2)} kept on account` : ''}.`; },
+    async () => recordCustomerPayment(actor, { companyId: id, receivedOn: str(f, 'receivedOn') || undefined, method: str(f, 'method'), reference: str(f, 'reference'), amountCents: cents(f, 'amount') }, { ip: await clientIp() }));
+}
+
+export async function releaseHoldAction(f: FormData) {
+  const { actor } = await requireStaff();
+  const id = int(f, 'companyId');
+  await run(`/admin/accounts/${id}`, (r) => `Hold released until ${r}.`, async () => releaseHold(actor, id, str(f, 'note'), { ip: await clientIp() }));
+}
+
+// ---- Exchange rates ----
+
+export async function setRateAction(f: FormData) {
+  const { actor } = await requireStaff();
+  await run('/admin/finance/rates', 'Rate saved.', async () => setRate(actor, { currency: str(f, 'currency'), rateDate: str(f, 'rateDate'), rate: Number(str(f, 'rate')) }, { ip: await clientIp() }));
+}
+
+export async function setCurrencyAction(f: FormData) {
+  const { actor } = await requireStaff();
+  await run('/admin/finance/rates', 'Saved.', async () => setCurrencyEnabled(actor, { code: str(f, 'code'), name: str(f, 'name'), enabled: str(f, 'enabled') === '1' }, { ip: await clientIp() }));
+}
