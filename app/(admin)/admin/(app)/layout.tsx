@@ -6,50 +6,53 @@ import { isLang, translator, type Key } from '@/lib/i18n';
 import type { Permission } from '@/lib/permissions/matrix';
 import { signOutAction } from '../auth-actions';
 import { switchLanguageAction } from './actions';
+import { Shell, type IconName, type NavGroup, type NavItem } from './Shell';
 
 // Every page under here needs a fully signed-in staff member. The menu only shows what the role can use;
 // each page and action still checks the permission itself on the server.
-const NAV: { href: string; key: Key; permission?: Permission }[] = [
-  { href: '/admin', key: 'nav.dashboard' },
-  { href: '/admin/staff', key: 'nav.staff', permission: 'staff.manage' },
-  { href: '/admin/roles', key: 'nav.roles' },
-  { href: '/admin/devices', key: 'nav.devices', permission: 'device.manage' },
-  { href: '/admin/settings', key: 'nav.settings', permission: 'settings.manage' },
-  { href: '/admin/audit', key: 'nav.audit', permission: 'audit.view' },
+type Entry = { href: string; key: Key; icon: IconName; permission?: Permission };
+const GROUPS: { key: Key | null; items: Entry[] }[] = [
+  { key: null, items: [{ href: '/admin', key: 'nav.dashboard', icon: 'dashboard' }] },
+  {
+    key: 'nav.group.people',
+    items: [
+      { href: '/admin/staff', key: 'nav.staff', icon: 'staff', permission: 'staff.manage' },
+      { href: '/admin/roles', key: 'nav.roles', icon: 'roles' },
+    ],
+  },
+  {
+    key: 'nav.group.system',
+    items: [
+      { href: '/admin/devices', key: 'nav.devices', icon: 'devices', permission: 'device.manage' },
+      { href: '/admin/audit', key: 'nav.audit', icon: 'audit', permission: 'audit.view' },
+    ],
+  },
 ];
+const BOTTOM: Entry[] = [{ href: '/admin/settings', key: 'nav.settings', icon: 'settings', permission: 'settings.manage' }];
 
 export default async function AdminAppLayout({ children }: { children: React.ReactNode }) {
   const s = await requireStaff();
   const lang = isLang(s.staff.language) ? s.staff.language : 'tet';
   const t = translator(lang);
   const path = (await headers()).get('x-pathname') ?? '/admin';
-  const current = (href: string) => (href === '/admin' ? path === '/admin' : path.startsWith(href));
-  const roleNames = [...new Set(s.actor.roles.map((r) => ROLE_NAMES[r.role]?.[lang === 'tet' ? 'tet' : 'en'] ?? r.role))];
+  const allowed = (e: Entry) => !e.permission || can(s.actor, e.permission);
+  const toItem = (e: Entry): NavItem => ({ href: e.href, label: t(e.key), icon: e.icon });
+  const groups: NavGroup[] = GROUPS.map((g) => ({ label: g.key ? t(g.key) : null, items: g.items.filter(allowed).map(toItem) })).filter((g) => g.items.length);
+  const roleNames = [...new Set(s.actor.roles.map((r) => ROLE_NAMES[r.role]?.[lang] ?? r.role))];
+  const initials = s.staff.name.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
 
   return (
-    <div className="adm-shell">
-      <nav className="adm-side" aria-label="Back office">
-        <div className="adm-brand">Mr. Loriku <span>back office</span></div>
-        {NAV.filter((n) => !n.permission || can(s.actor, n.permission)).map((n) => (
-          <a key={n.href} href={n.href} aria-current={current(n.href) ? 'page' : undefined}>
-            {t(n.key)}
-          </a>
-        ))}
-        <a href="/" target="_blank" rel="noopener">{t('nav.website')} ↗</a>
-        <div className="adm-foot">
-          <div style={{ color: '#fff', fontWeight: 600 }}>{s.staff.name}</div>
-          <div>{s.staff.code} · {roleNames.join(', ') || 'No role'}</div>
-          <form action={switchLanguageAction}>
-            <input type="hidden" name="lang" value={lang === 'tet' ? 'en' : 'tet'} />
-            <input type="hidden" name="back" value={path} />
-            <button>{t('lang.switch')}</button>
-          </form>
-          <form action={signOutAction}>
-            <button>{t('auth.sign_out')} →</button>
-          </form>
-        </div>
-      </nav>
-      <main className="adm-main">{children}</main>
-    </div>
+    <Shell
+      groups={groups}
+      bottom={BOTTOM.filter(allowed).map(toItem)}
+      path={path}
+      user={{ name: s.staff.name, initials, role: roleNames.join(', ') || s.staff.code }}
+      labels={{ website: t('nav.website'), signOut: t('auth.sign_out'), language: t('lang.switch'), menu: t('nav.menu'), collapse: t('nav.collapse') }}
+      nextLang={lang === 'tet' ? 'en' : 'tet'}
+      signOut={signOutAction}
+      switchLanguage={switchLanguageAction}
+    >
+      {children}
+    </Shell>
   );
 }

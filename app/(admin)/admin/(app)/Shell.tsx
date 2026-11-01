@@ -1,0 +1,117 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import {
+  ChevronDown, ExternalLink, Languages, LayoutDashboard, LogOut, Menu, MonitorSmartphone,
+  PanelLeft, ScrollText, Settings, ShieldCheck, Users, X, type LucideIcon,
+} from 'lucide-react';
+
+// The back-office frame: sidebar (collapsible on desktop, a drawer on phones) and the content panel.
+// The server decides which items this role may see; this component only lays them out.
+
+export const ICONS = { dashboard: LayoutDashboard, staff: Users, roles: ShieldCheck, devices: MonitorSmartphone, settings: Settings, audit: ScrollText } satisfies Record<string, LucideIcon>;
+export type IconName = keyof typeof ICONS;
+export type NavItem = { href: string; label: string; icon: IconName };
+export type NavGroup = { label: string | null; items: NavItem[] };
+
+type Props = {
+  groups: NavGroup[];
+  bottom: NavItem[];
+  path: string;
+  user: { name: string; initials: string; role: string };
+  labels: { website: string; signOut: string; language: string; menu: string; collapse: string };
+  nextLang: string;
+  signOut: (f: FormData) => void;
+  switchLanguage: (f: FormData) => void;
+  children: React.ReactNode;
+};
+
+const isCurrent = (href: string, path: string) => (href === '/admin' ? path === '/admin' : path === href || path.startsWith(`${href}/`));
+
+export function Shell({ groups, bottom, path, user, labels, nextLang, signOut, switchLanguage, children }: Props) {
+  const [collapsed, setCollapsed] = useState(false);
+  const [open, setOpen] = useState(false); // phone drawer
+
+  useEffect(() => {
+    try { setCollapsed(localStorage.getItem('adm-collapsed') === '1'); } catch {}
+  }, []);
+  useEffect(() => setOpen(false), [path]);
+
+  const toggle = () => {
+    setCollapsed((c) => {
+      try { localStorage.setItem('adm-collapsed', c ? '0' : '1'); } catch {}
+      return !c;
+    });
+  };
+
+  const link = (n: NavItem) => {
+    const Icon = ICONS[n.icon];
+    return (
+      <a key={n.href} href={n.href} className="adm-nav-link" aria-current={isCurrent(n.href, path) ? 'page' : undefined} title={collapsed ? n.label : undefined}>
+        <Icon size={19} strokeWidth={1.8} aria-hidden />
+        <span>{n.label}</span>
+      </a>
+    );
+  };
+
+  return (
+    <div className={`adm-shell${collapsed ? ' is-collapsed' : ''}${open ? ' is-open' : ''}`}>
+      <header className="adm-topbar">
+        <img src="/assets/ml-logo-footer-wide.png" alt="Mr. Loriku" width={1200} height={305} />
+        <button className="adm-icon-btn" onClick={() => setOpen(true)} aria-label={labels.menu}><Menu size={22} /></button>
+      </header>
+      <div className="adm-scrim" onClick={() => setOpen(false)} aria-hidden />
+
+      <aside className="adm-side">
+        <div className="adm-side-head">
+          <a href="/admin" className="adm-logo" aria-label="Mr. Loriku back office">
+            <img className="adm-logo-wide" src="/assets/ml-logo-footer-wide.png" alt="" width={1200} height={305} />
+            <img className="adm-logo-mark" src="/shop-images/2025.10.23_Mr._Loriko_Official_logo_redesign_files_LF_v1.png" alt="" width={1000} height={879} />
+          </a>
+          <button className="adm-icon-btn adm-collapse" onClick={toggle} aria-label={labels.collapse} aria-pressed={collapsed}><PanelLeft size={19} strokeWidth={1.8} /></button>
+          <button className="adm-icon-btn adm-close" onClick={() => setOpen(false)} aria-label="Close"><X size={20} /></button>
+        </div>
+
+        <nav className="adm-nav" aria-label="Back office">
+          {groups.map((g, i) =>
+            g.label ? (
+              <details key={g.label} className="adm-group" open>
+                <summary>{g.label}<ChevronDown size={14} aria-hidden /></summary>
+                {g.items.map(link)}
+              </details>
+            ) : (
+              <div key={i} className="adm-group">{g.items.map(link)}</div>
+            ),
+          )}
+        </nav>
+
+        <div className="adm-side-foot">
+          {bottom.map(link)}
+          <a href="/" target="_blank" rel="noopener" className="adm-nav-link" title={collapsed ? labels.website : undefined}>
+            <ExternalLink size={19} strokeWidth={1.8} aria-hidden />
+            <span>{labels.website}</span>
+          </a>
+          <div className="adm-user">
+            <span className="adm-avatar" aria-hidden>{user.initials}</span>
+            <span className="adm-user-text">
+              <b>{user.name}</b>
+              <small>{user.role}</small>
+            </span>
+            <form action={switchLanguage}>
+              <input type="hidden" name="lang" value={nextLang} />
+              <input type="hidden" name="back" value={path} />
+              <button className="adm-icon-btn" title={labels.language} aria-label={labels.language}><Languages size={18} strokeWidth={1.8} /></button>
+            </form>
+            <form action={signOut}>
+              <button className="adm-icon-btn" title={labels.signOut} aria-label={labels.signOut}><LogOut size={18} strokeWidth={1.8} /></button>
+            </form>
+          </div>
+        </div>
+      </aside>
+
+      <main className="adm-main">
+        <div className="adm-panel">{children}</div>
+      </main>
+    </div>
+  );
+}
