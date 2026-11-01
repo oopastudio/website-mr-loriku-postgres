@@ -8,7 +8,7 @@
 //   rts     goods returned to supplier at average cost
 //   bill    supplier bills and credit notes at the costed rate, original currency alongside
 //   supplier_payment  payments at the USD paid, with the exchange gain or loss
-//   invoice / credit_note / receipt  customer invoices, credit notes and money received on account
+//   invoice / credit_note / customer_receipt  customer invoices, credit notes and money received on account
 //
 // Every entry balances (debits = credits), which the tests check.
 
@@ -131,7 +131,7 @@ export async function journal(tx: Tx, from: string, to: string): Promise<Journal
   }
   for (const p of await q<{ day: string; number: string; company: string; method: string; amount: number }>(tx, sql`
     select p.received_on::text as day, p.number, c.code as company, p.method, p.amount_cents as amount from customer_payments p join companies c on c.id = p.company_id where p.received_on ${range}`)) {
-    add(p.day, 'receipt', p.number, `Payment from ${p.company}`, [[TENDER_ACCOUNT[p.method] ?? 'bank', Number(p.amount)], ['receivables', 0, Number(p.amount)]]);
+    add(p.day, 'customer_receipt', p.number, `Payment from ${p.company}`, [[TENDER_ACCOUNT[p.method] ?? 'bank', Number(p.amount)], ['receivables', 0, Number(p.amount)]]);
   }
   return out.sort((a, b) => a.date.localeCompare(b.date) || a.journal.localeCompare(b.journal) || a.reference.localeCompare(b.reference));
 }

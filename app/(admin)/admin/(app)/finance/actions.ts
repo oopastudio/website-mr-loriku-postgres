@@ -3,6 +3,8 @@
 import { redirect } from 'next/navigation';
 import { clientIp, requireStaff } from '@/lib/auth/staff';
 import { PermissionDenied } from '@/lib/permissions';
+import { withOrg } from '@/lib/db/client';
+import { ApprovalError, requestApproval } from '@/modules/approvals/service';
 import { closePeriod, FinanceError, ignoreLine, importStatement, markReceived, matchLine, reopenPeriod } from '@/modules/finance/service';
 
 const back = (path: string, p: Record<string, string>) => `${path}?${new URLSearchParams(p)}`;
@@ -59,4 +61,19 @@ export async function closePeriodAction(f: FormData) {
 export async function reopenPeriodAction(f: FormData) {
   const { actor } = await requireStaff();
   await run('/admin/finance/periods', `${f.get('period')} reopened.`, () => reopenPeriod(actor, String(f.get('period')), String(f.get('reason') ?? '')));
+}
+
+export async function requestExportAction(f: FormData) {
+  const { actor } = await requireStaff();
+  const from = String(f.get('from') ?? ''), to = String(f.get('to') ?? '');
+  const path = `/admin/finance/export?${new URLSearchParams({ from, to })}`;
+  let target = `${path}&ok=${encodeURIComponent('Asked for approval. The Owner has been notified.')}`;
+  try {
+    await withOrg((tx) => requestApproval(tx, actor, { type: 'export', refType: 'export', refId: `journal:${from}:${to}`, details: { kind: 'journal', from, to, rows: Number(f.get('rows')) || null }, reason: String(f.get('reason') ?? ''), note: String(f.get('note') ?? '') }), actor.organisationId);
+  } catch (e) {
+    if (e instanceof PermissionDenied) target = `${path}&error=not_allowed`;
+    else if (e instanceof ApprovalError) target = `${path}&error=${encodeURIComponent(e.message)}`;
+    else throw e;
+  }
+  redirect(target);
 }
