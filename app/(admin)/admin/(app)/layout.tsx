@@ -27,7 +27,20 @@ const GROUPS: { key: Key | null; items: Entry[] }[] = [
     key: 'nav.group.sales',
     items: [
       { href: '/admin/orders', key: 'nav.orders', icon: 'orders', permission: 'sale.create' },
+      { href: '/admin/quotes', key: 'nav.quotes', icon: 'quotes', permission: 'quote.create' },
+      { href: '/admin/dockets', key: 'nav.dockets', icon: 'dockets', permission: 'order.pick_pack_dispatch' },
+      { href: '/admin/customer-returns', key: 'nav.customer_returns', icon: 'customerReturns', permission: 'return.create' },
+      { href: '/admin/customisation', key: 'nav.customisation', icon: 'customisation', permission: 'customisation.view' },
+      { href: '/admin/inbox', key: 'nav.inbox', icon: 'inbox', permission: 'inbox.reply' },
+      { href: '/admin/promotions', key: 'nav.promotions', icon: 'promotions', permission: 'promotion.manage' },
       { href: '/admin/cash-sessions', key: 'nav.cash', icon: 'cash', permission: 'cash.session.view_history' },
+    ],
+  },
+  {
+    key: 'nav.group.projects',
+    items: [
+      { href: '/admin/tenders', key: 'nav.tenders', icon: 'tenders', permission: 'tender.manage' },
+      { href: '/admin/shipments', key: 'nav.shipments', icon: 'shipments', permission: 'shipment.manage' },
     ],
   },
   {
@@ -35,6 +48,7 @@ const GROUPS: { key: Key | null; items: Entry[] }[] = [
     items: [
       { href: '/admin/reports', key: 'nav.reports', icon: 'reports', permission: 'report.view' },
       { href: '/admin/accounts', key: 'nav.accounts', icon: 'accounts', permission: 'invoice.create' },
+      { href: '/admin/schools', key: 'nav.schools', icon: 'schools', permission: 'school_storefront.manage' },
       { href: '/admin/finance/bank', key: 'nav.bank', icon: 'bank', permission: 'bank.match' },
       { href: '/admin/finance/rates', key: 'nav.rates', icon: 'rates', permission: 'cost.edit' },
       { href: '/admin/finance/periods', key: 'nav.periods', icon: 'periods', permission: 'period.close' },
@@ -82,7 +96,10 @@ const GROUPS: { key: Key | null; items: Entry[] }[] = [
     ],
   },
 ];
-const BOTTOM: Entry[] = [{ href: '/admin/settings', key: 'nav.settings', icon: 'settings', permission: 'settings.manage' }];
+const BOTTOM: Entry[] = [
+  { href: '/admin/settings/fulfilment', key: 'nav.fulfilment', icon: 'fulfilment', permission: 'settings.manage' },
+  { href: '/admin/settings', key: 'nav.settings', icon: 'settings', permission: 'settings.manage' },
+];
 
 export default async function AdminAppLayout({ children }: { children: React.ReactNode }) {
   const s = await requireStaff();
@@ -90,7 +107,7 @@ export default async function AdminAppLayout({ children }: { children: React.Rea
   const t = translator(lang);
   const path = (await headers()).get('x-pathname') ?? '/admin';
   // Pages open to more roles than their menu permission: purchase orders also for approvers and receivers
-  const also: Record<string, Permission[]> = { '/admin/orders': ['report.view'], '/admin/purchasing/orders': ['po.approve', 'po.receive', 'supplier.bill_pay'], '/admin/accounts': ['credit.manage', 'credit.release'] };
+  const also: Record<string, Permission[]> = { '/admin/orders': ['report.view', 'order.pick_pack_dispatch'], '/admin/purchasing/orders': ['po.approve', 'po.receive', 'supplier.bill_pay'], '/admin/accounts': ['credit.manage', 'credit.release', 'account.approve'], '/admin/dockets': ['delivery.record'], '/admin/customisation': ['customisation.update_status'] };
   const allowed = (e: Entry) => !e.permission || can(s.actor, e.permission) || (also[e.href] ?? []).some((p) => can(s.actor, p));
   const approver = s.actor.roles.some((r) => r.role === 'owner' || r.role === 'manager');
   const [unread, [{ pending }]] = await Promise.all([

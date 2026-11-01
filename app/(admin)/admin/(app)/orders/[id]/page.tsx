@@ -1,49 +1,115 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { asc, eq, or, and } from 'drizzle-orm';
+import { asc, eq, or, and, inArray } from 'drizzle-orm';
 import { requireStaff } from '@/lib/auth/staff';
 import { withOrg } from '@/lib/db/client';
+import { can, decide } from '@/lib/permissions';
 import { approvalRequests } from '@/modules/approvals/schema';
+import { REASONS } from '@/modules/approvals/service';
+import { companies } from '@/modules/customers/schema';
 import { staff } from '@/modules/identity/schema';
+import { PAYMENT_METHODS } from '@/modules/orders/checkout';
+import { deliveryDockets, docketLines } from '@/modules/orders/schema';
+import { orderView } from '@/modules/orders/storefront';
+import { poLines, purchaseOrders } from '@/modules/purchasing/schema';
 import { cashSessions, orderLines, orders, payments, tills } from '@/modules/sales/schema';
+import { Flash } from '../../Flash';
 import { fmtDate } from '../../data';
+import { DOCKET_PILL, DOCKET_STATUS } from '../../dockets/data';
+import { cancelOrderAction, changeDepositAction, createDocketAction, handOverAction, markReadyAction, requestDepositApprovalAction, specialOrderAction, staffDecisionAction } from '../actions';
 
 export const metadata: Metadata = { title: 'Sale' };
 const money = (c: number) => `${c < 0 ? '−' : ''}$${(Math.abs(c) / 100).toFixed(2)}`;
+const dollars = (c: number) => (c / 100).toFixed(2);
 const TENDER: Record<string, string> = { cash: 'Cash', bank_transfer: 'Bank transfer', wallet: 'Mobile wallet', store_credit: 'Store credit' };
+const CHANNEL: Record<string, string> = { portal: 'Portal order', whatsapp: 'WhatsApp order', exchange: 'Exchange' };
+const METHOD: Record<string, string> = { ...PAYMENT_METHODS, wallet: 'Mobile wallet' };
+const FULFIL: Record<string, string> = { unfulfilled: 'Not sent yet', ready: 'Ready to collect', partially_fulfilled: 'Partly sent', fulfilled: 'Sent' };
+const JOB_PILL: Record<string, string> = { done: 'ok', cancelled: '', proof_sent: 'warn', awaiting_artwork: 'warn' };
+const RETURN_PILL: Record<string, string> = { requested: 'warn', open: 'warn', closed: 'ok', declined: 'bad', cancelled: '' };
+const label = (s: string) => s.charAt(0).toUpperCase() + s.slice(1).replace(/_/g, ' ');
 
-export default async function OrderPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function OrderPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; error?: string }> }) {
   const s = await requireStaff();
   const id = Number((await params).id);
   if (!Number.isSafeInteger(id)) notFound();
+  const sp = await searchParams;
   const data = await withOrg(async (tx) => {
     const [row] = await tx.select({ o: orders, by: staff.name, till: tills.code, session: cashSessions.number }).from(orders).leftJoin(staff, eq(staff.id, orders.staffId))
       .leftJoin(tills, eq(tills.id, orders.tillId)).leftJoin(cashSessions, eq(cashSessions.id, orders.cashSessionId)).where(eq(orders.id, id));
     if (!row) return null;
-    return {
+    const base = {
       ...row,
       lines: await tx.select().from(orderLines).where(eq(orderLines.orderId, id)).orderBy(asc(orderLines.position)),
       pays: await tx.select().from(payments).where(eq(payments.orderId, id)).orderBy(asc(payments.id)),
-      approvals: await tx.select().from(approvalRequests).where(or(and(eq(approvalRequests.refType, 'cart'), eq(approvalRequests.refId, row.o.clientId)), and(eq(approvalRequests.refType, 'order'), eq(approvalRequests.refId, row.o.clientId)))),
+      approvals: await tx.select().from(approvalRequests).where(or(
+        and(eq(approvalRequests.refType, 'cart'), eq(approvalRequests.refId, row.o.clientId)),
+        and(eq(approvalRequests.refType, 'order'), eq(approvalRequests.refId, row.o.clientId)),
+        and(eq(approvalRequests.refType, 'order'), eq(approvalRequests.refId, String(id))),
+      )),
     };
+    if (row.o.channel === 'till') return { ...base, extra: null };
+    const view = (await orderView(tx, id))!;
+    const draftQty = await tx.select({ lineId: docketLines.orderLineId, q: docketLines.quantity }).from(docketLines).innerJoin(deliveryDockets, eq(deliveryDockets.id, docketLines.docketId))
+      .where(and(eq(deliveryDockets.orderId, id), eq(deliveryDockets.status, 'draft')));
+    const poIds = base.lines.map((l) => l.poLineId).filter((x): x is number => !!x);
+    const pos = poIds.length ? await tx.select({ lineId: poLines.id, poId: purchaseOrders.id, number: purchaseOrders.number, status: purchaseOrders.status }).from(poLines).innerJoin(purchaseOrders, eq(purchaseOrders.id, poLines.poId)).where(inArray(poLines.id, poIds)) : [];
+    const [company] = row.o.companyId ? await tx.select({ id: companies.id, name: companies.name }).from(companies).where(eq(companies.id, row.o.companyId)) : [];
+    const sessions = await tx.select({ id: cashSessions.id, number: cashSessions.number }).from(cashSessions).where(and(eq(cashSessions.locationId, row.o.locationId), eq(cashSessions.status, 'open'), eq(cashSessions.training, false))).orderBy(asc(cashSessions.openedAt));
+    return { ...base, extra: { view, draftQty, pos, company: company ?? null, sessions } };
   }, s.actor.organisationId);
   if (!data) notFound();
   const o = data.o;
   if (s.actor.roles.every((r) => r.role === 'cashier') && o.staffId !== s.staff.id) notFound();
+  const x = data.extra;
+  const open = o.status === 'open';
+  const approved = o.approval === 'none';
+  const owed = o.paymentMethod === 'terms' ? 0 : Math.max(0, o.totalCents - o.paidCents);
+  const depositDecision = decide(s.actor, 'deposit.change').outcome;
+  const myDepositApprovals = data.approvals.filter((a) => a.type === 'deposit_change' && a.refId === String(o.id) && a.requestedBy === s.actor.staffId);
+  const usable = myDepositApprovals.filter((a) => a.status === 'approved' || a.status === 'approved_with_changes');
+  const pending = myDepositApprovals.filter((a) => a.status === 'pending');
+  const anyFulfilled = data.lines.some((l) => l.fulfilled > 0);
+  const readyToSend = data.lines.map((l) => ({ l, ready: (l.stockItemId ? l.committed : l.quantity - l.fulfilled) - (x?.draftQty.filter((d) => d.lineId === l.id).reduce((n, d) => n + d.q, 0) ?? 0) })).filter((r) => r.ready > 0);
+  const backordered = data.lines.filter((l) => l.backordered > 0);
+
   return (
     <>
       <p><a href="/admin/orders">← Sales</a></p>
       <div className="adm-between">
         <div>
           <h1 style={{ margin: 0 }}>{o.number}</h1>
-          <div className="adm-sub">{fmtDate(o.createdAt)} · {data.till} · session {data.session} · {data.by}{o.offline && ' · made offline'}{o.training && ' · training'}</div>
+          <div className="adm-sub">
+            {fmtDate(o.createdAt)}
+            {o.channel === 'till' ? <> · {data.till} · session {data.session} · {data.by}</> : <> · {CHANNEL[o.channel] ?? o.channel}{o.quoteId && ' from a quote'}{data.by && ` · taken by ${data.by}`} · {o.fulfilment === 'delivery' ? 'delivery' : 'pickup'}</>}
+            {o.offline && ' · made offline'}{o.training && ' · training'}
+          </div>
         </div>
         <div className="adm-row">
           {o.flags.map((f) => <span key={f} className="adm-pill bad">{f.replace(/_/g, ' ')}</span>)}
-          <span className={`adm-pill ${o.status === 'cancelled' ? 'bad' : 'ok'}`}>{o.status === 'cancelled' ? 'voided' : o.status}</span>
+          {x && open && <span className="adm-pill lim">{FULFIL[o.fulfilmentStatus] ?? label(o.fulfilmentStatus)}</span>}
+          <span className={`adm-pill ${o.status === 'cancelled' ? 'bad' : 'ok'}`}>{o.status === 'cancelled' ? (o.channel === 'till' ? 'voided' : 'cancelled') : o.status}</span>
         </div>
       </div>
-      {o.note && <p className="adm-msg info">{o.note}</p>}
+      <Flash ok={sp.ok} error={sp.error} />
+      {o.note && <p className="adm-msg info" style={{ whiteSpace: 'pre-line' }}>{o.note}</p>}
+
+      {x && open && o.approval === 'buyer' && <p className="adm-msg info">Waiting for the company’s buyer admin to approve this order. No stock is set aside until they do.</p>}
+      {x && open && o.approval === 'staff' && (
+        <section className="adm-card" style={{ marginBottom: 20 }}>
+          <h2 style={{ marginTop: 0 }}>Waiting for approval</h2>
+          <p className="adm-muted">The account is on credit hold, so the Owner or Accountant decides whether this order goes ahead. No stock is set aside until it is approved.</p>
+          {can(s.actor, 'credit.release') ? (
+            <form action={staffDecisionAction} className="adm-filters" style={{ marginBottom: 0 }}>
+              <input type="hidden" name="orderId" value={o.id} />
+              <label className="grow">Note for the customer (optional) <input name="note" maxLength={300} placeholder="For example: approved until the March invoice is paid" /></label>
+              <button className="adm-btn" name="decision" value="approve">Approve order</button>
+              <button className="adm-btn danger" name="decision" value="reject">Decline and cancel</button>
+            </form>
+          ) : <p className="adm-muted" style={{ marginBottom: 0 }}>Your role can’t release credit holds.</p>}
+        </section>
+      )}
+
       <div className="adm-two">
         <div className="adm-table-wrap">
           <table className="adm-table">
@@ -51,12 +117,17 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
             <tbody>
               {data.lines.map((l) => (
                 <tr key={l.id}>
-                  <td>{l.title}<div className="adm-sub">{l.sku}{l.custom && ' · custom item'}{l.listPriceCents != null && l.listPriceCents !== l.unitPriceCents && ` · list ${money(l.listPriceCents)}`}{l.lots?.length ? ` · lot ${l.lots.map((x) => x.lotId).join(', ')}` : ''}</div></td>
+                  <td>
+                    {l.title}<div className="adm-sub">{l.sku}{l.custom && ' · custom item'}{l.listPriceCents != null && l.listPriceCents !== l.unitPriceCents && ` · list ${money(l.listPriceCents)}`}{l.lots?.length ? ` · lot ${l.lots.map((u) => u.lotId).join(', ')}` : ''}</div>
+                    {x && <div className="adm-sub">{[l.committed && `${l.committed} set aside`, l.fulfilled && `${l.fulfilled} sent`, l.backordered && `${l.backordered} on back order`, l.returned && `${l.returned} returned`, l.special && 'special order'].filter(Boolean).join(' · ')}</div>}
+                    {l.names?.length ? <div className="adm-sub">Names: {l.names.join(', ')}</div> : null}
+                  </td>
                   <td className="adm-num">{l.quantity}</td><td className="adm-num">{money(l.unitPriceCents)}</td><td className="adm-num">{l.discountCents ? money(-l.discountCents) : ''}</td><td className="adm-num">{money(l.totalCents)}</td>
                 </tr>
               ))}
               <tr><td colSpan={4}>Subtotal</td><td className="adm-num">{money(o.subtotalCents)}</td></tr>
               {o.discountCents > 0 && <tr><td colSpan={4}>Discount</td><td className="adm-num">{money(-o.discountCents)}</td></tr>}
+              {o.deliveryFeeCents > 0 && <tr><td colSpan={4}>Delivery</td><td className="adm-num">{money(o.deliveryFeeCents)}</td></tr>}
               {o.taxCents > 0 && <tr><td colSpan={4}>Tax</td><td className="adm-num">{money(o.taxCents)}</td></tr>}
               <tr><td colSpan={4}><b>Total</b></td><td className="adm-num"><b>{money(o.totalCents)}</b></td></tr>
             </tbody>
@@ -64,13 +135,220 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
         </div>
         <aside className="adm-card">
           <h2 style={{ marginTop: 0 }}>Payments</h2>
-          {data.pays.map((p) => <div key={p.id} className="adm-between" style={{ marginBottom: 6 }}><span>{TENDER[p.method] ?? p.method}{p.reference && <span className="adm-sub"> · {p.reference}</span>}{p.status !== 'captured' && <span className="adm-sub"> · {p.status}</span>}</span><b>{money(p.amountCents)}</b></div>)}
+          {x && (
+            <>
+              <div className="adm-between" style={{ marginBottom: 6 }}><span>Method</span><b>{o.paymentMethod ? METHOD[o.paymentMethod] ?? label(o.paymentMethod) : '—'}</b></div>
+              <div className="adm-between" style={{ marginBottom: 6 }}><span>Deposit due</span><b>{o.depositDueCents ? money(o.depositDueCents) : 'None'}</b></div>
+              <div className="adm-between" style={{ marginBottom: 6 }}><span>Paid</span><b>{money(o.paidCents)}</b></div>
+              <div className="adm-between" style={{ marginBottom: 12 }}><span>Still owed</span><b>{o.paymentMethod === 'terms' ? 'Invoiced' : money(owed)}</b></div>
+            </>
+          )}
+          {data.pays.map((p) => <div key={p.id} className="adm-between" style={{ marginBottom: 6 }}><span>{TENDER[p.method] ?? p.method}{p.kind === 'deposit' && <span className="adm-sub"> · deposit</span>}{p.reference && <span className="adm-sub"> · {p.reference}</span>}{p.status !== 'captured' && <span className="adm-sub"> · {p.status}</span>}</span><b>{money(p.amountCents)}</b></div>)}
           {!data.pays.length && <p className="adm-muted">Not paid yet.</p>}
           <p><span className={`adm-pill ${o.paymentStatus === 'paid' ? 'ok' : 'warn'}`}>{o.paymentStatus.replace(/_/g, ' ')}</span></p>
-          {(o.customerName || o.customerPhone) && <><h2>Customer</h2><p>{o.customerName}<br />{o.customerPhone}</p></>}
-          {data.approvals.length > 0 && <><h2>Approvals</h2>{data.approvals.map((a) => <p key={a.id} style={{ margin: '0 0 4px' }}><a href={`/admin/approvals/${a.id}`}>{a.number}</a> <span className="adm-sub">{a.type} · {a.status.replace(/_/g, ' ')}{a.decidedOnTill && ' · on till'}</span></p>)}</>}
+
+          {x && open && depositDecision !== 'deny' && (
+            <details>
+              <summary className="adm-sub" style={{ cursor: 'pointer', minHeight: 32 }}>Change the deposit</summary>
+              {depositDecision === 'approval' && (
+                <>
+                  <p className="adm-muted">Your role needs a Manager’s approval to change a deposit.</p>
+                  {pending.map((a) => <p key={a.id} className="adm-sub">Request <a href={`/admin/approvals/${a.id}`}>{a.number}</a> for {money(a.amountCents ?? 0)} is waiting.</p>)}
+                  <form action={requestDepositApprovalAction} className="adm-form" style={{ marginBottom: 12 }}>
+                    <input type="hidden" name="orderId" value={o.id} />
+                    <label>New deposit ($) <input name="deposit" inputMode="decimal" required placeholder="0.00 to waive" /></label>
+                    <label>Reason <select name="reason">{REASONS.deposit_change.map((r) => <option key={r}>{r}</option>)}</select></label>
+                    <label>Note <input name="note" maxLength={300} /></label>
+                    <div><button className="adm-btn ghost small">Ask a Manager</button></div>
+                  </form>
+                </>
+              )}
+              {(depositDecision !== 'approval' || usable.length > 0) && (
+                <form action={changeDepositAction} className="adm-form">
+                  <input type="hidden" name="orderId" value={o.id} />
+                  <label>New deposit ($) <input name="deposit" inputMode="decimal" required defaultValue={dollars(usable[0]?.approvedAmountCents ?? usable[0]?.amountCents ?? o.depositDueCents)} /></label>
+                  {depositDecision === 'approval' && <label>Approval <select name="approvalId">{usable.map((a) => <option key={a.id} value={a.id}>{a.number} · {money(a.approvedAmountCents ?? a.amountCents ?? 0)}</option>)}</select></label>}
+                  <div><button className="adm-btn small">Save deposit</button></div>
+                </form>
+              )}
+            </details>
+          )}
+
+          {(o.customerName || o.customerPhone || x?.company) && (
+            <>
+              <h2>Customer</h2>
+              <p>
+                {o.customerName}{o.customerName && <br />}{o.customerPhone}{o.customerEmail && <><br />{o.customerEmail}</>}
+                {x?.company && <><br /><a href={`/admin/accounts/${x.company.id}`}>{x.company.name}</a></>}
+                {o.clientPo && <><br /><span className="adm-sub">Their PO {o.clientPo}</span></>}
+              </p>
+              {o.deliveryAddress && <p className="adm-sub" style={{ whiteSpace: 'pre-line' }}>Deliver to: {o.deliveryAddress}</p>}
+            </>
+          )}
+          {data.approvals.length > 0 && <><h2>Approvals</h2>{data.approvals.map((a) => <p key={a.id} style={{ margin: '0 0 4px' }}><a href={`/admin/approvals/${a.id}`}>{a.number}</a> <span className="adm-sub">{a.type.replace(/_/g, ' ')} · {a.status.replace(/_/g, ' ')}{a.decidedOnTill && ' · on till'}</span></p>)}</>}
         </aside>
       </div>
+
+      {x && (
+        <div className="adm-two" style={{ marginTop: 20 }}>
+          <div>
+            {backordered.length > 0 && (
+              <section className="adm-card" style={{ marginBottom: 20 }}>
+                <h2 style={{ marginTop: 0 }}>Back orders</h2>
+                <p className="adm-muted">These units are filled oldest order first as stock arrives. Order from the supplier to add them to a draft purchase order.</p>
+                <div className="adm-table-wrap">
+                  <table className="adm-table">
+                    <thead><tr><th>Item</th><th className="adm-num">Waiting</th><th /></tr></thead>
+                    <tbody>
+                      {backordered.map((l) => {
+                        const po = x.pos.find((p) => p.lineId === l.poLineId);
+                        return (
+                          <tr key={l.id}>
+                            <td>{l.title}<div className="adm-sub">{l.sku}</div></td>
+                            <td className="adm-num">{l.backordered}</td>
+                            <td>
+                              {l.special ? <span>Special order{po && <> on <a href={`/admin/purchasing/orders/${po.poId}`}>{po.number}</a> <span className="adm-sub">{po.status.replace(/_/g, ' ')}</span></>}</span>
+                                : open && l.stockItemId && can(s.actor, 'po.draft') ? (
+                                  <form action={specialOrderAction}><input type="hidden" name="orderId" value={o.id} /><input type="hidden" name="orderLineId" value={l.id} /><button className="adm-btn ghost small">Order from supplier</button></form>
+                                ) : null}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+            )}
+
+            {(o.fulfilment === 'delivery' || x.view.dockets.length > 0) && (
+              <section className="adm-card" style={{ marginBottom: 20 }}>
+                <h2 style={{ marginTop: 0 }}>Delivery dockets</h2>
+                {x.view.dockets.length > 0 ? (
+                  <div className="adm-table-wrap">
+                    <table className="adm-table">
+                      <thead><tr><th>Docket</th><th className="adm-num">Packages</th><th>Dispatched</th><th>Status</th></tr></thead>
+                      <tbody>
+                        {x.view.dockets.map((d) => (
+                          <tr key={d.id}>
+                            <td><a href={`/admin/dockets/${d.id}`}>{d.number}</a>{d.vehicle && <div className="adm-sub">{d.vehicle}</div>}</td>
+                            <td className="adm-num">{d.packages}</td>
+                            <td>{d.dispatchedAt ? fmtDate(d.dispatchedAt) : <span className="adm-muted">Not yet</span>}</td>
+                            <td><span className={`adm-pill ${DOCKET_PILL[d.status] ?? ''}`}>{DOCKET_STATUS[d.status] ?? label(d.status)}</span>{d.receivedByName && <div className="adm-sub">Signed by {d.receivedByName}</div>}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : <p className="adm-muted">No dockets yet.</p>}
+
+                {open && approved && o.fulfilment === 'delivery' && can(s.actor, 'order.pick_pack_dispatch') && (
+                  readyToSend.length > 0 ? (
+                    <form action={createDocketAction} style={{ marginTop: 16 }}>
+                      <h3 style={{ marginTop: 0 }}>New delivery docket</h3>
+                      <input type="hidden" name="orderId" value={o.id} />
+                      <div className="adm-table-wrap">
+                        <table className="adm-table">
+                          <thead><tr><th>Item</th><th className="adm-num">Ready to send</th><th>On this docket</th></tr></thead>
+                          <tbody>
+                            {readyToSend.map(({ l, ready }) => (
+                              <tr key={l.id}>
+                                <td>{l.title}<div className="adm-sub">{l.sku}</div><input type="hidden" name="lineId" value={l.id} /></td>
+                                <td className="adm-num">{ready}</td>
+                                <td><input name={`qty_${l.id}`} type="number" min={0} max={ready} defaultValue={ready} aria-label={`Quantity of ${l.title}`} style={{ width: 90 }} /></td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                      <div className="adm-filters" style={{ marginTop: 12, marginBottom: 0 }}>
+                        <label>Packages <input name="packages" type="number" min={1} defaultValue={1} style={{ minWidth: 0, width: 90 }} /></label>
+                        <label className="grow">Address <textarea name="address" rows={2} defaultValue={o.deliveryAddress ?? ''} placeholder="Where it goes" /></label>
+                        <button className="adm-btn">Create docket</button>
+                      </div>
+                    </form>
+                  ) : <p className="adm-muted">Nothing is ready to send. Stock that is set aside and not on a draft docket can go out.</p>
+                )}
+              </section>
+            )}
+
+            {x.view.jobs.length > 0 && (
+              <section className="adm-card" style={{ marginBottom: 20 }}>
+                <div className="adm-between"><h2 style={{ margin: 0 }}>Customisation</h2>{can(s.actor, 'customisation.view') && <a href="/admin/customisation">All jobs</a>}</div>
+                {x.view.jobs.map((j) => (
+                  <div key={j.id} className="adm-between" style={{ marginTop: 8 }}>
+                    <span>{j.number} <span className="adm-sub">{label(j.service)}{j.dueOn && ` · due ${j.dueOn}`}</span></span>
+                    <span className={`adm-pill ${JOB_PILL[j.status] ?? 'lim'}`}>{label(j.status)}</span>
+                  </div>
+                ))}
+              </section>
+            )}
+
+            {x.view.returns.length > 0 && (
+              <section className="adm-card" style={{ marginBottom: 20 }}>
+                <h2 style={{ marginTop: 0 }}>Returns</h2>
+                {x.view.returns.map((r) => (
+                  <div key={r.id} className="adm-between" style={{ marginTop: 8 }}>
+                    <span><a href={`/admin/customer-returns/${r.id}`}>{r.number}</a> <span className="adm-sub">{fmtDate(r.createdAt)}{r.source === 'docket' && ' · at delivery'}{r.refundCents ? ` · refund ${money(r.refundCents)}` : ''}</span></span>
+                    <span className={`adm-pill ${RETURN_PILL[r.status] ?? ''}`}>{label(r.status)}</span>
+                  </div>
+                ))}
+              </section>
+            )}
+          </div>
+
+          <div>
+            {o.fulfilment === 'pickup' && open && approved && (
+              <section className="adm-card" style={{ marginBottom: 20 }}>
+                <h2 style={{ marginTop: 0 }}>Pickup</h2>
+                {x.view.slot && <p>Booked for {fmtDate(x.view.slot.startsAt)}</p>}
+                {o.fulfilmentStatus !== 'ready' ? (
+                  can(s.actor, 'order.pick_pack_dispatch') ? (
+                    <form action={markReadyAction}>
+                      <input type="hidden" name="orderId" value={o.id} />
+                      <p className="adm-muted">When everything is packed, mark it ready. The customer gets a pickup code by WhatsApp.</p>
+                      <button className="adm-btn">Mark ready to collect</button>
+                    </form>
+                  ) : <p className="adm-muted">Being packed.</p>
+                ) : can(s.actor, 'sale.create') ? (
+                  <form action={handOverAction} className="adm-form">
+                    <input type="hidden" name="orderId" value={o.id} />
+                    <p className="adm-muted" style={{ margin: 0 }}>Ask for the 6-digit pickup code from the customer’s WhatsApp.</p>
+                    <label>Pickup code <input name="code" inputMode="numeric" autoComplete="off" required maxLength={16} /></label>
+                    {owed > 0 && (
+                      <>
+                        <label>Payment taken now ($) <input name="amount" inputMode="decimal" defaultValue={dollars(owed)} /></label>
+                        <label>Paid by <select name="method"><option value="cash">Cash</option><option value="bank_transfer">Bank transfer</option><option value="wallet">Mobile wallet</option></select></label>
+                        <label>Reference <input name="reference" maxLength={120} placeholder="Transfer or wallet reference" /></label>
+                        {x.sessions.length > 0 && <label>Cash drawer <select name="cashSessionId"><option value="">Not in a drawer</option>{x.sessions.map((c) => <option key={c.id} value={c.id}>{c.number}</option>)}</select></label>}
+                      </>
+                    )}
+                    <div><button className="adm-btn">Hand over</button></div>
+                    {o.pickupCode && (
+                      <details>
+                        <summary className="adm-sub" style={{ cursor: 'pointer', minHeight: 32 }}>Customer lost the code?</summary>
+                        <p className="adm-sub">Check their ID against the order name first. The code is <code>{o.pickupCode}</code>.</p>
+                      </details>
+                    )}
+                  </form>
+                ) : <p>Ready to collect.</p>}
+              </section>
+            )}
+
+            {open && !anyFulfilled && can(s.actor, 'order.manage') && (
+              <section className="adm-card">
+                <h2 style={{ marginTop: 0 }}>Cancel order</h2>
+                <p className="adm-muted">Stock set aside for it becomes available again and the customer is told.{o.paidCents > 0 && ` ${money(o.paidCents)} has been paid: the Owner and Accountant are told a refund is due.`}</p>
+                <form action={cancelOrderAction} className="adm-form">
+                  <input type="hidden" name="orderId" value={o.id} />
+                  <label>Reason <input name="reason" required maxLength={300} placeholder="For example: customer asked by phone" /></label>
+                  <div><button className="adm-btn danger">Cancel order</button></div>
+                </form>
+              </section>
+            )}
+          </div>
+        </div>
+      )}
     </>
   );
 }

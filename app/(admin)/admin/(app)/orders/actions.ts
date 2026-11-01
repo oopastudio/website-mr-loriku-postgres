@@ -1,0 +1,101 @@
+'use server';
+
+import { redirect } from 'next/navigation';
+import { requireStaff } from '@/lib/auth/staff';
+import { withOrg } from '@/lib/db/client';
+import { PermissionDenied } from '@/lib/permissions';
+import { ApprovalError, REASONS, requestApproval } from '@/modules/approvals/service';
+import { cancelOrder, changeDeposit, handOver, markReady, markSpecialOrder, OrderError, staffDecision, type HandoverPayment } from '@/modules/orders/checkout';
+import { createDocket, FulfilmentError } from '@/modules/orders/fulfilment';
+
+// Server actions for portal, WhatsApp and exchange orders. Every one re-checks the permission in the
+// module it calls; errors come back as ?error= on the order page.
+
+const str = (f: FormData, k: string) => String(f.get(k) ?? '').trim();
+const int = (f: FormData, k: string) => Math.round(Number(str(f, k) || 0));
+/** "12.50" → 1250 (minor units). */
+const cents = (f: FormData, k: string) => { const v = Number(str(f, k).replace(/[,\s$]/g, '')); return Number.isFinite(v) ? Math.round(v * 100) : NaN; };
+const back = (path: string, p: Record<string, string>) => `${path}${path.includes('?') ? '&' : '?'}${new URLSearchParams(p)}`;
+const order = (id: number) => `/admin/orders/${id}`;
+
+async function run(path: string, ok: string | ((r: unknown) => string), fn: () => Promise<unknown>, next?: (r: unknown) => string): Promise<never> {
+  let target: string;
+  try {
+    const r = await fn();
+    target = back(next ? next(r) : path, { ok: typeof ok === 'function' ? ok(r) : ok });
+  } catch (e) {
+    if (e instanceof PermissionDenied) target = back(path, { error: 'not_allowed' });
+    else if (e instanceof OrderError || e instanceof FulfilmentError || e instanceof ApprovalError) target = back(path, { error: e.message });
+    else throw e;
+  }
+  redirect(target);
+}
+
+export async function staffDecisionAction(f: FormData) {
+  const { actor } = await requireStaff();
+  const id = int(f, 'orderId');
+  const d = str(f, 'decision') === 'approve' ? 'approve' : 'reject';
+  await run(order(id), d === 'approve' ? 'Approved: the stock is set aside and the customer is told.' : 'Declined: the order is cancelled and the customer is told.', () => staffDecision(actor, id, d, str(f, 'note') || undefined));
+}
+
+export async function changeDepositAction(f: FormData) {
+  const { actor } = await requireStaff();
+  const id = int(f, 'orderId');
+  const amount = cents(f, 'deposit');
+  await run(order(id), amount ? `Deposit changed to $${(amount / 100).toFixed(2)}.` : 'Deposit waived.', () => changeDeposit(actor, id, amount, int(f, 'approvalId') || null));
+}
+
+export async function requestDepositApprovalAction(f: FormData) {
+  const { actor } = await requireStaff();
+  const id = int(f, 'orderId');
+  const amount = cents(f, 'deposit');
+  const reason = str(f, 'reason');
+  await run(order(id), (r) => `Request ${(r as { number: string }).number} sent to the Managers. Change the deposit once it is approved.`, () => {
+    if (!Number.isInteger(amount) || amount < 0) throw new OrderError('Enter the new deposit, for example 25.00 or 0.');
+    if (!REASONS.deposit_change.includes(reason)) throw new OrderError('Choose a reason from the list.');
+    return withOrg((tx) => requestApproval(tx, actor, { type: 'deposit_change', refType: 'order', refId: String(id), amountCents: amount, details: { orderId: id, depositCents: amount }, reason, note: str(f, 'note') }), actor.organisationId);
+  });
+}
+
+export async function markReadyAction(f: FormData) {
+  const { actor } = await requireStaff();
+  const id = int(f, 'orderId');
+  await run(order(id), 'Ready to collect: the customer gets the pickup code by WhatsApp.', () => markReady(actor, id));
+}
+
+export async function handOverAction(f: FormData) {
+  const { actor } = await requireStaff();
+  const id = int(f, 'orderId');
+  const amount = str(f, 'amount') ? cents(f, 'amount') : 0;
+  const method = str(f, 'method') as HandoverPayment['method'];
+  const payment: HandoverPayment | null = amount
+    ? { method: (['cash', 'bank_transfer', 'wallet', 'store_credit'] as const).includes(method) ? method : 'cash', amountCents: amount, reference: str(f, 'reference') || undefined, cashSessionId: int(f, 'cashSessionId') || null }
+    : null;
+  await run(order(id), 'Handed over: the order is complete.', () => {
+    if (Number.isNaN(amount) || amount < 0) throw new OrderError('Enter the amount taken, for example 25.00.');
+    return handOver(actor, id, { code: str(f, 'code'), payment });
+  });
+}
+
+export async function specialOrderAction(f: FormData) {
+  const { actor } = await requireStaff();
+  const id = int(f, 'orderId');
+  await run(order(id), (r) => `Added to purchase order ${(r as { number: string }).number}.`, () => markSpecialOrder(actor, int(f, 'orderLineId')));
+}
+
+export async function createDocketAction(f: FormData) {
+  const { actor } = await requireStaff();
+  const id = int(f, 'orderId');
+  const lines = f.getAll('lineId').map(Number).map((lid) => ({ orderLineId: lid, quantity: int(f, `qty_${lid}`) })).filter((l) => l.quantity > 0);
+  await run(order(id), (r) => `Docket ${(r as { number: string }).number} drafted. Dispatch it when it leaves.`, () => createDocket(actor, { orderId: id, lines, packages: int(f, 'packages') || 1, deliveryAddress: str(f, 'address') || null }), (r) => `/admin/dockets/${(r as { id: number }).id}`);
+}
+
+export async function cancelOrderAction(f: FormData) {
+  const { actor } = await requireStaff();
+  const id = int(f, 'orderId');
+  await run(order(id), 'Order cancelled. Any stock set aside for it is available again.', () => {
+    const reason = str(f, 'reason');
+    if (!reason) throw new OrderError('Say why the order is cancelled.');
+    return cancelOrder({ staff: actor }, id, reason);
+  });
+}

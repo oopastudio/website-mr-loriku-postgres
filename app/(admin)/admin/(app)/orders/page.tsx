@@ -13,16 +13,20 @@ import { fmtDate } from '../data';
 export const metadata: Metadata = { title: 'Sales' };
 const money = (c: number) => `$${(c / 100).toFixed(2)}`;
 const PAGE = 50;
+const CHANNELS: Record<string, string> = { till: 'Till', portal: 'Portal', whatsapp: 'WhatsApp', exchange: 'Exchange' };
+const FULFIL: Record<string, string> = { unfulfilled: 'Not sent yet', ready: 'Ready to collect', partially_fulfilled: 'Partly sent', fulfilled: 'Sent' };
+const FULFIL_PILL: Record<string, string> = { unfulfilled: 'warn', ready: 'lim', partially_fulfilled: 'lim', fulfilled: 'ok' };
 
-export default async function OrdersPage({ searchParams }: { searchParams: Promise<{ q?: string; training?: string; page?: string }> }) {
+export default async function OrdersPage({ searchParams }: { searchParams: Promise<{ q?: string; training?: string; channel?: string; page?: string }> }) {
   const s = await requireStaff();
-  if (!can(s.actor, 'sale.create') && !can(s.actor, 'report.view')) return <NotAllowed />;
+  if (!can(s.actor, 'sale.create') && !can(s.actor, 'report.view') && !can(s.actor, 'order.pick_pack_dispatch')) return <NotAllowed />;
   const sp = await searchParams;
   const page = Math.max(1, Number(sp.page) || 1);
   // Cashiers see their own sales (report.view: own shift); others see all
   const own = s.actor.roles.every((r) => r.role === 'cashier');
   const where: SQL[] = [eq(orders.training, sp.training === '1')];
   if (own) where.push(eq(orders.staffId, s.staff.id));
+  if (sp.channel && CHANNELS[sp.channel]) where.push(eq(orders.channel, sp.channel));
   if (sp.q) {
     const n = normaliseNumber(sp.q);
     where.push(or(sql`regexp_replace(upper(${orders.number}), '[^A-Z0-9]', '', 'g') like ${`%${n}%`}`, ilike(orders.customerPhone, `%${sp.q.replace(/[%_]/g, '')}%`), ilike(orders.customerName, `%${sp.q.replace(/[%_]/g, '')}%`))!);
@@ -36,27 +40,29 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
       <form className="adm-filters">
         <input className="grow" name="q" placeholder="Sale number (with or without prefix), customer name or phone" defaultValue={sp.q} />
         <select name="training" defaultValue={sp.training ?? ''} aria-label="Kind"><option value="">Real sales</option><option value="1">Training sales</option></select>
+        <select name="channel" defaultValue={sp.channel ?? ''} aria-label="Channel"><option value="">All channels</option>{Object.entries(CHANNELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
         <button className="adm-btn ghost">Search</button>
       </form>
       <div className="adm-table-wrap">
         <table className="adm-table">
-          <thead><tr><th>Number</th><th>When</th><th>Till</th><th>Staff</th><th>Customer</th><th className="adm-num">Total</th><th>Payment</th><th>Status</th></tr></thead>
+          <thead><tr><th>Number</th><th>When</th><th>Till or channel</th><th>Staff</th><th>Customer</th><th className="adm-num">Total</th><th>Payment</th><th>Fulfilment</th><th>Status</th></tr></thead>
           <tbody>
             {list.map(({ o, by, till }) => (
               <tr key={o.id}>
                 <td style={{ whiteSpace: 'nowrap' }}><a href={`/admin/orders/${o.id}`}>{o.number}</a>{o.flags.length > 0 && <div><span className="adm-pill bad">{o.flags.join(', ').replace(/_/g, ' ')}</span></div>}</td>
                 <td style={{ whiteSpace: 'nowrap' }}>{fmtDate(o.createdAt)}{o.offline && <div className="adm-sub">made offline</div>}</td>
-                <td>{till}</td><td>{by}</td><td>{o.customerName ?? o.customerPhone ?? <span className="adm-muted">Walk-in</span>}</td>
+                <td>{o.channel === 'till' ? till : CHANNELS[o.channel] ?? o.channel}</td><td>{by}</td><td>{o.customerName ?? o.customerPhone ?? <span className="adm-muted">Walk-in</span>}</td>
                 <td className="adm-num">{money(o.totalCents)}</td>
                 <td><span className={`adm-pill ${o.paymentStatus === 'paid' ? 'ok' : o.paymentStatus.includes('refund') ? '' : 'warn'}`}>{o.paymentStatus.replace(/_/g, ' ')}</span></td>
+                <td>{o.channel === 'till' ? <span className="adm-muted">At the till</span> : <><span className={`adm-pill ${FULFIL_PILL[o.fulfilmentStatus] ?? ''}`}>{FULFIL[o.fulfilmentStatus] ?? o.fulfilmentStatus.replace(/_/g, ' ')}</span><div className="adm-sub">{o.fulfilment === 'delivery' ? 'Delivery' : 'Pickup'}{o.approval === 'staff' || o.approval === 'buyer' ? ' · waiting for approval' : ''}</div></>}</td>
                 <td>{o.status === 'cancelled' ? <span className="adm-pill bad">voided</span> : o.status}</td>
               </tr>
             ))}
-            {!list.length && <tr><td colSpan={8} className="adm-muted">No sales yet. They appear here as tills sync.</td></tr>}
+            {!list.length && <tr><td colSpan={9} className="adm-muted">No sales yet. They appear here as tills sync.</td></tr>}
           </tbody>
         </table>
       </div>
-      <Pager page={page} hasMore={rows.length > PAGE} href={(p) => withParams('/admin/orders', { q: sp.q, training: sp.training, page: p })} />
+      <Pager page={page} hasMore={rows.length > PAGE} href={(p) => withParams('/admin/orders', { q: sp.q, training: sp.training, channel: sp.channel, page: p })} />
     </>
   );
 }

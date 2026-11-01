@@ -1,0 +1,130 @@
+import type { Metadata } from 'next';
+import { notFound } from 'next/navigation';
+import { eq, inArray } from 'drizzle-orm';
+import { requireStaff } from '@/lib/auth/staff';
+import { withOrg } from '@/lib/db/client';
+import { can } from '@/lib/permissions';
+import { staff } from '@/modules/identity/schema';
+import { docketForPrint } from '@/modules/orders/fulfilment';
+import { returns } from '@/modules/orders/schema';
+import { cancelDocketAction, dispatchDocketAction } from '../actions';
+import { Flash } from '../../Flash';
+import { NotAllowed } from '../../NotAllowed';
+import { fmtDate } from '../../data';
+import { DOCKET_PILL, DOCKET_STATUS, EXCEPTION } from '../data';
+
+export const metadata: Metadata = { title: 'Delivery docket' };
+const CONDITION: Record<string, string> = { all_correct: 'Everything correct', short: 'Something missing or refused', damaged: 'Something damaged' };
+/** Only images the signing page made are shown. */
+const isImage = (src: string | null | undefined): src is string => !!src && /^data:image\/(png|jpeg|webp);base64,/.test(src);
+
+export default async function DocketPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; error?: string }> }) {
+  const s = await requireStaff();
+  if (!can(s.actor, 'order.pick_pack_dispatch') && !can(s.actor, 'delivery.record')) return <NotAllowed />;
+  const id = Number((await params).id);
+  if (!Number.isSafeInteger(id)) notFound();
+  const sp = await searchParams;
+  const data = await withOrg(async (tx) => {
+    const p = await docketForPrint(tx, id);
+    if (!p) return null;
+    const ids = [p.docket.createdBy, p.docket.dispatchedBy, p.docket.recordedBy].filter((x): x is number => !!x);
+    const people = new Map((ids.length ? await tx.select({ id: staff.id, name: staff.name }).from(staff).where(inArray(staff.id, ids)) : []).map((r) => [r.id, r.name]));
+    const rets = await tx.select({ id: returns.id, number: returns.number, status: returns.status }).from(returns).where(eq(returns.docketId, id));
+    return { ...p, people, rets };
+  }, s.actor.organisationId);
+  if (!data) notFound();
+  const { docket: d, order: o, company } = data;
+  const delivered = d.status === 'delivered' || d.status === 'delivered_with_exceptions';
+  const canPack = can(s.actor, 'order.pick_pack_dispatch');
+
+  return (
+    <>
+      <p><a href="/admin/dockets">← Delivery dockets</a></p>
+      <div className="adm-between">
+        <div>
+          <h1 style={{ margin: 0 }}>{d.number}</h1>
+          <div className="adm-sub">For <a href={`/admin/orders/${o.id}`}>{o.number}</a> · drafted {fmtDate(d.createdAt)}{data.people.get(d.createdBy) && ` by ${data.people.get(d.createdBy)}`}</div>
+        </div>
+        <div className="adm-row">
+          <a className="adm-btn ghost small" href={`/admin/dockets/${d.id}/print`}>Print docket</a>
+          {d.status === 'dispatched' && can(s.actor, 'delivery.record') && <a className="adm-btn small" href={`/admin/dockets/${d.id}/sign`}>Sign for delivery</a>}
+          <span className={`adm-pill ${DOCKET_PILL[d.status] ?? ''}`}>{DOCKET_STATUS[d.status] ?? d.status}</span>
+        </div>
+      </div>
+      <Flash ok={sp.ok} error={sp.error} />
+
+      <div className="adm-two">
+        <div className="adm-table-wrap">
+          <table className="adm-table">
+            <thead><tr><th>Item</th><th className="adm-num">Qty</th><th>Lot</th>{delivered && <th>At delivery</th>}</tr></thead>
+            <tbody>
+              {data.lines.map(({ dl, l, lotCodes }) => (
+                <tr key={dl.id}>
+                  <td>{l.title}<div className="adm-sub">{l.sku}</div></td>
+                  <td className="adm-num">{dl.quantity}</td>
+                  <td>{lotCodes.length ? lotCodes.map((c) => <code key={c}>{c} </code>) : <span className="adm-muted">{d.status === 'draft' ? 'Chosen at dispatch' : '—'}</span>}</td>
+                  {delivered && <td>{dl.exceptionType ? <><span className="adm-pill bad">{dl.exceptionQuantity} {EXCEPTION[dl.exceptionType]?.toLowerCase() ?? dl.exceptionType}</span>{dl.note && <div className="adm-sub">{dl.note}</div>}</> : <span className="adm-pill ok">Received</span>}</td>}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <aside className="adm-card">
+          <h2 style={{ marginTop: 0 }}>Delivery</h2>
+          <p>
+            {company?.name ?? o.customerName}{o.customerPhone && <><br />{o.customerPhone}</>}
+            {d.clientPo && <><br /><span className="adm-sub">Their PO {d.clientPo}</span></>}
+          </p>
+          <p style={{ whiteSpace: 'pre-line' }}>{d.deliveryAddress ?? <span className="adm-muted">No address on the docket.</span>}</p>
+          <div className="adm-between" style={{ marginBottom: 6 }}><span>Packages</span><b>{d.packages}</b></div>
+          {d.dispatchedAt && <div className="adm-between" style={{ marginBottom: 6 }}><span>Dispatched</span><b>{fmtDate(d.dispatchedAt)}</b></div>}
+          {d.dispatchedBy && <div className="adm-between" style={{ marginBottom: 6 }}><span>By</span><b>{data.people.get(d.dispatchedBy)}</b></div>}
+          {d.vehicle && <div className="adm-between" style={{ marginBottom: 6 }}><span>Vehicle</span><b>{d.vehicle}</b></div>}
+
+          {d.status === 'draft' && canPack && (
+            <>
+              <h2>Dispatch</h2>
+              <form action={dispatchDocketAction} className="adm-form">
+                <input type="hidden" name="docketId" value={d.id} />
+                <label>Vehicle or driver <input name="vehicle" maxLength={60} placeholder="For example: Hilux 12-345 or Tomás" /></label>
+                <div><button className="adm-btn">Dispatch docket</button></div>
+              </form>
+              <form action={cancelDocketAction} style={{ marginTop: 12 }}>
+                <input type="hidden" name="docketId" value={d.id} />
+                <button className="adm-btn danger small">Cancel docket</button>
+              </form>
+            </>
+          )}
+          {data.rets.length > 0 && <><h2>Returns</h2>{data.rets.map((r) => <p key={r.id} style={{ margin: '0 0 4px' }}><a href={`/admin/customer-returns/${r.id}`}>{r.number}</a> <span className="adm-sub">{r.status.replace(/_/g, ' ')}</span></p>)}</>}
+        </aside>
+      </div>
+
+      {delivered && (
+        <section className="adm-card" style={{ marginTop: 20 }}>
+          <h2 style={{ marginTop: 0 }}>Proof of delivery</h2>
+          <div className="adm-grid">
+            <div><div className="adm-sub">Received by</div><b>{d.receivedByName}</b></div>
+            <div><div className="adm-sub">Signed</div><b>{fmtDate(d.deliveredAt)}</b></div>
+            {d.recordedBy && <div><div className="adm-sub">Recorded by</div><b>{data.people.get(d.recordedBy)}</b></div>}
+            {d.condition && <div><div className="adm-sub">Condition</div><b>{CONDITION[d.condition] ?? d.condition}</b></div>}
+          </div>
+          {d.notes && <p style={{ whiteSpace: 'pre-line' }}>{d.notes}</p>}
+          <h3>Signature</h3>
+          {isImage(d.signature) ? (
+            <img src={d.signature} alt={`Signature of ${d.receivedByName ?? 'the receiver'}`} style={{ maxWidth: 360, width: '100%', border: '1px solid var(--line)', borderRadius: 8, background: '#fff' }} />
+          ) : <p className="adm-muted">No signature image.</p>}
+          {d.photos.filter(isImage).length > 0 && (
+            <>
+              <h3>Photos</h3>
+              <div className="adm-row" style={{ flexWrap: 'wrap', gap: 12 }}>
+                {d.photos.filter(isImage).map((src, i) => (
+                  <img key={i} src={src} alt={`Delivery photo ${i + 1}`} style={{ width: '100%', maxWidth: 320, borderRadius: 8, border: '1px solid var(--line)' }} />
+                ))}
+              </div>
+            </>
+          )}
+        </section>
+      )}
+    </>
+  );
+}

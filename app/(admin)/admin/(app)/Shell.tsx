@@ -3,13 +3,13 @@
 import { useEffect, useState } from 'react';
 import {
   BarChart3, Bell, Boxes, Landmark, Lock, ChevronDown, CircleCheckBig, Receipt, Wallet, ClipboardCheck, ExternalLink, FolderTree, History, Languages, Package, LayoutDashboard, LogOut, Menu, MonitorSmartphone,
-  PanelLeft, ScrollText, Settings, ShieldCheck, Users, X, Truck, FileText, Undo2, ArrowLeftRight, RefreshCw, Building2, Coins, FileDown, ShoppingCart, type LucideIcon,
+  PanelLeft, ScrollText, Settings, ShieldCheck, Users, X, Truck, FileText, Undo2, ArrowLeftRight, RefreshCw, Building2, Coins, FileDown, ShoppingCart, FileSignature, PackageCheck, RotateCcw, Scissors, MessageCircle, BadgePercent, Gavel, Ship, School, CalendarClock, type LucideIcon,
 } from 'lucide-react';
 
 // The back-office frame: sidebar (collapsible on desktop, a drawer on phones) and the content panel.
 // The server decides which items this role may see; this component only lays them out.
 
-export const ICONS = { dashboard: LayoutDashboard, staff: Users, roles: ShieldCheck, devices: MonitorSmartphone, settings: Settings, audit: ScrollText, products: Package, categories: FolderTree, stock: Boxes, counts: ClipboardCheck, ledger: History, approvals: CircleCheckBig, notifications: Bell, orders: Receipt, cash: Wallet, reports: BarChart3, bank: Landmark, periods: Lock, suppliers: Truck, purchaseOrders: ShoppingCart, bills: FileText, returns: Undo2, transfers: ArrowLeftRight, replenishment: RefreshCw, accounts: Building2, rates: Coins, export: FileDown } satisfies Record<string, LucideIcon>;
+export const ICONS = { dashboard: LayoutDashboard, staff: Users, roles: ShieldCheck, devices: MonitorSmartphone, settings: Settings, audit: ScrollText, products: Package, categories: FolderTree, stock: Boxes, counts: ClipboardCheck, ledger: History, approvals: CircleCheckBig, notifications: Bell, orders: Receipt, cash: Wallet, reports: BarChart3, bank: Landmark, periods: Lock, suppliers: Truck, purchaseOrders: ShoppingCart, bills: FileText, returns: Undo2, transfers: ArrowLeftRight, replenishment: RefreshCw, accounts: Building2, rates: Coins, export: FileDown, quotes: FileSignature, dockets: PackageCheck, customerReturns: RotateCcw, customisation: Scissors, inbox: MessageCircle, promotions: BadgePercent, tenders: Gavel, shipments: Ship, schools: School, fulfilment: CalendarClock } satisfies Record<string, LucideIcon>;
 export type IconName = keyof typeof ICONS;
 export type NavItem = { href: string; label: string; icon: IconName; badge?: number };
 export type NavGroup = { label: string | null; items: NavItem[] };
