@@ -80,7 +80,7 @@ Other values M1 had to pick (not in A7, confirm with Han):
 - **Offboarding** also withdraws the person's open approval requests and tells Managers about a cash session they left open. Devices aren't assigned to people yet, so there are none to disable; tenders get reassigned when tenders arrive (M6).
 - **Prices**: integer cents columns were added and filled from the dollar prices; the storefront still reads dollars until it's wired to the backend (M6).
 - **Tetun strings** (role names in `lib/permissions/matrix.ts`, back-office text in `lib/i18n`) are first drafts; a Tetun speaker should check them before launch.
-- **The email provider** isn't chosen (spec open decision 8): outbox messages for it are written to the worker's log and count as sent until a provider is configured (`lib/outbox/handlers.ts`).
+- **Email goes through Resend** (decided 2 Nov 2026, free plan: 3,000 a month, 100 a day). `lib/email/send.ts` posts each outbox email to Resend's API with the outbox id as idempotency key; templates are in `lib/email/templates.ts` (English only for now). Without `RESEND_API_KEY` emails go to the worker's log and count as sent. Push still has no provider and is logged.
 - **Role matrix is code, not a screen**: the back office shows it read-only; changing it is an edit to `lib/permissions/matrix.ts` plus `npm run db:seed`, and the generated tests follow. Prevents silent drift.
 - **Devices** get a one-time device key at registration (only its hash is stored); the till will present it from M3.
 - **Purchasing money**: amounts are stored in the supplier's currency with a dated rate (USD for one unit). A purchase order takes the rate on the day it's approved, for the estimate and the Manager's approval limit; stock is costed at the rate on the day it arrives; a payment records the US dollars that actually left the bank, and the difference from the costed amount is an exchange gain or loss. A day with no rate uses the latest one before it.
@@ -99,7 +99,7 @@ Other values M1 had to pick (not in A7, confirm with Han):
   - Deposits come from an ordered rule list (Pickup and delivery settings); none are set by default. Changing a deposit needs `deposit.change`; roles that need approval get one for an exact amount.
   - Returns within 14 days (Settings); personalised items only if faulty; refunds to the original payment, store credit or a credit note for accounts on terms.
   - Ready pickups are held 7 days (Settings). Pickup slots are made from the Pickup and delivery page.
-  - The email provider isn't connected: codes and messages go to the outbox and are only logged. In development the sign-in code is shown on screen.
+  - Codes and messages go out through Resend once `RESEND_API_KEY` is set; until then they are only logged. In development the sign-in code is shown on screen.
   - There are no file uploads yet: artwork, proofs, tender and shipment documents are links typed in. Message attachments show their media id only.
 - **Test accounts** (one per role, `@mrloriku.test`) and their passwords and PINs are in `scripts/seed.ts`, development and staging only; the seed refuses them when `NODE_ENV=production`. They have two-factor pre-enrolled; `npm run dev:totp` prints current codes. Never create them on the VPS's production database.
 
@@ -200,6 +200,10 @@ Other values M1 had to pick (not in A7, confirm with Han):
   - Migration 0011: drops `conversations`, `messages` and `webhook_events` (nothing else used it); replaces `whatsapp_opt_in` with `email_opt_in`, off for everyone (WhatsApp consent isn't email consent; the consent records are kept); keys `otp_codes` by email (open codes dropped); adds `quotes.customer_email`; marks unsent WhatsApp messages dead; renames the order and promotion channel. Down path recreates the empty tables and restores the WhatsApp opt-in from the consent records; tested on staging (up, down, up), then dev, both backed up first. **Production: ask Han before running 0011, after a backup; what the inbox held is dropped, and orders without an email get no messages.**
   - Tests: 458 (three webhook tests removed; sign-in tests use email; the quote test checks the link is emailed to the quote's address).
 
+- 2026-11-02 Email through Resend: 22 templates (sign-in code, password reset, account decision, every order, quote, proof, return and invoice message, purchase orders to suppliers with their lines, the Owner's approval escalation and end-of-day summary), one plain layout in HTML and text, links absolute from `SITE_URL`, order emails link to the customer's signed order page. 'owner' means every active Owner. A refused send throws, so the outbox retries with backoff. New env vars in `.env.example`: `SITE_URL`, `RESEND_API_KEY`, `EMAIL_FROM`, optional `EMAIL_REPLY_TO`.
+  - Fixed: `npm run worker` failed at start (`server-only` outside Next); it now runs with `--conditions=react-server`.
+  - Tests: 464 (6 email tests: every template renders, escaping, the Resend request and idempotency key, Owner recipients, a refused send throws, no key logs). Checked a rendered email at 375 and 1280.
+
 ## How to run locally
 
 ```bash
@@ -220,7 +224,7 @@ Back office: http://localhost:3103/admin (sign in with a test account from `scri
 0. Han reviews and approves M1–M7 (and the "confirm" points under Assumptions, including the M6 and M7 permissions). M7 is the last phase in the brief's build order.
 0c. Catalogue: per-variant SKUs in the brief's format and barcodes, after categorising the 1,351 products without one (see Role simulation above).
 0b. M7 follow-ups: create the Xero app (developer.xero.com), set the XERO_* variables and connect from Finance → Xero sync once Xero is chosen; check the account codes match Xero's chart.
-0a. M6 follow-ups: choose and connect an email provider and write the email templates (their parameter names); add file uploads (artwork, proofs, documents, message media); a customer accounts page in the back office; copy purchase order lines into a new shipment.
+0a. M6 follow-ups: set up Resend on the server (account, mrloriku.com verified with its SPF and DKIM records, `RESEND_API_KEY`, `EMAIL_FROM`, `SITE_URL`) and send a test of each email; Tetun versions of the emails; add file uploads (artwork, proofs, documents, message media); a customer accounts page in the back office; copy purchase order lines into a new shipment.
 1. Decide the Shopify export route (decision 4) and create the GitHub repository.
 2. Push `feature/m0-baseline` and open the pull request (B0.1).
 3. Later, when the VPS and GitHub exist: PostgreSQL 17 and Node on the VPS, staging and production databases, nightly backups and WAL archiving (B0.3); GitHub CI running `npm run check` (B0.4).
