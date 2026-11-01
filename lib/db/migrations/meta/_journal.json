@@ -64,6 +64,13 @@
       "when": 1793531473918,
       "tag": "0008_m6_portal_orders",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1793537478995,
+      "tag": "0009_m7_connectors_insights",
+      "breakpoints": true
     }
   ]
 }

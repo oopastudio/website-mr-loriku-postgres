@@ -350,6 +350,35 @@ export const stockRules = pgTable(
   (t) => [primaryKey({ columns: [t.stockItemId, t.locationId] })],
 );
 
+/**
+ * Phase 4 reorder suggestions: a minimum and maximum worked out from how fast the item sells at the
+ * location, the supplier's lead time and the safety days in Settings. Accepting one writes the stock rule.
+ * A dismissed suggestion stays dismissed until the numbers it suggests change.
+ */
+export const reorderSuggestions = pgTable(
+  'reorder_suggestions',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    organisationId: orgId(),
+    stockItemId: bigint('stock_item_id', { mode: 'number' }).notNull(),
+    locationId: bigint('location_id', { mode: 'number' }).notNull(),
+    unitsSold: integer('units_sold').notNull(), // in the look-back window
+    days: integer('days').notNull(), // look-back window
+    perDay: numeric('per_day', { precision: 12, scale: 4 }).notNull(),
+    leadTimeDays: integer('lead_time_days').notNull(),
+    currentMin: integer('current_min'),
+    currentMax: integer('current_max'),
+    suggestedMin: integer('suggested_min').notNull(),
+    suggestedMax: integer('suggested_max').notNull(),
+    available: integer('available').notNull(),
+    status: varchar('status', { length: 12 }).notNull().default('open'), // open | accepted | dismissed
+    decidedBy: bigint('decided_by', { mode: 'number' }),
+    decidedAt: ts('decided_at'),
+    calculatedAt: ts('calculated_at').notNull().defaultNow(),
+  },
+  (t) => [unique('reorder_suggestions_item_location_unique').on(t.stockItemId, t.locationId), index('reorder_suggestions_status_idx').on(t.status)],
+);
+
 export type Supplier = typeof suppliers.$inferSelect;
 export type PurchaseOrder = typeof purchaseOrders.$inferSelect;
 export type PoLine = typeof poLines.$inferSelect;

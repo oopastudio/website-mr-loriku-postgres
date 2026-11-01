@@ -1,4 +1,4 @@
-import { bigint, bigserial, date, index, integer, pgTable, primaryKey, text, timestamp, unique, varchar } from 'drizzle-orm/pg-core';
+import { bigint, bigserial, boolean, date, index, integer, pgTable, primaryKey, text, timestamp, unique, varchar } from 'drizzle-orm/pg-core';
 
 // Finance, phase 1 (spec section 12): bank transfer matching and the period lock. Plus a record of the
 // end-of-day summaries sent, so each day is sent once.
@@ -65,4 +65,57 @@ export const dailyRuns = pgTable(
     ranAt: ts('ran_at').notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.organisationId, t.job, t.day] })],
+);
+
+// ---- Phase 4: direct accounting connectors (spec section 8, phase 4) ----
+
+/** One per accounting system. Tokens are encrypted with CONNECTOR_SECRET before they're stored. */
+export const accountingConnectors = pgTable(
+  'accounting_connectors',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    organisationId: orgId(),
+    provider: varchar('provider', { length: 20 }).notNull(), // xero
+    status: varchar('status', { length: 16 }).notNull().default('disconnected'), // disconnected | connected | error
+    tenantId: varchar('tenant_id', { length: 80 }),
+    tenantName: varchar('tenant_name', { length: 200 }),
+    accessToken: text('access_token'), // encrypted
+    refreshToken: text('refresh_token'), // encrypted
+    tokenExpiresAt: ts('token_expires_at'),
+    syncFrom: date('sync_from', { mode: 'string' }), // first Dili day sent; nothing earlier is synced
+    autoSync: boolean('auto_sync').notNull().default(true),
+    lastSyncAt: ts('last_sync_at'),
+    lastError: text('last_error'),
+    connectedBy: bigint('connected_by', { mode: 'number' }),
+    connectedAt: ts('connected_at'),
+    updatedAt: ts('updated_at').notNull().defaultNow(),
+  },
+  (t) => [unique('accounting_connectors_provider_unique').on(t.organisationId, t.provider)],
+);
+
+/**
+ * One row per journal entry sent to a connector, keyed by its reference ("till 2026-11-01 DIL-01"), so
+ * re-sending updates the same entry in the accounting system instead of adding a second one. `hash` is
+ * the content last sent: a back-dated change in an open period makes it differ and the entry is resent.
+ */
+export const connectorSyncLog = pgTable(
+  'connector_sync_log',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    organisationId: orgId(),
+    connectorId: bigint('connector_id', { mode: 'number' }).notNull(),
+    reference: varchar('reference', { length: 120 }).notNull(),
+    journal: varchar('journal', { length: 30 }).notNull(),
+    day: date('day', { mode: 'string' }).notNull(),
+    status: varchar('status', { length: 12 }).notNull().default('queued'), // queued | sent | failed
+    hash: varchar('hash', { length: 64 }),
+    externalId: varchar('external_id', { length: 80 }),
+    debitCents: bigint('debit_cents', { mode: 'number' }).notNull().default(0),
+    attempts: integer('attempts').notNull().default(0),
+    lastError: text('last_error'),
+    sentAt: ts('sent_at'),
+    createdAt: ts('created_at').notNull().defaultNow(),
+    updatedAt: ts('updated_at').notNull().defaultNow(),
+  },
+  (t) => [unique('connector_sync_log_reference_unique').on(t.connectorId, t.reference), index('connector_sync_log_status_idx').on(t.connectorId, t.status)],
 );
