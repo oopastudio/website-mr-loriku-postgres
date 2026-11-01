@@ -84,10 +84,36 @@
 .adm-msg.info { background: #fff1dc; color: var(--warn); }
 
 /* Sign-in screens */
-.adm-auth { min-height: 100vh; display: grid; place-items: center; padding: 24px 16px; background: #000; }
-.adm-auth .adm-card { width: 100%; max-width: 400px; padding: 28px; }
-.adm-auth .adm-brand { color: var(--ink); padding: 0 0 18px; }
-.adm-auth form.adm-form { max-width: none; }
-.adm-qr { display: block; margin: 8px auto 12px; width: 200px; height: 200px; }
+.adm-auth {
+  min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 32px 16px;
+  background: radial-gradient(1000px 520px at 50% -10%, rgba(255, 64, 0, .22), transparent 60%), #0b0b0b;
+}
+.adm-auth-card { width: 100%; max-width: 420px; background: #fff; border-radius: 16px; overflow: hidden; box-shadow: 0 24px 60px rgba(0, 0, 0, .45); }
+.adm-auth-logo { background: #000; padding: 26px 28px 22px; display: flex; flex-direction: column; align-items: center; gap: 10px; border-bottom: 3px solid #ff4000; }
+.adm-auth-logo img { width: 210px; height: auto; display: block; }
+.adm-auth-logo span { color: #bbb; font-size: 12px; letter-spacing: 2.5px; text-transform: uppercase; font-weight: 600; }
+.adm-auth-body { padding: 28px 28px 24px; }
+.adm-auth-body h1 { font-size: 22px; margin: 0 0 4px; }
+.adm-auth-body > .adm-muted { margin: 0 0 20px; font-size: 14px; }
+.adm-auth form.adm-form { max-width: none; gap: 16px; }
+.adm-auth input { padding: 11px 13px; }
+.adm .adm-btn-lg { padding: 12px 16px; font-size: 15px; border-radius: 10px; margin-top: 4px; }
+.adm-pw { position: relative; display: block; }
+.adm-pw input { padding-right: 64px; }
+.adm-pw button { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); border: 0; background: none; font: inherit; font-size: 13px; font-weight: 600; color: var(--muted); padding: 6px 8px; cursor: pointer; border-radius: 6px; }
+.adm-pw button:hover { color: var(--ink); background: #f2f2f2; }
+.adm-code { font-size: 22px !important; letter-spacing: 8px; text-align: center; font-variant-numeric: tabular-nums; }
+.adm-auth-alt { margin-top: 16px; text-align: center; }
+.adm-auth-alt button { background: none; border: 0; font: inherit; font-size: 14px; color: var(--muted); text-decoration: underline; cursor: pointer; }
+.adm-auth-alt button:hover { color: var(--ink); }
+.adm-auth-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 28px; background: #fafafa; border-top: 1px solid var(--line); font-size: 13px; }
+.adm-auth-foot a { color: var(--muted); }
+.adm-auth-foot a:hover { color: var(--ink); }
+.adm-lang { display: inline-flex; border: 1px solid #d6d6d6; border-radius: 999px; padding: 2px; background: #fff; }
+.adm-lang button { border: 0; background: none; font: inherit; font-size: 13px; padding: 4px 12px; border-radius: 999px; cursor: pointer; color: var(--muted); }
+.adm-lang button[aria-pressed='true'] { background: var(--ink); color: #fff; font-weight: 600; }
+.adm-auth-note { color: #8a8a8a; font-size: 13px; margin: 0; text-align: center; }
+.adm-qr-box { background: #fafafa; border: 1px solid var(--line); border-radius: 12px; padding: 14px; margin-bottom: 18px; }
+.adm-qr { display: block; margin: 0 auto 10px; width: 180px; height: 180px; }
 .adm-secret { font-family: ui-monospace, monospace; font-size: 13px; background: #f3f3f3; padding: 6px 8px; border-radius: 6px; word-break: break-all; text-align: center; }
 .adm-json { overflow-wrap: anywhere; display: inline-block; max-width: 340px; }
