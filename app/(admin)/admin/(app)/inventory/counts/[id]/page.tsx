@@ -1,0 +1,145 @@
+import type { Metadata } from 'next';
+import { notFound } from 'next/navigation';
+import { and, asc, eq, ilike, or, sql } from 'drizzle-orm';
+import { requireStaff } from '@/lib/auth/staff';
+import { withOrg } from '@/lib/db/client';
+import { can } from '@/lib/permissions';
+import { products, variants } from '@/modules/catalogue/schema';
+import { staff } from '@/modules/identity/schema';
+import { lotLevels, lots, stockCountLines, stockCounts, stockItems } from '@/modules/inventory/schema';
+import { decideCountAction, removeCountLineAction, setCountLineAction, submitCountAction } from '../../actions';
+import { Flash } from '../../../Flash';
+import { NotAllowed } from '../../../NotAllowed';
+import { fmtDate, listLocations } from '../../../data';
+
+export const metadata: Metadata = { title: 'Stock count' };
+const PILL: Record<string, string> = { open: '', submitted: 'warn', approved: 'ok', rejected: 'bad' };
+
+type Params = { find?: string; ok?: string; error?: string };
+
+export default async function CountPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Params> }) {
+  const s = await requireStaff();
+  if (!can(s.actor, 'stock.view')) return <NotAllowed />;
+  const id = Number((await params).id);
+  if (!Number.isSafeInteger(id)) notFound();
+  const sp = await searchParams;
+  const orgId = s.actor.organisationId;
+  const [[count], locations] = await Promise.all([
+    withOrg((tx) => tx.select({ c: stockCounts, by: staff.name }).from(stockCounts).leftJoin(staff, eq(staff.id, stockCounts.submittedBy)).where(eq(stockCounts.id, id)), orgId),
+    listLocations(orgId),
+  ]);
+  if (!count) notFound();
+  const c = count.c;
+  const lines = await withOrg((tx) => tx.select({
+    l: stockCountLines, lot: lots.code, expires: lots.expiresOn, sku: variants.sku, variant: variants.title, product: products.title,
+    current: sql<number>`coalesce(${lotLevels.available}, 0)::int`,
+  }).from(stockCountLines).innerJoin(lots, eq(lots.id, stockCountLines.lotId)).innerJoin(stockItems, eq(stockItems.id, stockCountLines.stockItemId))
+    .innerJoin(variants, eq(variants.id, stockItems.variantId)).innerJoin(products, eq(products.id, variants.productId))
+    .leftJoin(lotLevels, and(eq(lotLevels.lotId, stockCountLines.lotId), eq(lotLevels.locationId, c.locationId)))
+    .where(eq(stockCountLines.countId, id)).orderBy(asc(products.title), asc(variants.position)), orgId);
+
+  // Item finder for adding lines (by SKU, barcode or name)
+  const like = sp.find ? `%${sp.find.replace(/[%_]/g, '')}%` : null;
+  const found = like && c.status === 'open'
+    ? await withOrg((tx) => tx.select({ id: stockItems.id, sku: variants.sku, variant: variants.title, product: products.title })
+        .from(stockItems).innerJoin(variants, eq(variants.id, stockItems.variantId)).innerJoin(products, eq(products.id, variants.productId))
+        .where(and(eq(stockItems.tracked, true), or(eq(variants.barcode, sp.find!), ilike(variants.sku, like), ilike(products.title, like)))).limit(12), orgId)
+    : [];
+  const foundLots = found.length
+    ? await withOrg((tx) => tx.select({ id: lots.id, item: lots.stockItemId, code: lots.code, expires: lots.expiresOn }).from(lots).where(sql`${lots.stockItemId} in ${found.map((f) => f.id)}`), orgId)
+    : [];
+
+  const canCount = can(s.actor, 'stock.count.submit', { locationId: c.locationId });
+  const canApprove = can(s.actor, 'stock.count.approve', { locationId: c.locationId }) && c.submittedBy !== s.staff.id;
+  const loc = locations.find((l) => l.id === c.locationId);
+  const diffOf = (counted: number, base: number) => counted - base;
+
+  return (
+    <>
+      <p><a href="/admin/inventory/counts">← Stock counts</a></p>
+      <div className="adm-between">
+        <div>
+          <h1 style={{ margin: 0 }}>{c.number}</h1>
+          <div className="adm-sub">{loc?.code} · {loc?.name}{c.note && ` · ${c.note}`}</div>
+        </div>
+        <span className={`adm-pill ${PILL[c.status]}`}>{c.status}</span>
+      </div>
+      <Flash ok={sp.ok} error={sp.error} />
+      {c.status === 'submitted' && <p className="adm-msg info">Submitted by {count.by} on {fmtDate(c.submittedAt)}. {canApprove ? 'Check the differences, then approve or reject.' : c.submittedBy === s.staff.id ? 'Another Manager or the Owner approves it: nobody approves their own count.' : 'Waiting for a Manager or the Owner.'}</p>}
+      {c.status === 'approved' && <p className="adm-msg ok">Approved {fmtDate(c.decidedAt)}. {c.ledgerGroupId ? <>Differences posted to <a href={`/admin/inventory/ledger?location=${c.locationId}&reason=count`}>stock history</a>.</> : 'No differences.'}</p>}
+      {c.status === 'rejected' && <p className="adm-msg bad">Rejected {fmtDate(c.decidedAt)}{c.decisionNote && `: ${c.decisionNote}`}. Stock was not changed.</p>}
+
+      <div className="adm-table-wrap">
+        <table className="adm-table">
+          <thead><tr><th>Item</th><th>Lot</th><th className="adm-num">{c.status === 'open' ? 'In system' : 'Expected'}</th><th className="adm-num">Counted</th><th className="adm-num">Difference</th><th /></tr></thead>
+          <tbody>
+            {lines.map(({ l, lot, expires, sku, variant, product, current }) => {
+              const base = c.status === 'open' ? current : (l.expected ?? 0);
+              const d = diffOf(l.counted, base);
+              return (
+                <tr key={l.id}>
+                  <td>{product}<div className="adm-sub">{variant} · {sku}</div></td>
+                  <td><code>{lot}</code>{expires && <div className="adm-sub">exp {expires}</div>}</td>
+                  <td className="adm-num">{base}</td>
+                  <td className="adm-num"><b>{l.counted}</b></td>
+                  <td className={`adm-num ${d < 0 ? 'adm-neg' : d > 0 ? 'adm-pos' : ''}`}>{d > 0 ? '+' : ''}{d}</td>
+                  <td style={{ textAlign: 'right' }}>
+                    {c.status === 'open' && canCount && (
+                      <form action={removeCountLineAction} className="adm-inline">
+                        <input type="hidden" name="countId" value={id} /><input type="hidden" name="lineId" value={l.id} />
+                        <button className="adm-btn ghost small">Remove</button>
+                      </form>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+            {!lines.length && <tr><td colSpan={6} className="adm-muted">Nothing counted yet.</td></tr>}
+          </tbody>
+        </table>
+      </div>
+
+      {c.status === 'open' && canCount && (
+        <section className="adm-card" style={{ marginTop: 20 }}>
+          <h2 style={{ marginTop: 0 }}>Add a counted item</h2>
+          <form className="adm-filters" style={{ marginBottom: 12 }}>
+            <input className="grow" name="find" placeholder="Scan a barcode, or type a SKU or name" defaultValue={sp.find} autoFocus />
+            <button className="adm-btn ghost">Find</button>
+          </form>
+          {found.map((f) => (
+            <form key={f.id} action={setCountLineAction} className="adm-filters" style={{ borderTop: '1px solid var(--line)', paddingTop: 12 }}>
+              <input type="hidden" name="countId" value={id} />
+              <input type="hidden" name="stockItemId" value={f.id} />
+              <div className="grow"><b>{f.product}</b><div className="adm-sub">{f.variant} · {f.sku}</div></div>
+              <select name="lotId" defaultValue={foundLots.find((l) => l.item === f.id)?.id ?? 'new'} aria-label="Lot">
+                {foundLots.filter((l) => l.item === f.id).map((l) => <option key={l.id} value={l.id}>{l.code}{l.expires ? ` · exp ${l.expires}` : ''}</option>)}
+                <option value="new">New lot</option>
+              </select>
+              <input name="lotCode" placeholder="New lot code (optional)" style={{ minWidth: 150 }} aria-label="New lot code" />
+              <input name="expiresOn" type="date" aria-label="Expiry for a new lot" style={{ minWidth: 140 }} />
+              <input name="counted" type="number" min={0} step={1} placeholder="Counted" required style={{ minWidth: 100, width: 100 }} aria-label="Counted" />
+              <button className="adm-btn">Save</button>
+            </form>
+          ))}
+          {sp.find && !found.length && <p className="adm-muted">No stocked item matches “{sp.find}”.</p>}
+        </section>
+      )}
+
+      <div className="adm-row" style={{ marginTop: 20 }}>
+        {c.status === 'open' && canCount && lines.length > 0 && (
+          <form action={submitCountAction}><input type="hidden" name="countId" value={id} /><button className="adm-btn">Submit for approval</button></form>
+        )}
+        {c.status === 'submitted' && canApprove && (
+          <>
+            <form action={decideCountAction}><input type="hidden" name="countId" value={id} /><input type="hidden" name="decision" value="approve" /><button className="adm-btn">Approve and update stock</button></form>
+            <form action={decideCountAction} className="adm-row">
+              <input type="hidden" name="countId" value={id} /><input type="hidden" name="decision" value="reject" />
+              <input name="note" placeholder="Why it’s rejected" style={{ width: 240 }} aria-label="Reason for rejecting" />
+              <button className="adm-btn danger">Reject</button>
+            </form>
+          </>
+        )}
+      </div>
+    </>
+  );
+}

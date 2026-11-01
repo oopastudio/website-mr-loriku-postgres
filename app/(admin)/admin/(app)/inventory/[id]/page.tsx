@@ -1,0 +1,157 @@
+import type { Metadata } from 'next';
+import { notFound } from 'next/navigation';
+import { randomUUID } from 'node:crypto';
+import { and, asc, desc, eq, sql } from 'drizzle-orm';
+import { requireStaff } from '@/lib/auth/staff';
+import { withOrg } from '@/lib/db/client';
+import { can, decide } from '@/lib/permissions';
+import { staff } from '@/modules/identity/schema';
+import { categories, products, variants } from '@/modules/catalogue/schema';
+import { ledgerEntries, lotLevels, lots, stockItems, stockLevels } from '@/modules/inventory/schema';
+import { ADJUST_KINDS } from '@/modules/inventory/service';
+import { adjustStockAction } from '../actions';
+import { Flash } from '../../Flash';
+import { NotAllowed } from '../../NotAllowed';
+import { fmtDate, listLocations } from '../../data';
+
+export const metadata: Metadata = { title: 'Stock item' };
+
+type Params = { location?: string; ok?: string; error?: string };
+
+export default async function StockItemPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Params> }) {
+  const s = await requireStaff();
+  if (!can(s.actor, 'stock.view')) return <NotAllowed />;
+  const id = Number((await params).id);
+  if (!Number.isSafeInteger(id)) notFound();
+  const sp = await searchParams;
+  const orgId = s.actor.organisationId;
+  const locations = await listLocations(orgId);
+  const locationId = Number(sp.location) || locations[0]?.id;
+
+  const [[item], levels, lotRows, history] = await Promise.all([
+    withOrg((tx) => tx.select({ si: stockItems, v: variants, p: products, expiryRequired: categories.expiryRequired })
+      .from(stockItems).innerJoin(variants, eq(variants.id, stockItems.variantId)).innerJoin(products, eq(products.id, variants.productId))
+      .leftJoin(categories, eq(categories.id, products.categoryId)).where(eq(stockItems.id, id)), orgId),
+    withOrg((tx) => tx.select().from(stockLevels).where(eq(stockLevels.stockItemId, id)), orgId),
+    withOrg((tx) => tx.select({ lot: lots, ll: lotLevels }).from(lots).leftJoin(lotLevels, and(eq(lotLevels.lotId, lots.id), eq(lotLevels.locationId, locationId)))
+      .where(eq(lots.stockItemId, id)).orderBy(sql`${lots.expiresOn} asc nulls last`, asc(lots.id)), orgId),
+    withOrg((tx) => tx.select({ e: ledgerEntries, who: staff.name, lot: lots.code }).from(ledgerEntries).leftJoin(staff, eq(staff.id, ledgerEntries.staffId)).leftJoin(lots, eq(lots.id, ledgerEntries.lotId))
+      .where(eq(ledgerEntries.stockItemId, id)).orderBy(desc(ledgerEntries.id)).limit(25), orgId),
+  ]);
+  if (!item) notFound();
+  const level = levels.find((l) => l.locationId === locationId);
+  const adjust = decide(s.actor, 'stock.adjust', { locationId }).outcome;
+  const locCode = new Map(locations.map((l) => [l.id, l.code]));
+  const today = new Date().toISOString().slice(0, 10);
+
+  return (
+    <>
+      <p><a href={`/admin/inventory?location=${locationId}`}>← Stock</a></p>
+      <div className="adm-between">
+        <div>
+          <h1 style={{ margin: 0 }}>{item.p.title}</h1>
+          <div className="adm-sub">{item.v.title} · <code>{item.v.sku || 'no SKU'}</code>{item.v.barcode && <> · barcode {item.v.barcode}</>} · <a href={`/admin/products/${item.p.id}`}>Product</a></div>
+        </div>
+        <form className="adm-row">
+          <select name="location" defaultValue={String(locationId)} aria-label="Location">
+            {locations.map((l) => <option key={l.id} value={l.id}>{l.code}</option>)}
+          </select>
+          <button className="adm-btn ghost small">Show</button>
+        </form>
+      </div>
+      <Flash ok={sp.ok} error={sp.error} />
+
+      <div className="adm-stats" style={{ marginBottom: 24, gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))' }}>
+        {(['available', 'committed', 'damaged', 'onHold', 'incoming'] as const).map((k) => (
+          <div key={k} className="adm-stat-card" style={{ minHeight: 0 }}>
+            <span>{{ available: 'Available', committed: 'Committed', damaged: 'Damaged', onHold: 'On hold', incoming: 'Incoming' }[k]}</span>
+            <b className={(level?.[k] ?? 0) < 0 ? 'adm-neg' : undefined}>{(level?.[k] ?? 0).toLocaleString()}</b>
+          </div>
+        ))}
+      </div>
+
+      <div className="adm-two">
+        <section>
+          <h2 style={{ marginTop: 0 }}>Lots at {locCode.get(locationId)}</h2>
+          <div className="adm-table-wrap">
+            <table className="adm-table">
+              <thead><tr><th>Lot</th><th>Expires</th><th className="adm-num">Available</th><th className="adm-num">Committed</th><th className="adm-num">Damaged</th><th className="adm-num">On hold</th><th /></tr></thead>
+              <tbody>
+                {lotRows.map(({ lot, ll }) => (
+                  <tr key={lot.id}>
+                    <td><code>{lot.code}</code>{lot.supplierLot && <div className="adm-sub">Supplier {lot.supplierLot}</div>}</td>
+                    <td>{lot.expiresOn ? <span className={lot.expiresOn < today ? 'adm-neg' : undefined}>{lot.expiresOn}</span> : '—'}</td>
+                    <td className="adm-num">{ll?.available ?? 0}</td><td className="adm-num">{ll?.committed ?? 0}</td><td className="adm-num">{ll?.damaged ?? 0}</td><td className="adm-num">{ll?.onHold ?? 0}</td>
+                    <td><a href={`/admin/labels?item=${id}&lot=${lot.id}&qty=${Math.max(1, ll?.available ?? 1)}`} target="_blank" rel="noopener">Labels</a></td>
+                  </tr>
+                ))}
+                {!lotRows.length && <tr><td colSpan={7} className="adm-muted">No lots yet. Stock arrives by receiving, a stock count or a correction, each with its lot.</td></tr>}
+              </tbody>
+            </table>
+          </div>
+
+          <h2>History</h2>
+          <div className="adm-table-wrap">
+            <table className="adm-table">
+              <thead><tr><th>When</th><th>Reason</th><th>State</th><th className="adm-num">Change</th><th className="adm-num">After</th><th>Lot</th><th>By</th></tr></thead>
+              <tbody>
+                {history.map(({ e, who, lot }) => (
+                  <tr key={e.id}>
+                    <td style={{ whiteSpace: 'nowrap' }}>{fmtDate(e.createdAt)}<div className="adm-sub">{locCode.get(e.locationId)}</div></td>
+                    <td><code>{e.reason}</code>{e.refId && <div className="adm-sub">{e.refId}</div>}{e.note && <div className="adm-sub">{e.note}</div>}</td>
+                    <td>{e.state.replace('_', ' ')}</td>
+                    <td className={`adm-num ${e.delta < 0 ? 'adm-neg' : 'adm-pos'}`}>{e.delta > 0 ? '+' : ''}{e.delta}</td>
+                    <td className="adm-num">{e.qtyAfter}</td>
+                    <td><code>{lot ?? ''}</code></td>
+                    <td>{who ?? '—'}</td>
+                  </tr>
+                ))}
+                {!history.length && <tr><td colSpan={7} className="adm-muted">No movements yet.</td></tr>}
+              </tbody>
+            </table>
+          </div>
+          <p><a href={`/admin/inventory/ledger?item=${id}`}>Full history →</a></p>
+        </section>
+
+        <aside className="adm-card">
+          <h2 style={{ marginTop: 0 }}>Change stock</h2>
+          {adjust === 'deny' && <p className="adm-muted">Your role can view stock but not change it.</p>}
+          {adjust === 'approval' && <p className="adm-msg info">Your role needs a Manager’s approval to change stock. Approval requests arrive with the till (M3); until then ask a Manager.</p>}
+          {(adjust === 'allow' || adjust === 'limited') && (
+            <form className="adm-form" action={adjustStockAction}>
+              <input type="hidden" name="stockItemId" value={id} />
+              <input type="hidden" name="locationId" value={locationId} />
+              <input type="hidden" name="version" value={level?.version ?? 0} />
+              <input type="hidden" name="key" value={randomUUID()} />
+              <label>What happened
+                <select name="kind" required defaultValue="">
+                  <option value="" disabled>Choose…</option>
+                  {Object.entries(ADJUST_KINDS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
+                </select>
+              </label>
+              <label>Quantity <small>For corrections, use a minus sign to remove stock.</small>
+                <input name="quantity" type="number" step={1} required />
+              </label>
+              <label>Lot
+                <select name="lotId" defaultValue={lotRows[0]?.lot.id ?? 'new'}>
+                  {lotRows.map(({ lot, ll }) => <option key={lot.id} value={lot.id}>{lot.code}{lot.expiresOn ? ` · exp ${lot.expiresOn}` : ''} · {ll?.available ?? 0} available</option>)}
+                  <option value="new">New lot (adding stock)</option>
+                </select>
+              </label>
+              <details>
+                <summary className="adm-sub" style={{ cursor: 'pointer' }}>New lot details</summary>
+                <div className="adm-form" style={{ marginTop: 10 }}>
+                  <label>Lot code <small>Leave blank to number it automatically (L-YYMMDD-nn).</small><input name="lotCode" /></label>
+                  <label>Supplier batch<input name="supplierLot" /></label>
+                  <label>Expiry date {item.expiryRequired && <small>Required for this category.</small>}<input name="expiresOn" type="date" /></label>
+                </div>
+              </details>
+              <label>Note <small>Why: this goes in the history.</small><textarea name="note" rows={2} required /></label>
+              <div><button className="adm-btn">Save change</button></div>
+            </form>
+          )}
+        </aside>
+      </div>
+    </>
+  );
+}

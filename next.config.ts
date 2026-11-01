@@ -15,7 +15,7 @@ const adminCsp = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ''}`,
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob:",
+  "img-src 'self' data: blob: https://cdn.shopify.com", // product photos are still on Shopify's CDN
   "connect-src 'self'",
   "font-src 'self'",
   "object-src 'none'",

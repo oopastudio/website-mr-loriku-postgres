@@ -1,0 +1,105 @@
+import type { Metadata } from 'next';
+import { and, asc, ilike, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
+import { requireStaff } from '@/lib/auth/staff';
+import { withOrg } from '@/lib/db/client';
+import { can } from '@/lib/permissions';
+import { products } from '@/modules/catalogue/schema';
+import { setCategoryAction } from '../inventory/actions';
+import { categoryIndex, PAGE_SIZE, pageOf } from '../inventory/queries';
+import { Flash } from '../Flash';
+import { NotAllowed } from '../NotAllowed';
+import { Pager, withParams } from '../Pager';
+
+export const metadata: Metadata = { title: 'Products' };
+
+type Params = { q?: string; category?: string; page?: string; ok?: string; error?: string };
+
+export default async function ProductsPage({ searchParams }: { searchParams: Promise<Params> }) {
+  const s = await requireStaff();
+  if (!can(s.actor, 'product.view')) return <NotAllowed />;
+  const sp = await searchParams;
+  const page = pageOf(sp.page);
+  const orgId = s.actor.organisationId;
+  const cats = await categoryIndex(orgId);
+  const canEdit = can(s.actor, 'product.edit');
+
+  const where: SQL[] = [];
+  if (sp.q) {
+    const like = `%${sp.q.replace(/[%_]/g, '')}%`;
+    where.push(or(ilike(products.title, like), ilike(products.handle, like), sql`exists (select 1 from variants v where v.product_id = products.id and (v.sku ilike ${like} or v.barcode ilike ${like}))`)!);
+  }
+  if (sp.category === 'none') where.push(isNull(products.categoryId));
+  else if (sp.category) {
+    // A category and everything under it
+    const root = cats.byId.get(Number(sp.category));
+    const ids = root ? cats.rows.filter((r) => r.path === root.path || r.path.startsWith(`${root.path}-`)).map((r) => r.id) : [];
+    where.push(ids.length ? inArray(products.categoryId, ids) : sql`false`);
+  }
+
+  const rows = await withOrg(
+    (tx) => tx.select({
+      id: products.id, title: products.title, vendor: products.vendor, status: products.status, categoryId: products.categoryId,
+      image: sql<string | null>`(select src from product_images i where i.product_id = products.id order by position limit 1)`,
+      variants: sql<number>`(select count(*)::int from variants v where v.product_id = products.id)`,
+      onHand: sql<number>`coalesce((select sum(sl.available + sl.committed + sl.damaged + sl.on_hold) from stock_levels sl join stock_items si on si.id = sl.stock_item_id join variants v on v.id = si.variant_id where v.product_id = products.id), 0)::int`,
+    }).from(products).where(where.length ? and(...where) : undefined).orderBy(asc(products.title)).limit(PAGE_SIZE + 1).offset((page - 1) * PAGE_SIZE),
+    orgId,
+  );
+  const [{ unplaced }] = await withOrg((tx) => tx.select({ unplaced: sql<number>`count(*)::int` }).from(products).where(isNull(products.categoryId)), orgId);
+  const hasMore = rows.length > PAGE_SIZE;
+  const list = rows.slice(0, PAGE_SIZE);
+  const here = (p: Record<string, string | number | undefined>) => withParams('/admin/products', { q: sp.q, category: sp.category, ...p });
+  const tops = cats.rows.filter((r) => r.depth <= 2);
+
+  return (
+    <>
+      <div className="adm-between">
+        <h1>Products</h1>
+        {unplaced > 0 && sp.category !== 'none' && <a className="adm-btn ghost" href="/admin/products?category=none">{unplaced.toLocaleString()} need a category</a>}
+      </div>
+      <Flash ok={sp.ok} error={sp.error} />
+      <form className="adm-filters">
+        <input className="grow" name="q" placeholder="Search name, SKU or barcode" defaultValue={sp.q} />
+        <select name="category" defaultValue={sp.category ?? ''}>
+          <option value="">All categories</option>
+          <option value="none">Needs a category</option>
+          {tops.map((c) => <option key={c.id} value={c.id}>{c.depth === 2 ? '   ' : ''}{c.nameEn}</option>)}
+        </select>
+        <button className="adm-btn ghost">Filter</button>
+      </form>
+
+      <form action={setCategoryAction}>
+        <input type="hidden" name="back" value={here({ page })} />
+        <div className="adm-table-wrap">
+          <table className="adm-table">
+            <thead><tr>{canEdit && <th aria-label="Select" />}<th /><th>Product</th><th>Category</th><th className="adm-num">Variants</th><th className="adm-num">On hand</th><th>Status</th></tr></thead>
+            <tbody>
+              {list.map((p) => (
+                <tr key={p.id}>
+                  {canEdit && <td><input type="checkbox" name="productId" value={p.id} aria-label={`Select ${p.title}`} style={{ width: 'auto' }} /></td>}
+                  <td>{p.image ? <img className="adm-thumb" src={p.image} alt="" loading="lazy" /> : <span className="adm-thumb" />}</td>
+                  <td><a href={`/admin/products/${p.id}`}>{p.title}</a><div className="adm-sub">{p.vendor}</div></td>
+                  <td>{p.categoryId ? cats.label(p.categoryId) : <span className="adm-pill warn">Needs a category</span>}</td>
+                  <td className="adm-num">{p.variants}</td>
+                  <td className="adm-num">{p.onHand.toLocaleString()}</td>
+                  <td><span className={`adm-pill ${p.status === 'active' ? 'ok' : ''}`}>{p.status}</span></td>
+                </tr>
+              ))}
+              {!list.length && <tr><td colSpan={7} className="adm-muted">No products match.</td></tr>}
+            </tbody>
+          </table>
+        </div>
+        {canEdit && list.length > 0 && (
+          <div className="adm-row" style={{ marginTop: 14 }}>
+            <select name="categoryId" defaultValue="" style={{ maxWidth: 420 }} aria-label="Move selected products to">
+              <option value="" disabled>Move selected to…</option>
+              {cats.leaves.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+            </select>
+            <button className="adm-btn">Move</button>
+          </div>
+        )}
+      </form>
+      <Pager page={page} hasMore={hasMore} href={(n) => here({ page: n })} />
+    </>
+  );
+}

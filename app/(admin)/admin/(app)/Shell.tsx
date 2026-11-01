@@ -2,14 +2,14 @@
 
 import { useEffect, useState } from 'react';
 import {
-  ChevronDown, ExternalLink, Languages, LayoutDashboard, LogOut, Menu, MonitorSmartphone,
+  Boxes, ChevronDown, ClipboardCheck, ExternalLink, FolderTree, History, Languages, Package, LayoutDashboard, LogOut, Menu, MonitorSmartphone,
   PanelLeft, ScrollText, Settings, ShieldCheck, Users, X, type LucideIcon,
 } from 'lucide-react';
 
 // The back-office frame: sidebar (collapsible on desktop, a drawer on phones) and the content panel.
 // The server decides which items this role may see; this component only lays them out.
 
-export const ICONS = { dashboard: LayoutDashboard, staff: Users, roles: ShieldCheck, devices: MonitorSmartphone, settings: Settings, audit: ScrollText } satisfies Record<string, LucideIcon>;
+export const ICONS = { dashboard: LayoutDashboard, staff: Users, roles: ShieldCheck, devices: MonitorSmartphone, settings: Settings, audit: ScrollText, products: Package, categories: FolderTree, stock: Boxes, counts: ClipboardCheck, ledger: History } satisfies Record<string, LucideIcon>;
 export type IconName = keyof typeof ICONS;
 export type NavItem = { href: string; label: string; icon: IconName };
 export type NavGroup = { label: string | null; items: NavItem[] };
@@ -26,7 +26,11 @@ type Props = {
   children: React.ReactNode;
 };
 
-const isCurrent = (href: string, path: string) => (href === '/admin' ? path === '/admin' : path === href || path.startsWith(`${href}/`));
+// The most specific menu item wins: /admin/inventory/counts/4 lights up "Stock counts", not "Stock".
+const isCurrent = (href: string, path: string, all: string[]) => {
+  const match = (h: string) => (h === '/admin' ? path === '/admin' : path === h || path.startsWith(`${h}/`));
+  return match(href) && !all.some((h) => h !== href && h.startsWith(`${href}/`) && match(h));
+};
 
 export function Shell({ groups, bottom, path, user, labels, nextLang, signOut, switchLanguage, children }: Props) {
   const [collapsed, setCollapsed] = useState(false);
@@ -44,10 +48,11 @@ export function Shell({ groups, bottom, path, user, labels, nextLang, signOut, s
     });
   };
 
+  const allHrefs = [...groups.flatMap((g) => g.items), ...bottom].map((n) => n.href);
   const link = (n: NavItem) => {
     const Icon = ICONS[n.icon];
     return (
-      <a key={n.href} href={n.href} className="adm-nav-link" aria-current={isCurrent(n.href, path) ? 'page' : undefined} title={collapsed ? n.label : undefined}>
+      <a key={n.href} href={n.href} className="adm-nav-link" aria-current={isCurrent(n.href, path, allHrefs) ? 'page' : undefined} title={collapsed ? n.label : undefined}>
         <Icon size={19} strokeWidth={1.8} aria-hidden />
         <span>{n.label}</span>
       </a>

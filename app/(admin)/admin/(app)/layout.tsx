@@ -14,6 +14,21 @@ type Entry = { href: string; key: Key; icon: IconName; permission?: Permission }
 const GROUPS: { key: Key | null; items: Entry[] }[] = [
   { key: null, items: [{ href: '/admin', key: 'nav.dashboard', icon: 'dashboard' }] },
   {
+    key: 'nav.group.catalogue',
+    items: [
+      { href: '/admin/products', key: 'nav.products', icon: 'products', permission: 'product.view' },
+      { href: '/admin/categories', key: 'nav.categories', icon: 'categories', permission: 'product.view' },
+    ],
+  },
+  {
+    key: 'nav.group.inventory',
+    items: [
+      { href: '/admin/inventory', key: 'nav.stock', icon: 'stock', permission: 'stock.view' },
+      { href: '/admin/inventory/counts', key: 'nav.counts', icon: 'counts', permission: 'stock.view' },
+      { href: '/admin/inventory/ledger', key: 'nav.ledger', icon: 'ledger', permission: 'stock.view' },
+    ],
+  },
+  {
     key: 'nav.group.people',
     items: [
       { href: '/admin/staff', key: 'nav.staff', icon: 'staff', permission: 'staff.manage' },
