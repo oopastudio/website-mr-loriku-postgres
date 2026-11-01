@@ -14,6 +14,7 @@ Running log of decisions, assumptions, progress and next steps for the backend b
 | M2 Catalogue and inventory | **Built locally** 2026-11-01 on `feature/m2-catalogue-inventory` (branched from M1, started before M1's approval at Nandi's request), awaiting Han's approval |
 | M3 Till and approvals | **Built locally** 2026-11-01 on `feature/m3-till-approvals` (branched from M2), awaiting Han's approval |
 | M4 Finance basics and reporting | **Built locally** 2026-11-01 on `feature/m4-finance-reporting` (branched from M3), awaiting Han's approval |
+| M5 Purchasing, accounts and reporting | **Built locally** 2026-11-01 on `feature/m5-purchasing` (branched from M4), awaiting Han's approval |
 
 ## Decisions needed from Han before M1
 
@@ -80,6 +81,15 @@ Other values M1 had to pick (not in A7, confirm with Han):
 - **WhatsApp and email providers** aren't chosen (spec open decision 8): outbox messages for them are written to the worker's log and count as sent until a provider is configured (`lib/outbox/handlers.ts`).
 - **Role matrix is code, not a screen**: the back office shows it read-only; changing it is an edit to `lib/permissions/matrix.ts` plus `npm run db:seed`, and the generated tests follow. Prevents silent drift.
 - **Devices** get a one-time device key at registration (only its hash is stored); the till will present it from M3.
+- **Purchasing money**: amounts are stored in the supplier's currency with a dated rate (USD for one unit). A purchase order takes the rate on the day it's approved, for the estimate and the Manager's approval limit; stock is costed at the rate on the day it arrives; a payment records the US dollars that actually left the bank, and the difference from the costed amount is an exchange gain or loss. A day with no rate uses the latest one before it.
+- **Average cost** on receipt: (units on hand × average + units accepted × landed cost) ÷ (on hand + accepted); landed cost = unit price at the receipt rate + freight, duty and fees spread by line value. If on-hand is zero or below, the new average is the landed cost.
+- **Landed cost adjustments**: freight or duty added after goods arrived (Owner or Accountant, within 60 days, Settings) splits by units still in stock (into average cost) and units sold (straight to cost of goods, shown in the profit report).
+- **Three-way match**: a bill is checked against the order and what arrived; quantities billed above received or ordered, items not on the order, and prices more than 1% (Settings) off the order are flagged. A flagged bill can't be paid until the Owner or Accountant accepts the difference with a note.
+- **Purchase order rules**: nobody approves their own order except the Owner (Han owns the business and may buy alone; confirm); the person who drafted an order can't receive it. Manager approval limit is Settings › "Manager purchase approval limit".
+- **Transfers between locations**: units marked damaged on arrival go to damaged stock at the destination; units "not coming" go back to available at the origin.
+- **Customer accounts**: a credit limit of 0 means no limit (terms only). Accounts go on hold when an invoice is more than 30 days overdue (Settings) or the balance passes the limit; the Owner or Accountant can release a hold for 7 days (Settings). Who raises customer invoices, credit notes and payments isn't in the spec's tables: `invoice.create` is given to Owner, Manager and Accountant (confirm).
+- **Export controls**: the accounting journal export needs `data.export` (Owner; Accountant up to the row limit in Settings, above it with an approved request, used once). Every export is logged. Report CSVs stay with report.view as in M4.
+- **Returns to supplier** without a purchase receipt, and customer returns joining the exception digest, come with M6 returns.
 - **Test accounts** (one per role, `@mrloriku.test`) and their passwords and PINs are in `scripts/seed.ts`, development and staging only; the seed refuses them when `NODE_ENV=production`. They have two-factor pre-enrolled; `npm run dev:totp` prints current codes. Never create them on the VPS's production database.
 
 ## Done
@@ -128,6 +138,18 @@ Other values M1 had to pick (not in A7, confirm with Han):
   - Migration 0006 with down path (staging round trip 45 → 41 → 45 tables, sales kept).
   - Tests: 376 in all. M4 acceptance: the database refuses payments, ledger rows and date moves into a closed month; a late till sale posts today; only Owner/Accountant close and only the Owner reopens; stock report units equal the ledger per location and overall; sales report totals equal the sales made and the order rows; tenders equal payments taken; bank matching by number and amount, once; daily summary once; offboarding withdraws requests.
 
+- 2026-11-01 M5 Purchasing, accounts and reporting, locally:
+  - Purchasing (`modules/purchasing`): suppliers (codes by country, currency, terms, lead time) and the items they supply (case pack, minimum, preferred); purchase orders in any enabled currency with draft → approval (limit for Managers) → sent → receive; freight, duty and fees; receiving with accept, reject (with reason) and cancel, over-receipt flagged, idempotent; average cost updated per receipt; landed cost adjustments.
+  - Payables: supplier bills with the three-way match, accepting differences, voiding; payments in the supplier's currency with the US dollars paid and the exchange gain or loss; supplier credit notes and applying them; returns to supplier (on hold → sent → credited); aged payables and purchases by supplier.
+  - Transfers between locations (draft, set aside, shipped, received with damaged and not-coming) and replenishment (min and max per item and location; suggestions move stock first, warehouses first, then order rounded to case pack and minimum; draft them in one go).
+  - Customer accounts (`modules/customers`): businesses and resellers with terms and credit limits, invoices (gap-free numbers, lot numbers on lines), credit notes, payments applied oldest first, statements, aged receivables, credit hold checked daily and on every invoice.
+  - Reporting: sales summary table refreshed every 15 minutes and rebuilt nightly; profit by category (with landed adjustments for sold units); daily exception digest to the Owner and Manager (large discounts per person, voids, cash differences, sales outside opening hours).
+  - Accounting export: balanced journal in USD (till takings, cost of goods, goods received, landed adjustments, returns, supplier bills and payments with exchange differences, customer invoices, credit notes and receipts) mapped to the account codes in Settings, as CSV, with export controls.
+  - Back office: Purchasing (purchase orders, suppliers, supplier bills, returns to supplier), Inventory (transfers, replenishment), Finance (accounts, exchange rates, accounting export), four new reports, and dashboard cards (to receive, overdue invoices and holds, bills due and not matching).
+  - Migration 0007 with down path (staging round trip 69 → 45 → 69 tables); main database backed up and migrated.
+  - Tests: 398 in all. M5 acceptance: average cost on receipt and with on-hand at zero, rate fixed at approval and receipt costed at the receipt rate, exchange gain and loss on full and part payments, three-way match flags over-billing, price differences and items not on the order, plus over-receipt, idempotent receipt, drafter and limit rules, landed adjustment split, transfers, replenishment, returns, credit hold, statements, journal entries all balance, summaries equal raw sales.
+  - Checked in the browser at 1280 and 390: supplier, linked item, AUD rate, purchase order with freight sent for approval, approved (estimate fixed at the day's rate) and sent; drafter blocked from receiving; every new page renders.
+
 ## How to run locally
 
 ```bash
@@ -145,7 +167,7 @@ Back office: http://localhost:3103/admin (sign in with a test account from `scri
 
 ## Next
 
-0. Han reviews and approves M1–M4; then M5 (purchasing, suppliers, invoices, multi-currency).
+0. Han reviews and approves M1–M5 (and the two "confirm" points under Assumptions); then M6.
 1. Decide the Shopify export route (decision 4) and create the GitHub repository.
 2. Push `feature/m0-baseline` and open the pull request (B0.1).
 3. Later, when the VPS and GitHub exist: PostgreSQL 17 and Node on the VPS, staging and production databases, nightly backups and WAL archiving (B0.3); GitHub CI running `npm run check` (B0.4).
