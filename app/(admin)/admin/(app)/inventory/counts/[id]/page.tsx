@@ -28,7 +28,7 @@ export default async function CountPage({ params, searchParams }: { params: Prom
   const sp = await searchParams;
   const orgId = s.actor.organisationId;
   const [[count], locations] = await Promise.all([
-    withOrg((tx) => tx.select({ c: stockCounts, by: staff.name }).from(stockCounts).leftJoin(staff, eq(staff.id, stockCounts.submittedBy)).where(eq(stockCounts.id, id)), orgId),
+    withOrg((tx) => tx.select({ c: stockCounts, by: staff.name, decider: sql<string | null>`(select name from staff d where d.id = ${stockCounts.decidedBy})` }).from(stockCounts).leftJoin(staff, eq(staff.id, stockCounts.submittedBy)).where(eq(stockCounts.id, id)), orgId),
     listLocations(orgId),
   ]);
   if (!count) notFound();
@@ -67,13 +67,13 @@ export default async function CountPage({ params, searchParams }: { params: Prom
         <span className={`adm-pill ${PILL[c.status]}`}>{c.status}</span>
       </div>
       <Flash ok={sp.ok} error={sp.error} />
-      {c.status === 'submitted' && <p className="adm-msg info">Submitted by {count.by} on {fmtDate(c.submittedAt)}. {canApprove ? 'Check the differences, then approve or reject.' : c.submittedBy === s.staff.id ? 'Another Manager or the Owner approves it: nobody approves their own count.' : 'Waiting for a Manager or the Owner.'}</p>}
-      {c.status === 'approved' && <p className="adm-msg ok">Approved {fmtDate(c.decidedAt)}. {c.ledgerGroupId ? <>Differences posted to <a href={`/admin/inventory/ledger?location=${c.locationId}&reason=count`}>stock history</a>.</> : 'No differences.'}</p>}
-      {c.status === 'rejected' && <p className="adm-msg bad">Rejected {fmtDate(c.decidedAt)}{c.decisionNote && `: ${c.decisionNote}`}. Stock was not changed.</p>}
+      {c.status === 'submitted' && <p className="adm-msg info">Submitted by {count.by} on {fmtDate(c.submittedAt)}. {canApprove ? 'Check the differences, then approve or reject.' : c.submittedBy === s.staff.id ? 'A Manager or the Owner approves it; nobody approves their own count.' : 'Waiting for a Manager or the Owner.'}</p>}
+      {c.status === 'approved' && <p className="adm-msg ok">Approved by {count.decider} on {fmtDate(c.decidedAt)}. {c.ledgerGroupId ? <>Differences posted to <a href={`/admin/inventory/ledger?location=${c.locationId}&reason=count`}>stock history</a>.</> : 'No differences.'}</p>}
+      {c.status === 'rejected' && <p className="adm-msg bad">Rejected by {count.decider} on {fmtDate(c.decidedAt)}{c.decisionNote && `: ${c.decisionNote}`}. Stock was not changed.</p>}
 
       <div className="adm-table-wrap">
         <table className="adm-table">
-          <thead><tr><th>Item</th><th>Lot</th><th className="adm-num">{c.status === 'open' ? 'In system' : 'Expected'}</th><th className="adm-num">Counted</th><th className="adm-num">Difference</th><th /></tr></thead>
+          <thead><tr><th>Item</th><th>Lot</th><th className="adm-num">{c.status === 'open' ? 'In system' : 'In system when submitted'}</th><th className="adm-num">Counted</th><th className="adm-num">Difference</th><th /></tr></thead>
           <tbody>
             {lines.map(({ l, lot, expires, sku, variant, product, current }) => {
               const base = c.status === 'open' ? current : (l.expected ?? 0);

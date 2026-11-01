@@ -3,6 +3,7 @@ import { and, eq, sql } from 'drizzle-orm';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { withOrg } from '@/lib/db/client';
 import { PermissionDenied } from '@/lib/permissions';
+import { notifications } from '@/modules/approvals/schema';
 import { categories, products, variants } from '@/modules/catalogue/schema';
 import { ledgerEntries, lotLevels, stockItems, stockLevels } from '@/modules/inventory/schema';
 import { locations } from '@/modules/platform/schema';
@@ -178,8 +179,11 @@ describe('stock counts', () => {
     const item2 = nextItem();
     await setCountLine(logistics, c.id, { stockItemId: item2, newLot: { code: `T-${uid()}`, expiresOn: '2031-01-01' }, counted: 9 });
     await submitCount(logistics, c.id);
+    const told = (type: string) => withOrg((tx) => tx.select({ to: notifications.recipientStaffId }).from(notifications).where(and(eq(notifications.type, type), eq(notifications.refId, String(c.id)))));
+    expect((await told('stock_count.submitted')).map((n) => n.to)).toContain(manager.staffId); // approvers are told
     await expect(decideCount(logistics, c.id, 'approve')).rejects.toThrow(PermissionDenied); // Logistics can't approve
     const r = await decideCount(manager, c.id, 'approve');
+    expect((await told('stock_count.approved')).map((n) => n.to)).toEqual([logistics.staffId]); // and the counter hears back
     expect(r.changed).toBe(2);
     expect((await level(item)).available).toBe(4);
     expect((await level(item2)).available).toBe(9);

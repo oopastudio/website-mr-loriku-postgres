@@ -1,10 +1,13 @@
 import type { Metadata } from 'next';
-import { desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, ne, sql } from 'drizzle-orm';
 import { requireStaff } from '@/lib/auth/staff';
 import { withOrg } from '@/lib/db/client';
+import { can } from '@/lib/permissions';
 import { approvalRequests } from '@/modules/approvals/schema';
 import { TYPES } from '@/modules/approvals/service';
 import { staff } from '@/modules/identity/schema';
+import { stockCounts } from '@/modules/inventory/schema';
+import { purchaseOrders, suppliers } from '@/modules/purchasing/schema';
 import { fmtDate } from '../data';
 import { withParams } from '../Pager';
 
@@ -21,6 +24,18 @@ export default async function ApprovalsPage({ searchParams }: { searchParams: Pr
   const rows = await withOrg((tx) => tx.select({ r: approvalRequests, by: staff.name }).from(approvalRequests).leftJoin(staff, eq(staff.id, approvalRequests.requestedBy))
     .where(sql`${statuses ? inArray(approvalRequests.status, statuses) : sql`true`} and ${approver ? sql`true` : eq(approvalRequests.requestedBy, s.staff.id)}`)
     .orderBy(desc(approvalRequests.id)).limit(100), s.actor.organisationId);
+  // Stock counts and purchase orders are approved on their own pages; list the ones waiting here too, so
+  // everything waiting on this person is in one place.
+  const [counts, pos] = await withOrg((tx) => Promise.all([
+    can(s.actor, 'stock.count.approve')
+      ? tx.select({ id: stockCounts.id, number: stockCounts.number, by: staff.name, at: stockCounts.submittedAt }).from(stockCounts).leftJoin(staff, eq(staff.id, stockCounts.submittedBy))
+        .where(and(eq(stockCounts.status, 'submitted'), ne(stockCounts.submittedBy, s.staff.id))).orderBy(stockCounts.submittedAt)
+      : [],
+    can(s.actor, 'po.approve')
+      ? tx.select({ id: purchaseOrders.id, number: purchaseOrders.number, supplier: suppliers.name, usd: purchaseOrders.estUsdCents, at: purchaseOrders.submittedAt }).from(purchaseOrders).innerJoin(suppliers, eq(suppliers.id, purchaseOrders.supplierId))
+        .where(and(eq(purchaseOrders.status, 'submitted'), ne(purchaseOrders.createdBy, s.staff.id))).orderBy(purchaseOrders.submittedAt)
+      : [],
+  ]), s.actor.organisationId);
   return (
     <>
       <h1>Approvals</h1>
@@ -49,6 +64,20 @@ export default async function ApprovalsPage({ searchParams }: { searchParams: Pr
           </tbody>
         </table>
       </div>
+      {counts.length + pos.length > 0 && (
+        <section className="adm-section" style={{ marginTop: 32 }}>
+          <h2 className="adm-section-label">Also waiting for you</h2>
+          <div className="adm-table-wrap">
+            <table className="adm-table">
+              <thead><tr><th>Number</th><th>What</th><th>From</th><th className="adm-num">Amount</th><th>Submitted</th></tr></thead>
+              <tbody>
+                {counts.map((c) => <tr key={`c${c.id}`}><td><a href={`/admin/inventory/counts/${c.id}`}>{c.number}</a></td><td>Stock count</td><td>{c.by}</td><td /><td>{c.at ? fmtDate(c.at) : ''}</td></tr>)}
+                {pos.map((p) => <tr key={`p${p.id}`}><td><a href={`/admin/purchasing/orders/${p.id}`}>{p.number}</a></td><td>Purchase order</td><td>{p.supplier}</td><td className="adm-num">{money(p.usd)}</td><td>{p.at ? fmtDate(p.at) : ''}</td></tr>)}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
     </>
   );
 }
