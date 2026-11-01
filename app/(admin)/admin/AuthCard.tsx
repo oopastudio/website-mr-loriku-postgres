@@ -10,8 +10,7 @@ export function AuthCard({ lang, back, children }: { lang: Lang; back: string; c
     <div className="adm-auth">
       <div className="adm-auth-card">
         <div className="adm-auth-logo">
-          <img src="/assets/ml-logo-footer-wide.png" alt="Mr. Loriku" width={1200} height={305} />
-          <span>{t('auth.subtitle')}</span>
+          <img src="/assets/ml-logo-wide-dark.png" alt="Mr. Loriku" width={1200} height={305} />
         </div>
         <div className="adm-auth-body">{children}</div>
         <form action={setLoginLanguage} className="adm-auth-foot">
