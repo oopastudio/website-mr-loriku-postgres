@@ -91,20 +91,26 @@ export function Shell({ groups, bottom, path, user, labels, nextLang, signOut, s
             <ExternalLink size={19} strokeWidth={1.8} aria-hidden />
             <span>{labels.website}</span>
           </a>
-          <div className="adm-user">
+          <form action={switchLanguage}>
+            <input type="hidden" name="lang" value={nextLang} />
+            <input type="hidden" name="back" value={path} />
+            <button className="adm-nav-link" title={collapsed ? labels.language : undefined}>
+              <Languages size={19} strokeWidth={1.8} aria-hidden />
+              <span>{labels.language}</span>
+            </button>
+          </form>
+          <form action={signOut}>
+            <button className="adm-nav-link" title={collapsed ? labels.signOut : undefined}>
+              <LogOut size={19} strokeWidth={1.8} aria-hidden />
+              <span>{labels.signOut}</span>
+            </button>
+          </form>
+          <div className="adm-user" title={collapsed ? `${user.name} · ${user.role}` : undefined}>
             <span className="adm-avatar" aria-hidden>{user.initials}</span>
             <span className="adm-user-text">
               <b>{user.name}</b>
               <small>{user.role}</small>
             </span>
-            <form action={switchLanguage}>
-              <input type="hidden" name="lang" value={nextLang} />
-              <input type="hidden" name="back" value={path} />
-              <button className="adm-icon-btn" title={labels.language} aria-label={labels.language}><Languages size={18} strokeWidth={1.8} /></button>
-            </form>
-            <form action={signOut}>
-              <button className="adm-icon-btn" title={labels.signOut} aria-label={labels.signOut}><LogOut size={18} strokeWidth={1.8} /></button>
-            </form>
           </div>
         </div>
       </aside>

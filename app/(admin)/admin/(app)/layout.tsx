@@ -47,7 +47,7 @@ export default async function AdminAppLayout({ children }: { children: React.Rea
       bottom={BOTTOM.filter(allowed).map(toItem)}
       path={path}
       user={{ name: s.staff.name, initials, role: roleNames.join(', ') || s.staff.code }}
-      labels={{ website: t('nav.website'), signOut: t('auth.sign_out'), language: t('lang.switch'), menu: t('nav.menu'), collapse: t('nav.collapse') }}
+      labels={{ website: t('nav.website'), signOut: t('auth.sign_out'), language: t('lang.switch_long'), menu: t('nav.menu'), collapse: t('nav.collapse') }}
       nextLang={lang === 'tet' ? 'en' : 'tet'}
       signOut={signOutAction}
       switchLanguage={switchLanguageAction}

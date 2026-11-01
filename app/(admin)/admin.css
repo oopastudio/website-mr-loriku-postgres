@@ -21,51 +21,63 @@
 .adm h1 { font-size: 24px; margin: 0 0 16px; }
 .adm h2 { font-size: 17px; margin: 24px 0 12px; }
 
-/* Shell: dark sidebar, content in a rounded panel inset on the same dark ground */
-.adm-shell { --side: #0b0b0b; --side-w: 264px; display: grid; grid-template-columns: var(--side-w) 1fr; min-height: 100vh; background: var(--side); transition: grid-template-columns .2s ease; }
-.adm-shell.is-collapsed { --side-w: 76px; }
-.adm-topbar, .adm-scrim, .adm .adm-close { display: none; }
+/* Shell: dark sidebar, content in a rounded panel inset on the same dark ground.
+   One alignment line for the whole sidebar: logo, icons, group labels and avatar all start at
+   --edge + --inset from the left, and the right-hand buttons end at --edge from the right. */
+.adm-shell { --side: #0b0b0b; --side-w: 264px; --edge: 14px; --inset: 12px; display: grid; grid-template-columns: var(--side-w) 1fr; min-height: 100vh; background: var(--side); transition: grid-template-columns .2s ease; }
+.adm-shell.is-collapsed { --side-w: 76px; } /* 14 + 48 + 14: a link is exactly as wide as the icon column */
+.adm-topbar, .adm-scrim { display: none; }
+.adm .adm-side .adm-close { display: none; }
 
-.adm-side { position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; padding: 18px 14px 14px; color: #e8e8e8; overflow: hidden; }
-.adm-side-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 6px 22px; }
-.adm-logo { display: block; line-height: 0; }
-.adm-logo-wide { width: 150px; height: auto; }
-.adm-logo-mark { width: 36px; height: auto; display: none; }
-.adm .adm-icon-btn { display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 8px; border: 0; background: none; color: #a8a8a8; cursor: pointer; flex: none; }
+.adm-side { position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; padding: 20px var(--edge) 16px; color: #e8e8e8; overflow: hidden; }
+.adm .adm-icon-btn { display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 8px; border: 0; background: none; color: #9a9a9a; cursor: pointer; flex: none; }
 .adm .adm-icon-btn:hover { background: #1c1c1c; color: #fff; }
 
-.adm-nav { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; margin: 0 -4px; padding: 0 4px; }
-.adm-group { display: flex; flex-direction: column; gap: 2px; }
-.adm-group summary { list-style: none; display: flex; align-items: center; gap: 6px; padding: 6px 14px; font-size: 13px; color: #8d8d8d; cursor: pointer; user-select: none; }
+.adm-side-head { display: flex; align-items: center; justify-content: space-between; height: 40px; padding-left: var(--inset); margin-bottom: 24px; }
+.adm-logo { display: block; line-height: 0; }
+.adm-logo-wide { width: 148px; height: auto; }
+.adm-logo-mark { width: 34px; height: auto; display: none; }
+.adm-side-head .adm-icon-btn { margin-right: -4px; }
+
+.adm-nav { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 20px; }
+.adm-group { display: flex; flex-direction: column; gap: 4px; }
+.adm-group summary { list-style: none; display: flex; align-items: center; gap: 4px; height: 26px; padding: 0 var(--inset); font-size: 12px; font-weight: 600; letter-spacing: .6px; text-transform: uppercase; color: #7a7a7a; cursor: pointer; user-select: none; }
 .adm-group summary::-webkit-details-marker { display: none; }
 .adm-group summary svg { transition: transform .15s; }
 .adm-group:not([open]) summary svg { transform: rotate(-90deg); }
-.adm-group summary:hover { color: #ddd; }
+.adm-group summary:hover { color: #cfcfcf; }
 
-.adm-nav-link { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 10px; border: 1px solid transparent; color: #d6d6d6; text-decoration: none; font-weight: 600; font-size: 15px; white-space: nowrap; }
-.adm-nav-link svg { flex: none; color: #9a9a9a; }
+.adm-side form { margin: 0; }
+.adm-side button.adm-nav-link { width: 100%; background: none; font: inherit; font-weight: 600; font-size: 15px; cursor: pointer; text-align: left; }
+.adm-nav-link { display: flex; align-items: center; gap: 12px; height: 42px; padding: 0 var(--inset); border-radius: 10px; border: 1px solid transparent; color: #d4d4d4; text-decoration: none; font-weight: 600; font-size: 15px; white-space: nowrap; }
+.adm-nav-link svg { flex: none; width: 20px; height: 20px; color: #8f8f8f; }
+.adm-nav-link span { overflow: hidden; text-overflow: ellipsis; }
 .adm-nav-link:hover { background: #171717; color: #fff; }
 .adm-nav-link:hover svg { color: #fff; }
-.adm-nav-link[aria-current='page'] { background: rgba(255, 64, 0, .16); border-color: rgba(255, 64, 0, .5); color: #fff; }
+.adm-nav-link[aria-current='page'] { background: rgba(255, 64, 0, .15); border-color: rgba(255, 64, 0, .45); color: #fff; }
 .adm-nav-link[aria-current='page'] svg { color: #ff6a33; }
 
-.adm-side-foot { border-top: 1px solid #222; padding-top: 12px; margin-top: 12px; display: flex; flex-direction: column; gap: 2px; }
-.adm-user { display: flex; align-items: center; gap: 10px; padding: 12px 6px 2px 8px; }
-.adm-user form { margin: 0; }
-.adm-avatar { width: 36px; height: 36px; border-radius: 9px; background: #ff4000; color: #fff; font-weight: 700; font-size: 14px; display: grid; place-items: center; flex: none; }
+.adm-side-foot { display: flex; flex-direction: column; gap: 4px; padding-top: 12px; margin-top: 12px; border-top: 1px solid #1f1f1f; }
+.adm-user { display: flex; align-items: center; gap: 10px; height: 52px; padding-left: var(--inset); margin-top: 8px; border-top: 1px solid #1f1f1f; padding-top: 12px; box-sizing: content-box; }
+.adm-avatar { width: 34px; height: 34px; border-radius: 9px; background: #ff4000; color: #fff; font-weight: 700; font-size: 13px; display: grid; place-items: center; flex: none; margin-left: -6px; } /* centred on the icon column */
 .adm-user-text { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
-.adm-user-text b { color: #fff; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.adm-user-text small { color: #8d8d8d; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.adm-user-text b { color: #fff; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.adm-user-text small { color: #7a7a7a; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-/* Collapsed: icons only */
-.is-collapsed .adm-side { padding-left: 12px; padding-right: 12px; }
-.is-collapsed .adm-side-head { flex-direction: column; padding: 4px 0 18px; }
+/* Collapsed: the same rows at the same heights, only the text is hidden, so nothing moves when
+   switching. Links keep their padding, so icons stay exactly where they were. */
+.is-collapsed .adm-side-head { padding-left: 0; justify-content: center; }
 .is-collapsed .adm-logo-wide { display: none; }
 .is-collapsed .adm-logo-mark { display: block; }
-.is-collapsed .adm-nav-link { justify-content: center; padding: 11px 0; }
-.is-collapsed .adm-nav-link span, .is-collapsed .adm-group summary, .is-collapsed .adm-user-text { display: none; }
-.is-collapsed .adm-group[open] > :not(summary), .is-collapsed .adm-group > a { display: flex; }
-.is-collapsed .adm-user { flex-direction: column; padding: 10px 0 0; }
+.is-collapsed .adm-side-head .adm-collapse { display: none; margin: 0; }
+.is-collapsed .adm-side-head:hover .adm-logo, .is-collapsed .adm-side-head:has(:focus-visible) .adm-logo { display: none; }
+.is-collapsed .adm-side-head:hover .adm-collapse, .is-collapsed .adm-side-head:has(:focus-visible) .adm-collapse { display: inline-grid; }
+.is-collapsed .adm-nav-link span, .is-collapsed .adm-user-text { display: none; }
+.is-collapsed .adm-group summary { font-size: 0; justify-content: center; pointer-events: none; padding: 0; }
+.is-collapsed .adm-group summary svg { display: none; }
+.is-collapsed .adm-group summary::before { content: ''; width: 20px; height: 1px; background: #333; }
+.is-collapsed .adm-user { padding-left: 0; justify-content: center; }
+.is-collapsed .adm-avatar { margin: 0 2px 0 0; } /* same centre as expanded */
 
 .adm-main { padding: 12px 12px 12px 0; min-width: 0; }
 .adm-panel { background: var(--bg); border-radius: 22px; min-height: calc(100vh - 24px); padding: 40px 40px 64px; }
@@ -80,16 +92,19 @@
   .is-open .adm-side { transform: none; }
   .adm-scrim { display: block; position: fixed; inset: 0; background: rgba(0, 0, 0, .5); z-index: 30; opacity: 0; pointer-events: none; transition: opacity .2s; }
   .is-open .adm-scrim { opacity: 1; pointer-events: auto; }
-  .adm .adm-collapse { display: none; }
-  .adm .adm-close { display: inline-grid; }
+  .adm .adm-side .adm-collapse { display: none; }
+  .adm .adm-side .adm-close { display: inline-grid; }
   /* the drawer is always full width, never icons-only */
-  .is-collapsed .adm-side-head { flex-direction: row; padding: 4px 6px 22px; }
-  .is-collapsed .adm-logo-wide { display: block; }
+  .is-collapsed .adm-side-head { padding-left: var(--inset); justify-content: space-between; }
+  .is-collapsed .adm-logo-wide, .is-collapsed .adm-side-head:hover .adm-logo { display: block; }
   .is-collapsed .adm-logo-mark { display: none; }
-  .is-collapsed .adm-nav-link { justify-content: flex-start; padding: 10px 14px; }
-  .is-collapsed .adm-nav-link span, .is-collapsed .adm-user-text { display: flex; }
-  .is-collapsed .adm-group summary { display: flex; }
-  .is-collapsed .adm-user { flex-direction: row; padding: 12px 6px 2px 8px; }
+  .is-collapsed .adm-nav-link span { display: inline; }
+  .is-collapsed .adm-user-text { display: flex; }
+  .is-collapsed .adm-group summary { font-size: 12px; justify-content: flex-start; pointer-events: auto; padding: 0 var(--inset); }
+  .is-collapsed .adm-group summary svg { display: block; }
+  .is-collapsed .adm-group summary::before { content: none; }
+  .is-collapsed .adm-user { padding-left: var(--inset); justify-content: flex-start; }
+  .is-collapsed .adm-avatar { margin: 0 0 0 -6px; }
   .adm-main { padding: 0 8px 8px; }
   .adm-panel { border-radius: 18px; padding: 24px 16px 48px; min-height: calc(100vh - 66px); }
 }

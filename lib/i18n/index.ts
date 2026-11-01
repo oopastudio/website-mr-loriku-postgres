@@ -46,6 +46,7 @@ const en = {
   'common.saved': 'Saved.',
   'common.not_allowed': 'Your role doesn’t allow that.',
   'lang.switch': 'Tetun',
+  'lang.switch_long': 'Switch to Tetun',
 } as const;
 
 export type Key = keyof typeof en;
@@ -90,6 +91,7 @@ const tet: Record<Key, string> = {
   'common.saved': 'Rai ona.',
   'common.not_allowed': 'Ita-nia knaar la permite ida-ne’e.',
   'lang.switch': 'English',
+  'lang.switch_long': 'Muda ba English',
 };
 
 const DICTS: Record<Lang, Record<Key, string>> = { en, tet };
