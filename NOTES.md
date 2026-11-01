@@ -16,6 +16,7 @@ Running log of decisions, assumptions, progress and next steps for the backend b
 | M4 Finance basics and reporting | **Built locally** 2026-11-01 on `feature/m4-finance-reporting` (branched from M3), awaiting Han's approval |
 | M5 Purchasing, accounts and reporting | **Built locally** 2026-11-01 on `feature/m5-purchasing` (branched from M4), awaiting Han's approval |
 | M6 Portal and orders | **Built locally** 2026-11-01 on `feature/m6-portal-orders` (branched from M5), awaiting Han's approval |
+| M7 Connectors, reorder suggestions, insights | **Built locally** 2026-11-01 on `feature/m7-connectors-insights` (branched from M6, at Nandi's request before M1–M6 approval), awaiting Han's approval |
 
 ## Decisions needed from Han before M1
 
@@ -102,6 +103,14 @@ Other values M1 had to pick (not in A7, confirm with Han):
   - There are no file uploads yet: artwork, proofs, tender and shipment documents are links typed in. Message attachments show their media id only.
 - **Test accounts** (one per role, `@mrloriku.test`) and their passwords and PINs are in `scripts/seed.ts`, development and staging only; the seed refuses them when `NODE_ENV=production`. They have two-factor pre-enrolled; `npm run dev:totp` prints current codes. Never create them on the VPS's production database.
 
+- M7, to confirm with Han:
+  - New permission `accounting.sync` (Owner and Accountant) for sending journals to Xero; connecting or disconnecting Xero is `settings.manage` (Owner).
+  - Insights is shown to staff who can open both the product and the profit reports (Owner, Manager as seeded).
+  - Xero manual journals are in the organisation's base currency, so Xero must be set up in USD; original currencies stay in the CSV export only. The account codes in Settings must exist in Xero.
+  - The Xero scopes default to `accounting.transactions accounting.settings.read` (plus sign-in and `offline_access`); if the app made at developer.xero.com is given Xero's newer granular scopes, set XERO_SCOPES.
+  - Entries are sent from the first of last month (never before "First day to send") to yesterday; a changed entry replaces its journal in Xero. An entry whose amounts become zero is marked failed with a note to void it in Xero by hand.
+  - Reorder defaults: 90 days of sales, 7 safety days, 30 days of cover; lead time from the preferred supplier item, then the supplier, then 14 days; at least 14 days counted for a newly stocked item.
+
 ## Done
 
 - 2026-11-01 M0: audited the stack, database (tables, columns, keys, indexes, exact row counts), frontend data flow and entity mapping; listed 17 conflicts and risks; wrote the migration plan with the database decision. No code or schema changes.
@@ -169,6 +178,14 @@ Other values M1 had to pick (not in A7, confirm with Han):
   - Tests: 440 in all. M6 acceptance: checkout end to end, quote to order, school order with names, docket signed offline and synced once; plus back orders, promotions, buyer approval, returns, sign-in limits, webhook signature and replay, tender alerts, pickup slots in Dili time and deposit rules.
   - Checked in the browser at 1280 and 390: delivery zone and 192 pickup slots made; guest checkout with delivery placed an order and showed the bank transfer details; stock received set the back order aside; docket drafted, dispatched, printed, and signed on a phone with the network cut, then sent when it came back; every new page renders without sideways scrolling.
 
+- 2026-11-01 M7 Connectors, reorder suggestions and insights, locally:
+  - Reorder suggestions (`modules/purchasing/reorder.ts`, Inventory → Reorder suggestions): minimum and maximum per item and location from units sold, supplier lead time, safety days and case pack; recalculated nightly by the worker and on demand; accept (optionally edited) writes the stock rule replenishment tops up to; dismissed ones return only when their numbers change; Logistics and Managers are notified of new ones.
+  - Xero connector (`modules/finance/xero.ts`, `connectors.ts`, Finance → Xero sync): OAuth sign-in with a state cookie, tokens encrypted with APP_SECRET and refreshed (rotating refresh token kept); each CSV journal entry queued through the outbox when new or changed and sent as a manual journal by the worker; every attempt in `connector_sync_log`; outages and rate limits retried with backoff, rejections held for "Retry failed"; nightly automatic send optional. Env vars in `.env.example`.
+  - Insights (`modules/reporting/insights.ts`, Reports → Insights): six figures against the previous period, net sales per day or week (server-drawn SVG, tooltip per bar, table view), channels, best sellers with margin, sell-through and days of cover by category, slow movers.
+  - Migration 0009 with down path (applied, rolled back and reapplied on staging); main database backed up and migrated; staging and main re-seeded for the new permission.
+  - Tests: 459 in all. M7 acceptance: connector syncs logged and retried (send, unchanged skipped, changed resent in place, 503 retried, 400 held then retried, token refresh), plus reorder arithmetic, dismiss and accept, and insights figures against known sales.
+  - Checked in the browser: reorder page (2 suggestions from local sales), Xero sync page without credentials, Insights at 1280 and 375 with no sideways scrolling, chart rendered with sample data.
+
 ## How to run locally
 
 ```bash
@@ -186,7 +203,8 @@ Back office: http://localhost:3103/admin (sign in with a test account from `scri
 
 ## Next
 
-0. Han reviews and approves M1–M6 (and the "confirm" points under Assumptions, including the M6 permissions); then M7.
+0. Han reviews and approves M1–M7 (and the "confirm" points under Assumptions, including the M6 and M7 permissions). M7 is the last phase in the brief's build order.
+0b. M7 follow-ups: create the Xero app (developer.xero.com), set the XERO_* variables and connect from Finance → Xero sync once Xero is chosen; check the account codes match Xero's chart.
 0a. M6 follow-ups: connect a WhatsApp provider and approve message templates (their parameter names); add file uploads (artwork, proofs, documents, message media); a customer accounts page in the back office; copy purchase order lines into a new shipment.
 1. Decide the Shopify export route (decision 4) and create the GitHub repository.
 2. Push `feature/m0-baseline` and open the pull request (B0.1).
