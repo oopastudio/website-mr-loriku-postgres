@@ -1,5 +1,6 @@
 // Argon2id hashing for staff passwords and till PINs, and TOTP two-factor codes (spec section 10).
 
+import { createHmac, pbkdf2Sync, randomBytes } from 'node:crypto';
 import { hash, verify } from '@node-rs/argon2';
 import { Secret, TOTP } from 'otpauth';
 
@@ -24,6 +25,26 @@ export function passwordProblem(p: string): string | null {
 }
 
 export const isPin = (p: string) => /^\d{4}$/.test(p);
+
+/** PINs are unique per organisation; this keyed hash finds the PIN's owner without storing the PIN. */
+export function pinLookup(pin: string, organisationId: number): string {
+  const secret = process.env.APP_SECRET;
+  if (!secret) throw new Error('APP_SECRET must be set');
+  return createHmac('sha256', secret).update(`${organisationId}:${pin}`).digest('hex');
+}
+
+/** The copy a till keeps to unlock and approve offline: PBKDF2-SHA256, checked with WebCrypto on the device. */
+export const PIN_OFFLINE_ITERATIONS = 60_000;
+export function pinOffline(pin: string) {
+  const salt = randomBytes(16);
+  const h = pbkdf2Sync(pin, salt, PIN_OFFLINE_ITERATIONS, 32, 'sha256');
+  return { salt: salt.toString('base64'), iterations: PIN_OFFLINE_ITERATIONS, hash: h.toString('base64') };
+}
+
+/** Everything stored for a PIN. */
+export async function pinFields(pin: string, organisationId: number) {
+  return { pinHash: await hashSecret(pin), pinLookup: pinLookup(pin, organisationId), pinOffline: pinOffline(pin) };
+}
 
 export const newTotpSecret = () => new Secret({ size: 20 }).base32;
 

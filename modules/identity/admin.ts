@@ -11,8 +11,9 @@ import { PermissionDenied, requirePermission, type Actor, type Decision } from '
 import type { RoleKey } from '@/lib/permissions/matrix';
 import { SETTINGS, type SettingKey } from '@/lib/settings/defaults';
 import { settings } from '@/modules/platform/schema';
-import { hashSecret, isPin, passwordProblem } from './passwords';
+import { hashSecret, isPin, passwordProblem, pinFields } from './passwords';
 import { revokeAllSessions } from './service';
+import { createTillForDevice } from '@/modules/sales/service';
 import { devices, roles, staff, staffRoles } from './schema';
 
 export class InputError extends Error {
@@ -24,6 +25,12 @@ function assertRolesAllowed(d: Decision, keys: string[]) {
   if (d.outcome !== 'limited') return;
   const allowed = (d.rule.roles as string[] | undefined) ?? [];
   if (keys.some((k) => !allowed.includes(k))) throw new PermissionDenied('staff.manage');
+}
+
+/** Each staff member's PIN is unique (spec section 4). */
+async function assertPinFree(tx: Tx, lookup: string, exceptStaffId?: number) {
+  const [taken] = await tx.select({ id: staff.id }).from(staff).where(eq(staff.pinLookup, lookup));
+  if (taken && taken.id !== exceptStaffId) throw new InputError('Someone else already uses that PIN. Choose another.');
 }
 
 async function rolesOf(tx: Tx, staffId: number): Promise<string[]> {
@@ -48,12 +55,13 @@ export async function createStaff(actor: Actor, input: NewStaff, ctx: { ip?: str
   if (pw) throw new InputError(pw);
   if (input.pin && !isPin(input.pin)) throw new InputError('The PIN must be 4 digits.');
   const passwordHash = await hashSecret(input.password);
-  const pinHash = input.pin ? await hashSecret(input.pin) : null;
+  const pin = input.pin ? await pinFields(input.pin, actor.organisationId) : { pinHash: null, pinLookup: null, pinOffline: null };
   return withOrg(async (tx) => {
     const [dupe] = await tx.select({ id: staff.id }).from(staff).where(eq(staff.email, email));
     if (dupe) throw new InputError('A staff member already uses that email.');
+    if (pin.pinLookup) await assertPinFree(tx, pin.pinLookup);
     const { number: code } = await allocate(tx, actor.organisationId, 'staff');
-    const [s] = await tx.insert(staff).values({ organisationId: actor.organisationId, code, name: input.name.trim(), email, passwordHash, pinHash, language: input.language ?? 'tet' }).returning();
+    const [s] = await tx.insert(staff).values({ organisationId: actor.organisationId, code, name: input.name.trim(), email, passwordHash, ...pin, language: input.language ?? 'tet' }).returning();
     await tx.insert(staffRoles).values({ organisationId: actor.organisationId, staffId: s.id, roleId: await roleId(tx, input.role), locationId: input.locationId });
     await writeAudit(tx, { organisationId: actor.organisationId, action: 'staff.create', actorStaffId: actor.staffId, entityType: 'staff', entityId: s.id, after: { code, name: s.name, email, role: input.role, locationId: input.locationId }, ip: ctx.ip });
     return s;
@@ -90,7 +98,7 @@ export async function deactivateStaff(actor: Actor, staffId: number, ctx: { ip?:
     assertRolesAllowed(d, await rolesOf(tx, staffId));
     const [before] = await tx.select({ status: staff.status }).from(staff).where(eq(staff.id, staffId));
     if (!before || before.status !== 'active') return;
-    await tx.update(staff).set({ status: 'deactivated', deactivatedAt: new Date(), pinHash: null, totpSecret: null, totpEnabledAt: null, updatedAt: new Date() }).where(eq(staff.id, staffId));
+    await tx.update(staff).set({ status: 'deactivated', deactivatedAt: new Date(), pinHash: null, pinLookup: null, pinOffline: null, totpSecret: null, totpEnabledAt: null, updatedAt: new Date() }).where(eq(staff.id, staffId));
     await revokeAllSessions(tx, staffId);
     await writeAudit(tx, { organisationId: actor.organisationId, action: 'staff.deactivate', actorStaffId: actor.staffId, entityType: 'staff', entityId: staffId, before, after: { status: 'deactivated' }, ip: ctx.ip });
   }, actor.organisationId);
@@ -106,10 +114,11 @@ export async function resetCredentials(actor: Actor, staffId: number, input: { p
   if (input.pin && !isPin(input.pin)) throw new InputError('The PIN must be 4 digits.');
   const set: Partial<typeof staff.$inferInsert> = { updatedAt: new Date() };
   if (input.password) set.passwordHash = await hashSecret(input.password);
-  if (input.pin) set.pinHash = await hashSecret(input.pin);
+  if (input.pin) Object.assign(set, await pinFields(input.pin, actor.organisationId));
   if (input.resetTwoFactor) Object.assign(set, { totpSecret: null, totpEnabledAt: null });
   return withOrg(async (tx) => {
     assertRolesAllowed(d, await rolesOf(tx, staffId));
+    if (set.pinLookup) await assertPinFree(tx, set.pinLookup, staffId);
     await tx.update(staff).set(set).where(eq(staff.id, staffId));
     if (input.password || input.resetTwoFactor) await revokeAllSessions(tx, staffId);
     await writeAudit(tx, { organisationId: actor.organisationId, action: 'staff.reset_credentials', actorStaffId: actor.staffId, entityType: 'staff', entityId: staffId, after: { password: !!input.password, pin: !!input.pin, twoFactor: !!input.resetTwoFactor }, ip: ctx.ip });
@@ -124,6 +133,10 @@ export async function registerDevice(actor: Actor, input: { name: string; type: 
   return withOrg(async (tx) => {
     const { number: code } = await allocate(tx, actor.organisationId, 'device');
     const [dev] = await tx.insert(devices).values({ organisationId: actor.organisationId, code, name: input.name.trim(), type: input.type, locationId: input.locationId, tokenHash: sha256(token), registeredBy: actor.staffId }).returning();
+    if (input.type === 'till') {
+      if (!input.locationId) throw new InputError('A till belongs to one location.');
+      await createTillForDevice(tx, actor.organisationId, dev.id, input.locationId, dev.name);
+    }
     await writeAudit(tx, { organisationId: actor.organisationId, action: 'device.register', actorStaffId: actor.staffId, entityType: 'device', entityId: dev.id, after: { code, name: dev.name, type: dev.type, locationId: dev.locationId }, locationId: dev.locationId, ip: ctx.ip });
     return { device: dev, token };
   }, actor.organisationId);

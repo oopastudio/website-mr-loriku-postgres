@@ -36,6 +36,13 @@
       "when": 1793518019849,
       "tag": "0004_m2_catalogue_inventory",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1793519529596,
+      "tag": "0005_m3_till_approvals",
+      "breakpoints": true
     }
   ]
 }

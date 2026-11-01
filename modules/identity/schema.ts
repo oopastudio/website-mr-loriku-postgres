@@ -18,6 +18,10 @@ export const staff = pgTable(
     totpSecret: text('totp_secret'), // encrypted (lib/crypto), set once two-factor is enrolled
     totpEnabledAt: ts('totp_enabled_at'),
     pinHash: text('pin_hash'), // Argon2id of the 4-digit till PIN
+    // HMAC of the PIN under APP_SECRET: keeps PINs unique and lets the till find who typed it
+    pinLookup: varchar('pin_lookup', { length: 64 }),
+    // PBKDF2 copy the till keeps for offline unlock and offline approval (spec section 12, "Offline approval")
+    pinOffline: jsonb('pin_offline').$type<{ salt: string; iterations: number; hash: string }>(),
     language: varchar('language', { length: 3 }).notNull().default('tet'), // tet | en
     status: varchar('status', { length: 20 }).notNull().default('active'), // active | deactivated
     deactivatedAt: ts('deactivated_at'),
@@ -25,7 +29,7 @@ export const staff = pgTable(
     createdAt: ts('created_at').notNull().defaultNow(),
     updatedAt: ts('updated_at').notNull().defaultNow(),
   },
-  (t) => [unique('staff_org_code_unique').on(t.organisationId, t.code), unique('staff_org_email_unique').on(t.organisationId, t.email)],
+  (t) => [unique('staff_org_code_unique').on(t.organisationId, t.code), unique('staff_org_email_unique').on(t.organisationId, t.email), unique('staff_org_pin_unique').on(t.organisationId, t.pinLookup)],
 );
 
 export const roles = pgTable(

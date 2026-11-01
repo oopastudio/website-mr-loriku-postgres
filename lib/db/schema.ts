@@ -7,3 +7,5 @@ export * from '../audit/schema';
 export * from '../outbox/schema';
 export * from '../idempotency/schema';
 export * from '../../modules/inventory/schema';
+export * from '../../modules/sales/schema';
+export * from '../../modules/approvals/schema';
