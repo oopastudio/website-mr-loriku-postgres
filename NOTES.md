@@ -153,6 +153,7 @@ Other values M1 had to pick (not in A7, confirm with Han):
   - Period lock enforced by database triggers on orders, payments, cash movements, cash sessions and the stock ledger; Closing months screen.
   - Reports: daily sales with gross profit, payments by tender, sales by product, stock on hand and value at average cost by category, end of day; all export to CSV (logged).
   - Role dashboards: Today (Owner, Manager), My shift (Cashier, Sales Staff), Stock (Logistics, Manager, Owner), Finance (Accountant, Owner), System (Owner).
+  - Dashboard top (Nov 2026): for the Owner and Manager a dark sales panel (today, against the same weekday last week at this hour, 14-day bars) beside a "Needs attention" list gathering every red card; section headings with icons, sentence case.
   - Daily jobs in the worker: end-of-day summary, expiring-lot and unmatched-transfer alerts, each once a day.
   - Migration 0006 with down path (staging round trip 45 → 41 → 45 tables, sales kept).
   - Tests: 376 in all. M4 acceptance: the database refuses payments, ledger rows and date moves into a closed month; a late till sale posts today; only Owner/Accountant close and only the Owner reopens; stock report units equal the ledger per location and overall; sales report totals equal the sales made and the order rows; tenders equal payments taken; bank matching by number and amount, once; daily summary once; offboarding withdraws requests.

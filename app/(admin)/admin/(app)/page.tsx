@@ -1,4 +1,5 @@
 import { Fragment } from 'react';
+import { AlertCircle, Boxes, CalendarDays, CircleCheck, Clock, Gavel, Landmark, Settings, type LucideIcon } from 'lucide-react';
 import type { Metadata } from 'next';
 import { and, desc, eq, gt, inArray, isNull, sql } from 'drizzle-orm';
 import { requireStaff } from '@/lib/auth/staff';
@@ -18,6 +19,7 @@ import { purchaseOrders, supplierBills } from '@/modules/purchasing/schema';
 import { toReceive } from '@/modules/purchasing/transfers';
 import { companyDocuments, contractMilestones, shipments, tenders } from '@/modules/tenders/schema';
 import { fmtDate } from './data';
+import { SalesHero } from './SalesHero';
 
 export const metadata: Metadata = { title: 'Dashboard' };
 
@@ -29,6 +31,7 @@ const n = sql<number>`count(*)::int`;
 const DILI_TODAY = sql`(now() at time zone 'Asia/Dili')::date`;
 const isToday = (col: unknown) => sql`(${col} at time zone 'Asia/Dili')::date = ${DILI_TODAY}`;
 const TENDER_STATUS: Record<string, string> = { open: 'Open', preparing: 'Preparing', submitted: 'Submitted', won: 'Won', delivering: 'Delivering' };
+const SECTION_ICONS: Record<string, LucideIcon> = { Today: CalendarDays, 'My shift': Clock, Stock: Boxes, Finance: Landmark, Tenders: Gavel, System: Settings };
 type TenderRow = { id: number; number: string; title: string; status: string; deadline: Date; docs: number; ready: number; missing: number; milestones: number; done: number; nextDue: string | null; overdue: number; shipping: number; late: number };
 
 export default async function Dashboard() {
@@ -52,7 +55,6 @@ export default async function Dashboard() {
       out.push({
         label: 'Today',
         stats: [
-          { label: 'Sales today', value: money(today.total), note: `${today.count} sales${today.count ? ` · average ${money(Math.round(today.total / today.count))}` : ''}`, href: '/admin/reports/day' },
           { label: 'Discounts today', value: money(today.disc), href: '/admin/reports' },
           { label: 'Waiting for approval', value: String(pending), note: pending ? 'Requests from the till' : 'Nothing waiting', href: '/admin/approvals', bad: pending > 0 },
           { label: 'Cash differences, 7 days', value: disc.count ? money(disc.sum) : 'None', note: disc.count ? `${disc.count} session${disc.count === 1 ? '' : 's'}` : undefined, href: '/admin/cash-sessions', bad: disc.count > 0 },
@@ -157,6 +159,24 @@ export default async function Dashboard() {
     return out;
   }, s.actor.organisationId);
 
+  // Sales today against the same day last week, and the last 14 days, for the Owner and Manager
+  const trend = lead
+    ? await withOrg(async (tx) => {
+      const days = (await tx.execute(sql`
+        with d as (select generate_series(${DILI_TODAY} - 13, ${DILI_TODAY}, interval '1 day')::date as day),
+        s as (select (o.created_at at time zone 'Asia/Dili')::date as day, sum(o.total_cents)::bigint as total, count(*)::int as n
+              from orders o where o.training = false and o.status <> 'cancelled' and o.created_at > now() - interval '15 days' group by 1)
+        select d.day::text, coalesce(s.total, 0)::bigint as total, coalesce(s.n, 0)::int as n from d left join s on s.day = d.day order by 1`)) as unknown as { day: string; total: number; n: number }[];
+      const [weekAgo] = (await tx.execute(sql`
+        select coalesce(sum(o.total_cents), 0)::bigint as total from orders o
+        where o.training = false and o.status <> 'cancelled' and (o.created_at at time zone 'Asia/Dili')::date = ${DILI_TODAY} - 7
+          and (o.created_at at time zone 'Asia/Dili')::time <= (now() at time zone 'Asia/Dili')::time`)) as unknown as { total: number }[];
+      return { days: days.map((d) => ({ ...d, total: Number(d.total) })), weekAgo: Number(weekAgo.total) };
+    }, s.actor.organisationId)
+    : null;
+  const todayLabel = new Date().toLocaleDateString('en-GB', { timeZone: 'Asia/Dili', weekday: 'long', day: 'numeric', month: 'long' });
+  const attention = sections.flatMap((sec) => sec.stats.filter((st) => st.bad).map((st) => ({ ...st, section: sec.label })));
+
   // Progress of every live tender: documents while preparing, milestones and shipments once won
   const tenderRows: TenderRow[] = can(s.actor, 'tender.manage')
     ? await withOrg(async (tx) => {
@@ -184,7 +204,7 @@ export default async function Dashboard() {
   const tenderProgress = tenderRows.length > 0 && (
     <section className="adm-section">
       <div className="adm-between" style={{ marginBottom: 12 }}>
-        <h2 className="adm-section-label" style={{ margin: 0 }}>Tender progress</h2>
+        <h2 className="adm-dash-head" style={{ margin: 0 }}><span className="adm-dash-icon"><Gavel size={16} aria-hidden /></span>Tender progress</h2>
         <a href="/admin/tenders" className="adm-muted">All tenders</a>
       </div>
       <div className="adm-table-wrap">
@@ -228,16 +248,39 @@ export default async function Dashboard() {
   return (
     <>
       <div className="adm-welcome">
-        <h1>{t('dash.welcome')}, {s.staff.name.split(' ')[0]}</h1>
-        <p>{t('dash.subtitle')}</p>
+        <div>
+          <h1>{t('dash.welcome')}, {s.staff.name.split(' ')[0]}</h1>
+          <p>{todayLabel} · {t('dash.subtitle')}</p>
+        </div>
       </div>
-      {sections.map((sec) => (
+
+      {(trend || sections.length > 0) && (
+        <div className={`adm-dash-top${trend ? '' : ' single'}`}>
+          {trend && <SalesHero days={trend.days} weekAgo={trend.weekAgo} />}
+          <section className={`adm-attention${attention.length ? '' : ' clear'}`} aria-labelledby="attention-head">
+            <h2 id="attention-head"><span className="adm-dash-icon">{attention.length ? <AlertCircle size={16} aria-hidden /> : <CircleCheck size={16} aria-hidden />}</span>{attention.length ? `Needs attention (${attention.length})` : 'All clear'}</h2>
+            {attention.length ? (
+              <ul>
+                {attention.map((a) => (
+                  <li key={`${a.section}-${a.label}`}>
+                    {a.href ? <a href={a.href}><span>{a.label}<small>{a.section}{a.note ? ` · ${a.note}` : ''}</small></span><b>{a.value}</b></a> : <div><span>{a.label}<small>{a.section}</small></span><b>{a.value}</b></div>}
+                  </li>
+                ))}
+              </ul>
+            ) : <p className="adm-muted">Nothing waiting on you: no approvals, late deliveries, unmatched bank lines or stock problems.</p>}
+          </section>
+        </div>
+      )}
+
+      {sections.map((sec) => {
+        const Icon = SECTION_ICONS[sec.label] ?? CalendarDays;
+        return (
         <Fragment key={sec.label}>
           <section className="adm-section">
-            <h2 className="adm-section-label">{sec.label}</h2>
+            <h2 className="adm-dash-head"><span className="adm-dash-icon"><Icon size={16} aria-hidden /></span>{sec.label}</h2>
             <div className="adm-stats">
               {sec.stats.map((st) => {
-                const body = <><span>{st.label}</span><b>{st.value}</b>{st.note && <small>{st.note}</small>}</>;
+                const body = <><span>{st.bad && <i className="adm-dot" aria-label="Needs attention" />}{st.label}</span><b>{st.value}</b>{st.note && <small>{st.note}</small>}</>;
                 const cls = `adm-stat-card${st.bad ? ' bad' : ''}`;
                 return st.href ? <a key={st.label} href={st.href} className={cls}>{body}</a> : <div key={st.label} className={cls}>{body}</div>;
               })}
@@ -245,13 +288,14 @@ export default async function Dashboard() {
           </section>
           {sec.label === 'Tenders' && tenderProgress}
         </Fragment>
-      ))}
+        );
+      })}
       {!sections.length && <p className="adm-muted">Your role’s work appears here as its modules arrive.</p>}
       {recent.length > 0 && (
         <section className="adm-section">
           <div className="adm-between" style={{ marginBottom: 14 }}>
-            <h2 className="adm-section-label" style={{ margin: 0 }}>{t('dash.activity')}</h2>
-            <a href="/admin/audit" className="adm-muted">Full audit log →</a>
+            <h2 className="adm-dash-head" style={{ margin: 0 }}><span className="adm-dash-icon"><Clock size={16} aria-hidden /></span>{t('dash.activity')}</h2>
+            <a href="/admin/audit" className="adm-muted">Full audit log</a>
           </div>
           <div className="adm-table-wrap">
             <table className="adm-table">
