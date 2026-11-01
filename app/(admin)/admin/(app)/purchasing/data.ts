@@ -1,8 +1,9 @@
 import 'server-only';
-import { and, asc, eq, gt, ilike, inArray, or } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray } from 'drizzle-orm';
 import { withOrg, type Tx } from '@/lib/db/client';
 import { can, decide, type Actor } from '@/lib/permissions';
 import { products, variants } from '@/modules/catalogue/schema';
+import { bySize, FIND_LIMIT, itemMatch } from '@/modules/catalogue/search';
 import { lotLevels, lots, stockItems } from '@/modules/inventory/schema';
 import { currencies } from '@/modules/platform/schema';
 import { suppliers } from '@/modules/purchasing/schema';
@@ -36,10 +37,9 @@ export async function itemNames(tx: Tx, ids: number[]) {
 /** Stocked items matching a barcode, SKU or name, for the "add a line" finders. */
 export function findItems(orgId: number, q: string | undefined) {
   if (!q) return Promise.resolve([] as ItemName[]);
-  const like = `%${q.replace(/[%_]/g, '')}%`;
-  return withOrg((tx) => tx.select({ id: stockItems.id, product: products.title, variant: variants.title, sku: variants.sku, avgCostCents: stockItems.avgCostCents })
+  return withOrg(async (tx) => bySize(await tx.select({ id: stockItems.id, product: products.title, variant: variants.title, sku: variants.sku, avgCostCents: stockItems.avgCostCents })
     .from(stockItems).innerJoin(variants, eq(variants.id, stockItems.variantId)).innerJoin(products, eq(products.id, variants.productId))
-    .where(and(eq(stockItems.tracked, true), or(eq(variants.barcode, q), ilike(variants.sku, like), ilike(products.title, like)))).limit(12), orgId);
+    .where(and(eq(stockItems.tracked, true), itemMatch(q))).orderBy(asc(products.title), asc(variants.position)).limit(FIND_LIMIT)), orgId);
 }
 
 /** Purchasing pages are open to anyone who drafts, approves, receives or pays; suppliers are view-only for some roles. */
@@ -49,10 +49,9 @@ export const canEditSuppliers = (a: Actor) => decide(a, 'supplier.manage').outco
 /** Lots with units available at a location, matching a barcode, SKU or name: for returns and transfers. */
 export function findLots(orgId: number, locationId: number, q: string | undefined) {
   if (!q || !locationId) return Promise.resolve([]);
-  const like = `%${q.replace(/[%_]/g, '')}%`;
   return withOrg((tx) => tx.select({ lotId: lots.id, code: lots.code, expires: lots.expiresOn, available: lotLevels.available, stockItemId: stockItems.id, product: products.title, variant: variants.title, sku: variants.sku })
     .from(lotLevels).innerJoin(lots, eq(lots.id, lotLevels.lotId)).innerJoin(stockItems, eq(stockItems.id, lots.stockItemId))
     .innerJoin(variants, eq(variants.id, stockItems.variantId)).innerJoin(products, eq(products.id, variants.productId))
-    .where(and(eq(lotLevels.locationId, locationId), gt(lotLevels.available, 0), or(eq(variants.barcode, q), ilike(variants.sku, like), ilike(products.title, like), ilike(lots.code, like))))
-    .orderBy(asc(products.title), asc(lots.code)).limit(20), orgId);
+    .where(and(eq(lotLevels.locationId, locationId), gt(lotLevels.available, 0), itemMatch(q, [lots.code])))
+    .orderBy(asc(products.title), asc(variants.position), asc(lots.code)).limit(FIND_LIMIT), orgId);
 }

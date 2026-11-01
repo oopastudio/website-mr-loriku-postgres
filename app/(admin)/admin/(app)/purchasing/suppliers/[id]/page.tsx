@@ -10,6 +10,7 @@ import { Flash } from '../../../Flash';
 import { NotAllowed } from '../../../NotAllowed';
 import { canEditSuppliers, canPurchasing, findItems, itemNames, label, listCurrencies, money, PO_PILL, plain } from '../../data';
 import { SupplierFields } from '../page';
+import { FindMore } from '../../../FindMore';
 
 export const metadata: Metadata = { title: 'Supplier' };
 
@@ -92,6 +93,7 @@ export default async function SupplierPage({ params, searchParams }: { params: P
             </form>
           ); })}
           {sp.find && !found.length && <p className="adm-muted">No stocked item matches “{sp.find}”.</p>}
+          <FindMore count={found.length} find={sp.find} />
         </section>
       )}
 

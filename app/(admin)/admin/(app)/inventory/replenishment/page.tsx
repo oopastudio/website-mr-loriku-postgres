@@ -10,6 +10,7 @@ import { Flash } from '../../Flash';
 import { NotAllowed } from '../../NotAllowed';
 import { listLocations } from '../../data';
 import { canReplenishment } from '../../access';
+import { FindMore } from '../../FindMore';
 
 export const metadata: Metadata = { title: 'Replenishment' };
 
@@ -91,6 +92,7 @@ export default async function ReplenishmentPage({ searchParams }: { searchParams
             </form>
           ))}
           {sp.find && !found.length && <p className="adm-muted">No stocked item matches “{sp.find}”.</p>}
+          <FindMore count={found.length} find={sp.find} />
         </section>
       )}
     </>

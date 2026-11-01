@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { and, asc, eq } from 'drizzle-orm';
 import { requireStaff } from '@/lib/auth/staff';
 import { withOrg } from '@/lib/db/client';
-import { can, type Actor } from '@/lib/permissions';
+import { can } from '@/lib/permissions';
 import { companies } from '@/modules/customers/schema';
 import { agedReceivables, balanceOf } from '@/modules/customers/service';
 import { companyUsers, customerAccounts } from '@/modules/portal/schema';

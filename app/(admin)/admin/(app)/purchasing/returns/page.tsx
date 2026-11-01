@@ -12,6 +12,7 @@ import { Flash } from '../../Flash';
 import { NotAllowed } from '../../NotAllowed';
 import { fmtDate, listLocations } from '../../data';
 import { canPurchasing, findLots, itemNames, label, listCurrencies, listSuppliers } from '../data';
+import { FindMore } from '../../FindMore';
 
 export const metadata: Metadata = { title: 'Returns to supplier' };
 const PILL: Record<string, string> = { on_hold: 'warn', sent: 'lim', credited: 'ok', cancelled: '' };
@@ -119,6 +120,7 @@ export default async function ReturnsPage({ searchParams }: { searchParams: Prom
             </form>
           )}
           {sp.find && !found.length && <p className="adm-muted">Nothing available at {loc.get(locationId)} matches “{sp.find}”.</p>}
+          <FindMore count={found.length} find={sp.find} />
         </section>
       )}
     </>

@@ -1,10 +1,11 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { and, asc, eq, ilike, or, sql } from 'drizzle-orm';
+import { and, asc, eq, sql } from 'drizzle-orm';
 import { requireStaff } from '@/lib/auth/staff';
 import { withOrg } from '@/lib/db/client';
 import { can } from '@/lib/permissions';
 import { products, variants } from '@/modules/catalogue/schema';
+import { bySize, FIND_LIMIT, itemMatch } from '@/modules/catalogue/search';
 import { staff } from '@/modules/identity/schema';
 import { lotLevels, lots, stockCountLines, stockCounts, stockItems } from '@/modules/inventory/schema';
 import { decideCountAction, removeCountLineAction, setCountLineAction, submitCountAction } from '../../actions';
@@ -12,6 +13,7 @@ import { Flash } from '../../../Flash';
 import { NotAllowed } from '../../../NotAllowed';
 import { fmtDate, listLocations } from '../../../data';
 import { canCounts } from '../../../access';
+import { FindMore } from '../../../FindMore';
 
 export const metadata: Metadata = { title: 'Stock count' };
 const PILL: Record<string, string> = { open: '', submitted: 'warn', approved: 'ok', rejected: 'bad' };
@@ -40,11 +42,10 @@ export default async function CountPage({ params, searchParams }: { params: Prom
     .where(eq(stockCountLines.countId, id)).orderBy(asc(products.title), asc(variants.position)), orgId);
 
   // Item finder for adding lines (by SKU, barcode or name)
-  const like = sp.find ? `%${sp.find.replace(/[%_]/g, '')}%` : null;
-  const found = like && c.status === 'open'
-    ? await withOrg((tx) => tx.select({ id: stockItems.id, sku: variants.sku, variant: variants.title, product: products.title })
+  const found = sp.find?.trim() && c.status === 'open'
+    ? bySize(await withOrg((tx) => tx.select({ id: stockItems.id, sku: variants.sku, variant: variants.title, product: products.title })
         .from(stockItems).innerJoin(variants, eq(variants.id, stockItems.variantId)).innerJoin(products, eq(products.id, variants.productId))
-        .where(and(eq(stockItems.tracked, true), or(eq(variants.barcode, sp.find!), ilike(variants.sku, like), ilike(products.title, like)))).limit(12), orgId)
+        .where(and(eq(stockItems.tracked, true), itemMatch(sp.find!))).orderBy(asc(products.title), asc(variants.position)).limit(FIND_LIMIT), orgId))
     : [];
   const foundLots = found.length
     ? await withOrg((tx) => tx.select({ id: lots.id, item: lots.stockItemId, code: lots.code, expires: lots.expiresOn }).from(lots).where(sql`${lots.stockItemId} in ${found.map((f) => f.id)}`), orgId)
@@ -123,6 +124,7 @@ export default async function CountPage({ params, searchParams }: { params: Prom
             </form>
           ))}
           {sp.find && !found.length && <p className="adm-muted">No stocked item matches “{sp.find}”.</p>}
+          <FindMore count={found.length} find={sp.find} />
         </section>
       )}
 

@@ -1,7 +1,8 @@
 import 'server-only';
-import { asc, eq, ilike, ne, or } from 'drizzle-orm';
+import { asc, eq, ne } from 'drizzle-orm';
 import { withOrg } from '@/lib/db/client';
 import { products, variants } from '@/modules/catalogue/schema';
+import { bySize, FIND_LIMIT, itemMatch } from '@/modules/catalogue/search';
 import { companies } from '@/modules/customers/schema';
 
 export const money = (c: number) => `${c < 0 ? '−' : ''}$${(Math.abs(c) / 100).toFixed(2)}`;
@@ -17,13 +18,10 @@ export type FoundVariant = { id: number; product: string; variant: string; sku: 
 /** Catalogue variants matching a barcode, SKU or title: for quote lines and exchange items. */
 export function findVariants(orgId: number, q: string | undefined): Promise<FoundVariant[]> {
   if (!q?.trim()) return Promise.resolve([]);
-  const t = q.trim();
-  const like = `%${t.replace(/[%_]/g, '')}%`;
   return withOrg(async (tx) => {
-    const rows = await tx.select({ id: variants.id, product: products.title, variant: variants.title, sku: variants.sku, priceCents: variants.priceCents, price: variants.price })
+    const rows = bySize(await tx.select({ id: variants.id, product: products.title, variant: variants.title, sku: variants.sku, priceCents: variants.priceCents, price: variants.price })
       .from(variants).innerJoin(products, eq(products.id, variants.productId))
-      .where(or(eq(variants.barcode, t), ilike(variants.sku, like), ilike(products.title, like), ilike(variants.title, like)))
-      .orderBy(asc(products.title), asc(variants.position)).limit(15);
+      .where(itemMatch(q)).orderBy(asc(products.title), asc(variants.position)).limit(FIND_LIMIT));
     return rows.map((r) => ({ id: r.id, product: r.product, variant: r.variant, sku: r.sku, priceCents: r.priceCents ?? Math.round(Number(r.price) * 100) }));
   }, orgId);
 }

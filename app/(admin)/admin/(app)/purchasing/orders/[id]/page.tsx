@@ -13,6 +13,7 @@ import { Flash } from '../../../Flash';
 import { NotAllowed } from '../../../NotAllowed';
 import { fmtDate, listLocations } from '../../../data';
 import { canPurchasing, findItems, itemNames, label, listCurrencies, money, PO_PILL, plain } from '../../data';
+import { FindMore } from '../../../FindMore';
 
 export const metadata: Metadata = { title: 'Purchase order' };
 
@@ -120,6 +121,7 @@ export default async function PoPage({ params, searchParams }: { params: Promise
             </form>
           ); })}
           {sp.find && !found.length && <p className="adm-muted">No stocked item matches “{sp.find}”.</p>}
+          <FindMore count={found.length} find={sp.find} />
         </section>
       )}
 

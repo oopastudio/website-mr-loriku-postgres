@@ -2,7 +2,6 @@ import type { Metadata } from 'next';
 import { and, desc, eq, ilike, or, type SQL } from 'drizzle-orm';
 import { requireStaff } from '@/lib/auth/staff';
 import { withOrg } from '@/lib/db/client';
-import { can } from '@/lib/permissions';
 import { companies } from '@/modules/customers/schema';
 import { deliveryDockets } from '@/modules/orders/schema';
 import { orders } from '@/modules/sales/schema';

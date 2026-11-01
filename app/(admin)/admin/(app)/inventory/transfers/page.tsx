@@ -10,6 +10,7 @@ import { Flash } from '../../Flash';
 import { NotAllowed } from '../../NotAllowed';
 import { fmtDate, listLocations } from '../../data';
 import { canTransfers } from '../../access';
+import { FindMore } from '../../FindMore';
 
 export const metadata: Metadata = { title: 'Transfers' };
 export const TR_PILL: Record<string, string> = { draft: '', ready: 'lim', in_transit: 'warn', partially_received: 'warn', received: 'ok', cancelled: '' };
@@ -86,6 +87,7 @@ export default async function TransfersPage({ searchParams }: { searchParams: Pr
             </form>
           )}
           {sp.find && !found.length && <p className="adm-muted">Nothing available at {loc.get(fromId)} matches “{sp.find}”.</p>}
+          <FindMore count={found.length} find={sp.find} />
         </section>
       )}
     </>

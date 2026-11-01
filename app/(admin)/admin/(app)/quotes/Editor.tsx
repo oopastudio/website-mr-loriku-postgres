@@ -1,5 +1,6 @@
 import { diliDay } from '@/modules/platform/fx';
 import { plain, SERVICES, type FoundVariant } from './data';
+import { FindMore } from '../FindMore';
 
 type Line = { variantId: number | null; title: string; sku: string | null; quantity: number; unitPriceCents: number; service: string | null; note: string | null };
 type Values = { companyId: number | null; customerName: string | null; customerPhone: string | null; termsDays: number | null; validUntil: string | null; discountCents: number; depositDueCents: number; note: string | null };
@@ -46,6 +47,7 @@ export function Editor({ action, hidden, companies, values, lines, found, find, 
 
       <h2>Lines</h2>
       {find && !found.length && <p className="adm-muted">Nothing in the catalogue matches “{find}”. Add it as a free-text line instead.</p>}
+      <FindMore count={found.length} find={find} />
       <div className="adm-table-wrap">
         <table className="adm-table">
           <thead><tr><th>Item</th><th className="adm-num">Qty</th><th className="adm-num">Unit price ($)</th><th>Service</th><th>Note</th></tr></thead>

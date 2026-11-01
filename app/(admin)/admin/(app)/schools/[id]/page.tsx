@@ -12,6 +12,8 @@ import { Flash } from '../../Flash';
 import { NotAllowed } from '../../NotAllowed';
 import { resetJoinCodeAction, setSchoolItemAction } from '../actions';
 import { findVariants, shopPrice, variantNames } from '../data';
+import { FIND_LIMIT } from '@/modules/catalogue/search';
+import { FindMore } from '../../FindMore';
 
 export const metadata: Metadata = { title: 'School' };
 
@@ -142,6 +144,7 @@ export default async function SchoolPage({ params, searchParams }: { params: Pro
                   );
                 })}
                 {!found.length && <tr><td colSpan={7} className="adm-muted">Nothing matches “{sp.find}”.</td></tr>}
+{found.length >= FIND_LIMIT && <tr><td colSpan={7}><FindMore count={found.length} find={sp.find} /></td></tr>}
               </tbody>
             </table>
           </div>

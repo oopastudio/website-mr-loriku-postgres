@@ -12,6 +12,8 @@ import { Flash } from '../../../Flash';
 import { NotAllowed } from '../../../NotAllowed';
 import { assignCompanyAction, removePriceListItemAction, setPriceListItemAction, updatePriceListAction } from '../actions';
 import { KIND_LABEL } from '../data';
+import { FIND_LIMIT } from '@/modules/catalogue/search';
+import { FindMore } from '../../../FindMore';
 
 export const metadata: Metadata = { title: 'Price list' };
 
@@ -111,6 +113,7 @@ export default async function PriceListPage({ params, searchParams }: { params: 
                       </tr>
                     ))}
                     {!found.length && <tr><td colSpan={3} className="adm-muted">Nothing matches “{sp.find}”.</td></tr>}
+{found.length >= FIND_LIMIT && <tr><td colSpan={3}><FindMore count={found.length} find={sp.find} /></td></tr>}
                   </tbody>
                 </table>
               </div>

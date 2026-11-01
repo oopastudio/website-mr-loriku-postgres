@@ -17,6 +17,7 @@ import { findVariants, label, money } from '../../quotes/data';
 import { Flash } from '../../Flash';
 import { NotAllowed } from '../../NotAllowed';
 import { fmtDate } from '../../data';
+import { FindMore } from '../../FindMore';
 
 export const metadata: Metadata = { title: 'Customer return' };
 const TENDER: Record<string, string> = { cash: 'cash', bank_transfer: 'bank transfer', wallet: 'mobile wallet', store_credit: 'store credit', terms: 'account' };
@@ -161,6 +162,7 @@ export default async function CustomerReturnPage({ params, searchParams }: { par
                     </table>
                   </div>
                 ) : <p className="adm-muted">{sp.find ? `Nothing matches “${sp.find}”.` : 'Find the replacement items above first.'}</p>}
+                <FindMore count={found.length} find={sp.find} />
                 <p className="adm-sub">The refund of {money(r.refundCents)} pays for them. If they cost more, take the difference now and enter it below.</p>
                 <div className="adm-filters">
                   <label>Customer pays the difference by
