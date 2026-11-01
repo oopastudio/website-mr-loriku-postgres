@@ -9,7 +9,7 @@ import { orders } from '@/modules/sales/schema';
 export const metadata = { title: 'Your order', robots: { index: false } };
 export const dynamic = 'force-dynamic';
 
-/** A guest's order, opened from the signed link on the confirmation and in WhatsApp messages. */
+/** A guest's order, opened from the signed link on the confirmation and in our emails. */
 export default async function GuestOrderPage({ params, searchParams }: { params: Promise<{ number: string }>; searchParams: Promise<{ k?: string }> }) {
   const number = decodeURIComponent((await params).number);
   if (!checkOrderLink(number, (await searchParams).k)) notFound();
@@ -22,7 +22,7 @@ export default async function GuestOrderPage({ params, searchParams }: { params:
     <OrderDetail v={v}>
       <section className="ml-portal__card">
         <h2>Thank you</h2>
-        <p>Keep this page: it always shows where your order is. We also send updates on WhatsApp to {v.order.customerPhone}.</p>
+        <p>Keep this page: it always shows where your order is.{v.order.customerEmail && <> We also email updates to {v.order.customerEmail}.</>}</p>
         <p>Questions? WhatsApp us on +670 7407 7799 with your order number.</p>
       </section>
     </OrderDetail>

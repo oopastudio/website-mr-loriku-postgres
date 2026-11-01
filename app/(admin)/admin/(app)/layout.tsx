@@ -33,7 +33,6 @@ const GROUPS: { key: Key | null; items: Entry[] }[] = [
       { href: '/admin/dockets', key: 'nav.dockets', icon: 'dockets', open: canDockets },
       { href: '/admin/customer-returns', key: 'nav.customer_returns', icon: 'customerReturns', permission: 'return.create' },
       { href: '/admin/customisation', key: 'nav.customisation', icon: 'customisation', permission: 'customisation.view' },
-      { href: '/admin/inbox', key: 'nav.inbox', icon: 'inbox', permission: 'inbox.reply' },
       { href: '/admin/promotions', key: 'nav.promotions', icon: 'promotions', permission: 'promotion.manage' },
       { href: '/admin/cash-sessions', key: 'nav.cash', icon: 'cash', permission: 'cash.session.view_history' },
     ],

@@ -75,7 +75,7 @@ export const orders = pgTable(
     organisationId: orgId(),
     clientId: uuid('client_id').notNull(),
     number: varchar('number', { length: 30 }).notNull(), // S-T1-26-000451 (till) | ORD-26-00218
-    channel: varchar('channel', { length: 12 }).notNull(), // till | portal | whatsapp | exchange
+    channel: varchar('channel', { length: 12 }).notNull(), // till | portal | staff | exchange
     locationId: bigint('location_id', { mode: 'number' }).notNull(),
     tillId: bigint('till_id', { mode: 'number' }),
     cashSessionId: bigint('cash_session_id', { mode: 'number' }),

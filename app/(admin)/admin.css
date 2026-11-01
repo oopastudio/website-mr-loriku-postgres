@@ -330,14 +330,6 @@ a.adm-stat-card:hover { border-color: #cfcfcf; box-shadow: 0 4px 14px rgba(0, 0,
 .adm-board .adm-card .adm-between { margin-bottom: 4px; }
 @media (max-width: 900px) { .adm-board { grid-auto-flow: row; grid-auto-columns: auto; overflow-x: visible; } }
 
-/* WhatsApp inbox thread: customer on the left, us on the right, staff notes full width.
-   column-reverse (messages rendered newest first) keeps the scroll pinned to the latest message. */
-.adm-thread { display: flex; flex-direction: column-reverse; gap: 8px; padding: 16px; max-height: 60vh; overflow-y: auto; }
-.adm-bubble { align-self: flex-start; max-width: 76%; padding: 8px 12px; border-radius: var(--r); background: #f0f0f0; font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; }
-.adm-bubble.out { align-self: flex-end; background: #e8eefc; }
-.adm-bubble.note { align-self: stretch; max-width: none; background: #fff1dc; }
-.adm-bubble > .adm-sub { display: block; margin-top: 4px; font-size: 12px; white-space: normal; }
-
 /* Progress bar (dashboard tender progress) */
 .adm-progress { height: 8px; border-radius: 999px; background: var(--line); overflow: hidden; margin: 4px 0 4px; }
 .adm-progress span { display: block; height: 100%; border-radius: inherit; background: var(--accent); }

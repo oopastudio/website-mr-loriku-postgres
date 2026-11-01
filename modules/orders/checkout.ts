@@ -1,4 +1,4 @@
-// Portal and WhatsApp orders (spec sections 5, 6 and 12): checkout, buyer and staff approval, stock
+// Portal and staff-placed orders (spec sections 5, 6 and 12): checkout, buyer and staff approval, stock
 // commitment, back orders and special orders, deposits, pickup slots and handover by code.
 //
 // Stock: an order commits stock when it is placed (or when its approval comes through), earliest-expiry
@@ -152,7 +152,7 @@ export async function allocateBackorders(tx: Tx, organisationId: number, stockIt
     await tx.update(orderLines).set({ committed: l.committed + got, backordered: l.backordered - got, lots: mergeLots(l.lots, used) }).where(eq(orderLines.id, l.id));
     const [{ n }] = await tx.select({ n: sql<number>`count(*)::int` }).from(orderLines).where(and(eq(orderLines.orderId, o.id), gt(orderLines.backordered, 0)));
     if (!n) {
-      if (o.customerPhone) await enqueue(tx, organisationId, 'whatsapp.send', { to: o.customerPhone, template: 'backorder_arrived', params: { number: o.number } });
+      if (o.customerEmail) await enqueue(tx, organisationId, 'email.send', { to: o.customerEmail, template: 'backorder_arrived', params: { number: o.number } });
       await notify(tx, organisationId, await staffWithRoles(tx, ['manager', 'sales_staff'], o.locationId), { type: 'order.stock_arrived', title: `${o.number}: everything is in stock now`, href: `/admin/orders/${o.id}`, refType: 'order', refId: o.id });
     }
   }
@@ -160,11 +160,11 @@ export async function allocateBackorders(tx: Tx, organisationId: number, stockIt
 
 // ---- Placing an order ----
 
-/** Places a portal order (customer session or guest) or a WhatsApp order a staff member takes. Idempotent on clientId. */
+/** Places a portal order (customer session or guest) or an order a staff member takes for a customer. Idempotent on clientId. */
 export async function placeOrder(session: CustomerSession | null, input: CheckoutInput, opts: { staff?: Actor; ip?: string | null } = {}) {
   const phone = normalisePhone(input.phone) ?? fail('Enter a phone number like 7723 4567.', 'phone');
   if (!input.name.trim()) fail('Enter your name.', 'name');
-  if (input.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.email.trim())) fail('Enter an email address like name@example.com.', 'email');
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.email?.trim() ?? '')) fail('Enter an email address like name@example.com. We send your order updates there.', 'email');
   const lines = input.lines.filter((l) => l.quantity > 0);
   if (!lines.length) fail('Your cart is empty.');
   if (lines.some((l) => !Number.isInteger(l.quantity) || l.quantity > 9999)) fail('Quantities are whole numbers.');
@@ -189,7 +189,7 @@ export async function placeOrder(session: CustomerSession | null, input: Checkou
       lines[i].names = names;
     });
     const subtotal = priced.reduce((n, p) => n + p.quantity * p.unitPriceCents, 0);
-    const promo = await evaluatePromotions(tx, { lines: priced, codes: input.codes ?? [], accountType: buyer.accountType, accountId: session?.account.id, phone, channel: opts.staff ? 'whatsapp' : 'portal' });
+    const promo = await evaluatePromotions(tx, { lines: priced, codes: input.codes ?? [], accountType: buyer.accountType, accountId: session?.account.id, phone, channel: opts.staff ? 'staff' : 'portal' });
     if (promo.errors.length && (input.codes ?? []).length) fail(promo.errors[0], 'codes');
 
     // Fulfilment
@@ -229,8 +229,8 @@ export async function placeOrder(session: CustomerSession | null, input: Checkou
     const { number } = await allocate(tx, orgId, 'order');
     const pickupCode = String(randomInt(0, 1_000_000)).padStart(6, '0');
     const [order] = await tx.insert(orders).values({
-      organisationId: orgId, clientId: input.clientId, number, channel: opts.staff ? 'whatsapp' : 'portal', locationId, staffId: opts.staff?.staffId ?? null,
-      customerName: input.name.trim(), customerPhone: phone, customerEmail: input.email?.trim().toLowerCase() || null, accountId: session?.account.id ?? null, companyId: buyer.companyId ?? buyer.schoolId,
+      organisationId: orgId, clientId: input.clientId, number, channel: opts.staff ? 'staff' : 'portal', locationId, staffId: opts.staff?.staffId ?? null,
+      customerName: input.name.trim(), customerPhone: phone, customerEmail: input.email!.trim().toLowerCase(), accountId: session?.account.id ?? null, companyId: buyer.companyId ?? buyer.schoolId,
       addressId: input.addressId ?? null, clientPo: input.clientPo?.trim() || null, quoteId: input.quoteId ?? null, tenderId: input.tenderId ?? null, approval, paymentMethod: input.paymentMethod,
       fulfilment: input.fulfilment, pickupSlotId: input.fulfilment === 'pickup' ? input.pickupSlotId ?? null : null, pickupCode, deliveryZoneId: zoneId, deliveryAddress, deliveryFeeCents: feeCents,
       depositDueCents: deposit.cents, depositRuleId: deposit.ruleId, promotionCodes: promo.applied.filter((a) => a.code).map((a) => a.code!), language: input.language === 'en' ? 'en' : 'tet',
@@ -270,14 +270,13 @@ export async function placeOrder(session: CustomerSession | null, input: Checkou
     if (promo.applied.length) await redeemPromotions(tx, orgId, order.id, promo.applied, { accountId: session?.account.id, phone });
     if (input.quoteId) await tx.update(quotes).set({ status: 'converted', orderId: order.id, decidedAt: new Date() }).where(eq(quotes.id, input.quoteId));
 
-    await enqueue(tx, orgId, 'whatsapp.send', { to: phone, template: 'order_received', params: { number, total: (total / 100).toFixed(2), method: input.paymentMethod, deposit: (deposit.cents / 100).toFixed(2) } });
-    if (order.customerEmail) await enqueue(tx, orgId, 'email.send', { to: order.customerEmail, template: 'order_received', params: { number } });
+    await enqueue(tx, orgId, 'email.send', { to: order.customerEmail, template: 'order_received', params: { number, total: (total / 100).toFixed(2), method: input.paymentMethod, deposit: (deposit.cents / 100).toFixed(2) } });
     if (approval === 'buyer') {
       const admins = await tx.select({ email: customerAccounts.email }).from(customerAccounts).where(sql`${customerAccounts.id} in (select account_id from company_users where company_id = ${buyer.companyId} and role = 'buyer_admin' and active)`);
       for (const a of admins) if (a.email) await enqueue(tx, orgId, 'email.send', { to: a.email, template: 'order_needs_approval', params: { number } });
     }
     await notify(tx, orgId, await staffWithRoles(tx, approval === 'staff' ? ['owner', 'accountant'] : ['manager', 'sales_staff'], locationId), {
-      type: approval === 'staff' ? 'order.credit_hold' : 'order.new', title: approval === 'staff' ? `${number} waits: the account is on credit hold` : `New ${opts.staff ? 'WhatsApp' : 'website'} order ${number}`,
+      type: approval === 'staff' ? 'order.credit_hold' : 'order.new', title: approval === 'staff' ? `${number} waits: the account is on credit hold` : `New ${opts.staff ? 'staff' : 'website'} order ${number}`,
       body: `${input.name.trim()} · $${(total / 100).toFixed(2)}`, href: `/admin/orders/${order.id}`, refType: 'order', refId: order.id,
     });
     await writeAudit(tx, { organisationId: orgId, action: 'order.place', actorStaffId: opts.staff?.staffId ?? null, locationId, entityType: 'order', entityId: order.id, after: { number, total, approval, method: input.paymentMethod, account: session?.account.code }, ip: opts.ip });
@@ -329,7 +328,7 @@ export async function staffDecision(actor: Actor, orderId: number, decision: 'ap
       await tx.update(orders).set({ approval: 'none' }).where(eq(orders.id, o.id));
       await commitOrder(tx, { ...o, approval: 'none' }, actor.staffId);
     }
-    if (o.customerPhone) await enqueue(tx, o.organisationId, 'whatsapp.send', { to: o.customerPhone, template: decision === 'approve' ? 'order_approved' : 'order_declined', params: { number: o.number, note: note ?? '' } });
+    if (o.customerEmail) await enqueue(tx, o.organisationId, 'email.send', { to: o.customerEmail, template: decision === 'approve' ? 'order_approved' : 'order_declined', params: { number: o.number, note: note ?? '' } });
     await writeAudit(tx, { organisationId: actor.organisationId, action: `order.staff_${decision}`, actorStaffId: actor.staffId, entityType: 'order', entityId: o.id, after: { note } });
     return decision;
   }, actor.organisationId);
@@ -360,7 +359,7 @@ export async function cancelOrder(who: { staff: Actor } | { customer: CustomerSe
     const staffId = 'staff' in who ? who.staff.staffId : null;
     await cancelSideEffects(tx, o, staffId);
     if (o.paidCents > 0) await notify(tx, orgId, await staffWithRoles(tx, ['owner', 'accountant']), { type: 'order.refund_due', title: `${o.number} was cancelled after $${(o.paidCents / 100).toFixed(2)} was paid: refund due`, href: `/admin/orders/${o.id}`, refType: 'order', refId: o.id });
-    if (o.customerPhone) await enqueue(tx, orgId, 'whatsapp.send', { to: o.customerPhone, template: 'order_cancelled', params: { number: o.number } });
+    if (o.customerEmail) await enqueue(tx, orgId, 'email.send', { to: o.customerEmail, template: 'order_cancelled', params: { number: o.number } });
     await writeAudit(tx, { organisationId: orgId, action: 'order.cancel', actorStaffId: staffId, entityType: 'order', entityId: o.id, after: { reason, by: 'customer' in who ? who.customer.account.code : 'staff' } });
   }, orgId);
 }
@@ -391,7 +390,7 @@ export async function changeDeposit(actor: Actor, orderId: number, cents: number
 
 // ---- Pickup ----
 
-/** Everything is committed and packed: the customer gets the pickup code by WhatsApp. */
+/** Everything is committed and packed: the customer gets the pickup code by email. */
 export async function markReady(actor: Actor, orderId: number) {
   requirePermission(actor, 'order.pick_pack_dispatch');
   return withOrg(async (tx) => {
@@ -406,7 +405,7 @@ export async function markReady(actor: Actor, orderId: number) {
     const code = o.pickupCode ?? String(randomInt(0, 1_000_000)).padStart(6, '0');
     await tx.update(orders).set({ fulfilmentStatus: 'ready', pickupCode: code }).where(eq(orders.id, o.id));
     const holdDays = await settingNumber(tx, 'pickup_hold_days', 7);
-    if (o.customerPhone) await enqueue(tx, o.organisationId, 'whatsapp.send', { to: o.customerPhone, template: 'order_ready', params: { number: o.number, code, days: holdDays, due: ((o.totalCents - o.paidCents) / 100).toFixed(2) } });
+    if (o.customerEmail) await enqueue(tx, o.organisationId, 'email.send', { to: o.customerEmail, template: 'order_ready', params: { number: o.number, code, days: holdDays, due: ((o.totalCents - o.paidCents) / 100).toFixed(2) } });
     await writeAudit(tx, { organisationId: actor.organisationId, action: 'order.ready', actorStaffId: actor.staffId, entityType: 'order', entityId: o.id });
   }, actor.organisationId);
 }

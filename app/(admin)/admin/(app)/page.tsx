@@ -153,7 +153,7 @@ export default async function Dashboard() {
           { label: 'Active staff', value: String(await one(tx.select({ v: n }).from(staff).where(eq(staff.status, 'active')))), href: can(s.actor, 'staff.manage') ? '/admin/staff' : undefined },
           { label: 'Signed in now', value: String(await one(tx.select({ v: n }).from(staffSessions).where(and(isNull(staffSessions.revokedAt), eq(staffSessions.twoFactorPassed, true), gt(staffSessions.lastSeenAt, sql`now() - interval '12 hours'`))))) },
           { label: 'Registered devices', value: String(await one(tx.select({ v: n }).from(devices).where(eq(devices.status, 'active')))), href: '/admin/devices' },
-          { label: 'Messages waiting to send', value: String(await one(tx.select({ v: n }).from(outbox).where(sql`${outbox.status} in ('pending','processing')`))), note: 'Email, WhatsApp and push' },
+          { label: 'Messages waiting to send', value: String(await one(tx.select({ v: n }).from(outbox).where(sql`${outbox.status} in ('pending','processing')`))), note: 'Email and push' },
         ],
       });
     }

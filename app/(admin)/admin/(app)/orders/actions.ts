@@ -8,7 +8,7 @@ import { ApprovalError, REASONS, requestApproval } from '@/modules/approvals/ser
 import { cancelOrder, changeDeposit, handOver, markReady, markSpecialOrder, OrderError, staffDecision, type HandoverPayment } from '@/modules/orders/checkout';
 import { createDocket, FulfilmentError } from '@/modules/orders/fulfilment';
 
-// Server actions for portal, WhatsApp and exchange orders. Every one re-checks the permission in the
+// Server actions for portal, staff-placed and exchange orders. Every one re-checks the permission in the
 // module it calls; errors come back as ?error= on the order page.
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? '').trim();
@@ -60,7 +60,7 @@ export async function requestDepositApprovalAction(f: FormData) {
 export async function markReadyAction(f: FormData) {
   const { actor } = await requireStaff();
   const id = int(f, 'orderId');
-  await run(order(id), 'Ready to collect: the customer gets the pickup code by WhatsApp.', () => markReady(actor, id));
+  await run(order(id), 'Ready to collect: the customer gets the pickup code by email.', () => markReady(actor, id));
 }
 
 export async function handOverAction(f: FormData) {

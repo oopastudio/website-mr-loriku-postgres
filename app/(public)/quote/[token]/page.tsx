@@ -9,7 +9,7 @@ const money = (c: number) => `${c < 0 ? '−' : ''}$${(Math.abs(c) / 100).toFixe
 const dayOf = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('en-AU', { day: 'numeric', month: 'long', year: 'numeric' });
 const STATUS = { converted: 'You accepted this quote. Your order is on its way through.', declined: 'This quote was declined.', expired: 'This quote has expired. Ask us for a new one.', draft: 'This quote isn’t ready yet.', accepted: 'Accepted.' } as const;
 
-/** The quote a customer opens from WhatsApp: read it, then accept (it becomes an order) or decline. */
+/** The quote a customer opens from the link in our email: read it, then accept (it becomes an order) or decline. */
 export default async function QuotePage({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: Promise<{ ok?: string; error?: string }> }) {
   const token = (await params).token;
   const q = await quoteByToken(token);
@@ -53,7 +53,8 @@ export default async function QuotePage({ params, searchParams }: { params: Prom
               <h2 id="qa-h">Accept this quote</h2>
               <form action={acceptQuoteAction.bind(null, token)} className="ml-portal__form ml-co" style={{ padding: 0 }}>
                 <label className="ml-co__field">Your name<input name="name" autoComplete="name" defaultValue={quote.customerName ?? ''} required /></label>
-                <label className="ml-co__field">Phone (WhatsApp) <span className="ml-acct__opt">(optional)</span><input name="phone" type="tel" autoComplete="tel" defaultValue={quote.customerPhone ?? ''} /></label>
+                <label className="ml-co__field">Email <span className="ml-acct__opt">(for order updates)</span><input name="email" type="email" autoComplete="email" defaultValue={quote.customerEmail ?? ''} /></label>
+                <label className="ml-co__field">Phone <span className="ml-acct__opt">(optional)</span><input name="phone" type="tel" autoComplete="tel" defaultValue={quote.customerPhone ?? ''} /></label>
                 <fieldset className="ml-co__options">
                   <legend className="visually-hidden">Pickup or delivery</legend>
                   <label className="ml-co__option"><input type="radio" name="fulfilment" value="pickup" defaultChecked /><span><b>Collect from the shop</b></span></label>

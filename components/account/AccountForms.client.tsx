@@ -2,7 +2,7 @@
 
 import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 
-// Sign in (WhatsApp code or email and password), business account application and password reset forms.
+// Sign in (email code or email and password), business account application and password reset forms.
 // They validate in the browser first, then post JSON to /api/account/<action>.
 
 type Errors = Record<string, string>;
@@ -186,10 +186,10 @@ export function RegisterForm() {
   );
 }
 
-/** Individuals: a 6-digit code by WhatsApp to their phone, no password. */
-export function PhoneSignInForm() {
-  const [step, setStep] = useState<'phone' | 'code'>('phone');
-  const [phone, setPhone] = useState('');
+/** Individuals: a 6-digit code to their email address, no password. */
+export function CodeSignInForm() {
+  const [step, setStep] = useState<'email' | 'code'>('email');
+  const [email, setEmail] = useState('');
   const [devCode, setDevCode] = useState('');
   const [errors, setErrors] = useState<Errors>({});
   const [busy, setBusy] = useState(false);
@@ -198,7 +198,7 @@ export function PhoneSignInForm() {
     setErrors({});
     try {
       const res = await fetch(`/api/account/${action}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
-      return (await res.json()) as { ok: boolean; phone?: string; devCode?: string; errors?: Errors };
+      return (await res.json()) as { ok: boolean; email?: string; devCode?: string; errors?: Errors };
     } catch {
       setErrors({ form: 'Could not reach the server. Check your connection and try again.' });
       return null;
@@ -208,28 +208,28 @@ export function PhoneSignInForm() {
   };
   const sendCode = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const p = String(new FormData(e.currentTarget).get('phone') ?? '').trim();
-    if (!p) return setErrors({ phone: 'Enter your phone number.' });
-    const out = await post('code', { phone: p });
+    const p = String(new FormData(e.currentTarget).get('email') ?? '').trim();
+    if (!p) return setErrors({ email: 'Enter your email address.' });
+    const out = await post('code', { email: p });
     if (!out) return;
     if (!out.ok) return setErrors(out.errors ?? {});
-    setPhone(out.phone ?? p);
+    setEmail(out.email ?? p);
     setDevCode(out.devCode ?? '');
     setStep('code');
   };
   const verify = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
-    const out = await post('verify', { phone, code: String(f.get('code') ?? ''), name: String(f.get('name') ?? ''), whatsappOptIn: f.get('whatsappOptIn') === 'yes' });
+    const out = await post('verify', { email, code: String(f.get('code') ?? ''), name: String(f.get('name') ?? ''), emailOptIn: f.get('emailOptIn') === 'yes' });
     if (!out) return;
     if (!out.ok) return setErrors(out.errors ?? {});
     window.location.assign(nextPath());
   };
-  if (step === 'phone') {
+  if (step === 'email') {
     return (
       <form className="ml-acct__form" onSubmit={sendCode} noValidate>
         <FormMessages errors={errors} notice="" />
-        <Field name="phone" label="Phone number" type="tel" autoComplete="tel" error={errors.phone} hint="We send a 6-digit code to this number on WhatsApp." />
+        <Field name="email" label="Email" type="email" autoComplete="email" error={errors.email} hint="We send a 6-digit code to this address." />
         <button type="submit" className="ml-acct__submit" disabled={busy}>{busy ? 'Sending…' : 'Send code'}</button>
       </form>
     );
@@ -237,16 +237,16 @@ export function PhoneSignInForm() {
   return (
     <form className="ml-acct__form" onSubmit={verify} noValidate>
       <FormMessages errors={errors} notice="" />
-      <p className="ml-acct__sub">We sent a code to {phone} on WhatsApp. It works for 10 minutes.</p>
-      {devCode && <div className="ml-acct__notice" role="status">Development only (no WhatsApp provider yet): your code is {devCode}.</div>}
+      <p className="ml-acct__sub">We sent a code to {email}. It works for 10 minutes.</p>
+      {devCode && <div className="ml-acct__notice" role="status">Development only (no email provider yet): your code is {devCode}.</div>}
       <Field name="code" label="Code" type="text" autoComplete="one-time-code" error={errors.code} />
       <Field name="name" label="Your name" autoComplete="name" optional hint="Only needed the first time." />
       <label className="ml-acct__check">
-        <input type="checkbox" name="whatsappOptIn" value="yes" />
-        <span>Send me order updates and offers on WhatsApp</span>
+        <input type="checkbox" name="emailOptIn" value="yes" />
+        <span>Send me offers by email</span>
       </label>
       <button type="submit" className="ml-acct__submit" disabled={busy}>{busy ? 'Checking…' : 'Sign in'}</button>
-      <button type="button" className="ml-acct__forgot" onClick={() => setStep('phone')}>Use a different number</button>
+      <button type="button" className="ml-acct__forgot" onClick={() => setStep('email')}>Use a different address</button>
     </form>
   );
 }

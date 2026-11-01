@@ -3,7 +3,7 @@ import { plain, SERVICES, type FoundVariant } from './data';
 import { FindMore } from '../FindMore';
 
 type Line = { variantId: number | null; title: string; sku: string | null; quantity: number; unitPriceCents: number; service: string | null; note: string | null };
-type Values = { companyId: number | null; customerName: string | null; customerPhone: string | null; termsDays: number | null; validUntil: string | null; discountCents: number; depositDueCents: number; note: string | null };
+type Values = { companyId: number | null; customerName: string | null; customerPhone: string | null; customerEmail: string | null; termsDays: number | null; validUntil: string | null; discountCents: number; depositDueCents: number; note: string | null };
 type Company = { id: number; code: string; name: string; creditLimitCents: number; paymentTermsDays: number };
 
 const BLANK_ROWS = 3;
@@ -42,6 +42,7 @@ export function Editor({ action, hidden, companies, values, lines, found, find, 
           </label>
           <label className="grow">Customer name <input name="customerName" defaultValue={values?.customerName ?? ''} placeholder="For a customer without an account, or the contact person" /></label>
           <label>Phone <input name="customerPhone" defaultValue={values?.customerPhone ?? ''} placeholder="7723 4567" inputMode="tel" /></label>
+          <label>Email <input name="customerEmail" type="email" defaultValue={values?.customerEmail ?? ''} placeholder="name@example.com" /></label>
         </div>
       </section>
 

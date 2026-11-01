@@ -11,7 +11,7 @@ import { collectionProducts } from '@/modules/catalogue/schema';
 import { promotionRedemptions, promotions, type Promotion } from './schema';
 
 export type PromoLine = { variantId: number; productId: number; categoryId: number | null; quantity: number; unitPriceCents: number };
-export type PromoContext = { lines: PromoLine[]; codes: string[]; accountType: string; accountId?: number | null; phone?: string | null; channel: 'till' | 'portal' | 'whatsapp'; at?: Date };
+export type PromoContext = { lines: PromoLine[]; codes: string[]; accountType: string; accountId?: number | null; phone?: string | null; channel: 'till' | 'portal' | 'staff'; at?: Date };
 export type AppliedPromotion = { promotionId: number; name: string; code: string | null; discountCents: number };
 
 export class PromotionError extends Error {

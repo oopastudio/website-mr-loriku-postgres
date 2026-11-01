@@ -1,4 +1,4 @@
-import { createHmac, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { and, eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { withOrg } from '@/lib/db/client';
@@ -7,8 +7,6 @@ import { products, variants } from '@/modules/catalogue/schema';
 import { companies, invoices } from '@/modules/customers/schema';
 import { stockItems, stockLevels } from '@/modules/inventory/schema';
 import { applyMovement, createLot } from '@/modules/inventory/service';
-import { messages } from '@/modules/messaging/schema';
-import { openConversation, parsePayload, receiveWebhook, reply, verifySignature } from '@/modules/messaging/service';
 import { allocateBackorders, buyerDecision, cancelOrder, handOver, markReady, placeOrder, type CheckoutInput } from '@/modules/orders/checkout';
 import { createDocket, dispatchDocket, recordDelivery } from '@/modules/orders/fulfilment';
 import { decideProof, jobByProofToken, sendProof, updateJob } from '@/modules/orders/jobs';
@@ -25,7 +23,7 @@ import { ORG, seededActor, uid } from './helpers';
 
 // M6 acceptance (brief): end-to-end tests for checkout, quote to order, school order with names, and a
 // delivery docket signed offline. Plus the rules around them: back orders, promotions, buyer approval,
-// returns, customer sign-in, the WhatsApp webhook and tender alerts.
+// returns, customer sign-in, and tender alerts.
 
 let owner: Actor, manager: Actor, sales: Actor, logistics: Actor, cashier: Actor;
 let shop: number, shopCode: string;
@@ -36,7 +34,7 @@ const phone = () => `+6707${String(Math.floor(Math.random() * 1e7)).padStart(7, 
 const level = (stockItemId: number) => withOrg(async (tx) => (await tx.select().from(stockLevels).where(and(eq(stockLevels.stockItemId, stockItemId), eq(stockLevels.locationId, shop))))[0], ORG);
 const orderRow = (id: number) => withOrg(async (tx) => (await tx.select().from(orders).where(eq(orders.id, id)))[0], ORG);
 const linesOf = (id: number) => withOrg((tx) => tx.select().from(orderLines).where(eq(orderLines.orderId, id)).orderBy(orderLines.position), ORG);
-const checkout = (over: Partial<CheckoutInput> = {}): CheckoutInput => ({ clientId: randomUUID(), lines: [{ variantId: variantA, quantity: 1 }], fulfilment: 'pickup', paymentMethod: 'bank_transfer', name: 'Test Customer', phone: phone(), ...over });
+const checkout = (over: Partial<CheckoutInput> = {}): CheckoutInput => ({ clientId: randomUUID(), lines: [{ variantId: variantA, quantity: 1 }], fulfilment: 'pickup', paymentMethod: 'bank_transfer', name: 'Test Customer', phone: phone(), email: `c-${uid()}@test.invalid`, ...over });
 
 async function stockUp(stockItemId: number, qty: number, expiresOn: string | null = null) {
   return withOrg(async (tx) => {
@@ -47,7 +45,7 @@ async function stockUp(stockItemId: number, qty: number, expiresOn: string | nul
 }
 
 async function signedInIndividual(): Promise<CustomerSession> {
-  const p = phone();
+  const p = `p-${uid()}@test.invalid`;
   const { code } = await requestCode(p);
   const r = await verifyCode(p, code, { name: 'Parent Test' });
   if (!r.ok) throw new Error('sign in failed');
@@ -84,14 +82,6 @@ describe('pure rules', () => {
     expect(normalisePhone('+670 7723-4567')).toBe('+67077234567');
     expect(normalisePhone('00670 7723 4567')).toBe('+67077234567');
     expect(normalisePhone('12')).toBeNull();
-  });
-  it('checks webhook signatures', () => {
-    const body = '{"a":1}';
-    const sig = `sha256=${createHmac('sha256', 's3cret').update(body).digest('hex')}`;
-    expect(verifySignature(body, sig, 's3cret')).toBe(true);
-    expect(verifySignature(body + ' ', sig, 's3cret')).toBe(false);
-    expect(verifySignature(body, sig, undefined)).toBe(false);
-    expect(verifySignature(body, null, 's3cret')).toBe(false);
   });
 });
 
@@ -179,12 +169,15 @@ describe('quote to order (acceptance)', () => {
     const q1 = await createQuote(sales, { customerName: 'Ministry test', customerPhone: '7712 3456', lines: [{ variantId: variantA, title: 'Uniform shirt', quantity: 10, unitPriceCents: 1500 }], depositDueCents: 5000 });
     expect(q1.number).toMatch(/^QT-\d{2}-\d{5}$/);
     const { path: link1 } = await sendQuote(sales, q1.id);
-    const q2 = await reviseQuote(sales, q1.id, { customerName: 'Ministry test', customerPhone: '7712 3456', lines: [{ variantId: variantA, title: 'Uniform shirt', quantity: 12, unitPriceCents: 1400 }], depositDueCents: 5000 });
+    const to = `ministry-${uid()}@test.invalid`;
+    const q2 = await reviseQuote(sales, q1.id, { customerName: 'Ministry test', customerPhone: '7712 3456', customerEmail: to, lines: [{ variantId: variantA, title: 'Uniform shirt', quantity: 12, unitPriceCents: 1400 }], depositDueCents: 5000 });
     expect(q2.number).toBe(q1.number);
     expect(q2.version).toBe(2);
     expect((await quoteByToken(link1.split('/').pop()!))?.superseded).toBe(true);
     const { path } = await sendQuote(sales, q2.id);
     const token = path.split('/').pop()!;
+    const sent = await withOrg(async (tx) => tx.execute(sql`select topic from outbox where payload->>'to' = ${to}`) as unknown as { topic: string }[], ORG);
+    expect(sent.map((m) => m.topic)).toEqual(['email.send']);
     const view = await quoteByToken(token);
     expect(view?.acceptable).toBe(true);
     await expect(acceptQuote(link1.split('/').pop()!, { name: 'Ana', fulfilment: 'pickup' })).rejects.toThrow(/newer version/);
@@ -193,6 +186,7 @@ describe('quote to order (acceptance)', () => {
     expect(order.totalCents).toBe(12 * 1400);
     expect(order.depositDueCents).toBe(5000);
     expect(order.quoteId).toBe(q2.id);
+    expect(order.customerEmail).toBe(to);
     expect((await level(itemA)).committed).toBe(before.committed + 12);
     const [q] = await withOrg((tx) => tx.select().from(quotes).where(eq(quotes.id, q2.id)), ORG);
     expect(q).toMatchObject({ status: 'converted', orderId: order.id });
@@ -373,8 +367,8 @@ describe('returns', () => {
 });
 
 describe('customer sign-in', () => {
-  it('limits codes per number and locks a code after wrong tries', async () => {
-    const p = phone();
+  it('limits codes per address and locks a code after wrong tries', async () => {
+    const p = `p-${uid()}@test.invalid`;
     const { code } = await requestCode(p);
     for (let i = 0; i < 5; i++) expect((await verifyCode(p, code === '000000' ? '111111' : '000000')).ok).toBe(false);
     await expect(verifyCode(p, code)).rejects.toThrow(/Too many wrong codes/);
@@ -383,7 +377,7 @@ describe('customer sign-in', () => {
     await expect(requestCode(p)).rejects.toThrow(/Too many codes/);
   });
   it('creates the account on first sign-in and signs the same account in next time', async () => {
-    const p = phone();
+    const p = `P-${uid()}@Test.invalid`;
     const a = await verifyCode(p, (await requestCode(p)).code, { name: 'Ana' });
     const b = await verifyCode(p, (await requestCode(p)).code);
     if (!a.ok || !b.ok) throw new Error('sign in failed');
@@ -391,35 +385,6 @@ describe('customer sign-in', () => {
     expect(b.created).toBe(false);
     expect(b.account.id).toBe(a.account.id);
     expect(a.account.code).toMatch(/^C-\d{6}$/);
-  });
-});
-
-describe('WhatsApp webhook', () => {
-  const secret = 'test-secret';
-  const post = (body: object) => { const raw = JSON.stringify(body); return receiveWebhook(raw, `sha256=${createHmac('sha256', secret).update(raw).digest('hex')}`, { secret }); };
-  const msg = (from: string, text: string, id = `wamid.${uid()}${uid()}`, ts = Math.floor(Date.now() / 1000)) => ({ entry: [{ changes: [{ value: { contacts: [{ wa_id: from, profile: { name: 'Tester' } }], messages: [{ id, from, timestamp: String(ts), type: 'text', text: { body: text } }] } }] }] });
-
-  it('refuses a bad signature and processes a replay once', async () => {
-    await expect(receiveWebhook('{}', 'sha256=00', { secret })).rejects.toThrow(/Signature/);
-    const from = `6707${String(Math.floor(Math.random() * 1e7)).padStart(7, '0')}`;
-    const body = msg(from, 'Bondia, iha uniforme?');
-    expect(await post(body)).toBe(1);
-    expect(await post(body)).toBe(0);
-    expect(await post(msg(from, 'old', undefined, Math.floor(Date.now() / 1000) - 8 * 86400))).toBe(0);
-    expect(parsePayload(body).inbound[0].text).toBe('Bondia, iha uniforme?');
-  });
-
-  it('replies inside 24 hours, and nothing is sent after STOP', async () => {
-    const from = `6707${String(Math.floor(Math.random() * 1e7)).padStart(7, '0')}`;
-    await post(msg(from, 'Hello'));
-    const convId = await withOrg(async (tx) => (await tx.execute(sql`select id from conversations where phone = ${`+${from}`}`) as unknown as { id: string }[])[0].id, ORG);
-    const view = await openConversation(sales, Number(convId));
-    expect(view?.canFreeReply).toBe(true);
-    await reply(sales, Number(convId), { body: 'Iha! Mai loja.' });
-    await post(msg(from, 'STOP'));
-    await expect(reply(sales, Number(convId), { body: 'One more' })).rejects.toThrow(/STOP/);
-    const out = await withOrg((tx) => tx.select().from(messages).where(and(eq(messages.conversationId, Number(convId)), eq(messages.direction, 'out'))), ORG);
-    expect(out).toHaveLength(1);
   });
 });
 

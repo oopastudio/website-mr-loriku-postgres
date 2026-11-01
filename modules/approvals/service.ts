@@ -192,7 +192,7 @@ export async function expireForSession(tx: Tx, cashSessionId: number) {
   await tx.update(approvalRequests).set({ status: 'expired' }).where(and(eq(approvalRequests.cashSessionId, cashSessionId), inArray(approvalRequests.status, ['pending', 'approved', 'approved_with_changes'])));
 }
 
-/** Worker job: expire unused approvals; escalate requests nobody answered to the Owner (in-app and WhatsApp). */
+/** Worker job: expire unused approvals; escalate requests nobody answered to the Owner (in-app and by email). */
 export async function sweepApprovals(organisationId: number) {
   return withOrg(async (tx) => {
     const expired = await tx.update(approvalRequests).set({ status: 'expired' })
@@ -208,7 +208,7 @@ export async function sweepApprovals(organisationId: number) {
     for (const r of due) {
       await tx.update(approvalRequests).set({ escalatedAt: new Date() }).where(eq(approvalRequests.id, r.id));
       await notify(tx, organisationId, owners.filter((o) => o !== r.requestedBy), { type: 'approval.escalated', title: `${r.number} waiting over ${minutes} minutes`, href: `/admin/approvals/${r.id}`, refType: 'approval', refId: r.id });
-      await enqueue(tx, organisationId, 'whatsapp.send', { to: 'owner', template: 'approval_waiting', params: { number: r.number, minutes } });
+      await enqueue(tx, organisationId, 'email.send', { to: 'owner', template: 'approval_waiting', params: { number: r.number, minutes } });
     }
     return { expired: expired.length, escalated: due.length };
   }, organisationId);

@@ -139,7 +139,7 @@ export async function dispatchDocket(actor: Actor, docketId: number, input: { ve
     await tx.update(deliveryDockets).set({ status: 'dispatched', dispatchedBy: actor.staffId, dispatchedAt: new Date(), vehicle: input.vehicle?.trim() || null }).where(eq(deliveryDockets.id, d.id));
     const remaining = await tx.select({ n: sql<number>`sum(${orderLines.quantity} - ${orderLines.fulfilled} - ${orderLines.returned})::int` }).from(orderLines).where(eq(orderLines.orderId, o.id));
     await tx.update(orders).set({ fulfilmentStatus: (remaining[0]?.n ?? 0) > 0 ? 'partially_fulfilled' : 'fulfilled' }).where(eq(orders.id, o.id));
-    if (o.customerPhone) await enqueue(tx, actor.organisationId, 'whatsapp.send', { to: o.customerPhone, template: 'docket_dispatched', params: { number: o.number, docket: d.number } });
+    if (o.customerEmail) await enqueue(tx, actor.organisationId, 'email.send', { to: o.customerEmail, template: 'docket_dispatched', params: { number: o.number, docket: d.number } });
     await writeAudit(tx, { organisationId: actor.organisationId, action: 'docket.dispatch', actorStaffId: actor.staffId, entityType: 'docket', entityId: d.id, after: { vehicle: input.vehicle } });
   }, actor.organisationId);
 }
@@ -214,7 +214,7 @@ export async function recordDelivery(actor: Actor, docketId: number, input: Deli
     if ((left[0]?.n ?? 0) <= 0 && !pending.length && (o.paymentMethod === 'terms' || o.paidCents >= o.totalCents)) {
       await tx.update(orders).set({ status: 'completed', completedAt: new Date(), fulfilmentStatus: 'fulfilled' }).where(eq(orders.id, o.id));
     }
-    if (o.customerPhone) await enqueue(tx, actor.organisationId, 'whatsapp.send', { to: o.customerPhone, template: 'docket_delivered', params: { number: o.number, docket: d.number, receivedBy: input.receivedByName.trim() } });
+    if (o.customerEmail) await enqueue(tx, actor.organisationId, 'email.send', { to: o.customerEmail, template: 'docket_delivered', params: { number: o.number, docket: d.number, receivedBy: input.receivedByName.trim() } });
     await writeAudit(tx, { organisationId: actor.organisationId, action: 'docket.deliver', actorStaffId: actor.staffId, entityType: 'docket', entityId: d.id, after: { status, receivedBy: input.receivedByName.trim(), exceptions: ex, clientId: input.clientId } });
     return { docket: upd, duplicate: false, returnId };
   }, actor.organisationId);

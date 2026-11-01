@@ -1,10 +1,10 @@
 import { bigint, bigserial, boolean, index, integer, jsonb, pgTable, text, timestamp, unique, varchar } from 'drizzle-orm/pg-core';
 
-// Customer identity and the portal (spec section 5): customer accounts (individual by phone and one-time
-// code; business, reseller and school users by email and password), their sessions (a separate realm from
+// Customer identity and the portal (spec section 5): customer accounts (individual by email and one-time
+// code by email; business, reseller and school users by email and password), their sessions (a separate realm from
 // staff sessions: a customer cookie never reaches a back-office route), company users with roles and
 // approval limits, addresses and branches, price lists and reseller quantity breaks, school storefront
-// items, and consent records (WhatsApp opt-in, cookies).
+// items, and consent records (email opt-in, cookies).
 
 const ts = (name: string) => timestamp(name, { withTimezone: true, mode: 'date' });
 const orgId = () => bigint('organisation_id', { mode: 'number' }).notNull();
@@ -24,7 +24,7 @@ export const customerAccounts = pgTable(
     language: varchar('language', { length: 3 }).notNull().default('tet'),
     status: varchar('status', { length: 12 }).notNull().default('active'), // active | pending | suspended | deleted
     schoolId: bigint('school_id', { mode: 'number' }), // a parent who joined a school storefront
-    whatsappOptIn: boolean('whatsapp_opt_in').notNull().default(false),
+    emailOptIn: boolean('email_opt_in').notNull().default(false),
     storeCreditCents: integer('store_credit_cents').notNull().default(0), // balance; the ledger is store_credit_entries
     createdAt: ts('created_at').notNull().defaultNow(),
     lastSignInAt: ts('last_sign_in_at'),
@@ -49,13 +49,13 @@ export const customerSessions = pgTable(
   (t) => [index('customer_sessions_account_idx').on(t.accountId)],
 );
 
-/** One-time sign-in codes sent by WhatsApp or SMS; only the hash is kept. */
+/** One-time sign-in codes sent by email; only the hash is kept. */
 export const otpCodes = pgTable(
   'otp_codes',
   {
     id: bigserial('id', { mode: 'number' }).primaryKey(),
     organisationId: orgId(),
-    phone: varchar('phone', { length: 30 }).notNull(),
+    email: varchar('email', { length: 200 }).notNull(),
     codeHash: varchar('code_hash', { length: 64 }).notNull(),
     purpose: varchar('purpose', { length: 12 }).notNull().default('sign_in'),
     attempts: integer('attempts').notNull().default(0),
@@ -64,7 +64,7 @@ export const otpCodes = pgTable(
     ip: varchar('ip', { length: 64 }),
     createdAt: ts('created_at').notNull().defaultNow(),
   },
-  (t) => [index('otp_codes_phone_idx').on(t.organisationId, t.phone, t.createdAt)],
+  (t) => [index('otp_codes_email_idx').on(t.organisationId, t.email, t.createdAt)],
 );
 
 export const companyUsers = pgTable(
@@ -138,7 +138,7 @@ export const schoolItems = pgTable(
   (t) => [unique('school_items_unique').on(t.organisationId, t.companyId, t.variantId)],
 );
 
-/** Consent records (spec section 8 privacy): WhatsApp opt-in and cookie choices, append-only. */
+/** Consent records (spec section 8 privacy): Email opt-in and cookie choices, append-only. */
 export const consents = pgTable(
   'consents',
   {
@@ -147,9 +147,9 @@ export const consents = pgTable(
     accountId: bigint('account_id', { mode: 'number' }),
     phone: varchar('phone', { length: 30 }),
     visitorId: varchar('visitor_id', { length: 64 }), // cookie consent without an account
-    kind: varchar('kind', { length: 20 }).notNull(), // whatsapp | email | cookies_analytics
+    kind: varchar('kind', { length: 20 }).notNull(), // email | cookies_analytics
     granted: boolean('granted').notNull(),
-    source: varchar('source', { length: 40 }).notNull(), // checkout | portal | till | banner | whatsapp_stop
+    source: varchar('source', { length: 40 }).notNull(), // checkout | portal | till | banner
     createdAt: ts('created_at').notNull().defaultNow(),
   },
   (t) => [index('consents_account_idx').on(t.accountId, t.kind)],

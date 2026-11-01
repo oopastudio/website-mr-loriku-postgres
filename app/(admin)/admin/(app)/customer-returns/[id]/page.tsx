@@ -107,7 +107,7 @@ export default async function CustomerReturnPage({ params, searchParams }: { par
           <h2 style={{ marginTop: 0 }}>Review the request</h2>
           <form action={reviewReturnAction} className="adm-filters" style={{ marginBottom: 0 }}>
             <input type="hidden" name="returnId" value={r.id} />
-            <label className="grow">Note to the customer <input name="note" placeholder="Optional; sent with the WhatsApp message" /></label>
+            <label className="grow">Note to the customer <input name="note" placeholder="Optional; sent with the email" /></label>
             <button className="adm-btn" name="decision" value="accept">Accept the return</button>
             <button className="adm-btn ghost" name="decision" value="decline">Decline</button>
           </form>

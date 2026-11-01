@@ -98,9 +98,9 @@ export function Checkout({ options, customer }: { options: Options; customer: Cu
             {!customer && <p className="ml-co__muted">Have an account? <a href="/account/login?next=/checkout">Sign in</a> for your prices and order history.</p>}
             <div className="ml-co__row">
               <label className="ml-co__field">Name<input name="name" autoComplete="name" defaultValue={customer?.name} {...aria('name')} />{err('name')}</label>
-              <label className="ml-co__field">Phone (WhatsApp)<input name="phone" type="tel" autoComplete="tel" defaultValue={customer?.phone} {...aria('phone')} />{err('phone')}</label>
+              <label className="ml-co__field">Phone<input name="phone" type="tel" autoComplete="tel" defaultValue={customer?.phone} {...aria('phone')} />{err('phone')}</label>
             </div>
-            <label className="ml-co__field">Email <span className="ml-acct__opt">(optional)</span><input name="email" type="email" autoComplete="email" defaultValue={customer?.email} {...aria('email')} />{err('email')}</label>
+            <label className="ml-co__field">Email<input name="email" type="email" autoComplete="email" defaultValue={customer?.email} {...aria('email')} />{err('email')}</label>
           </section>
 
           <section className="ml-co__step" aria-labelledby={`${id}-how`}>

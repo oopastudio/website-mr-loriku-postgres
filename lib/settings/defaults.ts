@@ -41,7 +41,6 @@ export const SETTINGS = {
   quote_valid_days: { type: 'number', label: 'Quotes are valid for (days)', default: 14, min: 1 },
   pickup_hold_days: { type: 'number', label: 'Ready orders are held for pickup (days)', default: 7, min: 1 },
   machine_hourly_rate_cents: { type: 'number', label: 'Embroidery and print machine cost per hour (US cents)', help: 'Used for the job cost of customisation.', default: 1500, min: 0 },
-  chat_retention_days: { type: 'number', label: 'Keep WhatsApp conversations for (days)', default: 730, min: 30 },
   shipment_overdue_days: { type: 'number', label: 'Alert when a shipment is late by (days)', default: 3, min: 1 },
   document_expiry_warning_days: { type: 'number', label: 'Warn before a company document expires (days)', default: 30, min: 1 },
   bank_transfer_details: { type: 'text', label: 'Bank transfer details shown at checkout', default: 'BNCTL, Mr. Loriku Unipessoal Lda. Put your order number in the reference.' },

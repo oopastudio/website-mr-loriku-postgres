@@ -24,7 +24,7 @@ export const metadata: Metadata = { title: 'Sale' };
 const money = (c: number) => `${c < 0 ? '−' : ''}$${(Math.abs(c) / 100).toFixed(2)}`;
 const dollars = (c: number) => (c / 100).toFixed(2);
 const TENDER: Record<string, string> = { cash: 'Cash', bank_transfer: 'Bank transfer', wallet: 'Mobile wallet', store_credit: 'Store credit' };
-const CHANNEL: Record<string, string> = { portal: 'Portal order', whatsapp: 'WhatsApp order', exchange: 'Exchange' };
+const CHANNEL: Record<string, string> = { portal: 'Portal order', staff: 'Staff order', exchange: 'Exchange' };
 const METHOD: Record<string, string> = { ...PAYMENT_METHODS, wallet: 'Mobile wallet' };
 const FULFIL: Record<string, string> = { unfulfilled: 'Not sent yet', ready: 'Ready to collect', partially_fulfilled: 'Partly sent', fulfilled: 'Sent' };
 const JOB_PILL: Record<string, string> = { done: 'ok', cancelled: '', proof_sent: 'warn', awaiting_artwork: 'warn' };
@@ -308,14 +308,14 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
                   can(s.actor, 'order.pick_pack_dispatch') ? (
                     <form action={markReadyAction}>
                       <input type="hidden" name="orderId" value={o.id} />
-                      <p className="adm-muted">When everything is packed, mark it ready. The customer gets a pickup code by WhatsApp.</p>
+                      <p className="adm-muted">When everything is packed, mark it ready. The customer gets a pickup code by email.</p>
                       <button className="adm-btn">Mark ready to collect</button>
                     </form>
                   ) : <p className="adm-muted">Being packed.</p>
                 ) : can(s.actor, 'sale.create') ? (
                   <form action={handOverAction} className="adm-form">
                     <input type="hidden" name="orderId" value={o.id} />
-                    <p className="adm-muted" style={{ margin: 0 }}>Ask for the 6-digit pickup code from the customer’s WhatsApp.</p>
+                    <p className="adm-muted" style={{ margin: 0 }}>Ask for the 6-digit pickup code from the customer’s email.</p>
                     <label>Pickup code <input name="code" inputMode="numeric" autoComplete="off" required maxLength={16} /></label>
                     {owed > 0 && (
                       <>

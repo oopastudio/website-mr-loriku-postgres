@@ -11,7 +11,7 @@ import { SalesChart } from './SalesChart';
 export const metadata: Metadata = { title: 'Insights' };
 
 const PERIODS = { '30': 'Last 30 days', '90': 'Last 90 days', '365': 'Last 12 months' } as const;
-const CHANNELS: Record<string, string> = { till: 'Shop till', portal: 'Website and portal', whatsapp: 'WhatsApp', exchange: 'Exchanges' };
+const CHANNELS: Record<string, string> = { till: 'Shop till', portal: 'Website and portal', staff: 'Staff orders', exchange: 'Exchanges' };
 const money = (c: number) => `$${(c / 100).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`;
 const pct = (f: number | null, digits = 0) => (f === null ? '—' : `${(f * 100).toFixed(digits)}%`);
 

@@ -1,4 +1,4 @@
-// Background worker: sends outbox messages (WhatsApp, email, push, exports) with retries.
+// Background worker: sends outbox messages (email, push, exports) with retries.
 //   npm run worker          keeps running, polling every 2 seconds
 //   npm run worker -- once  processes what's ready and exits
 // On the VPS it runs as its own service next to the website.

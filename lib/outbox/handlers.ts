@@ -1,6 +1,6 @@
 import type { Handler } from './index';
 
-// Handlers for outbox topics. WhatsApp and email providers aren't chosen yet (spec open decision 8), so
+// Handlers for outbox topics. An email provider isn't chosen yet (spec open decision 8), so
 // until they're configured these deliver to the worker's log ("log" delivery) and count as sent.
 // When a provider is added, its handler replaces the log one here; nothing else changes.
 
@@ -14,7 +14,6 @@ const accountingSync: Handler = async (msg) => (await import('@/modules/finance/
 export const handlers: Record<string, Handler> = {
   'accounting.sync': accountingSync,
   'email.send': logDelivery,
-  'whatsapp.send': logDelivery,
   'push.send': logDelivery,
   'notification.created': logDelivery,
 };

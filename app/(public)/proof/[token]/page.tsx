@@ -8,7 +8,7 @@ export const dynamic = 'force-dynamic';
 const SERVICE = { embroidery: 'Embroidery', printing: 'Printing', alterations: 'Alterations' } as const;
 const isImage = (ref: string | null) => !!ref && /^(https?:\/\/|\/)/.test(ref);
 
-/** The design proof a customer opens from WhatsApp: approve it, or say what to change. */
+/** The design proof a customer opens from the link in our email: approve it, or say what to change. */
 export default async function ProofPage({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: Promise<{ ok?: string; error?: string }> }) {
   const token = (await params).token;
   const r = await jobByProofToken(token);

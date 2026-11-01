@@ -7,7 +7,7 @@ import type { orderView } from '@/modules/orders/storefront';
 type View = NonNullable<Awaited<ReturnType<typeof orderView>>>;
 const money = (c: number) => `${c < 0 ? '−' : ''}$${(Math.abs(c) / 100).toFixed(2)}`;
 const when = (d: Date) => d.toLocaleString('en-AU', { timeZone: 'Asia/Dili', dateStyle: 'medium', timeStyle: 'short' });
-const JOB = { awaiting_artwork: 'Waiting for your artwork', proof_sent: 'Proof sent: check WhatsApp', approved: 'Approved', scheduled: 'Scheduled', in_production: 'Being made', quality_check: 'Being checked', done: 'Done', cancelled: 'Cancelled' } as const;
+const JOB = { awaiting_artwork: 'Waiting for your artwork', proof_sent: 'Proof sent: check your email', approved: 'Approved', scheduled: 'Scheduled', in_production: 'Being made', quality_check: 'Being checked', done: 'Done', cancelled: 'Cancelled' } as const;
 const RET = { requested: 'Requested', open: 'Accepted: bring the items in', closed: 'Done', declined: 'Declined', cancelled: 'Cancelled' } as const;
 
 export function OrderDetail({ v, children }: { v: View; children?: React.ReactNode }) {
@@ -31,7 +31,7 @@ export function OrderDetail({ v, children }: { v: View; children?: React.ReactNo
               <h2 id="pay-h">Pay by bank transfer</h2>
               <p>Transfer <b>{money(o.depositDueCents ? o.depositDueCents - o.paidCents : owed)}</b>{o.depositDueCents ? ' (deposit)' : ''} and put <b>{o.number}</b> in the reference.</p>
               <p>{v.bankDetails}</p>
-              <p className="ml-co__muted">We match transfers from the bank statement every working day and message you on WhatsApp.</p>
+              <p className="ml-co__muted">We match transfers from the bank statement every working day and email you.</p>
             </section>
           )}
           {o.status === 'open' && o.fulfilmentStatus === 'ready' && o.pickupCode && (

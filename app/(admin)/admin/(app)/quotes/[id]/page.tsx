@@ -28,7 +28,7 @@ export default async function QuotePage({ params, searchParams }: { params: Prom
   const sp = await searchParams;
   const orgId = s.actor.organisationId;
   const data = await withOrg(async (tx) => {
-    const [row] = await tx.select({ q: quotes, company: companies.name, companyPhone: companies.phone, by: staff.name, order: orders.number }).from(quotes)
+    const [row] = await tx.select({ q: quotes, company: companies.name, companyPhone: companies.phone, companyEmail: companies.email, by: staff.name, order: orders.number }).from(quotes)
       .leftJoin(companies, eq(companies.id, quotes.companyId)).leftJoin(staff, eq(staff.id, quotes.createdBy)).leftJoin(orders, eq(orders.id, quotes.orderId)).where(eq(quotes.id, id));
     if (!row) return null;
     return {
@@ -101,7 +101,7 @@ export default async function QuotePage({ params, searchParams }: { params: Prom
         </div>
         <aside className="adm-card">
           <h2 style={{ marginTop: 0 }}>Customer</h2>
-          <p>{data.company && <>{data.company}<br /></>}{q.customerName}{q.customerName && <br />}{phone(q.customerPhone ?? data.companyPhone) || <span className="adm-muted">No phone: the link can’t go by WhatsApp</span>}</p>
+          <p>{data.company && <>{data.company}<br /></>}{q.customerName}{q.customerName && <br />}{phone(q.customerPhone ?? data.companyPhone)}{(q.customerPhone ?? data.companyPhone) && <br />}{q.customerEmail ?? data.companyEmail ?? <span className="adm-muted">No email: the link can’t be sent</span>}</p>
           <h2>Terms</h2>
           <p>{q.termsDays ? `${q.termsDays} days on account` : 'Pay on order'}<br />Valid until {fmtDay(q.validUntil)}</p>
           {q.note && <p className="adm-sub" style={{ whiteSpace: 'pre-line' }}>{q.note}</p>}

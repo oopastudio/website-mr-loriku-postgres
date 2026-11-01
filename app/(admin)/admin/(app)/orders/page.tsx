@@ -13,7 +13,7 @@ import { fmtDate } from '../data';
 export const metadata: Metadata = { title: 'Sales' };
 const money = (c: number) => `$${(c / 100).toFixed(2)}`;
 const PAGE = 50;
-const CHANNELS: Record<string, string> = { till: 'Till', portal: 'Portal', whatsapp: 'WhatsApp', exchange: 'Exchange' };
+const CHANNELS: Record<string, string> = { till: 'Till', portal: 'Portal', staff: 'Staff', exchange: 'Exchange' };
 const FULFIL: Record<string, string> = { unfulfilled: 'Not sent yet', ready: 'Ready to collect', partially_fulfilled: 'Partly sent', fulfilled: 'Sent' };
 const FULFIL_PILL: Record<string, string> = { unfulfilled: 'warn', ready: 'lim', partially_fulfilled: 'lim', fulfilled: 'ok' };
 

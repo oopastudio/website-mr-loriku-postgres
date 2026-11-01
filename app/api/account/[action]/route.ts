@@ -3,7 +3,7 @@ import { headers } from 'next/headers';
 import { clearCustomerCookie, customerToken, setCustomerCookie } from '@/lib/auth/customer';
 import { applyForAccount, PortalError, requestCode, requestPasswordReset, resetPassword, signInWithPassword, signOutCustomer, verifyCode } from '@/modules/portal/auth';
 
-// Customer account endpoints for the storefront forms: sign in with a WhatsApp code (individuals) or
+// Customer account endpoints for the storefront forms: sign in with a code by email (individuals) or
 // email and password (business users), apply for a business or reseller account, reset a password,
 // sign out. Errors come back per field so the form can show them next to the input.
 
@@ -28,13 +28,13 @@ export async function POST(req: Request, { params }: { params: Promise<{ action:
   try {
     switch (action) {
       case 'code': {
-        const { phone, code } = await requestCode(str(body.phone), await ctx());
-        // Until a WhatsApp provider is connected, development shows the code on screen
-        return NextResponse.json({ ok: true, phone, ...(DEV ? { devCode: code } : {}) });
+        const { email, code } = await requestCode(str(body.email), await ctx());
+        // Until an email provider is connected, development shows the code on screen
+        return NextResponse.json({ ok: true, email, ...(DEV ? { devCode: code } : {}) });
       }
       case 'verify': {
-        const r = await verifyCode(str(body.phone), str(body.code), { name: str(body.name), language: str(body.language), whatsappOptIn: body.whatsappOptIn === true || body.whatsappOptIn === 'yes' }, await ctx());
-        if (!r.ok) return bad({ code: 'That code isn’t right. Check the message and try again.' });
+        const r = await verifyCode(str(body.email), str(body.code), { name: str(body.name), language: str(body.language), emailOptIn: body.emailOptIn === true || body.emailOptIn === 'yes' }, await ctx());
+        if (!r.ok) return bad({ code: 'That code isn’t right. Check the email and try again.' });
         await setCustomerCookie(r.token);
         return NextResponse.json({ ok: true, created: r.created });
       }

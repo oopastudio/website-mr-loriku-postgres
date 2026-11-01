@@ -3,7 +3,7 @@ import { bigint, bigserial, boolean, date, index, integer, jsonb, pgTable, text,
 // Phase 3 ordering and fulfilment (spec sections 6 and 12): quotes with versions, promotions, deposit
 // rules, pickup slots, delivery zones, returns and exchanges with store credit, delivery dockets with
 // proof of delivery, and customisation jobs with proofs. Orders and order lines themselves live in
-// modules/sales (one order model for till, portal and WhatsApp orders).
+// modules/sales (one order model for till, portal and staff-placed orders).
 
 const ts = (name: string) => timestamp(name, { withTimezone: true, mode: 'date' });
 const orgId = () => bigint('organisation_id', { mode: 'number' }).notNull();
@@ -22,6 +22,7 @@ export const quotes = pgTable(
     accountId: bigint('account_id', { mode: 'number' }),
     customerName: varchar('customer_name', { length: 200 }),
     customerPhone: varchar('customer_phone', { length: 30 }),
+    customerEmail: varchar('customer_email', { length: 200 }), // where the quote link goes
     status: varchar('status', { length: 12 }).notNull().default('draft'), // draft | sent | accepted | declined | expired | converted
     validUntil: date('valid_until', { mode: 'string' }).notNull(),
     termsDays: integer('terms_days'), // null = pay on order
@@ -30,7 +31,7 @@ export const quotes = pgTable(
     totalCents: integer('total_cents').notNull().default(0),
     depositDueCents: integer('deposit_due_cents').notNull().default(0),
     note: text('note'),
-    accessToken: varchar('access_token', { length: 64 }).notNull(), // hash of the token in the WhatsApp link
+    accessToken: varchar('access_token', { length: 64 }).notNull(), // hash of the token in the link sent by email
     createdBy: bigint('created_by', { mode: 'number' }).notNull(),
     createdAt: ts('created_at').notNull().defaultNow(),
     sentAt: ts('sent_at'),
@@ -267,7 +268,7 @@ export const customisationJobs = pgTable(
     colours: varchar('colours', { length: 200 }),
     stitchCount: integer('stitch_count'),
     proof: text('proof'), // file reference
-    proofToken: varchar('proof_token', { length: 64 }), // hash of the token in the WhatsApp approval link
+    proofToken: varchar('proof_token', { length: 64 }), // hash of the token in the approval link sent by email
     proofDecision: varchar('proof_decision', { length: 10 }), // approved | rejected
     proofDecidedAt: ts('proof_decided_at'),
     proofNote: text('proof_note'),

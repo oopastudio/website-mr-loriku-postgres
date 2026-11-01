@@ -42,7 +42,7 @@ function quoteInput(f: FormData): QuoteInput {
   }).filter((l) => l.title && l.quantity > 0);
   const companyId = str(f, 'companyId') ? int(f, 'companyId') : null;
   return {
-    companyId, customerName: str(f, 'customerName') || undefined, customerPhone: str(f, 'customerPhone') || undefined, lines,
+    companyId, customerName: str(f, 'customerName') || undefined, customerPhone: str(f, 'customerPhone') || undefined, customerEmail: str(f, 'customerEmail') || undefined, lines,
     termsDays: str(f, 'termsDays') ? int(f, 'termsDays') : null, validUntil: str(f, 'validUntil') || undefined, discountCents: str(f, 'discount') ? cents(f, 'discount') : 0, depositDueCents: str(f, 'deposit') ? cents(f, 'deposit') : 0, note: str(f, 'note'),
   };
 }

@@ -5,7 +5,7 @@ import { redirect } from 'next/navigation';
 import { CUSTOMER_SESSION_MS, resolveCustomerSession, type CustomerSession } from '@/modules/portal/auth';
 
 // The customer portal cookie: a separate realm from the staff cookie (its own name, table and lookup).
-// SameSite=Lax so a link from a WhatsApp message or an email opens the portal signed in.
+// SameSite=Lax so a link in an email opens the portal signed in.
 
 const PROD = process.env.NODE_ENV === 'production';
 export const CUSTOMER_COOKIE = PROD ? '__Host-ml_customer' : 'ml_customer';

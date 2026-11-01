@@ -57,7 +57,7 @@ export async function sendProofAction(f: FormData) {
   const id = int(f, 'jobId');
   const stitches = str(f, 'stitchCount');
   // Only the hash of the link's token is stored, so the link is shown once, from the redirect.
-  await run(job(id), 'Proof sent. The customer gets the link by WhatsApp if the order has a phone number.', () => sendProof(actor, id, {
+  await run(job(id), 'Proof sent. The customer gets the link by email if the order has an email address.', () => sendProof(actor, id, {
     artwork: str(f, 'artwork') || undefined,
     proof: str(f, 'proof'),
     placement: str(f, 'placement') || undefined,

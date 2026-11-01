@@ -52,7 +52,7 @@ export async function requestReturnAction(f: FormData) {
   const id = Number(str(f, 'orderId'));
   const lines = [...f.keys()].filter((k) => k.startsWith('qty_')).map((k) => ({ orderLineId: Number(k.slice(4)), quantity: Number(str(f, k) || 0), reason: (str(f, `reason_${k.slice(4)}`) || 'change_of_mind') as ReturnReason })).filter((l) => l.quantity > 0);
   const refundTo = str(f, 'refundTo') === 'store_credit' ? 'store_credit' : 'original';
-  await run(`/account/orders/${id}`, 'Return requested. We’ll message you on WhatsApp about bringing the items in.', () => createReturn({ customer: s }, { orderId: id, lines, refundTo, note: str(f, 'note') }));
+  await run(`/account/orders/${id}`, 'Return requested. We’ll email you about bringing the items in.', () => createReturn({ customer: s }, { orderId: id, lines, refundTo, note: str(f, 'note') }));
 }
 
 export async function setCompanyUserAction(f: FormData) {

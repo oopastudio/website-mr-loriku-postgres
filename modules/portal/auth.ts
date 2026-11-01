@@ -1,5 +1,5 @@
-// Customer identity (spec section 5): individuals sign in with their phone number and a one-time code sent
-// by WhatsApp (SMS later); business, reseller and school users sign in with email and password. Business
+// Customer identity (spec section 5): individuals sign in with their email address and a one-time code sent
+// to it; business, reseller and school users sign in with email and password. Business
 // and reseller applications wait for staff approval. Sessions are a separate realm from staff sessions:
 // their own table and cookie, and nothing in the back office reads them.
 
@@ -24,7 +24,7 @@ const fail = (m: string, code?: string): never => { throw new PortalError(m, cod
 
 export const CUSTOMER_SESSION_MS = 30 * 24 * 60 * 60 * 1000;
 export const OTP_TTL_MS = 10 * 60 * 1000;
-const OTP_LIMITS = { perPhone: 3, perIp: 10, window: '10 minutes', maxAttempts: 5 };
+const OTP_LIMITS = { perEmail: 3, perIp: 10, window: '10 minutes', maxAttempts: 5 };
 const LOCKOUT = { window: '15 minutes', perAccount: 5, perIp: 30 };
 type Ctx = { ip?: string | null; userAgent?: string | null };
 
@@ -38,6 +38,7 @@ export function normalisePhone(input: string): string | null {
   return null;
 }
 const normaliseEmail = (e: string) => e.trim().toLowerCase();
+const emailOrFail = (e: string) => { const x = normaliseEmail(e); return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x) ? x : fail('Enter an email address like name@example.com.', 'email'); };
 
 async function newSession(tx: Tx, organisationId: number, accountId: number, ctx: Ctx) {
   const token = randomToken();
@@ -49,44 +50,44 @@ async function newSession(tx: Tx, organisationId: number, accountId: number, ctx
 // ---- One-time codes ----
 
 /**
- * Creates a code and queues it to the phone by WhatsApp. Returns the code only to the caller (tests, and the
+ * Creates a code and queues it to the email address. Returns the code only to the caller (tests, and the
  * development screen when no provider is configured); the route never sends it back in production.
  */
-export async function requestCode(phoneInput: string, ctx: Ctx = {}) {
-  const phone = normalisePhone(phoneInput) ?? fail('Enter a phone number like 7723 4567.', 'phone');
+export async function requestCode(emailInput: string, ctx: Ctx = {}) {
+  const email = emailOrFail(emailInput);
   return withOrg(async (tx) => {
-    const [{ n }] = await tx.select({ n: sql<number>`count(*)::int` }).from(otpCodes).where(and(eq(otpCodes.phone, phone), sql`${otpCodes.createdAt} > now() - ${OTP_LIMITS.window}::interval`));
-    if (n >= OTP_LIMITS.perPhone) fail('Too many codes for this number. Wait 10 minutes and try again.', 'rate_limited');
+    const [{ n }] = await tx.select({ n: sql<number>`count(*)::int` }).from(otpCodes).where(and(eq(otpCodes.email, email), sql`${otpCodes.createdAt} > now() - ${OTP_LIMITS.window}::interval`));
+    if (n >= OTP_LIMITS.perEmail) fail('Too many codes for this address. Wait 10 minutes and try again.', 'rate_limited');
     if (ctx.ip) {
       const [{ m }] = await tx.select({ m: sql<number>`count(*)::int` }).from(otpCodes).where(and(eq(otpCodes.ip, ctx.ip), sql`${otpCodes.createdAt} > now() - ${OTP_LIMITS.window}::interval`));
       if (m >= OTP_LIMITS.perIp) fail('Too many codes from this connection. Wait 10 minutes and try again.', 'rate_limited');
     }
     const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
     const organisationId = currentOrgId();
-    await tx.insert(otpCodes).values({ organisationId, phone, codeHash: sha256(`${phone}:${code}`), expiresAt: new Date(Date.now() + OTP_TTL_MS), ip: ctx.ip ?? null });
-    await enqueue(tx, organisationId, 'whatsapp.send', { to: phone, template: 'sign_in_code', params: { code } });
-    return { phone, code };
+    await tx.insert(otpCodes).values({ organisationId, email, codeHash: sha256(`${email}:${code}`), expiresAt: new Date(Date.now() + OTP_TTL_MS), ip: ctx.ip ?? null });
+    await enqueue(tx, organisationId, 'email.send', { to: email, template: 'sign_in_code', params: { code } });
+    return { email, code };
   });
 }
 
-/** Checks a code; signs in the individual account for that phone, creating it the first time. */
-export async function verifyCode(phoneInput: string, code: string, opts: { name?: string; language?: string; whatsappOptIn?: boolean } = {}, ctx: Ctx = {}) {
-  const phone = normalisePhone(phoneInput) ?? fail('Enter a phone number like 7723 4567.', 'phone');
+/** Checks a code; signs in the account for that email address, creating an individual account the first time. */
+export async function verifyCode(emailInput: string, code: string, opts: { name?: string; language?: string; emailOptIn?: boolean } = {}, ctx: Ctx = {}) {
+  const email = emailOrFail(emailInput);
   return withOrg(async (tx) => {
-    const [otp] = await tx.select().from(otpCodes).where(and(eq(otpCodes.phone, phone), isNull(otpCodes.usedAt), gt(otpCodes.expiresAt, new Date()))).orderBy(sql`${otpCodes.id} desc`).limit(1).for('update');
+    const [otp] = await tx.select().from(otpCodes).where(and(eq(otpCodes.email, email), isNull(otpCodes.usedAt), gt(otpCodes.expiresAt, new Date()))).orderBy(sql`${otpCodes.id} desc`).limit(1).for('update');
     if (!otp) return fail('That code has expired. Ask for a new one.', 'expired');
     if (otp.attempts >= OTP_LIMITS.maxAttempts) return fail('Too many wrong codes. Ask for a new one.', 'locked');
-    if (otp.codeHash !== sha256(`${phone}:${code.trim()}`)) {
+    if (otp.codeHash !== sha256(`${email}:${code.trim()}`)) {
       await tx.update(otpCodes).set({ attempts: otp.attempts + 1 }).where(eq(otpCodes.id, otp.id));
       return { ok: false as const };
     }
     await tx.update(otpCodes).set({ usedAt: new Date() }).where(eq(otpCodes.id, otp.id));
-    let [acc] = await tx.select().from(customerAccounts).where(eq(customerAccounts.phone, phone));
+    let [acc] = await tx.select().from(customerAccounts).where(eq(customerAccounts.email, email));
     let created = false;
     if (!acc) {
       const { number } = await allocate(tx, otp.organisationId, 'customer');
-      [acc] = await tx.insert(customerAccounts).values({ organisationId: otp.organisationId, code: number, type: 'individual', name: opts.name?.trim() || phone, phone, language: opts.language === 'en' ? 'en' : 'tet', whatsappOptIn: !!opts.whatsappOptIn }).returning();
-      if (opts.whatsappOptIn) await tx.insert(consents).values({ organisationId: otp.organisationId, accountId: acc.id, phone, kind: 'whatsapp', granted: true, source: 'portal' });
+      [acc] = await tx.insert(customerAccounts).values({ organisationId: otp.organisationId, code: number, type: 'individual', name: opts.name?.trim() || email, email, language: opts.language === 'en' ? 'en' : 'tet', emailOptIn: !!opts.emailOptIn }).returning();
+      if (opts.emailOptIn) await tx.insert(consents).values({ organisationId: otp.organisationId, accountId: acc.id, kind: 'email', granted: true, source: 'portal' });
       created = true;
     }
     if (acc.status === 'suspended' || acc.status === 'deleted') return fail('This account is closed. Call or WhatsApp us for help.', 'closed');

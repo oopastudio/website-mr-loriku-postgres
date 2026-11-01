@@ -1,5 +1,5 @@
 // Quotes (spec section 12 "Quotes"): built by Sales Staff, Manager or Owner (quote.create), sent as a
-// WhatsApp link, accepted online. Each change makes a new version of the same number; only the latest
+// link by email, accepted online. Each change makes a new version of the same number; only the latest
 // sent version can be accepted, until it expires. Accepting turns it into an order at the quoted prices.
 
 import { and, asc, desc, eq, lt, sql } from 'drizzle-orm';
@@ -27,7 +27,7 @@ export class QuoteError extends Error {
 const fail = (m: string): never => { throw new QuoteError(m); };
 
 export type QuoteInput = {
-  companyId?: number | null; accountId?: number | null; customerName?: string; customerPhone?: string;
+  companyId?: number | null; accountId?: number | null; customerName?: string; customerPhone?: string; customerEmail?: string;
   lines: { variantId?: number | null; title: string; sku?: string | null; quantity: number; unitPriceCents: number; service?: string | null; note?: string | null }[];
   termsDays?: number | null; validUntil?: string; discountCents?: number; depositDueCents?: number; note?: string;
 };
@@ -38,6 +38,7 @@ function check(input: QuoteInput) {
   if (lines.some((l) => !Number.isInteger(l.quantity) || !Number.isInteger(l.unitPriceCents) || l.unitPriceCents < 0)) fail('Quantities are whole numbers and prices in cents.');
   if (!input.companyId && !input.customerName?.trim()) fail('Choose an account or enter the customer’s name.');
   if (input.customerPhone && !normalisePhone(input.customerPhone)) fail('Enter a phone number like 7723 4567.');
+  if (input.customerEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.customerEmail.trim())) fail('Enter an email address like name@example.com.');
   if (input.validUntil && (!/^\d{4}-\d{2}-\d{2}$/.test(input.validUntil) || input.validUntil < diliDay())) fail('The quote must be valid until today or later.');
   return lines;
 }
@@ -55,7 +56,7 @@ async function writeVersion(tx: Tx, actor: Actor, number: string, version: numbe
   const validUntil = input.validUntil ?? addDays(diliDay(), await settingNumber(tx, 'quote_valid_days', 14));
   const [q] = await tx.insert(quotes).values({
     organisationId: actor.organisationId, number, version, companyId: input.companyId ?? null, accountId: input.accountId ?? null, customerName: input.customerName?.trim() || null,
-    customerPhone: input.customerPhone ? normalisePhone(input.customerPhone) : null, validUntil, termsDays: input.termsDays ?? null, subtotalCents: subtotal, discountCents: discount, totalCents: subtotal - discount,
+    customerPhone: input.customerPhone ? normalisePhone(input.customerPhone) : null, customerEmail: input.customerEmail?.trim().toLowerCase() || null, validUntil, termsDays: input.termsDays ?? null, subtotalCents: subtotal, discountCents: discount, totalCents: subtotal - discount,
     depositDueCents: Math.max(0, input.depositDueCents ?? 0), note: input.note?.trim() || null, accessToken: sha256(randomToken()), createdBy: actor.staffId,
   }).returning();
   await tx.insert(quoteLines).values(lines.map((l, i) => ({ organisationId: actor.organisationId, quoteId: q.id, position: i + 1, variantId: l.variantId ?? null, title: l.title.trim(), sku: l.sku ?? null, quantity: l.quantity, unitPriceCents: l.unitPriceCents, service: l.service ?? null, note: l.note?.trim() || null })));
@@ -93,7 +94,7 @@ export async function reviseQuote(actor: Actor, quoteId: number, input: QuoteInp
   }, actor.organisationId);
 }
 
-/** Sends the latest version as a WhatsApp link; returns the link path (the token is shown once). */
+/** Sends the latest version as a link by email; returns the link path (the token is shown once). */
 export async function sendQuote(actor: Actor, quoteId: number) {
   requirePermission(actor, 'quote.create');
   return withOrg(async (tx) => {
@@ -105,10 +106,9 @@ export async function sendQuote(actor: Actor, quoteId: number) {
     const token = randomToken();
     await tx.update(quotes).set({ status: 'sent', sentAt: new Date(), accessToken: sha256(token) }).where(eq(quotes.id, q.id));
     const [c] = q.companyId ? await tx.select().from(companies).where(eq(companies.id, q.companyId)) : [];
-    const to = q.customerPhone ?? c?.phone ?? null;
+    const to = q.customerEmail ?? c?.email ?? null;
     const path = `/quote/${token}`;
-    if (to) await enqueue(tx, actor.organisationId, 'whatsapp.send', { to, template: 'quote_sent', params: { number: q.number, version: q.version, total: (q.totalCents / 100).toFixed(2), validUntil: q.validUntil, link: path } });
-    if (c?.email) await enqueue(tx, actor.organisationId, 'email.send', { to: c.email, template: 'quote_sent', params: { number: q.number, link: path } });
+    if (to) await enqueue(tx, actor.organisationId, 'email.send', { to, template: 'quote_sent', params: { number: q.number, version: q.version, total: (q.totalCents / 100).toFixed(2), validUntil: q.validUntil, link: path } });
     await writeAudit(tx, { organisationId: actor.organisationId, action: 'quote.send', actorStaffId: actor.staffId, entityType: 'quote', entityId: q.id, after: { to } });
     return { path };
   }, actor.organisationId);
@@ -127,8 +127,9 @@ export async function quoteByToken(token: string) {
 }
 
 /** The customer accepts from the link: the quote becomes an order at the quoted prices. */
-export async function acceptQuote(token: string, input: { name: string; phone?: string; fulfilment: 'pickup' | 'delivery'; deliveryAddress?: string; clientPo?: string }) {
+export async function acceptQuote(token: string, input: { name: string; phone?: string; email?: string; fulfilment: 'pickup' | 'delivery'; deliveryAddress?: string; clientPo?: string }) {
   if (!input.name.trim()) fail('Enter your name.');
+  if (input.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.email.trim())) fail('Enter an email address like name@example.com.');
   return withOrg(async (tx) => {
     const [q] = await tx.select().from(quotes).where(eq(quotes.accessToken, sha256(token))).for('update');
     if (!q) return fail('This link isn’t valid.');
@@ -137,7 +138,7 @@ export async function acceptQuote(token: string, input: { name: string; phone?: 
     if (q.status !== 'sent') fail(`This quote is ${q.status}.`);
     if (q.validUntil < diliDay()) fail(`This quote expired on ${q.validUntil}. Ask us for a new one.`);
     if (input.fulfilment === 'delivery' && !input.deliveryAddress?.trim()) fail('Enter the delivery address.');
-    const order = await convert(tx, q, { name: input.name.trim(), phone: input.phone ? normalisePhone(input.phone) : null, fulfilment: input.fulfilment, deliveryAddress: input.deliveryAddress?.trim() || null, clientPo: input.clientPo?.trim() || null });
+    const order = await convert(tx, q, { name: input.name.trim(), phone: input.phone ? normalisePhone(input.phone) : null, email: input.email?.trim().toLowerCase() || null, fulfilment: input.fulfilment, deliveryAddress: input.deliveryAddress?.trim() || null, clientPo: input.clientPo?.trim() || null });
     await tx.update(quotes).set({ status: 'converted', decidedAt: new Date(), orderId: order.id }).where(eq(quotes.id, q.id));
     await notify(tx, q.organisationId, [q.createdBy], { type: 'quote.accepted', title: `${q.number} accepted: order ${order.number}`, href: `/admin/orders/${order.id}`, refType: 'order', refId: order.id });
     await writeAudit(tx, { organisationId: q.organisationId, action: 'quote.accept', entityType: 'quote', entityId: q.id, after: { order: order.number, by: input.name.trim() } });
@@ -162,21 +163,21 @@ export async function convertQuote(actor: Actor, quoteId: number, input: { fulfi
     const [q] = await tx.select().from(quotes).where(eq(quotes.id, quoteId)).for('update');
     if (!q || !['sent', 'accepted'].includes(q.status)) return fail('Only a sent quote can be converted.');
     if (q.validUntil < diliDay()) fail(`This quote expired on ${q.validUntil}. Revise it first.`);
-    const order = await convert(tx, q, { name: q.customerName ?? '', phone: q.customerPhone, fulfilment: input.fulfilment, deliveryAddress: input.deliveryAddress?.trim() || null, clientPo: input.clientPo?.trim() || null }, actor.staffId);
+    const order = await convert(tx, q, { name: q.customerName ?? '', phone: q.customerPhone, email: q.customerEmail, fulfilment: input.fulfilment, deliveryAddress: input.deliveryAddress?.trim() || null, clientPo: input.clientPo?.trim() || null }, actor.staffId);
     await tx.update(quotes).set({ status: 'converted', decidedAt: new Date(), orderId: order.id }).where(eq(quotes.id, q.id));
     await writeAudit(tx, { organisationId: actor.organisationId, action: 'quote.convert', actorStaffId: actor.staffId, entityType: 'quote', entityId: q.id, after: { order: order.number } });
     return order;
   }, actor.organisationId);
 }
 
-async function convert(tx: Tx, q: Quote, who: { name: string; phone: string | null; fulfilment: 'pickup' | 'delivery'; deliveryAddress: string | null; clientPo: string | null }, staffId: number | null = null) {
+async function convert(tx: Tx, q: Quote, who: { name: string; phone: string | null; email: string | null; fulfilment: 'pickup' | 'delivery'; deliveryAddress: string | null; clientPo: string | null }, staffId: number | null = null) {
   const lines = await tx.select().from(quoteLines).where(eq(quoteLines.quoteId, q.id)).orderBy(asc(quoteLines.position));
   const [c] = q.companyId ? await tx.select().from(companies).where(eq(companies.id, q.companyId)) : [];
   const locationId = await portalLocationId(tx);
   const { number } = await allocate(tx, q.organisationId, 'order');
   const terms = !!q.termsDays && !!c;
   const [order] = await tx.insert(orders).values({
-    organisationId: q.organisationId, clientId: randomUUID(), number, channel: 'portal', locationId, staffId, customerName: who.name || c?.name || null, customerPhone: who.phone ?? c?.phone ?? null, customerEmail: c?.email ?? null,
+    organisationId: q.organisationId, clientId: randomUUID(), number, channel: 'portal', locationId, staffId, customerName: who.name || c?.name || null, customerPhone: who.phone ?? c?.phone ?? null, customerEmail: who.email ?? q.customerEmail ?? c?.email ?? null,
     accountId: q.accountId, companyId: q.companyId, quoteId: q.id, clientPo: who.clientPo, paymentMethod: terms ? 'terms' : 'bank_transfer', fulfilment: who.fulfilment, deliveryAddress: who.deliveryAddress,
     depositDueCents: q.depositDueCents, subtotalCents: q.subtotalCents, discountCents: q.discountCents, totalCents: q.totalCents, createdAt: new Date(),
   }).returning();
@@ -188,7 +189,7 @@ async function convert(tx: Tx, q: Quote, who: { name: string; phone: string | nu
   }));
   await commitOrder(tx, order, staffId);
   if (!terms) await tx.insert(payments).values({ organisationId: q.organisationId, orderId: order.id, method: 'bank_transfer', kind: q.depositDueCents ? 'deposit' : 'payment', amountCents: q.depositDueCents || q.totalCents, status: 'awaiting', reference: number, staffId, createdAt: new Date() });
-  if (order.customerPhone) await enqueue(tx, q.organisationId, 'whatsapp.send', { to: order.customerPhone, template: 'order_received', params: { number, total: (q.totalCents / 100).toFixed(2), method: order.paymentMethod, deposit: (q.depositDueCents / 100).toFixed(2) } });
+  if (order.customerEmail) await enqueue(tx, q.organisationId, 'email.send', { to: order.customerEmail, template: 'order_received', params: { number, total: (q.totalCents / 100).toFixed(2), method: order.paymentMethod, deposit: (q.depositDueCents / 100).toFixed(2) } });
   return order;
 }
 

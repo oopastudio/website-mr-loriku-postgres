@@ -96,8 +96,8 @@ export async function reviewReturn(actor: Actor, returnId: number, decision: 'ac
     const [r] = await tx.select().from(returns).where(eq(returns.id, returnId)).for('update');
     if (!r || r.status !== 'requested') return fail('Only a requested return can be reviewed.');
     await tx.update(returns).set({ status: decision === 'accept' ? 'open' : 'declined', decidedBy: actor.staffId, note: note ? `${r.note ? `${r.note}\n` : ''}${note}` : r.note, closedAt: decision === 'decline' ? new Date() : null }).where(eq(returns.id, r.id));
-    const [o] = await tx.select({ phone: orders.customerPhone, number: orders.number }).from(orders).where(eq(orders.id, r.orderId));
-    if (o.phone) await enqueue(tx, actor.organisationId, 'whatsapp.send', { to: o.phone, template: decision === 'accept' ? 'return_accepted' : 'return_declined', params: { number: r.number, order: o.number, note: note ?? '' } });
+    const [o] = await tx.select({ email: orders.customerEmail, number: orders.number }).from(orders).where(eq(orders.id, r.orderId));
+    if (o.email) await enqueue(tx, actor.organisationId, 'email.send', { to: o.email, template: decision === 'accept' ? 'return_accepted' : 'return_declined', params: { number: r.number, order: o.number, note: note ?? '' } });
     await writeAudit(tx, { organisationId: actor.organisationId, action: `return.${decision}`, actorStaffId: actor.staffId, entityType: 'return', entityId: r.id, after: { note } });
   }, actor.organisationId);
 }
@@ -156,7 +156,7 @@ export async function completeReturn(actor: Actor, returnId: number, input: Comp
       await tx.update(orders).set({ paidCents: paid, paymentStatus: paid <= 0 ? 'refunded' : 'partially_refunded' }).where(eq(orders.id, o.id));
     }
     await tx.update(returns).set({ status: 'closed', closedAt: new Date(), decidedBy: actor.staffId, exchangeOrderId }).where(eq(returns.id, r.id));
-    if (o.customerPhone) await enqueue(tx, actor.organisationId, 'whatsapp.send', { to: o.customerPhone, template: 'return_completed', params: { number: r.number, refund: (refund / 100).toFixed(2), to: r.refundTo } });
+    if (o.customerEmail) await enqueue(tx, actor.organisationId, 'email.send', { to: o.customerEmail, template: 'return_completed', params: { number: r.number, refund: (refund / 100).toFixed(2), to: r.refundTo } });
     await writeAudit(tx, { organisationId: actor.organisationId, action: 'return.complete', actorStaffId: actor.staffId, entityType: 'return', entityId: r.id, after: { dispositions: input.dispositions, refund, exchangeOrderId } });
     return { refund, exchangeOrderId };
   }, actor.organisationId);

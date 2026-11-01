@@ -27,7 +27,7 @@ export default async function QuotesPage({ searchParams }: { searchParams: Promi
   if (sp.status && STATUSES.includes(sp.status)) where.push(eq(quotes.status, sp.status));
   if (sp.q) {
     const like = `%${sp.q.replace(/[%_]/g, '')}%`;
-    where.push(or(ilike(quotes.number, like), ilike(quotes.customerName, like), ilike(quotes.customerPhone, like), ilike(companies.name, like))!);
+    where.push(or(ilike(quotes.number, like), ilike(quotes.customerName, like), ilike(quotes.customerPhone, like), ilike(quotes.customerEmail, like), ilike(companies.name, like))!);
   }
   const rows = await withOrg((tx) => tx.select({ q: quotes, company: companies.name }).from(quotes).leftJoin(companies, eq(companies.id, quotes.companyId))
     .where(and(...where)).orderBy(desc(quotes.createdAt)).limit(PAGE + 1).offset((page - 1) * PAGE), s.actor.organisationId);

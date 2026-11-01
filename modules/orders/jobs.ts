@@ -1,5 +1,5 @@
 // Customisation jobs (spec section 12 "Customisation"): embroidery, printing and alterations. A logo job
-// waits for artwork, then a proof goes to the customer by WhatsApp link and must be approved before it is
+// waits for artwork, then a proof goes to the customer as a link by email and must be approved before it is
 // scheduled. Names-only jobs (school items) start approved. Status changes are customisation.update_status
 // (Owner, Manager, Logistics). Job cost = machine time × hourly rate + materials.
 
@@ -47,9 +47,9 @@ export async function sendProof(actor: Actor, jobId: number, input: { artwork?: 
     if (!j || !['awaiting_artwork', 'proof_sent'].includes(j.status)) return fail('A proof can be sent only before the job is approved.');
     const token = randomToken();
     await tx.update(customisationJobs).set({ status: 'proof_sent', artwork: input.artwork?.trim() || j.artwork, proof: input.proof.trim(), placement: input.placement?.trim() || j.placement, colours: input.colours?.trim() || j.colours, stitchCount: input.stitchCount ?? j.stitchCount, proofToken: sha256(token), proofDecision: null, proofDecidedAt: null }).where(eq(customisationJobs.id, j.id));
-    const [o] = await tx.select({ phone: orders.customerPhone, number: orders.number }).from(orders).where(eq(orders.id, j.orderId));
+    const [o] = await tx.select({ email: orders.customerEmail, number: orders.number }).from(orders).where(eq(orders.id, j.orderId));
     const path = `/proof/${token}`;
-    if (o.phone) await enqueue(tx, actor.organisationId, 'whatsapp.send', { to: o.phone, template: 'proof_ready', params: { job: j.number, order: o.number, link: path } });
+    if (o.email) await enqueue(tx, actor.organisationId, 'email.send', { to: o.email, template: 'proof_ready', params: { job: j.number, order: o.number, link: path } });
     await writeAudit(tx, { organisationId: actor.organisationId, action: 'job.proof_sent', actorStaffId: actor.staffId, entityType: 'job', entityId: j.id });
     return { path };
   }, actor.organisationId);
