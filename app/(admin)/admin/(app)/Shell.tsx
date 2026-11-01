@@ -2,16 +2,16 @@
 
 import { useEffect, useState } from 'react';
 import {
-  Boxes, ChevronDown, ClipboardCheck, ExternalLink, FolderTree, History, Languages, Package, LayoutDashboard, LogOut, Menu, MonitorSmartphone,
+  Bell, Boxes, ChevronDown, CircleCheckBig, Receipt, Wallet, ClipboardCheck, ExternalLink, FolderTree, History, Languages, Package, LayoutDashboard, LogOut, Menu, MonitorSmartphone,
   PanelLeft, ScrollText, Settings, ShieldCheck, Users, X, type LucideIcon,
 } from 'lucide-react';
 
 // The back-office frame: sidebar (collapsible on desktop, a drawer on phones) and the content panel.
 // The server decides which items this role may see; this component only lays them out.
 
-export const ICONS = { dashboard: LayoutDashboard, staff: Users, roles: ShieldCheck, devices: MonitorSmartphone, settings: Settings, audit: ScrollText, products: Package, categories: FolderTree, stock: Boxes, counts: ClipboardCheck, ledger: History } satisfies Record<string, LucideIcon>;
+export const ICONS = { dashboard: LayoutDashboard, staff: Users, roles: ShieldCheck, devices: MonitorSmartphone, settings: Settings, audit: ScrollText, products: Package, categories: FolderTree, stock: Boxes, counts: ClipboardCheck, ledger: History, approvals: CircleCheckBig, notifications: Bell, orders: Receipt, cash: Wallet } satisfies Record<string, LucideIcon>;
 export type IconName = keyof typeof ICONS;
-export type NavItem = { href: string; label: string; icon: IconName };
+export type NavItem = { href: string; label: string; icon: IconName; badge?: number };
 export type NavGroup = { label: string | null; items: NavItem[] };
 
 type Props = {
@@ -55,6 +55,7 @@ export function Shell({ groups, bottom, path, user, labels, nextLang, signOut, s
       <a key={n.href} href={n.href} className="adm-nav-link" aria-current={isCurrent(n.href, path, allHrefs) ? 'page' : undefined} title={collapsed ? n.label : undefined}>
         <Icon size={19} strokeWidth={1.8} aria-hidden />
         <span>{n.label}</span>
+        {!!n.badge && <b className="adm-badge" aria-label={`${n.badge} new`}>{n.badge > 99 ? '99+' : n.badge}</b>}
       </a>
     );
   };

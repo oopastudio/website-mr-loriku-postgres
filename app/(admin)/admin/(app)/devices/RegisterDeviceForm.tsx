@@ -10,7 +10,7 @@ export function RegisterDeviceForm({ locations }: { locations: { id: number; lab
       {state?.error && <p className="adm-msg bad">{state.error}</p>}
       {state?.token && (
         <div className="adm-msg ok">
-          Registered <b>{state.code}</b>. Its device key is shown only now; enter it on the device when the till app asks (M3):
+          Registered <b>{state.code}</b>. Its device key is shown only now. On the till, open /till and enter it:
           <p className="adm-secret" style={{ margin: '8px 0 0' }}>{state.token}</p>
         </div>
       )}

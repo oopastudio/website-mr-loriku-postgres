@@ -7,12 +7,30 @@ import type { Permission } from '@/lib/permissions/matrix';
 import { signOutAction } from '../auth-actions';
 import { switchLanguageAction } from './actions';
 import { Shell, type IconName, type NavGroup, type NavItem } from './Shell';
+import { withOrg } from '@/lib/db/client';
+import { approvalRequests } from '@/modules/approvals/schema';
+import { unreadCount } from '@/modules/approvals/service';
+import { eq, sql } from 'drizzle-orm';
 
 // Every page under here needs a fully signed-in staff member. The menu only shows what the role can use;
 // each page and action still checks the permission itself on the server.
-type Entry = { href: string; key: Key; icon: IconName; permission?: Permission };
+type Entry = { href: string; key: Key; icon: IconName; permission?: Permission; badge?: 'approvals' | 'notifications' };
 const GROUPS: { key: Key | null; items: Entry[] }[] = [
-  { key: null, items: [{ href: '/admin', key: 'nav.dashboard', icon: 'dashboard' }] },
+  {
+    key: null,
+    items: [
+      { href: '/admin', key: 'nav.dashboard', icon: 'dashboard' },
+      { href: '/admin/approvals', key: 'nav.approvals', icon: 'approvals', badge: 'approvals' },
+      { href: '/admin/notifications', key: 'nav.notifications', icon: 'notifications', badge: 'notifications' },
+    ],
+  },
+  {
+    key: 'nav.group.sales',
+    items: [
+      { href: '/admin/orders', key: 'nav.orders', icon: 'orders', permission: 'sale.create' },
+      { href: '/admin/cash-sessions', key: 'nav.cash', icon: 'cash', permission: 'cash.session.view_history' },
+    ],
+  },
   {
     key: 'nav.group.catalogue',
     items: [
@@ -50,8 +68,14 @@ export default async function AdminAppLayout({ children }: { children: React.Rea
   const lang = isLang(s.staff.language) ? s.staff.language : 'tet';
   const t = translator(lang);
   const path = (await headers()).get('x-pathname') ?? '/admin';
-  const allowed = (e: Entry) => !e.permission || can(s.actor, e.permission);
-  const toItem = (e: Entry): NavItem => ({ href: e.href, label: t(e.key), icon: e.icon });
+  const allowed = (e: Entry) => !e.permission || can(s.actor, e.permission) || (e.href === '/admin/orders' && can(s.actor, 'report.view'));
+  const approver = s.actor.roles.some((r) => r.role === 'owner' || r.role === 'manager');
+  const [unread, [{ pending }]] = await Promise.all([
+    unreadCount(s.staff.id, s.actor.organisationId),
+    approver ? withOrg((tx) => tx.select({ pending: sql<number>`count(*)::int` }).from(approvalRequests).where(eq(approvalRequests.status, 'pending')), s.actor.organisationId) : Promise.resolve([{ pending: 0 }]),
+  ]);
+  const badges = { approvals: pending, notifications: unread };
+  const toItem = (e: Entry): NavItem => ({ href: e.href, label: t(e.key), icon: e.icon, badge: e.badge ? badges[e.badge] : undefined });
   const groups: NavGroup[] = GROUPS.map((g) => ({ label: g.key ? t(g.key) : null, items: g.items.filter(allowed).map(toItem) })).filter((g) => g.items.length);
   const roleNames = [...new Set(s.actor.roles.map((r) => ROLE_NAMES[r.role]?.[lang] ?? r.role))];
   const initials = s.staff.name.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();

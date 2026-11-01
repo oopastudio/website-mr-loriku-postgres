@@ -4,6 +4,8 @@ import { requireStaff } from '@/lib/auth/staff';
 import { withOrg } from '@/lib/db/client';
 import { can } from '@/lib/permissions';
 import { devices } from '@/modules/identity/schema';
+import { tills } from '@/modules/sales/schema';
+import { eq } from 'drizzle-orm';
 import { revokeDeviceAction } from '../actions';
 import { Flash, type FlashParams } from '../Flash';
 import { NotAllowed } from '../NotAllowed';
@@ -16,7 +18,7 @@ export default async function DevicesPage({ searchParams }: { searchParams: Flas
   const s = await requireStaff();
   if (!can(s.actor, 'device.manage')) return <NotAllowed />;
   const orgId = s.actor.organisationId;
-  const [list, locations] = await Promise.all([withOrg((tx) => tx.select().from(devices).orderBy(asc(devices.code)), orgId), listLocations(orgId)]);
+  const [list, locations] = await Promise.all([withOrg((tx) => tx.select({ d: devices, till: tills.code }).from(devices).leftJoin(tills, eq(tills.deviceId, devices.id)).orderBy(asc(devices.code)), orgId), listLocations(orgId)]);
   const locCode = new Map(locations.map((l) => [l.id, l.code]));
 
   return (
@@ -28,11 +30,11 @@ export default async function DevicesPage({ searchParams }: { searchParams: Flas
         <table className="adm-table">
           <thead><tr><th>Code</th><th>Name</th><th>Type</th><th>Location</th><th>Registered</th><th>Last seen</th><th>Status</th><th /></tr></thead>
           <tbody>
-            {list.map((d) => (
+            {list.map(({ d, till }) => (
               <tr key={d.id}>
                 <td>{d.code}</td>
                 <td>{d.name}</td>
-                <td>{d.type}</td>
+                <td>{d.type}{till && <div className="adm-sub">Till {till}</div>}</td>
                 <td>{d.locationId ? locCode.get(d.locationId) : 'All'}</td>
                 <td>{fmtDate(d.registeredAt)}</td>
                 <td>{fmtDate(d.lastSeenAt)}</td>
