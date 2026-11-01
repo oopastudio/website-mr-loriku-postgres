@@ -1,4 +1,4 @@
-import { headers } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { requireStaff } from '@/lib/auth/staff';
 import { can } from '@/lib/permissions';
 import { ROLE_NAMES } from '@/lib/permissions/matrix';
@@ -106,6 +106,8 @@ export default async function AdminAppLayout({ children }: { children: React.Rea
   const lang = isLang(s.staff.language) ? s.staff.language : 'tet';
   const t = translator(lang);
   const path = (await headers()).get('x-pathname') ?? '/admin';
+  // Read on the server so a page loads with the sidebar already in the size the user left it
+  const collapsed = (await cookies()).get('adm-collapsed')?.value === '1';
   // Pages open to more roles than their menu permission: purchase orders also for approvers and receivers
   const also: Record<string, Permission[]> = { '/admin/orders': ['report.view', 'order.pick_pack_dispatch'], '/admin/purchasing/orders': ['po.approve', 'po.receive', 'supplier.bill_pay'], '/admin/accounts': ['credit.manage', 'credit.release', 'account.approve'], '/admin/dockets': ['delivery.record'], '/admin/customisation': ['customisation.update_status'] };
   const allowed = (e: Entry) => !e.permission || can(s.actor, e.permission) || (also[e.href] ?? []).some((p) => can(s.actor, p));
@@ -125,6 +127,7 @@ export default async function AdminAppLayout({ children }: { children: React.Rea
       groups={groups}
       bottom={BOTTOM.filter(allowed).map(toItem)}
       path={path}
+      initialCollapsed={collapsed}
       user={{ name: s.staff.name, initials, role: roleNames.join(', ') || s.staff.code, unread }}
       labels={{ notifications: t('nav.notifications'), website: t('nav.website'), signOut: t('auth.sign_out'), language: t('lang.switch_long'), menu: t('nav.menu'), collapse: t('nav.collapse') }}
       nextLang={lang === 'tet' ? 'en' : 'tet'}

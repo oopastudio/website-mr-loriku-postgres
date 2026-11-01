@@ -18,6 +18,7 @@ type Props = {
   groups: NavGroup[];
   bottom: NavItem[];
   path: string;
+  initialCollapsed: boolean;
   user: { name: string; initials: string; role: string; unread: number };
   labels: { notifications: string; website: string; signOut: string; language: string; menu: string; collapse: string };
   nextLang: string;
@@ -32,19 +33,16 @@ const isCurrent = (href: string, path: string, all: string[]) => {
   return match(href) && !all.some((h) => h !== href && h.startsWith(`${href}/`) && match(h));
 };
 
-export function Shell({ groups, bottom, path, user, labels, nextLang, signOut, switchLanguage, children }: Props) {
-  const [collapsed, setCollapsed] = useState(false);
+export function Shell({ groups, bottom, path, initialCollapsed, user, labels, nextLang, signOut, switchLanguage, children }: Props) {
+  const [collapsed, setCollapsed] = useState(initialCollapsed);
   const [open, setOpen] = useState(false); // phone drawer
   const [closedGroups, setClosedGroups] = useState<string[]>([]); // groups folded in the full sidebar
 
-  useEffect(() => {
-    try { setCollapsed(localStorage.getItem('adm-collapsed') === '1'); } catch {}
-  }, []);
   useEffect(() => setOpen(false), [path]);
 
   const toggle = () => {
     setCollapsed((c) => {
-      try { localStorage.setItem('adm-collapsed', c ? '0' : '1'); } catch {}
+      document.cookie = `adm-collapsed=${c ? '0' : '1'}; path=/admin; max-age=31536000; samesite=lax`;
       return !c;
     });
   };
