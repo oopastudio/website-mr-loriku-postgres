@@ -6,3 +6,4 @@ export * from '../../modules/identity/schema';
 export * from '../audit/schema';
 export * from '../outbox/schema';
 export * from '../idempotency/schema';
+export * from '../../modules/inventory/schema';

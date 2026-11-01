@@ -29,6 +29,13 @@
       "when": 1793512846115,
       "tag": "0003_m1_catalogue_org_required_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1793518019849,
+      "tag": "0004_m2_catalogue_inventory",
+      "breakpoints": true
     }
   ]
 }

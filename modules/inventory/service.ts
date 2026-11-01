@@ -1,0 +1,245 @@
+// Inventory service: the only code that changes stock (brief A4.1–A4.2, spec section 3).
+// Every change is a "movement": stock level and lot level updates plus their ledger rows, in one
+// transaction, with a version check per level. The database rejects anything that doesn't add up.
+
+import { randomUUID } from 'node:crypto';
+import { and, eq, sql } from 'drizzle-orm';
+import { withOrg, type Tx } from '@/lib/db/client';
+import { writeAudit } from '@/lib/audit';
+import { idempotent } from '@/lib/idempotency';
+import { allocate } from '@/lib/numbering';
+import { PermissionDenied, requirePermission, type Actor } from '@/lib/permissions';
+import { categories, products, variants } from '@/modules/catalogue/schema';
+import { ledgerEntries, lotLevels, lots, stockCountLines, stockCounts, stockItems, stockLevels, type StockState } from './schema';
+
+export class InventoryError extends Error {
+  readonly status: number = 400;
+}
+export class VersionConflict extends InventoryError {
+  readonly status = 409;
+  constructor(readonly stockItemId: number, readonly locationId: number, readonly expected: number, readonly actual: number) {
+    super('This stock changed since you loaded it. Reload and try again.');
+  }
+}
+export class ApprovalRequired extends InventoryError {
+  readonly status = 403;
+  constructor(permission: string) {
+    super(`Your role needs a Manager’s approval for ${permission}. Approval requests arrive with the till (M3).`);
+  }
+}
+
+/** Ledger reasons (spec section 3), snake_case. */
+export const REASONS = ['sale', 'order_placed', 'fulfilled', 'order_cancelled', 'restock', 'return_damaged', 'transfer_ready', 'transfer_shipped',
+  'transfer_incoming', 'received', 'received_rejected', 'transfer_cancelled', 'damaged', 'on_hold', 'released', 'count', 'correction', 'shrinkage', 'opening'] as const;
+export type Reason = (typeof REASONS)[number];
+
+const LOT_STATES = ['available', 'committed', 'damaged', 'on_hold'] as const;
+const COL = { available: 'available', committed: 'committed', damaged: 'damaged', on_hold: 'onHold', incoming: 'incoming' } as const;
+
+export type MoveLine = {
+  stockItemId: number;
+  locationId: number;
+  lotId?: number | null; // required when an on-hand state changes
+  deltas: Partial<Record<StockState, number>>;
+  expectedVersion?: number; // the stock level version the caller read (compare-and-swap)
+};
+export type MoveContext = { organisationId: number; reason: Reason; staffId?: number | null; deviceId?: number | null; refType?: string; refId?: string | number; note?: string; allowNegative?: boolean };
+
+/**
+ * Applies stock movements inside the caller's transaction and returns the ledger group id.
+ * Levels are locked in a fixed order (item, location) so concurrent movements can't deadlock.
+ */
+export async function applyMovement(tx: Tx, ctx: MoveContext, lines: MoveLine[]): Promise<string> {
+  const groupId = randomUUID();
+  const sorted = [...lines].sort((a, b) => a.stockItemId - b.stockItemId || a.locationId - b.locationId || (a.lotId ?? 0) - (b.lotId ?? 0));
+  for (const line of sorted) {
+    const touched = (Object.entries(line.deltas) as [StockState, number][]).filter(([, d]) => d);
+    if (!touched.length) continue;
+    if (touched.some(([s]) => (LOT_STATES as readonly string[]).includes(s)) && !line.lotId) throw new InventoryError('Choose the lot this stock belongs to.');
+
+    // Stock level: create at zero if new, lock, check version, apply
+    await tx.insert(stockLevels).values({ organisationId: ctx.organisationId, stockItemId: line.stockItemId, locationId: line.locationId }).onConflictDoNothing();
+    const [lvl] = await tx.select().from(stockLevels).where(and(eq(stockLevels.stockItemId, line.stockItemId), eq(stockLevels.locationId, line.locationId))).for('update');
+    if (line.expectedVersion != null && lvl.version !== line.expectedVersion) throw new VersionConflict(line.stockItemId, line.locationId, line.expectedVersion, lvl.version);
+    const next = { ...lvl };
+    for (const [state, d] of touched) next[COL[state]] += d;
+    if (next.available < 0 && !ctx.allowNegative) throw new InventoryError(`Not enough stock: only ${lvl.available} available.`);
+    for (const s of ['committed', 'damaged', 'onHold', 'incoming'] as const) if (next[s] < 0) throw new InventoryError(`Not enough stock in ${s}.`);
+    await tx.update(stockLevels).set({ available: next.available, committed: next.committed, damaged: next.damaged, onHold: next.onHold, incoming: next.incoming, version: lvl.version + 1, updatedAt: new Date() })
+      .where(and(eq(stockLevels.stockItemId, line.stockItemId), eq(stockLevels.locationId, line.locationId)));
+
+    // Lot level for the on-hand states
+    const lotTouched = touched.filter(([s]) => s !== 'incoming');
+    if (line.lotId && lotTouched.length) {
+      await tx.insert(lotLevels).values({ organisationId: ctx.organisationId, lotId: line.lotId, locationId: line.locationId, stockItemId: line.stockItemId }).onConflictDoNothing();
+      const [ll] = await tx.select().from(lotLevels).where(and(eq(lotLevels.lotId, line.lotId), eq(lotLevels.locationId, line.locationId))).for('update');
+      if (ll.stockItemId !== line.stockItemId) throw new InventoryError('That lot belongs to a different item.');
+      const nl = { ...ll };
+      for (const [state, d] of lotTouched) nl[COL[state as (typeof LOT_STATES)[number]]] += d;
+      if (nl.available < 0 && !ctx.allowNegative) throw new InventoryError(`Not enough stock in that lot: only ${ll.available} available.`);
+      for (const s of ['committed', 'damaged', 'onHold'] as const) if (nl[s] < 0) throw new InventoryError(`Not enough stock in that lot (${s}).`);
+      await tx.update(lotLevels).set({ available: nl.available, committed: nl.committed, damaged: nl.damaged, onHold: nl.onHold, updatedAt: new Date() })
+        .where(and(eq(lotLevels.lotId, line.lotId), eq(lotLevels.locationId, line.locationId)));
+    }
+
+    await tx.insert(ledgerEntries).values(
+      touched.map(([state, delta]) => ({
+        organisationId: ctx.organisationId, groupId, stockItemId: line.stockItemId, locationId: line.locationId, lotId: state === 'incoming' ? null : line.lotId ?? null,
+        state, delta, reason: ctx.reason, refType: ctx.refType ?? null, refId: ctx.refId == null ? null : String(ctx.refId), note: ctx.note ?? null,
+        staffId: ctx.staffId ?? null, deviceId: ctx.deviceId ?? null,
+      })),
+    );
+  }
+  return groupId;
+}
+
+// ---- Lots ----
+
+/** A lot code for stock without a supplier batch: L-{YYMMDD}-{nn} (spec section 12). */
+export async function newLotCode(tx: Tx, organisationId: number) {
+  return (await allocate(tx, organisationId, 'internal_lot')).number;
+}
+
+async function requireExpiryIfNeeded(tx: Tx, stockItemId: number, expiresOn: string | null | undefined) {
+  if (expiresOn) return;
+  const [row] = await tx.select({ required: categories.expiryRequired }).from(stockItems)
+    .innerJoin(variants, eq(variants.id, stockItems.variantId)).innerJoin(products, eq(products.id, variants.productId))
+    .leftJoin(categories, eq(categories.id, products.categoryId)).where(eq(stockItems.id, stockItemId));
+  if (row?.required) throw new InventoryError('This category needs an expiry date on every lot.');
+}
+
+export async function createLot(tx: Tx, actor: Actor, input: { stockItemId: number; code?: string; supplierLot?: string; expiresOn?: string | null; note?: string }) {
+  await requireExpiryIfNeeded(tx, input.stockItemId, input.expiresOn);
+  const code = input.code?.trim().toUpperCase() || (await newLotCode(tx, actor.organisationId));
+  const [existing] = await tx.select().from(lots).where(and(eq(lots.stockItemId, input.stockItemId), eq(lots.code, code)));
+  if (existing) return existing;
+  const [lot] = await tx.insert(lots).values({ organisationId: actor.organisationId, stockItemId: input.stockItemId, code, supplierLot: input.supplierLot || null, expiresOn: input.expiresOn || null, note: input.note || null, createdBy: actor.staffId }).returning();
+  return lot;
+}
+
+// ---- Adjustments (stock.adjust: Owner, Manager; Logistics needs approval) ----
+
+export const ADJUST_KINDS = {
+  correction: { label: 'Correction (count was wrong)', reason: 'correction' },
+  shrinkage: { label: 'Shrinkage (lost or stolen)', reason: 'shrinkage' },
+  damaged: { label: 'Move to damaged', reason: 'damaged' },
+  on_hold: { label: 'Put on hold', reason: 'on_hold' },
+  release_hold: { label: 'Release from hold', reason: 'released' },
+  write_off_damaged: { label: 'Write off damaged stock', reason: 'shrinkage' },
+} as const;
+export type AdjustKind = keyof typeof ADJUST_KINDS;
+
+export type AdjustInput = { stockItemId: number; locationId: number; lotId: number | null; newLot?: { code?: string; supplierLot?: string; expiresOn?: string | null }; kind: AdjustKind; quantity: number; note: string; expectedVersion: number; idempotencyKey: string };
+
+export async function adjustStock(actor: Actor, input: AdjustInput, ctx: { ip?: string | null; deviceId?: number | null } = {}) {
+  const d = requirePermission(actor, 'stock.adjust', { locationId: input.locationId });
+  if (d.outcome === 'approval') throw new ApprovalRequired('stock.adjust');
+  const q = Math.trunc(input.quantity);
+  if (!q || (input.kind !== 'correction' && q < 0)) throw new InventoryError('Enter a quantity (negative only for corrections).');
+  if (!input.note?.trim()) throw new InventoryError('Add a note saying why.');
+  const deltas: Partial<Record<StockState, number>> = {
+    correction: { available: q },
+    shrinkage: { available: -q },
+    damaged: { available: -q, damaged: q },
+    on_hold: { available: -q, on_hold: q },
+    release_hold: { on_hold: -q, available: q },
+    write_off_damaged: { damaged: -q },
+  }[input.kind];
+  const reason = ADJUST_KINDS[input.kind].reason as Reason;
+  return withOrg(async (tx) => {
+    const { result } = await idempotent(tx, actor.organisationId, 'stock.adjust', input.idempotencyKey, input, async () => {
+      if (!input.lotId && !(input.kind === 'correction' && q > 0)) throw new InventoryError('Choose the lot this stock belongs to.');
+      const lotId = input.lotId ?? (await createLot(tx, actor, { stockItemId: input.stockItemId, ...input.newLot })).id;
+      const groupId = await applyMovement(tx, { organisationId: actor.organisationId, reason, staffId: actor.staffId, deviceId: ctx.deviceId, refType: 'adjustment', note: input.note.trim() },
+        [{ stockItemId: input.stockItemId, locationId: input.locationId, lotId, deltas, expectedVersion: input.expectedVersion }]);
+      await writeAudit(tx, { organisationId: actor.organisationId, action: 'stock.adjust', actorStaffId: actor.staffId, locationId: input.locationId, entityType: 'stock_item', entityId: input.stockItemId,
+        after: { kind: input.kind, quantity: q, lotId, note: input.note.trim(), groupId }, ip: ctx.ip, deviceId: ctx.deviceId });
+      return { groupId };
+    });
+    return result;
+  }, actor.organisationId);
+}
+
+// ---- Stock counts (stock.count.submit: Owner, Manager, Logistics; stock.count.approve: Owner, Manager) ----
+
+export async function createCount(actor: Actor, locationId: number, note?: string, ctx: { ip?: string | null } = {}) {
+  requirePermission(actor, 'stock.count.submit', { locationId });
+  return withOrg(async (tx) => {
+    const { number } = await allocate(tx, actor.organisationId, 'stock_count');
+    const [c] = await tx.insert(stockCounts).values({ organisationId: actor.organisationId, number, locationId, note: note || null, createdBy: actor.staffId }).returning();
+    await writeAudit(tx, { organisationId: actor.organisationId, action: 'stock_count.create', actorStaffId: actor.staffId, locationId, entityType: 'stock_count', entityId: c.id, after: { number }, ip: ctx.ip });
+    return c;
+  }, actor.organisationId);
+}
+
+async function openCount(tx: Tx, countId: number) {
+  const [c] = await tx.select().from(stockCounts).where(eq(stockCounts.id, countId)).for('update');
+  if (!c) throw new InventoryError('Count not found.');
+  return c;
+}
+
+/** Records the counted quantity for one lot (creating the lot when it's new, e.g. opening stock). */
+export async function setCountLine(actor: Actor, countId: number, input: { stockItemId: number; lotId?: number | null; newLot?: { code?: string; supplierLot?: string; expiresOn?: string | null }; counted: number }) {
+  return withOrg(async (tx) => {
+    const c = await openCount(tx, countId);
+    requirePermission(actor, 'stock.count.submit', { locationId: c.locationId });
+    if (c.status !== 'open') throw new InventoryError('This count is already submitted.');
+    if (!Number.isInteger(input.counted) || input.counted < 0) throw new InventoryError('Counted quantity must be 0 or more.');
+    const lotId = input.lotId ?? (await createLot(tx, actor, { stockItemId: input.stockItemId, ...input.newLot })).id;
+    const [lot] = await tx.select().from(lots).where(eq(lots.id, lotId));
+    if (!lot || lot.stockItemId !== input.stockItemId) throw new InventoryError('That lot belongs to a different item.');
+    await tx.insert(stockCountLines).values({ organisationId: actor.organisationId, countId, stockItemId: input.stockItemId, lotId, counted: input.counted })
+      .onConflictDoUpdate({ target: [stockCountLines.countId, stockCountLines.lotId], set: { counted: input.counted } });
+  }, actor.organisationId);
+}
+
+export async function removeCountLine(actor: Actor, countId: number, lineId: number) {
+  return withOrg(async (tx) => {
+    const c = await openCount(tx, countId);
+    requirePermission(actor, 'stock.count.submit', { locationId: c.locationId });
+    if (c.status !== 'open') throw new InventoryError('This count is already submitted.');
+    await tx.delete(stockCountLines).where(and(eq(stockCountLines.id, lineId), eq(stockCountLines.countId, countId)));
+  }, actor.organisationId);
+}
+
+export async function submitCount(actor: Actor, countId: number, ctx: { ip?: string | null } = {}) {
+  return withOrg(async (tx) => {
+    const c = await openCount(tx, countId);
+    requirePermission(actor, 'stock.count.submit', { locationId: c.locationId });
+    if (c.status !== 'open') throw new InventoryError('This count is already submitted.');
+    const lines = await tx.select().from(stockCountLines).where(eq(stockCountLines.countId, countId));
+    if (!lines.length) throw new InventoryError('Count at least one item before submitting.');
+    // Snapshot what the system expected at submission, so the approver sees the differences
+    await tx.execute(sql`update stock_count_lines l set expected = coalesce((select available from lot_levels ll where ll.lot_id = l.lot_id and ll.location_id = ${c.locationId}), 0) where l.count_id = ${countId}`);
+    await tx.update(stockCounts).set({ status: 'submitted', submittedBy: actor.staffId, submittedAt: new Date() }).where(eq(stockCounts.id, countId));
+    await writeAudit(tx, { organisationId: actor.organisationId, action: 'stock_count.submit', actorStaffId: actor.staffId, locationId: c.locationId, entityType: 'stock_count', entityId: countId, after: { lines: lines.length }, ip: ctx.ip });
+  }, actor.organisationId);
+}
+
+/**
+ * Approval posts one ledger group with the differences between counted and current available
+ * (current, not expected: sales made since submission are respected). Nobody approves their own count.
+ */
+export async function decideCount(actor: Actor, countId: number, decision: 'approve' | 'reject', note?: string, ctx: { ip?: string | null } = {}) {
+  return withOrg(async (tx) => {
+    const c = await openCount(tx, countId);
+    requirePermission(actor, 'stock.count.approve', { locationId: c.locationId });
+    if (c.status !== 'submitted') throw new InventoryError('Only a submitted count can be approved or rejected.');
+    if (c.submittedBy === actor.staffId) throw new PermissionDenied('stock.count.approve');
+    let groupId: string | null = null;
+    let changed = 0;
+    if (decision === 'approve') {
+      const lines = await tx.select({ l: stockCountLines, current: sql<number>`coalesce((select ll.available from lot_levels ll where ll.lot_id = stock_count_lines.lot_id and ll.location_id = ${c.locationId}), 0)` })
+        .from(stockCountLines).where(eq(stockCountLines.countId, countId));
+      const moves = lines.filter(({ l, current }) => l.counted !== Number(current))
+        .map(({ l, current }) => ({ stockItemId: l.stockItemId, locationId: c.locationId, lotId: l.lotId, deltas: { available: l.counted - Number(current) } }));
+      changed = moves.length;
+      if (moves.length) groupId = await applyMovement(tx, { organisationId: actor.organisationId, reason: 'count', staffId: actor.staffId, refType: 'stock_count', refId: c.number }, moves);
+    }
+    await tx.update(stockCounts).set({ status: decision === 'approve' ? 'approved' : 'rejected', decidedBy: actor.staffId, decidedAt: new Date(), decisionNote: note || null, ledgerGroupId: groupId }).where(eq(stockCounts.id, countId));
+    await writeAudit(tx, { organisationId: actor.organisationId, action: `stock_count.${decision}`, actorStaffId: actor.staffId, approverStaffId: actor.staffId, locationId: c.locationId, entityType: 'stock_count', entityId: countId, after: { changedLines: changed, groupId, note }, ip: ctx.ip });
+    return { changed, groupId };
+  }, actor.organisationId);
+}
+
+export { ensureStockItems } from './stock-items';
