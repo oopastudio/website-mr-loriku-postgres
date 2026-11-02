@@ -1,6 +1,6 @@
 // Catalogue clean-up rules (Nov 2026 review): one way of writing product titles and brands, and a suggested
 // home in the category tree for products imported without one. Pure functions, used by
-// scripts/catalogue-review.ts to build the review sheet; nothing here writes to the database.
+// scripts/catalogue-review.ts (the review sheet) and scripts/catalogue-apply.ts (applies them, with an undo).
 //
 // Title rule: gender + model + item type (+ one key detail). Brand, colour and size live in their own fields.
 // Gender is one of Men's, Women's, Kids, Unisex. Title Case, abbreviations spelt out, no ® or ™.
@@ -26,7 +26,7 @@ export function cleanBrand(vendor: string): { brand: string; note?: string } {
 
 /** Brand names as they appear at the start of imported titles. */
 const BRAND_PREFIXES = ["JB's", 'JBs', 'Bisley', 'NNT', 'FIVE.11', '5.11 Tactical', '5.11', 'Syzmik', 'KingGee', 'King Gee', 'Hard Yakka', 'Portwest', 'MSA', 'Altama', 'DNC', 'Club Chef', 'Chef Works', 'Biz Collection', 'Biz Corporate', 'Biz Care', 'Stencil', 'Original S.W.A.T.', 'Original SWAT', 'Steel Blue', 'ProChoice', 'Magnum', 'CAT', '3M', 'Bolle', 'ESS', 'Nike', 'Gildan', 'Bonds', 'Ritemate', 'Salomon'];
-const KEEP_UPPER = new Set(['FR', 'UV', 'PPE', 'DTF', 'PVC', 'LED', 'USB', 'ESS', 'MSA', 'NNT', 'DNC', 'CAT', 'AT', 'II', 'III', 'IV', 'XL', 'XXL', 'D+N', 'ATAC', 'TDU', 'EMS', 'ID', 'PU', 'TPU', 'AU', 'USA', 'UPF', 'GPS', 'RFID']);
+const KEEP_UPPER = new Set(['FR', 'UV', 'PPE', 'DTF', 'PVC', 'LED', 'USB', 'ESS', 'MSA', 'NNT', 'DNC', 'CAT', 'AT', 'II', 'III', 'IV', 'XL', 'XXL', 'D+N', 'ATAC', 'TDU', 'EMS', 'ID', 'PU', 'TPU', 'AU', 'USA', 'UPF', 'GPS', 'RFID', 'SR', 'PX', 'GTX', 'LT', 'HD']);
 const SMALL = new Set(['and', 'with', 'of', 'for', 'in', 'on', 'the', 'a', 'to', 'or', 'by', 'x']);
 const GENDER: [RegExp, string][] = [
   [/\b(?:mens|men's|men|male)\b/gi, "Men's"],
@@ -50,7 +50,9 @@ const FIXES: [RegExp, string, string][] = [
   [/\btee\b/gi, 'Tee', ''],
 ];
 /** Words that say what the item is; a title without one gets a "needs an item type" note. */
-export const ITEM_WORDS = /\b(shirts?|blouses?|polos?|tees?|t-shirts?|t-tops?|singlets?|tops?|jackets?|vests?|coats?|softshells?|parkas?|hoodies?|fleeces?|jumpers?|pullovers?|sweaters?|sweatshirts?|cardigans?|knits?|zippies|pants?|trousers?|jeans|chinos?|shorts?|skirts?|dresses|dress|leggings?|joggers?|coveralls?|overalls?|bib|boots?|shoes?|sneakers?|runners?|trainers?|gumboots?|caps?|hats?|beanies?|visors?|belts?|bags?|backpacks?|packs?|wallets?|holsters?|pouch(es)?|socks?|gloves?|glasses|goggles|earmuffs?|plugs?|respirators?|masks?|aprons?|scrubs?|ties?|scarf|scarves|neckers?|kits?|labels?|transfers?|stickers?|buttons?|straps?|towels?|flags?|lights?|harness(es)?|lanyards?|helmets?|carriers?|epaulettes?|badges?|covers?|pads?|blankets?|defenders?|oxfords?|specs?|goggles?|shields?|faceshields?|jeans?|underpants|briefs|smocks?|tunics?|gilets?|cargos?|jerkins?|suits?|blazers?|waistcoats?)\b/i;
+export const ITEM_WORDS = /\b(shirts?|blouses?|polos?|tees?|t-shirts?|t-tops?|singlets?|tops?|jackets?|vests?|coats?|softshells?|parkas?|hoodies?|fleeces?|jumpers?|pullovers?|sweaters?|sweatshirts?|cardigans?|knits?|zippies|pants?|trousers?|jeans|chinos?|shorts?|skirts?|dresses|dress|leggings?|joggers?|coveralls?|overalls?|bib|boots?|shoes?|sneakers?|runners?|trainers?|gumboots?|caps?|hats?|beanies?|visors?|belts?|bags?|backpacks?|packs?|wallets?|holsters?|pouch(es)?|socks?|gloves?|glasses|spectacles?|goggles|earmuffs?|plugs?|respirators?|masks?|aprons?|scrubs?|ties?|scarf|scarves|neckers?|kits?|labels?|transfers?|stickers?|buttons?|straps?|towels?|flags?|lights?|harness(es)?|lanyards?|helmets?|carriers?|epaulettes?|badges?|covers?|pads?|blankets?|defenders?|oxfords?|specs?|goggles?|shields?|faceshields?|jeans?|underpants|briefs|smocks?|tunics?|gilets?|cargos?|jerkins?|suits?|blazers?|waistcoats?)\b/i;
+
+const ITEM_WORD = new RegExp(`^${ITEM_WORDS.source}$`, 'i');
 
 /** "HELLO-WORLD (SOFTSHELL)" → "Hello-World (Softshell)"; leaves mixed-case words, codes and numbers alone. */
 function caseWord(w: string, first: boolean): string {
@@ -63,6 +65,12 @@ function caseWord(w: string, first: boolean): string {
   const lower = w.toLowerCase();
   if (!first && SMALL.has(lower)) return lower;
   return lower.replace(/(^|[-/("'“])([a-z])/g, (_, p: string, c: string) => p + c.toUpperCase()).replace(/'S\b/g, "'s");
+}
+
+/** A colour name as it goes on the end of a title: "GREY GROUND/WHITE CHECK" → "Grey Ground/White Check". */
+export function cleanColour(c: string): string {
+  const w = c.trim().replace(/\s+/g, ' ');
+  return w === w.toUpperCase() || w === w.toLowerCase() ? w.split(' ').map((x, i) => caseWord(x.toLowerCase(), i === 0)).join(' ') : w;
 }
 
 export type TitleSuggestion = { title: string; gender: string | null; changes: string[]; confidence: Confidence; note?: string };
@@ -103,7 +111,8 @@ export function cleanTitle(original: string, opts: { colours?: Set<string> } = {
 
   // Capitals: only titles written mostly in capitals are re-cased; in other titles, words in capitals are
   // acronyms or model codes (Stryke LT PDU, TTMC-W) and stay as they are
-  const cased = t.split(' ').map((w, i) => (shouting || w === w.toLowerCase() ? caseWord(w, i === 0) : w)).join(' ');
+  // An item word in capitals is never an acronym ("210 POLO")
+  const cased = t.split(' ').map((w, i) => (shouting || w === w.toLowerCase() || ITEM_WORD.test(w) ? caseWord(w, i === 0) : w)).join(' ');
   if (cased !== t) { if (t === t.toUpperCase() || /\b[A-Z]{4,}\b/.test(t)) changes.add('capitals fixed'); t = cased; }
   t = t.replace(/\s+/g, ' ').trim();
 
@@ -114,6 +123,28 @@ export function cleanTitle(original: string, opts: { colours?: Set<string> } = {
   let note: string | undefined;
   if (!ITEM_WORDS.test(t)) { confidence = 'low'; note = 'No item type in the title: add what it is (e.g. Boot, Pant)'; }
   return { title: t, gender, changes: list, confidence, note };
+}
+
+/** What a product in each category is, for titles that don't say ("Alpha Fury 8 Side Zip" in duty boots).
+ *  Only categories where one noun fits everything in them. */
+export const CATEGORY_ITEM: Record<string, string> = {
+  'FTW-SAB': 'Safety Boot', 'FTW-SAS': 'Safety Shoe', 'FTW-GUM': 'Gumboot', 'FTW-DUT': 'Boot', 'FTW-WOS': 'Shoe',
+  'PPE-EYE-SAG': 'Safety Glasses', 'PPE-EYE-GOG': 'Goggles', 'PPE-EAR-EAA': 'Earmuffs', 'PPE-EAR-EAR': 'Earplugs', 'PPE-HED-HAH': 'Hard Hat',
+  'PPE-HND-GPG': 'Gloves', 'PPE-HND-CRG': 'Gloves', 'PPE-HND-CHG': 'Gloves', 'PPE-HND-DIG': 'Gloves', 'PPE-HND-ELG': 'Gloves', 'PPE-BOD-HVV': 'Hi-Vis Vest',
+  'PPE-FAL-HAR': 'Harness', 'WRK-SHT-POS': 'Polo', 'WRK-SHT-WOS': 'Work Shirt', 'WRK-PNT-SHO': 'Shorts', 'WRK-PNT-WOP': 'Work Pant', 'WRK-PNT-CAP': 'Cargo Pant',
+  'WRK-JKT-WOJ': 'Jacket', 'WRK-JKT-VES': 'Vest', 'ACC-SOC': 'Socks', 'ACC-BEL': 'Belt', 'UNI-HOS-APR': 'Apron', 'UNI-TAC-JAC': 'Jacket', 'UNI-COR-JAC': 'Jacket',
+};
+
+/** Adds the category's item word to a title without one, without repeating words it already ends with
+ *  ("... Side Zip Safety" + "Safety Boot" → "... Side Zip Safety Boot"). */
+export function withItemType(title: string, path: string | null): string {
+  const noun = path ? CATEGORY_ITEM[path] : undefined;
+  if (!noun || ITEM_WORDS.test(title)) return title;
+  const t = title.split(' '), n = noun.split(' ');
+  for (let k = Math.min(n.length - 1, t.length); k > 0; k--) {
+    if (t.slice(-k).join(' ').toLowerCase() === n.slice(0, k).join(' ').toLowerCase()) return [...t, ...n.slice(k)].join(' ');
+  }
+  return `${title} ${noun}`;
 }
 
 // ---- Categories ----

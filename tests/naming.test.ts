@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cleanBrand, cleanTitle, suggestCategory } from '@/modules/catalogue/naming';
+import { cleanBrand, cleanColour, cleanTitle, suggestCategory, withItemType } from '@/modules/catalogue/naming';
 
 // The catalogue review rules: titles written one way, brands spelt one way, a home for uncategorised products.
 
@@ -46,5 +46,22 @@ describe('categories', () => {
   it('keeps a product where it is, except footwear moving out of PPE', () => {
     expect(c('Mens Ice Polo', 'Polos', 'Biz Collection', 'WRK-SHT-POS')).toBe('WRK-SHT-POS');
     expect(c('Steeler Safety Boot', 'Boots', "JB's wear", 'PPE-FOT-SAB')).toBe('FTW-SAB');
+  });
+});
+
+describe('applying the rules', () => {
+  it('adds the category item word to a title that has none, without repeating words', () => {
+    expect(withItemType('Alpha Fury 8 Side Zip', 'FTW-DUT')).toBe('Alpha Fury 8 Side Zip Boot');
+    expect(withItemType('Alpha Fury 8" Side Zip Safety', 'FTW-SAB')).toBe('Alpha Fury 8" Side Zip Safety Boot');
+    expect(withItemType('Steeler Zip Safety Boot', 'FTW-SAB')).toBe('Steeler Zip Safety Boot');
+    expect(withItemType('Classic 9"', null)).toBe('Classic 9"');
+    expect(withItemType('Uniform Outer Carrier', 'UNI-TAC-GEA')).toBe('Uniform Outer Carrier');
+  });
+
+  it('writes item words in capitals the normal way, and colours in Title Case', () => {
+    expect(cleanTitle("JB's 210 POLO").title).toBe('210 Polo');
+    expect(cleanTitle('Vengeance SR 8" Side-Zip Boot').title).toBe('Vengeance SR 8" Side-Zip Boot');
+    expect(cleanColour('GREY GROUND/WHITE CHECK')).toBe('Grey Ground/White Check');
+    expect(cleanColour('McKenzie Navy')).toBe('McKenzie Navy');
   });
 });

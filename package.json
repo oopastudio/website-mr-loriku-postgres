@@ -20,7 +20,8 @@
     "db:seed": "tsx scripts/seed.ts",
     "dev:totp": "tsx scripts/dev-totp.ts",
     "test": "vitest run",
-    "catalogue:review": "tsx scripts/catalogue-review.ts"
+    "catalogue:review": "tsx scripts/catalogue-review.ts",
+    "catalogue:apply": "tsx scripts/catalogue-apply.ts"
   },
   "dependencies": {
     "@node-rs/argon2": "^2.2.2",
