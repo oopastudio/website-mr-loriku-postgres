@@ -19,7 +19,8 @@
     "worker": "tsx --conditions=react-server scripts/worker.ts",
     "db:seed": "tsx scripts/seed.ts",
     "dev:totp": "tsx scripts/dev-totp.ts",
-    "test": "vitest run"
+    "test": "vitest run",
+    "catalogue:review": "tsx scripts/catalogue-review.ts"
   },
   "dependencies": {
     "@node-rs/argon2": "^2.2.2",

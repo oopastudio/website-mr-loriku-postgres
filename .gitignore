@@ -47,3 +47,6 @@ next-env.d.ts
 
 # Local test logins (generated from scripts/seed.ts)
 /TEST_LOGINS.md
+
+# generated review sheets (scripts/catalogue-review.ts)
+/exports/

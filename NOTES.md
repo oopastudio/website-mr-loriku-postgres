@@ -222,7 +222,7 @@ Back office: http://localhost:3103/admin (sign in with a test account from `scri
 ## Next
 
 0. Han reviews and approves M1–M7 (and the "confirm" points under Assumptions, including the M6 and M7 permissions). M7 is the last phase in the brief's build order.
-0c. Catalogue: per-variant SKUs in the brief's format and barcodes, after categorising the 1,351 products without one (see Role simulation above).
+0c. Catalogue review sheet (`npm run catalogue:review`, rules in `modules/catalogue/naming.ts`): the team reviews titles, brands and categories in `exports/catalogue-review-<date>.xlsx`; approved rows and the new categories are then applied by a migration. After that: Tetun titles, colour names written one way, and products that are one item in several colours merged as variants. Then: per-variant SKUs in the brief's format and barcodes, after categorising the 1,351 products without one (see Role simulation above).
 0b. M7 follow-ups: create the Xero app (developer.xero.com), set the XERO_* variables and connect from Finance → Xero sync once Xero is chosen; check the account codes match Xero's chart.
 0a. M6 follow-ups: set up Resend on the server (account, mrloriku.com verified with its SPF and DKIM records, `RESEND_API_KEY`, `EMAIL_FROM`, `SITE_URL`) and send a test of each email; Tetun versions of the emails; add file uploads (artwork, proofs, documents, message media); a customer accounts page in the back office; copy purchase order lines into a new shipment.
 1. Decide the Shopify export route (decision 4) and create the GitHub repository.
