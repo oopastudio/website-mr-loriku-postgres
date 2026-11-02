@@ -56,6 +56,15 @@ describe('applying the rules', () => {
     expect(withItemType('Steeler Zip Safety Boot', 'FTW-SAB')).toBe('Steeler Zip Safety Boot');
     expect(withItemType('Classic 9"', null)).toBe('Classic 9"');
     expect(withItemType('Uniform Outer Carrier', 'UNI-TAC-GEA')).toBe('Uniform Outer Carrier');
+    expect(withItemType('Corded Earplugs - Class 4', 'PPE-EAR-EAR')).toBe('Corded Earplugs - Class 4');
+  });
+
+  it('gives the same result when run again', () => {
+    for (const t of ["Bisley 3M Taped Original Work Pant", "JB's HV S/S TRADITIONAL POLO", 'ALPHA FURY 8 SIDE ZIP', 'WOMEN PERFORMANCE POLO L/S']) {
+      const once = withItemType(cleanTitle(t).title, 'FTW-DUT');
+      expect(withItemType(cleanTitle(once).title, 'FTW-DUT'), t).toBe(once);
+    }
+    expect(cleanTitle('Bisley 3M Taped Original Work Pant').title).toBe('3M Taped Original Work Pant');
   });
 
   it('writes item words in capitals the normal way, and colours in Title Case', () => {

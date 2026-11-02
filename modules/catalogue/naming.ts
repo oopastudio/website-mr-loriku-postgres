@@ -50,7 +50,7 @@ const FIXES: [RegExp, string, string][] = [
   [/\btee\b/gi, 'Tee', ''],
 ];
 /** Words that say what the item is; a title without one gets a "needs an item type" note. */
-export const ITEM_WORDS = /\b(shirts?|blouses?|polos?|tees?|t-shirts?|t-tops?|singlets?|tops?|jackets?|vests?|coats?|softshells?|parkas?|hoodies?|fleeces?|jumpers?|pullovers?|sweaters?|sweatshirts?|cardigans?|knits?|zippies|pants?|trousers?|jeans|chinos?|shorts?|skirts?|dresses|dress|leggings?|joggers?|coveralls?|overalls?|bib|boots?|shoes?|sneakers?|runners?|trainers?|gumboots?|caps?|hats?|beanies?|visors?|belts?|bags?|backpacks?|packs?|wallets?|holsters?|pouch(es)?|socks?|gloves?|glasses|spectacles?|goggles|earmuffs?|plugs?|respirators?|masks?|aprons?|scrubs?|ties?|scarf|scarves|neckers?|kits?|labels?|transfers?|stickers?|buttons?|straps?|towels?|flags?|lights?|harness(es)?|lanyards?|helmets?|carriers?|epaulettes?|badges?|covers?|pads?|blankets?|defenders?|oxfords?|specs?|goggles?|shields?|faceshields?|jeans?|underpants|briefs|smocks?|tunics?|gilets?|cargos?|jerkins?|suits?|blazers?|waistcoats?)\b/i;
+export const ITEM_WORDS = /\b(shirts?|blouses?|polos?|tees?|t-shirts?|t-tops?|singlets?|tops?|jackets?|vests?|coats?|softshells?|parkas?|hoodies?|fleeces?|jumpers?|pullovers?|sweaters?|sweatshirts?|cardigans?|knits?|zippies|pants?|trousers?|jeans|chinos?|shorts?|skirts?|dresses|dress|leggings?|joggers?|coveralls?|overalls?|bib|boots?|shoes?|sneakers?|runners?|trainers?|gumboots?|caps?|hats?|beanies?|visors?|belts?|bags?|backpacks?|packs?|wallets?|holsters?|pouch(es)?|socks?|gloves?|glasses|spectacles?|goggles|earmuffs?|plugs?|earplugs?|respirators?|masks?|aprons?|scrubs?|ties?|scarf|scarves|neckers?|kits?|labels?|transfers?|stickers?|buttons?|straps?|towels?|flags?|lights?|harness(es)?|lanyards?|helmets?|carriers?|epaulettes?|badges?|covers?|pads?|blankets?|defenders?|oxfords?|specs?|goggles?|shields?|faceshields?|jeans?|underpants|briefs|smocks?|tunics?|gilets?|cargos?|jerkins?|suits?|blazers?|waistcoats?)\b/i;
 
 const ITEM_WORD = new RegExp(`^${ITEM_WORDS.source}$`, 'i');
 
@@ -89,6 +89,7 @@ export function cleanTitle(original: string, opts: { colours?: Set<string> } = {
   // Brand at the start of the title
   for (const b of BRAND_PREFIXES.sort((a, z) => z.length - a.length)) {
     const re = new RegExp(`^${b.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:\\s+wear)?\\s+`, 'i');
+    if (b === '3M' && /^3M\s+(taped|reflective|scotchlite)/i.test(t)) continue; // 3M tape on another maker's garment
     if (re.test(t) && t.replace(re, '').trim().length > 2) { t = t.replace(re, ''); changes.add('brand removed'); break; }
   }
   // Colour after a dash at the end ("Safety Shoes - Black"): colour is a variant

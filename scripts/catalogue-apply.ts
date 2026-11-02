@@ -32,7 +32,7 @@ type Cat = { id: string; parent_id: string | null; path: string; name_en: string
 const csv = (rows: (string | null)[][]) => '﻿' + rows.map((r) => r.map((c) => { const s = c ?? ''; return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; }).join(',')).join('\r\n') + '\r\n';
 
 async function apply(sql: postgres.Sql) {
-  const batch = `cleanup-${new Date().toISOString().replace(/[-:]/g, '').slice(0, 15)}`;
+  const batch = `cleanup-${new Date().toISOString().replace(/[-:.]/g, '').slice(0, 18)}`; // to the millisecond
   const report: string[][] = [];
   await sql.begin(async (tx) => {
     const audit = (action: string, entityType: string, entityId: string | null, before: unknown, after: unknown) =>
@@ -113,8 +113,9 @@ async function apply(sql: postgres.Sql) {
     const dupes = [...groups.values()].filter((g) => g.length > 1 && new Set(g.map((x) => x.title.toLowerCase())).size < g.length).length;
     console.log(`${batch}: ${created.length} categories added, ${renamed.length} renamed, ${closed.length} closed; ${changed} of ${products.length} products changed`);
     console.log(`Titles changed: ${report.filter((r) => r[2]).length} · brands: ${report.filter((r) => r[4]).length} · categories: ${report.filter((r) => r[6]).length} · archived: ${report.filter((r) => r[7]).length} · uncategorised left: ${plan.filter((x) => !x.path && !x.archive).length} · same-title groups left: ${dupes}`);
-    if (dryRun) throw new DryRun();
-  }).catch((e) => { if (!(e instanceof DryRun)) throw e; console.log('Dry run: nothing written.'); });
+    if (dryRun || (!changed && !created.length && !renamed.length && !closed.length)) throw new DryRun(); // nothing to record
+  }).catch((e) => { if (!(e instanceof DryRun)) throw e; console.log(dryRun ? 'Dry run: nothing written.' : 'Nothing to change.'); });
+  if (!dryRun && !report.length) return;
 
   const dir = path.join(process.cwd(), 'exports');
   fs.mkdirSync(dir, { recursive: true });
@@ -127,9 +128,11 @@ class DryRun extends Error {}
 
 async function revert(sql: postgres.Sql, batch: string) {
   await sql.begin(async (tx) => {
-    const [head] = await tx<{ after: { created: string[]; renamed: { id: string; name: string }[]; closed: string[] } }[]>`
-      select after from audit_events where action = 'catalogue.cleanup_batch' and entity_id = ${batch}`;
-    if (!head) throw new Error(`No clean-up batch called ${batch}`);
+    // Runs before batch names had milliseconds could share one: their category changes are added together
+    const heads = await tx<{ after: { created: string[]; renamed: { id: string; name: string }[]; closed: string[] } }[]>`
+      select after from audit_events where action = 'catalogue.cleanup_batch' and entity_id = ${batch} order by id`;
+    if (!heads.length) throw new Error(`No clean-up batch called ${batch}`);
+    const head = { after: { created: heads.flatMap((h) => h.after.created), renamed: heads.flatMap((h) => h.after.renamed), closed: heads.flatMap((h) => h.after.closed) } };
     const [done] = await tx`select 1 from audit_events where action = 'catalogue.cleanup_undo' and entity_id = ${batch}`;
     if (done) throw new Error(`${batch} has already been undone`);
     const rows = await tx<{ entity_id: string; before: Values; after: Values }[]>`select entity_id, before, after from audit_events where action = 'catalogue.cleanup' and after->>'batch' = ${batch}`;
