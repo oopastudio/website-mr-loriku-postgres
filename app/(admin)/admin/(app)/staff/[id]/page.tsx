@@ -1,11 +1,12 @@
 import type { Metadata } from 'next';
+import { roleName } from '@/lib/permissions/matrix';
 import { notFound } from 'next/navigation';
 import { desc, eq, or, and } from 'drizzle-orm';
 import { requireStaff } from '@/lib/auth/staff';
 import { withOrg } from '@/lib/db/client';
 import { auditEvents } from '@/lib/audit/schema';
 import { can, decide } from '@/lib/permissions';
-import { ROLE_NAMES, ROLES, type RoleKey } from '@/lib/permissions/matrix';
+import { ROLES, type RoleKey } from '@/lib/permissions/matrix';
 import { staff } from '@/modules/identity/schema';
 import { assignRoleAction, deactivateStaffAction, removeRoleAction, resetCredentialsAction } from '../../actions';
 import { Flash, type FlashParams } from '../../Flash';
@@ -60,7 +61,7 @@ export default async function StaffDetail({ params, searchParams }: { params: Pr
             <tbody>
               {assignments.map((a) => (
                 <tr key={a.id}>
-                  <td>{ROLE_NAMES[a.role as RoleKey]?.en ?? a.role}</td>
+                  <td>{roleName(a.role, s.staff.language)}</td>
                   <td>{a.locationId ? locCode.get(a.locationId) : 'All locations'}</td>
                   <td style={{ textAlign: 'right' }}>
                     {canEdit && active && (
@@ -79,7 +80,7 @@ export default async function StaffDetail({ params, searchParams }: { params: Pr
           {canEdit && active && (
             <form className="adm-form" action={assignRoleAction} style={{ marginTop: 14 }}>
               <input type="hidden" name="staffId" value={p.id} />
-              <RoleFields roles={manageable} locations={locations} />
+              <RoleFields roles={manageable} locations={locations} language={s.staff.language} />
               <div><button className="adm-btn ghost">Add role</button></div>
             </form>
           )}

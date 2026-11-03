@@ -2,7 +2,7 @@ import { getStaffSession } from '@/lib/auth/staff';
 import { withOrg } from '@/lib/db/client';
 import { agedReceivables } from '@/modules/customers/service';
 import { agedPayables, purchasesBySupplier } from '@/modules/purchasing/payables';
-import { paymentsByTender, salesByDay, salesByProduct, stockValue } from '@/modules/reporting/service';
+import { ownShift, paymentsByTender, salesByDay, salesByProduct, stockValue } from '@/modules/reporting/service';
 import { profitByCategory } from '@/modules/reporting/summaries';
 import { PermissionDenied } from '@/lib/permissions';
 import { ApprovalError } from '@/modules/approvals/service';
@@ -28,6 +28,7 @@ export async function GET(req: Request) {
   let rows: unknown[][];
   try {
     rows = await withOrg(async (tx) => {
+      if (access.ownOnly) Object.assign(range, { shiftId: await ownShift(tx, s.staff.id), from: '2000-01-01' });
       let out: unknown[][];
       if (key === 'sales') out = [['day', 'sales', 'gross', 'discounts', 'net', 'tax', 'total', 'cost', 'gross_profit', 'net_without_cost'], ...(await salesByDay(tx, range)).map((r) => [r.day, r.orders, dollars(r.gross), dollars(r.discounts), dollars(r.net), dollars(r.tax), dollars(r.total), dollars(r.cost), dollars(r.profit), dollars(r.uncovered)])];
       else if (key === 'tenders') out = [['tender', 'status', 'payments', 'amount'], ...(await paymentsByTender(tx, range)).map((r) => [r.method, r.status, r.count, dollars(r.amount)])];

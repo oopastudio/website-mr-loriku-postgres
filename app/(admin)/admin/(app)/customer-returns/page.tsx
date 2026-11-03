@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { phone as fmtPhone } from '@/lib/format';
 import { and, desc, eq, ilike, or, type SQL } from 'drizzle-orm';
 import { requireStaff } from '@/lib/auth/staff';
 import { withOrg } from '@/lib/db/client';
@@ -55,7 +56,7 @@ export default async function CustomerReturnsPage({ searchParams }: { searchPara
               <tr key={r.id}>
                 <td style={{ whiteSpace: 'nowrap' }}><a href={`/admin/customer-returns/${r.id}`}>{r.number}</a></td>
                 <td style={{ whiteSpace: 'nowrap' }}><a href={`/admin/orders/${r.orderId}`}>{order}</a></td>
-                <td>{customer ?? phone ?? <span className="adm-muted">Walk-in</span>}</td>
+                <td>{customer ?? (phone ? fmtPhone(phone) : null) ?? <span className="adm-muted">Walk-in</span>}</td>
                 <td>{SOURCES[r.source] ?? r.source}</td>
                 <td>{REFUND_TO[r.refundTo] ?? r.refundTo}</td>
                 <td className="adm-num">{money(r.refundCents)}</td>

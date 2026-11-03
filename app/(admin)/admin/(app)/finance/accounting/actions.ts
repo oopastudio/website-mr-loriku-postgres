@@ -10,7 +10,8 @@ import { authorizeUrl, XERO_STATE_COOKIE, XeroError } from '@/modules/finance/xe
 
 // Server actions for Settings → Accounting. Each re-checks its permission in the module it calls.
 
-const PATH = '/admin/settings/accounting';
+const PATH = '/admin/finance/accounting';
+const CALLBACK_PATH = '/admin/settings/accounting'; // the Xero redirect URI lives here, so the state cookie does too
 const back = (p: Record<string, string>) => `${PATH}?${new URLSearchParams(p)}`;
 
 async function run(ok: string | ((r: unknown) => string), fn: () => Promise<unknown>): Promise<never> {
@@ -33,7 +34,7 @@ export async function connectXeroAction() {
   try {
     requirePermission(actor, 'settings.manage');
     const state = randomToken(24);
-    (await cookies()).set(XERO_STATE_COOKIE, state, { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax', path: PATH, maxAge: 600 });
+    (await cookies()).set(XERO_STATE_COOKIE, state, { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax', path: CALLBACK_PATH, maxAge: 600 });
     url = authorizeUrl(state);
   } catch (e) {
     if (e instanceof PermissionDenied) redirect(back({ error: 'not_allowed' }));

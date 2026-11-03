@@ -53,6 +53,7 @@ export default async function Dashboard() {
       const pending = await one(tx.select({ v: n }).from(approvalRequests).where(and(eq(approvalRequests.status, 'pending'), decidable(s.actor))));
       const [disc] = await tx.select({ count: n, sum: sql<number>`coalesce(sum(${cashSessions.discrepancyCents}), 0)::int` }).from(cashSessions)
         .where(and(eq(cashSessions.training, false), sql`${cashSessions.discrepancyCents} <> 0`, gt(cashSessions.closedAt, sql`now() - interval '7 days'`)));
+      const stale = await one(tx.select({ v: n }).from(cashSessions).where(and(eq(cashSessions.status, 'open'), eq(cashSessions.training, false), sql`(${cashSessions.openedAt} at time zone 'Asia/Dili')::date < ${DILI_TODAY}`)));
       const flagged = await one(tx.select({ v: n }).from(orders).where(and(sql`jsonb_array_length(${orders.flags}) > 0`, gt(orders.createdAt, sql`now() - interval '7 days'`))));
       out.push({
         label: 'Today',
@@ -60,6 +61,7 @@ export default async function Dashboard() {
           { label: 'Discounts today', value: money(today.disc), href: '/admin/reports' },
           { label: 'Waiting for approval', value: String(pending), note: pending ? 'Requests from the till' : 'Nothing waiting', href: '/admin/approvals', bad: pending > 0 },
           { label: 'Cash differences, 7 days', value: disc.count ? money(disc.sum) : 'None', note: disc.count ? `${disc.count} session${disc.count === 1 ? '' : 's'}` : undefined, href: '/admin/cash-sessions', bad: disc.count > 0 },
+          ...(stale ? [{ label: 'Cash sessions left open', value: String(stale), note: 'Opened before today: count and close them', href: '/admin/cash-sessions', bad: true }] : []),
           { label: 'Sales flagged, 7 days', value: String(flagged), note: 'Oversold, offline stock conflicts, posted after close', href: '/admin/orders', bad: flagged > 0 },
         ],
       });
@@ -69,14 +71,14 @@ export default async function Dashboard() {
       const [mine] = await tx.select({ count: n, total: sql<number>`coalesce(sum(${orders.totalCents}), 0)::int` }).from(orders).where(and(realToday, eq(orders.staffId, me)));
       const waiting = await one(tx.select({ v: n }).from(approvalRequests).where(and(eq(approvalRequests.requestedBy, me), eq(approvalRequests.status, 'pending'))));
       const ready = await one(tx.select({ v: n }).from(approvalRequests).where(and(eq(approvalRequests.requestedBy, me), inArray(approvalRequests.status, ['approved', 'approved_with_changes']))));
-      const session = has('cashier') ? (await tx.select({ number: cashSessions.number }).from(cashSessions).where(and(eq(cashSessions.openedBy, me), eq(cashSessions.status, 'open'), eq(cashSessions.training, false))).limit(1))[0] : undefined;
+      const session = has('cashier') ? (await tx.select({ number: cashSessions.number, old: sql<boolean>`(${cashSessions.openedAt} at time zone 'Asia/Dili')::date < ${DILI_TODAY}` }).from(cashSessions).where(and(eq(cashSessions.openedBy, me), eq(cashSessions.status, 'open'), eq(cashSessions.training, false))).limit(1))[0] : undefined;
       out.push({
         label: 'My shift',
         stats: [
           { label: 'My sales today', value: money(mine.total), note: `${mine.count} sale${mine.count === 1 ? '' : 's'}`, href: '/admin/orders' },
           { label: 'My requests waiting', value: String(waiting), href: '/admin/approvals' },
           { label: 'Approved, ready to use', value: String(ready), note: ready ? 'Finish them at the till' : undefined, href: '/admin/approvals?show=open' },
-          ...(has('cashier') ? [{ label: 'Cash session', value: session ? 'Open' : 'Closed', note: session?.number, href: '/till' }] : []),
+          ...(has('cashier') ? [{ label: 'Cash session', value: session ? 'Open' : 'Closed', note: session?.old ? `${session.number}, opened before today: close it` : session?.number, href: '/till', bad: !!session?.old }] : []),
         ],
       });
     }

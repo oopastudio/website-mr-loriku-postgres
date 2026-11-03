@@ -32,7 +32,7 @@ export const SERIES = {
   supplier_bill: { scope: yearly, format: (n, c) => `BILL-${c.yy}-${pad(n, 5)}` },
   supplier_payment: { scope: yearly, format: (n, c) => `PAY-${c.yy}-${pad(n, 5)}` },
   return_to_supplier: { scope: yearly, format: (n, c) => `RTS-${c.yy}-${pad(n, 4)}` },
-  cash_session: { scope: (c) => `${c.till}:${c.yymmdd}`, format: (n, c) => `CS-${shortTill(c.till)}-${c.yymmdd}-${n}` },
+  cash_session: { scope: (c) => `${c.till}:${c.yymmdd}`, format: (n, c) => `CS-${shortTill(c.till)}-${c.yymmdd}-${pad(n, 2)}` },
   internal_lot: { scope: (c) => c.yymmdd, format: (n, c) => `L-${c.yymmdd}-${pad(n, 2)}` },
   // Master data codes: one running sequence each
   staff: { scope: () => 'all', format: (n) => `EMP-${pad(n, 3)}` },

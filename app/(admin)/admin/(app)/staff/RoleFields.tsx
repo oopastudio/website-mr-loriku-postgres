@@ -1,15 +1,15 @@
-import { ROLE_NAMES, ROLES, type RoleKey } from '@/lib/permissions/matrix';
+import { roleName, ROLES, type RoleKey } from '@/lib/permissions/matrix';
 import type { Location } from '@/modules/platform/schema';
 
 /** Role and location pickers. A Manager only sees the roles they may manage. */
-export function RoleFields({ roles = ROLES, locations }: { roles?: readonly RoleKey[] | RoleKey[]; locations: Location[] }) {
+export function RoleFields({ roles = ROLES, locations, language }: { roles?: readonly RoleKey[] | RoleKey[]; locations: Location[]; language?: string | null }) {
   return (
     <>
       <label>
         Role
         <select name="role" required defaultValue="">
           <option value="" disabled>Choose…</option>
-          {roles.map((r) => <option key={r} value={r}>{ROLE_NAMES[r].en}</option>)}
+          {roles.map((r) => <option key={r} value={r}>{roleName(r, language)}</option>)}
         </select>
       </label>
       <label>

@@ -18,8 +18,8 @@ export const canInsights = (a: Actor) => reports(a).includes('profit') && report
 export const canCounts = (a: Actor) => any(a, ['stock.count.submit', 'stock.count.approve', 'cost.edit']);
 export const canTransfers = (a: Actor) => any(a, ['transfer.create', 'transfer.receive']);
 export const canReplenishment = (a: Actor) => can(a, 'transfer.create');
-/** Reorder suggestions: those who act on them, by moving stock or drafting a purchase order. */
-export const canReorder = (a: Actor) => any(a, ['transfer.create', 'po.draft']);
+/** Reorder suggestions: those who act on them (accepting one sets the levels replenishment tops up to). */
+export const canReorder = (a: Actor) => can(a, 'transfer.create');
 /** The roles matrix: those who give people roles. */
 export const canRoles = (a: Actor) => any(a, ['staff.manage', 'settings.manage']);
 export const canDockets = (a: Actor) => any(a, ['order.pick_pack_dispatch', 'delivery.record']);

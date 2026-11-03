@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { money as fmtMoney } from '@/lib/format';
 import { notFound } from 'next/navigation';
 import { eq } from 'drizzle-orm';
 import { requireStaff } from '@/lib/auth/staff';
@@ -14,7 +15,7 @@ import { Flash, type FlashParams } from '../../Flash';
 import { fmtDate } from '../../data';
 
 export const metadata: Metadata = { title: 'Approval' };
-const money = (c: number | null | undefined) => (c == null ? '—' : `$${(c / 100).toFixed(2)}`);
+const money = (c: number | null | undefined) => (c == null ? '—' : fmtMoney(c / 100));
 const PILL: Record<string, string> = { pending: 'warn', approved: 'ok', approved_with_changes: 'ok', completed: 'ok', rejected: 'bad' };
 
 export default async function ApprovalPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: FlashParams }) {

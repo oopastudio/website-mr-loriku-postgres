@@ -1,9 +1,9 @@
 import type { Metadata } from 'next';
+import { roleName } from '@/lib/permissions/matrix';
 import { asc } from 'drizzle-orm';
 import { requireStaff } from '@/lib/auth/staff';
 import { withOrg } from '@/lib/db/client';
 import { can } from '@/lib/permissions';
-import { ROLE_NAMES, type RoleKey } from '@/lib/permissions/matrix';
 import { staff } from '@/modules/identity/schema';
 import { NotAllowed } from '../NotAllowed';
 import { fmtDate, listLocations, staffRoleRows } from '../data';
@@ -39,7 +39,7 @@ export default async function StaffList() {
                 <td>
                   {assignments.filter((a) => a.staffId === p.id).map((a) => (
                     <span key={a.id} className="adm-pill" style={{ marginRight: 4 }}>
-                      {ROLE_NAMES[a.role as RoleKey]?.en ?? a.role} · {a.locationId ? locCode.get(a.locationId) : 'all'}
+                      {roleName(a.role, s.staff.language)} · {a.locationId ? locCode.get(a.locationId) : 'all'}
                     </span>
                   ))}
                 </td>

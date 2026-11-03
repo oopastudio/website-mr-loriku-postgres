@@ -61,7 +61,7 @@ export default async function InsightsPage({ searchParams }: { searchParams: Pro
   return (
     <>
       <h1>Insights</h1>
-      <p className="adm-muted">{from} to {to}, compared with the {days} days before. Complete days only; today joins tomorrow.</p>
+      <p className="adm-muted">{fmtDay(from)} to {fmtDay(to)}, compared with the {days} days before. Complete days only; today joins tomorrow.</p>
       <form className="adm-filters">
         <select name="period" defaultValue={period} aria-label="Period">{Object.entries(PERIODS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
         <select name="location" defaultValue={locationId ?? ''} aria-label="Location">

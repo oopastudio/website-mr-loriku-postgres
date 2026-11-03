@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { phone as fmtPhone } from '@/lib/format';
 import { requireStaff } from '@/lib/auth/staff';
 import { createSupplierAction } from '../actions';
 import { Flash, type FlashParams } from '../../Flash';
@@ -42,7 +43,7 @@ export default async function SuppliersPage({ searchParams }: { searchParams: Fl
             {rows.map((r) => (
               <tr key={r.id}>
                 <td><a href={`/admin/purchasing/suppliers/${r.id}`}>{r.code}</a></td>
-                <td>{r.name}<div className="adm-sub">{[r.phone, r.email].filter(Boolean).join(' · ')}</div></td>
+                <td>{r.name}<div className="adm-sub">{[fmtPhone(r.phone), r.email].filter(Boolean).join(' · ')}</div></td>
                 <td>{r.defaultCurrency}</td>
                 <td className="adm-num">{r.termsDays} days</td>
                 <td className="adm-num">{r.leadTimeDays} days</td>

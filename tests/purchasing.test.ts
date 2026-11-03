@@ -246,6 +246,7 @@ describe('transfers, returns to supplier and replenishment', () => {
     expect(await lot()).toMatchObject({ available: 1, onHold: 3 });
     await sendRts(logistics, rts.id);
     expect(await lot()).toMatchObject({ available: 1, onHold: 0 });
+    await expect(creditRts(accountant, rts.id, { supplierRef: `CN-${uid()}`, billDate: today, currency: 'USD', amount: 6000 })).rejects.toThrow(/bills in AUD/);
     const credit = await creditRts(accountant, rts.id, { supplierRef: `CN-${uid()}`, billDate: today, currency: 'AUD', amount: 6000 });
     expect(credit.kind).toBe('credit');
     expect(credit.costedUsdCents).toBe(Math.round(6000 * AUD));

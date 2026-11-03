@@ -30,7 +30,7 @@ const en = {
   'nav.customer_returns': 'Customer returns',
   'nav.quotes': 'Quotes',
   'nav.promotions': 'Promotions',
-  'nav.dockets': 'Deliveries',
+  'nav.dockets': 'Delivery dockets',
   'nav.customisation': 'Customisation',
   'nav.group.projects': 'Tenders',
   'nav.tenders': 'Tenders',

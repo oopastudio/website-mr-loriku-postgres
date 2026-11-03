@@ -4,7 +4,7 @@ import { requireStaff } from '@/lib/auth/staff';
 import { withOrg } from '@/lib/db/client';
 import { agedReceivables } from '@/modules/customers/service';
 import { agedPayables, BUCKETS, purchasesBySupplier } from '@/modules/purchasing/payables';
-import { paymentsByTender, salesByDay, salesByProduct, stockValue } from '@/modules/reporting/service';
+import { ownShift, paymentsByTender, salesByDay, salesByProduct, stockValue } from '@/modules/reporting/service';
 import { profitByCategory } from '@/modules/reporting/summaries';
 import { NotAllowed } from '../NotAllowed';
 import { withParams } from '../Pager';
@@ -39,13 +39,15 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   const cost = seesCost(s.actor);
 
   const body = await withOrg(async (tx) => {
+    // A Cashier sees their own shift: the sales in the cash session of their latest sale, whatever the dates
+    if (access.ownOnly) Object.assign(range, { shiftId: await ownShift(tx, s.staff.id), from: '2000-01-01', to: t });
     if (key === 'sales') {
       const rows = await salesByDay(tx, range);
       const sum = rows.reduce((a, r) => ({ orders: a.orders + r.orders, gross: a.gross + r.gross, discounts: a.discounts + r.discounts, net: a.net + r.net, tax: a.tax + r.tax, total: a.total + r.total, cost: a.cost + r.cost, profit: a.profit + r.profit, uncovered: a.uncovered + r.uncovered }), { orders: 0, gross: 0, discounts: 0, net: 0, tax: 0, total: 0, cost: 0, profit: 0, uncovered: 0 });
       const cells = (r: typeof sum) => [r.orders.toLocaleString(), money(r.gross), money(-r.discounts), money(r.net), money(r.tax), money(r.total), ...(cost ? [money(r.profit), money(r.uncovered)] : [])];
       return (
         <>
-          {access.ownOnly && <p className="adm-msg info">Your own sales only.</p>}
+          {access.ownOnly && <p className="adm-msg info">Your own sales in your latest shift.</p>}
           <table className="adm-table">
             <thead><tr><th>Day</th><th className="adm-num">Sales</th><th className="adm-num">Gross</th><th className="adm-num">Discounts</th><th className="adm-num">Net</th><th className="adm-num">Tax</th><th className="adm-num">Total</th>{cost && <><th className="adm-num">Gross profit</th><th className="adm-num">Net without cost</th></>}</tr></thead>
             <tbody>
@@ -158,7 +160,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
       </div>
       <form className="adm-filters">
         <input type="hidden" name="r" value={key} />
-        {key !== 'stock' && key !== 'payables' && key !== 'receivables' && <><label>From<input type="date" name="from" defaultValue={from} /></label><label>To<input type="date" name="to" defaultValue={to} /></label></>}
+        {key !== 'stock' && key !== 'payables' && key !== 'receivables' && !access.ownOnly && <><label>From<input type="date" name="from" defaultValue={from} /></label><label>To<input type="date" name="to" defaultValue={to} /></label></>}
         {(key === 'payables' || key === 'receivables') && <label>As of<input type="date" name="to" defaultValue={to} /></label>}
         {['sales', 'tenders', 'products', 'stock', 'profit'].includes(key) && <label>Location<select name="location" defaultValue={sp.location ?? ''}><option value="">All</option>{locations.map((l) => <option key={l.id} value={l.id}>{l.code}</option>)}</select></label>}
         <button className="adm-btn ghost">Show</button>

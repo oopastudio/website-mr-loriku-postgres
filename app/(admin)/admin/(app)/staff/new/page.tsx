@@ -37,7 +37,7 @@ export default async function NewStaff({ searchParams }: { searchParams: FlashPa
           Language
           <select name="language" defaultValue="tet"><option value="tet">Tetun</option><option value="en">English</option></select>
         </label>
-        <RoleFields roles={roles} locations={locations} />
+        <RoleFields roles={roles} locations={locations} language={s.staff.language} />
         <div><button className="adm-btn">Add staff member</button></div>
       </form>
     </>

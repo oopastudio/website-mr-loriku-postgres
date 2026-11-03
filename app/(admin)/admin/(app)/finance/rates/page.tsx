@@ -8,7 +8,7 @@ import { currencies, exchangeRates } from '@/modules/platform/schema';
 import { setCurrencyAction, setRateAction } from '../../purchasing/actions';
 import { Flash, type FlashParams } from '../../Flash';
 import { NotAllowed } from '../../NotAllowed';
-import { fmtDate } from '../../data';
+import { fmtDate, fmtDay } from '../../data';
 
 export const metadata: Metadata = { title: 'Exchange rates' };
 
@@ -36,7 +36,7 @@ export default async function RatesPage({ searchParams }: { searchParams: FlashP
           <div key={c.code} className="adm-stat-card">
             <span>{c.code} · {c.name}</span>
             <b>{r ? Number(r.rateToUsd) : '—'}</b>
-            <small>{r ? `${r.rateDate === today ? 'today' : `from ${r.rateDate}`}` : 'No rate yet: purchases in this currency can’t be approved.'}</small>
+            <small>{r ? `${r.rateDate === today ? 'today' : `from ${fmtDay(r.rateDate)}`}` : 'No rate yet: purchases in this currency can’t be approved.'}</small>
           </div>
         ); })}
       </div>
@@ -55,7 +55,7 @@ export default async function RatesPage({ searchParams }: { searchParams: FlashP
         <table className="adm-table">
           <thead><tr><th>Date</th><th>Currency</th><th className="adm-num">USD for 1 unit</th><th>Entered</th></tr></thead>
           <tbody>
-            {rates.map((r) => <tr key={r.id}><td>{r.rateDate}</td><td>{r.currency}</td><td className="adm-num">{Number(r.rateToUsd)}</td><td>{fmtDate(r.createdAt)}</td></tr>)}
+            {rates.map((r) => <tr key={r.id}><td>{fmtDay(r.rateDate)}</td><td>{r.currency}</td><td className="adm-num">{Number(r.rateToUsd)}</td><td>{fmtDate(r.createdAt)}</td></tr>)}
             {!rates.length && <tr><td colSpan={4} className="adm-muted">No rates yet.</td></tr>}
           </tbody>
         </table>

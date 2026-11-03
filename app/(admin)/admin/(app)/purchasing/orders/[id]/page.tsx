@@ -64,7 +64,7 @@ export default async function PoPage({ params, searchParams }: { params: Promise
       {po.status === 'submitted' && <p className="adm-msg info">Sent for approval {fmtDate(po.submittedAt)} by {people.get(po.createdBy)}. {canApprove ? 'Check the lines, then approve or send it back.' : po.createdBy === s.staff.id ? 'Someone else approves it: nobody approves their own order, except the Owner.' : 'Waiting for a Manager or the Owner.'}</p>}
       {po.rateToUsd && cost && (
         <p className="adm-msg ok">
-          Approved {fmtDate(po.decidedAt)} by {people.get(po.decidedBy ?? 0)} at 1 {po.currency} = {Number(po.rateToUsd)} USD ({po.rateDate}). Estimate {money(po.estUsdCents)}. Stock is costed at the rate on the day it arrives.
+          Approved {fmtDate(po.decidedAt)} by {people.get(po.decidedBy ?? 0)} at 1 {po.currency} = {Number(po.rateToUsd)} USD ({fmtDay(po.rateDate)}). Estimate {money(po.estUsdCents)}. Stock is costed at the rate on the day it arrives.
         </p>
       )}
       {po.status === 'cancelled' && <p className="adm-msg bad">Cancelled{po.decisionNote && `: ${po.decisionNote}`}.</p>}

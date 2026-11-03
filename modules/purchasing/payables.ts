@@ -295,7 +295,18 @@ export async function creditRts(actor: Actor, id: number, input: { supplierRef: 
   return withOrg(async (tx) => {
     const r = await lockRts(tx, id);
     if (r.status !== 'sent') fail('Record the credit once the goods have been sent back.');
-    const credit = await createSupplierCredit(tx, actor, { supplierId: r.supplierId, supplierRef: input.supplierRef, billDate: input.billDate, currency: input.currency.toUpperCase(), amount: input.amount, rtsId: r.id, poId: r.poId });
+    if (!Number.isInteger(input.amount) || input.amount <= 0) fail('Enter the credit amount.');
+    // The credit comes in the currency the supplier bills in (the order's, when the goods came on one) and is
+    // checked against what went back, at the cost it was sent at
+    const currency = input.currency.toUpperCase();
+    const [po] = r.poId ? await tx.select({ currency: purchaseOrders.currency }).from(purchaseOrders).where(eq(purchaseOrders.id, r.poId)) : [];
+    const [sup] = await tx.select({ currency: suppliers.defaultCurrency }).from(suppliers).where(eq(suppliers.id, r.supplierId));
+    const expected = po?.currency ?? sup?.currency;
+    if (expected && currency !== expected) fail(`This supplier bills in ${expected}; enter the credit in ${expected}.`);
+    const [{ value }] = await tx.select({ value: sql<number>`coalesce(sum(${rtsLines.quantity} * ${rtsLines.unitCostUsdCents}), 0)::bigint` }).from(rtsLines).where(eq(rtsLines.rtsId, r.id));
+    const usd = toUsd(input.amount, await rateOn(tx, currency, input.billDate));
+    if (Number(value) > 0 && usd > Math.round(Number(value) * 1.25)) fail(`The credit is about $${(usd / 100).toFixed(2)}, well above the $${(Number(value) / 100).toFixed(2)} the returned goods cost. Check the amount and currency.`);
+    const credit = await createSupplierCredit(tx, actor, { supplierId: r.supplierId, supplierRef: input.supplierRef, billDate: input.billDate, currency, amount: input.amount, rtsId: r.id, poId: r.poId });
     await tx.update(returnsToSupplier).set({ status: 'credited', creditBillId: credit.id, replacementPoId: input.replacementPoId ?? null }).where(eq(returnsToSupplier.id, id));
     await writeAudit(tx, { organisationId: actor.organisationId, action: 'rts.credit', actorStaffId: actor.staffId, entityType: 'rts', entityId: id, after: { credit: credit.number, amount: input.amount, currency: input.currency }, ip: ctx.ip });
     return credit;

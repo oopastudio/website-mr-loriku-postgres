@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { phone as fmtPhone } from '@/lib/format';
 import { and, asc, eq } from 'drizzle-orm';
 import { requireStaff } from '@/lib/auth/staff';
 import { withOrg } from '@/lib/db/client';
@@ -69,7 +70,7 @@ export default async function AccountsPage({ searchParams }: { searchParams: Fla
                   <tr key={c.id}>
                     <td><a href={`/admin/accounts/${c.id}`}>{c.name}</a><div className="adm-sub">{c.code}</div></td>
                     <td>{label(c.type)}</td>
-                    <td>{contact ?? '—'}<div className="adm-sub">{[contactEmail ?? c.email, c.phone].filter(Boolean).join(' · ')}</div></td>
+                    <td>{contact ?? '—'}<div className="adm-sub">{[contactEmail ?? c.email, fmtPhone(c.phone)].filter(Boolean).join(' · ')}</div></td>
                     <td>{c.taxNumber ?? '—'}</td>
                     <td>{c.expectedVolume ?? '—'}</td>
                     <td style={{ whiteSpace: 'nowrap' }}>{fmtDate(c.createdAt)}</td>

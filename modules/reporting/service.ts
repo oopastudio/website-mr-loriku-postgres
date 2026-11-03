@@ -21,7 +21,7 @@ import { lots, stockLevels } from '@/modules/inventory/schema';
 import { settings } from '@/modules/platform/schema';
 import { cashSessions, orders } from '@/modules/sales/schema';
 
-export type Range = { from: string; to: string; locationId?: number | null; staffId?: number | null };
+export type Range = { from: string; to: string; locationId?: number | null; staffId?: number | null; shiftId?: number | null };
 
 const DAY = sql`(o.created_at at time zone 'Asia/Dili')::date`;
 const isDay = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s);
@@ -31,7 +31,14 @@ function orderFilter(r: Range): SQL {
   const parts = [sql`o.training = false`, sql`o.status <> 'cancelled'`, sql`${DAY} between ${r.from}::date and ${r.to}::date`];
   if (r.locationId) parts.push(sql`o.location_id = ${r.locationId}`);
   if (r.staffId) parts.push(sql`o.staff_id = ${r.staffId}`);
+  if (r.shiftId != null) parts.push(sql`o.cash_session_id = ${r.shiftId}`);
   return sql.join(parts, sql` and `);
+}
+
+/** A Cashier's "own shift": the cash session of their latest till sale (0 when they have none). */
+export async function ownShift(tx: Tx, staffId: number) {
+  const [r] = (await tx.execute(sql`select cash_session_id as id from orders where staff_id = ${staffId} and training = false and cash_session_id is not null order by created_at desc limit 1`)) as unknown as { id: number }[];
+  return r ? Number(r.id) : 0;
 }
 
 export type SalesRow = { day: string; orders: number; gross: number; discounts: number; net: number; tax: number; total: number; cost: number; profit: number; uncovered: number };

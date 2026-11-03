@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { phone as fmtPhone } from '@/lib/format';
 import { and, desc, eq, ilike, or, type SQL } from 'drizzle-orm';
 import { requireStaff } from '@/lib/auth/staff';
 import { withOrg } from '@/lib/db/client';
@@ -49,7 +50,7 @@ export default async function DocketsPage({ searchParams }: { searchParams: Prom
               <tr key={d.id}>
                 <td style={{ whiteSpace: 'nowrap' }}><a href={`/admin/dockets/${d.id}`}>{d.number}</a>{d.vehicle && <div className="adm-sub">{d.vehicle}</div>}</td>
                 <td style={{ whiteSpace: 'nowrap' }}><a href={`/admin/orders/${d.orderId}`}>{order}</a>{d.clientPo && <div className="adm-sub">PO {d.clientPo}</div>}</td>
-                <td>{company ?? customer ?? phone}{company && customer && <div className="adm-sub">{customer}</div>}</td>
+                <td>{company ?? customer ?? fmtPhone(phone)}{company && customer && <div className="adm-sub">{customer}</div>}</td>
                 <td style={{ whiteSpace: 'pre-line' }}>{d.deliveryAddress ?? <span className="adm-muted">No address</span>}</td>
                 <td className="adm-num">{d.packages}</td>
                 <td style={{ whiteSpace: 'nowrap' }}>{fmtDate(d.createdAt)}{d.dispatchedAt && <div className="adm-sub">out {fmtDate(d.dispatchedAt)}</div>}</td>

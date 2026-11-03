@@ -14,7 +14,7 @@ export async function GET(req: NextRequest) {
   const expected = jar.get(STATE_COOKIE)?.value;
   jar.delete({ name: STATE_COOKIE, path: '/admin/settings/accounting' });
   const p = req.nextUrl.searchParams;
-  const to = (q: Record<string, string>) => NextResponse.redirect(new URL(`/admin/settings/accounting?${new URLSearchParams(q)}`, req.nextUrl.origin));
+  const to = (q: Record<string, string>) => NextResponse.redirect(new URL(`/admin/finance/accounting?${new URLSearchParams(q)}`, req.nextUrl.origin));
   if (p.get('error')) return to({ error: p.get('error') === 'access_denied' ? 'Xero access was not given.' : `Xero: ${p.get('error')}` });
   if (!expected || p.get('state') !== expected || !p.get('code')) return to({ error: 'That Xero sign-in link has expired. Connect again.' });
   try {

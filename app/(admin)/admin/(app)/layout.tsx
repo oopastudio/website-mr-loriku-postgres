@@ -60,7 +60,7 @@ const GROUPS: { key: Key | null; items: Entry[] }[] = [
       { href: '/admin/finance/rates', key: 'nav.rates', icon: 'rates', permission: 'cost.edit' },
       { href: '/admin/finance/periods', key: 'nav.periods', icon: 'periods', permission: 'period.close' },
       { href: '/admin/finance/export', key: 'nav.export', icon: 'export', permission: 'data.export' },
-      { href: '/admin/settings/accounting', key: 'nav.accounting', icon: 'accounting', permission: 'accounting.sync' },
+      { href: '/admin/finance/accounting', key: 'nav.accounting', icon: 'accounting', permission: 'accounting.sync' },
     ],
   },
   {

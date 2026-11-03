@@ -1,8 +1,9 @@
 import type { Metadata } from 'next';
+import { roleName } from '@/lib/permissions/matrix';
 import { eq } from 'drizzle-orm';
 import { requireStaff } from '@/lib/auth/staff';
 import { withOrg } from '@/lib/db/client';
-import { PERMISSIONS, ROLE_NAMES, ROLES, type RoleKey } from '@/lib/permissions/matrix';
+import { PERMISSIONS, ROLES, type RoleKey } from '@/lib/permissions/matrix';
 import { rolePermissions, roles } from '@/modules/identity/schema';
 import { canRoles } from '../access';
 import { NotAllowed } from '../NotAllowed';
@@ -32,7 +33,7 @@ export default async function RolesPage() {
           <thead>
             <tr>
               <th>Permission</th>
-              {ROLES.map((r) => <th key={r} style={mine.has(r) ? { color: 'var(--accent)' } : undefined}>{ROLE_NAMES[r].en}</th>)}
+              {ROLES.map((r) => <th key={r} style={mine.has(r) ? { color: 'var(--accent)' } : undefined}>{roleName(r, s.staff.language)}</th>)}
             </tr>
           </thead>
           <tbody>

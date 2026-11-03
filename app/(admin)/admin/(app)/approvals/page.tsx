@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { money as fmtMoney } from '@/lib/format';
 import { and, desc, eq, inArray, lte, ne, or, sql } from 'drizzle-orm';
 import { requireStaff } from '@/lib/auth/staff';
 import { withOrg } from '@/lib/db/client';
@@ -13,7 +14,7 @@ import { withParams } from '../Pager';
 
 export const metadata: Metadata = { title: 'Approvals' };
 const PILL: Record<string, string> = { pending: 'warn', approved: 'ok', approved_with_changes: 'ok', completed: 'ok', rejected: 'bad', expired: '', cancelled: '' };
-const money = (c: number | null) => (c == null ? '' : `$${(c / 100).toFixed(2)}`);
+const money = (c: number | null) => (c == null ? '' : fmtMoney(c / 100));
 
 // Everyone sees their own requests; Managers and the Owner see everyone's.
 export default async function ApprovalsPage({ searchParams }: { searchParams: Promise<{ show?: string }> }) {
