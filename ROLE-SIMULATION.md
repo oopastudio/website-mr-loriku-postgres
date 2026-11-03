@@ -1,6 +1,6 @@
 # Role simulation, 3 Nov 2026
 
-**Status: report only, nothing fixed yet.** The 1 Nov report is in git history (commit 55ea383).
+**Status: fixed on 3 Nov 2026 (commits 72cbafa to ed2693e), except where noted under "Not fixed" below.** The 1 Nov report is in git history (commit 55ea383).
 
 How this was run:
 - **Pages:** every back-office page was opened as each of the six roles on local dev, 370 page loads in all, with the sidebar checked against what each role can open. Spot checks at phone width (390) for the Cashier and Logistics.
@@ -84,6 +84,12 @@ Every email queued uses a valid template, and nothing is queued for WhatsApp or 
     - approvals show money without a thousands separator;
     - cash session numbers aren't padded (CS-T51-261103-1).
 31. A cash session opened on 1 Nov is still open on 3 Nov, and nothing warns about it.
+
+## Not fixed
+
+- **30, page text:** most back-office text is hard-coded English rather than going through `t()`. Translating it is a job of its own. Role names, the menu and the dashboard do follow the staff language.
+- **25, `product.price.edit` and `customer.export`:** kept in the matrix, because the brief describes a price-edit screen and a customer export that aren't built yet. The inbox permissions were removed (migration 0012).
+- **18, replenishment:** it now checks both permissions before creating anything, rather than running in one transaction, because `withOrg` can't be nested.
 
 ## Not covered
 
