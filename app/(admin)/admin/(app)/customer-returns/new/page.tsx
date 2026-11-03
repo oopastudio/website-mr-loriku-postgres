@@ -36,7 +36,7 @@ export default async function NewReturnPage({ searchParams }: { searchParams: Pr
     const approvals = d.outcome === 'approval'
       ? await tx.select().from(approvalRequests).where(and(eq(approvalRequests.type, 'return'), eq(approvalRequests.refType, 'order'), eq(approvalRequests.refId, String(o.id)), eq(approvalRequests.requestedBy, s.actor.staffId))).orderBy(desc(approvalRequests.id))
       : [];
-    return { o, lines: lines.map((l) => ({ l, left: Math.max(0, l.fulfilled - l.returned - (pending.find((p) => p.id === l.id)?.q ?? 0)) })), open, approvals };
+    return { o, lines: lines.map((l) => ({ l, left: o.status === 'cancelled' ? 0 : Math.max(0, l.fulfilled - l.returned - (pending.find((p) => p.id === l.id)?.q ?? 0)) })), open, approvals };
   }, s.actor.organisationId) : null;
 
   const head = (
@@ -93,6 +93,7 @@ export default async function NewReturnPage({ searchParams }: { searchParams: Pr
                 <input type="hidden" name="orderNumber" value={o.number} />
                 <input type="hidden" name="locationId" value={o.locationId} />
                 <label>Reason <select name="reason">{REASONS.return.map((r) => <option key={r}>{r}</option>)}</select></label>
+                <label>Refund up to ($) <input name="amount" inputMode="decimal" required placeholder={(lines.reduce((n, x) => n + (x.left > 0 ? Math.round((x.l.totalCents * x.left) / x.l.quantity) : 0), 0) / 100).toFixed(2)} style={{ width: 110 }} /></label>
                 <label className="grow">Note <input name="note" placeholder="What is coming back and why" /></label>
                 <button className="adm-btn">Ask for approval</button>
               </form>
@@ -104,7 +105,7 @@ export default async function NewReturnPage({ searchParams }: { searchParams: Pr
         </section>
       )}
 
-      {!anything ? <p className="adm-msg info">Nothing on this sale can be returned: items not handed over yet, already returned, or on an open return.</p> : (
+      {!anything ? <p className="adm-msg info">{o.status === 'cancelled' ? 'This sale was voided: its payment and stock have already gone back, so there is nothing to return.' : 'Nothing on this sale can be returned: items not handed over yet, already returned, or on an open return.'}</p> : (
         <form action={createReturnAction}>
           <input type="hidden" name="orderId" value={o.id} />
           <div className="adm-table-wrap">

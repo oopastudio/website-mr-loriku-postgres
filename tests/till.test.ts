@@ -9,6 +9,8 @@ import { ledgerEntries, lotLevels, stockItems } from '@/modules/inventory/schema
 import { applyMovement, createLot } from '@/modules/inventory/service';
 import { locations } from '@/modules/platform/schema';
 import { cashSessions, orderLines, orders, payments } from '@/modules/sales/schema';
+import { canCompleteReturn, completeReturn, createReturn } from '@/modules/orders/returns';
+import { returnLines } from '@/modules/orders/schema';
 import { resolveTill, saleNumber, syncOps, unlockWithPin, type TillContext, type TillOp } from '@/modules/sales/service';
 import { variants } from '@/modules/catalogue/schema';
 import { freshStaff, ORG, seededActor, uid } from './helpers';
@@ -191,6 +193,38 @@ describe('approval rules', () => {
     expect(await available()).toBe(before + 2);
     const [order] = await withOrg((tx) => tx.select().from(orders).where(eq(orders.clientId, s.id)));
     expect(order).toMatchObject({ status: 'cancelled', paymentStatus: 'refunded' });
+  });
+
+  it('no double refunds: a voided sale can’t be returned, a returned sale can’t be voided; cash refunds come out of the drawer', async () => {
+    const manager = await seededActor('manager');
+    const cashier = await withOrg(async (tx) => (await import('@/modules/identity/service')).loadActor(tx, { id: ids.cashier, name: 'c', organisationId: ORG }));
+    const o = open(ids.manager);
+    await ok([o]);
+    const [session] = await withOrg((tx) => tx.select().from(cashSessions).where(eq(cashSessions.clientId, o.id)));
+    const orderOf = async (clientId: string) => (await withOrg((tx) => tx.select().from(orders).where(eq(orders.clientId, clientId))))[0];
+    const lineOf = async (orderId: number) => (await withOrg((tx) => tx.select().from(orderLines).where(eq(orderLines.orderId, orderId))))[0];
+    // Voided, then a return: refused
+    const voided = sale(o.id, ids.manager);
+    await ok([voided, { kind: 'void', id: randomUUID(), orderId: voided.id, sessionId: o.id, staffId: ids.manager, at: iso(new Date()), reason: 'Wrong items' }]);
+    const v = await orderOf(voided.id);
+    await expect(createReturn({ staff: manager, source: 'till' }, { orderId: v.id, lines: [{ orderLineId: (await lineOf(v.id)).id, quantity: 1, reason: 'wrong_size' }], refundTo: 'original' })).rejects.toThrow(/voided/);
+    // Returned, then a void: refused. The Cashier's return needs an approval for at least its value.
+    const s = sale(o.id, ids.manager);
+    await ok([s]);
+    const so = await orderOf(s.id);
+    const line = { orderLineId: (await lineOf(so.id)).id, quantity: 1, reason: 'wrong_size' as const };
+    const req = await withOrg((tx) => requestApproval(tx, cashier, { type: 'return', refType: 'order', refId: String(so.id), amountCents: item.price - 1, details: {}, reason: 'Wrong size', locationId: ctx.till.locationId }));
+    await withOrg((tx) => decideRequest(tx, manager, req.id, { decision: 'approve' }));
+    await expect(createReturn({ staff: cashier, source: 'till' }, { orderId: so.id, lines: [line], refundTo: 'original', approvalId: req.id })).rejects.toThrow();
+    const r = await createReturn({ staff: manager, source: 'till' }, { orderId: so.id, lines: [line], refundTo: 'original' });
+    expect(canCompleteReturn(cashier)).toBe(true);
+    const [rl] = await withOrg((tx) => tx.select().from(returnLines).where(eq(returnLines.returnId, r.id)));
+    await completeReturn(cashier, r.id, { dispositions: [{ returnLineId: rl.id, disposition: 'restocked' }] });
+    const [refund] = await withOrg((tx) => tx.select().from(payments).where(and(eq(payments.orderId, so.id), eq(payments.kind, 'refund'))));
+    expect(refund).toMatchObject({ amountCents: -item.price, cashSessionId: session.id });
+    const [late] = await syncOps(ctx, [{ kind: 'void', id: randomUUID(), orderId: s.id, sessionId: o.id, staffId: ids.manager, at: iso(new Date()), reason: 'test' }]);
+    expect(late.ok).toBe(false);
+    if (!late.ok) expect(late.error).toMatch(/on a return/);
   });
 
   it('training sales touch no stock and no real session', async () => {

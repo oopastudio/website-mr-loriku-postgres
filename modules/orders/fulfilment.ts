@@ -185,13 +185,17 @@ export async function recordDelivery(actor: Actor, docketId: number, input: Deli
     let returnId: number | null = null;
     if (ex.length) {
       const { number } = await allocate(tx, actor.organisationId, 'return');
-      const [r] = await tx.insert(returns).values({ organisationId: actor.organisationId, number, orderId: o.id, locationId: o.locationId, status: 'open', source: 'docket', refundTo: o.paymentMethod === 'terms' ? 'original' : 'original', docketId: d.id, note: `From ${d.number} at delivery`, requestedBy: actor.staffId, accountId: o.accountId }).returning();
+      const [r] = await tx.insert(returns).values({ organisationId: actor.organisationId, number, orderId: o.id, locationId: o.locationId, status: 'open', source: 'docket', refundTo: 'original', docketId: d.id, note: `From ${d.number} at delivery`, requestedBy: actor.staffId, accountId: o.accountId }).returning();
       returnId = r.id;
+      let refundCents = 0;
       for (const e of ex) {
         const line = dl.find((x) => x.id === e.docketLineId)!;
         const [ol] = await tx.select().from(orderLines).where(eq(orderLines.id, line.orderLineId));
-        await tx.insert(returnLines).values({ organisationId: actor.organisationId, returnId: r.id, orderLineId: ol.id, quantity: e.quantity, reason: EXCEPTION_REASON[e.type], lotId: line.lots[0]?.lotId ?? null, refundCents: Math.round((ol.totalCents * e.quantity) / ol.quantity) });
+        const cents = Math.round((ol.totalCents * e.quantity) / ol.quantity);
+        refundCents += cents;
+        await tx.insert(returnLines).values({ organisationId: actor.organisationId, returnId: r.id, orderLineId: ol.id, quantity: e.quantity, reason: EXCEPTION_REASON[e.type], lotId: line.lots[0]?.lotId ?? null, refundCents: cents });
       }
+      await tx.update(returns).set({ refundCents }).where(eq(returns.id, r.id)); // what the return pays back is the sum of its lines
       await notify(tx, actor.organisationId, await staffWithRoles(tx, ['owner', 'manager'], o.locationId), { type: 'docket.exception', title: `${d.number}: ${ex.map((e) => `${e.quantity} ${e.type}`).join(', ')} at delivery`, body: `Return ${number} opened for ${o.number}`, href: `/admin/customer-returns/${r.id}`, refType: 'return', refId: r.id });
     }
 

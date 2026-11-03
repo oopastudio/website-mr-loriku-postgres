@@ -48,7 +48,7 @@ export async function requestReturnApprovalAction(f: FormData) {
   const { actor } = await requireStaff();
   const orderId = int(f, 'orderId');
   await run(`/admin/customer-returns/new?order=${orderId}`, 'Approval requested. A Manager has been notified; come back here once it is approved.',
-    () => withOrg((tx) => requestApproval(tx, actor, { type: 'return', refType: 'order', refId: String(orderId), details: { order: str(f, 'orderNumber') }, reason: str(f, 'reason'), note: str(f, 'note'), locationId: int(f, 'locationId') || null }), actor.organisationId));
+    () => withOrg((tx) => requestApproval(tx, actor, { type: 'return', refType: 'order', refId: String(orderId), amountCents: cents(f, 'amount') || null, details: { order: str(f, 'orderNumber') }, reason: str(f, 'reason'), note: str(f, 'note'), locationId: int(f, 'locationId') || null }), actor.organisationId));
 }
 
 export async function reviewReturnAction(f: FormData) {
@@ -64,6 +64,6 @@ export async function completeReturnAction(f: FormData) {
   const dispositions = f.getAll('returnLineId').map(Number).map((lid) => ({ returnLineId: lid, disposition: str(f, `disp_${lid}`) as keyof typeof DISPOSITIONS }));
   const exchange = f.getAll('exVariant').map(Number).map((v) => ({ variantId: v, quantity: int(f, `exQty_${v}`) })).filter((x) => x.quantity > 0);
   const method = str(f, 'payMethod') as 'cash' | 'bank_transfer' | 'wallet' | '';
-  const input: CompleteInput = { dispositions, exchange, exchangePayment: method && str(f, 'payAmount') ? { method, amountCents: cents(f, 'payAmount') } : null };
+  const input: CompleteInput = { dispositions, exchange, exchangePayment: method && str(f, 'payAmount') ? { method, amountCents: cents(f, 'payAmount') } : null, cashSessionId: str(f, 'cashSessionId') ? int(f, 'cashSessionId') : null };
   await run(ret(id), (r) => { const x = r as { refund: number; exchangeOrderId: number | null }; return `Return completed.${x.exchangeOrderId ? ' Exchange order made.' : ''}${x.refund > 0 ? ` ${dollars(x.refund)} refunded.` : ''}`; }, () => completeReturn(actor, id, input));
 }

@@ -319,7 +319,7 @@ describe('business accounts and delivery dockets (acceptance)', () => {
     const r = await recordDelivery(logistics, d.id, { clientId: randomUUID(), receivedByName: 'Sra. Lopes', signature: 'sig', exceptions: [{ docketLineId: dl.id, type: 'damaged', quantity: 1, note: 'Torn' }] });
     expect(r.docket.status).toBe('delivered_with_exceptions');
     const [ret] = await withOrg((tx) => tx.select().from(returns).where(eq(returns.id, r.returnId!)), ORG);
-    expect(ret).toMatchObject({ source: 'docket', status: 'open', docketId: d.id });
+    expect(ret).toMatchObject({ source: 'docket', status: 'open', docketId: d.id, refundCents: priceA });
     const [rl] = await withOrg((tx) => tx.select().from(returnLines).where(eq(returnLines.returnId, ret.id)), ORG);
     expect(rl).toMatchObject({ quantity: 1, reason: 'faulty' });
     expect(rl.lotId).toBe(dl.lots[0].lotId);

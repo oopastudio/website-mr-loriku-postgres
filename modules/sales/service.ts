@@ -21,6 +21,7 @@ import { applyMovement } from '@/modules/inventory/service';
 import { isClosed } from '@/modules/finance/service';
 import { lotLevels, lots, stockItems, stockLevels } from '@/modules/inventory/schema';
 import { locations, settings } from '@/modules/platform/schema';
+import { returns } from '@/modules/orders/schema';
 import { cashMovements, cashSessions, orderLines, orders, payments, tills, type Till } from './schema';
 
 export class SaleError extends Error {
@@ -422,6 +423,9 @@ async function voidSale(tx: Tx, ctx: TillContext, op: z.infer<typeof Void>) {
   const [order] = await tx.select().from(orders).where(and(eq(orders.clientId, op.orderId), eq(orders.tillId, ctx.till.id))).for('update');
   if (!order) throw new SaleError('Sale not found.');
   if (order.status === 'cancelled') return { number: order.number };
+  // A void gives back everything; once part of the sale has come back (or is coming back) on a return, the rest goes back the same way
+  const [returned] = await tx.select({ id: returns.id }).from(returns).where(and(eq(returns.orderId, order.id), inArray(returns.status, ['requested', 'open', 'closed']))).limit(1);
+  if (returned) throw new SaleError(`Part of ${order.number} is on a return, so it can't be voided. Return the rest instead.`);
   const outcome = decide(actor, 'sale.void', { locationId: ctx.till.locationId }).outcome;
   if (outcome === 'deny') throw new PermissionDenied('sale.void');
   const s = await sessionByClient(tx, ctx, op.sessionId);

@@ -9,8 +9,8 @@ import { approvalRequests } from '@/modules/approvals/schema';
 import { staff } from '@/modules/identity/schema';
 import { lots } from '@/modules/inventory/schema';
 import { returnLines, returns } from '@/modules/orders/schema';
-import { DISPOSITIONS, RETURN_REASONS } from '@/modules/orders/returns';
-import { orderLines, orders, payments } from '@/modules/sales/schema';
+import { canCompleteReturn, DISPOSITIONS, RETURN_REASONS } from '@/modules/orders/returns';
+import { cashSessions, orderLines, orders, payments } from '@/modules/sales/schema';
 import { completeReturnAction, reviewReturnAction } from '../actions';
 import { REFUND_TO, RETURN_PILL, SOURCES } from '../labels';
 import { findVariants, label, money } from '../../quotes/data';
@@ -39,8 +39,9 @@ export default async function CustomerReturnPage({ params, searchParams }: { par
     const [approval] = row.r.approvalId ? await tx.select().from(approvalRequests).where(eq(approvalRequests.id, row.r.approvalId)) : [];
     const [exchange] = row.r.exchangeOrderId ? await tx.select({ id: orders.id, number: orders.number, totalCents: orders.totalCents }).from(orders).where(eq(orders.id, row.r.exchangeOrderId)) : [];
     const [firstPay] = await tx.select({ method: payments.method }).from(payments).where(and(eq(payments.orderId, row.o.id), eq(payments.status, 'captured'), gt(payments.amountCents, 0))).orderBy(asc(payments.id)).limit(1);
+    const drawers = await tx.select({ id: cashSessions.id, number: cashSessions.number }).from(cashSessions).where(and(eq(cashSessions.locationId, row.r.locationId), eq(cashSessions.status, 'open'), eq(cashSessions.training, false)));
     return {
-      ...row, approval, exchange, firstPay,
+      ...row, approval, exchange, firstPay, drawers,
       lines: await tx.select({ rl: returnLines, title: orderLines.title, sku: orderLines.sku, lot: lots.code }).from(returnLines).innerJoin(orderLines, eq(orderLines.id, returnLines.orderLineId))
         .leftJoin(lots, eq(lots.id, returnLines.lotId)).where(eq(returnLines.returnId, id)).orderBy(asc(returnLines.id)),
     };
@@ -48,8 +49,9 @@ export default async function CustomerReturnPage({ params, searchParams }: { par
   if (!data) notFound();
   const { r, o, lines } = data;
   const manage = can(s.actor, 'order.manage');
+  const complete = canCompleteReturn(s.actor);
   const isExchange = r.refundTo === 'exchange';
-  const found = r.status === 'open' && manage && isExchange ? await findVariants(orgId, sp.find) : [];
+  const found = r.status === 'open' && complete && isExchange ? await findVariants(orgId, sp.find) : [];
   // Where the money goes when the return is completed (the same order of checks as the service)
   const destination = r.refundTo === 'store_credit' ? 'Store credit on the customer’s account'
     : r.refundTo === 'exchange' ? 'Exchange: the refund pays for the replacement items; anything left goes back to the original payment'
@@ -114,7 +116,7 @@ export default async function CustomerReturnPage({ params, searchParams }: { par
         </section>
       )}
 
-      {r.status === 'open' && manage && (
+      {r.status === 'open' && complete && (
         <section className="adm-card" style={{ marginTop: 24 }}>
           <h2 style={{ marginTop: 0 }}>Complete the return</h2>
           <p className="adm-sub">Check each item in. Back to stock puts it on sale again; damaged keeps it out of stock on its lot for a supplier claim; missing means it never came back.</p>
@@ -172,6 +174,13 @@ export default async function CustomerReturnPage({ params, searchParams }: { par
                   <label>Amount ($) <input name="payAmount" inputMode="decimal" placeholder="0.00" /></label>
                 </div>
               </>
+            )}
+            {data.drawers.length > 1 && (
+              <div className="adm-filters">
+                <label>Cash comes from or goes into
+                  <select name="cashSessionId">{data.drawers.map((d) => <option key={d.id} value={d.id}>{d.number}</option>)}</select>
+                </label>
+              </div>
             )}
             <p><button className="adm-btn">{isExchange ? 'Complete the exchange' : 'Complete and refund'}</button></p>
           </form>

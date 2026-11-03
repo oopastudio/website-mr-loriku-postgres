@@ -19,7 +19,7 @@ import { diliDay } from '@/modules/platform/fx';
 import type { CustomerSession } from '@/modules/portal/auth';
 import { customerAccounts } from '@/modules/portal/schema';
 import { settingNumber } from '@/modules/purchasing/service';
-import { orderLines, orders, payments } from '@/modules/sales/schema';
+import { cashSessions, orderLines, orders, payments } from '@/modules/sales/schema';
 import { takeLots } from './checkout';
 import { GUEST, priceLines } from './pricing';
 import { returnLines, returns, storeCreditEntries } from './schema';
@@ -35,9 +35,12 @@ export const DISPOSITIONS = { restocked: 'Back to stock', damaged: 'Damaged', mi
 
 export type ReturnInput = { orderId: number; lines: { orderLineId: number; quantity: number; reason: ReturnReason }[]; refundTo: 'original' | 'store_credit' | 'exchange'; note?: string; approvalId?: number | null };
 
-/** Units of a line that can still be returned: handed over, less returned and on open returns. */
-async function returnable(tx: Tx, orderId: number) {
+/** Units of a line that can still be returned: handed over, less returned and on open returns. Nothing on a
+ *  voided (cancelled) sale: its money and stock went back with the void. */
+export async function returnable(tx: Tx, orderId: number) {
+  const [o] = await tx.select({ status: orders.status }).from(orders).where(eq(orders.id, orderId));
   const lines = await tx.select().from(orderLines).where(eq(orderLines.orderId, orderId));
+  if (o?.status === 'cancelled') return lines.map((l) => ({ line: l, left: 0 }));
   const pending = await tx.select({ id: returnLines.orderLineId, q: sql<number>`sum(${returnLines.quantity})::int` }).from(returnLines).innerJoin(returns, eq(returns.id, returnLines.returnId))
     .where(and(eq(returns.orderId, orderId), inArray(returns.status, ['requested', 'open']))).groupBy(returnLines.orderLineId);
   return lines.map((l) => ({ line: l, left: l.fulfilled - l.returned - (pending.find((p) => p.id === l.id)?.q ?? 0) }));
@@ -56,6 +59,7 @@ export async function createReturn(who: { staff: Actor; source: 'till' | 'back_o
   return withOrg(async (tx) => {
     const [o] = await tx.select().from(orders).where(eq(orders.id, input.orderId)).for('update');
     if (!o || ('customer' in who && o.accountId !== who.customer.account.id)) return fail('Order not found.');
+    if (o.status === 'cancelled') fail(`${o.number} was voided: its payment and stock have already gone back.`);
     if ((input.refundTo === 'store_credit') && !o.accountId) fail('Store credit needs a customer account. Refund to the original payment instead.');
     const days = await settingNumber(tx, 'return_window_days', 14);
     const since = o.completedAt ?? o.createdAt;
@@ -70,11 +74,12 @@ export async function createReturn(who: { staff: Actor; source: 'till' | 'back_o
     }
     if (d?.outcome === 'approval') {
       if (!input.approvalId) fail('Your role needs a Manager’s approval for a return. Ask for one first.');
-      await consumeApproval(tx, orgId, input.approvalId!, { type: 'return', refType: 'order', refId: String(o.id), staffId: staff!.staffId });
     }
-    const { number } = await allocate(tx, orgId, 'return');
     const refundOf = (lineId: number, q: number) => { const l = avail.find((x) => x.line.id === lineId)!.line; return Math.round((l.totalCents * q) / l.quantity); };
     const total = want.reduce((n, w) => n + refundOf(w.orderLineId, w.quantity), 0);
+    // The approval covers up to the amount the Manager saw
+    if (d?.outcome === 'approval') await consumeApproval(tx, orgId, input.approvalId!, { type: 'return', refType: 'order', refId: String(o.id), amountCents: total, staffId: staff!.staffId });
+    const { number } = await allocate(tx, orgId, 'return');
     const [r] = await tx.insert(returns).values({
       organisationId: orgId, number, orderId: o.id, locationId: o.locationId, status: staff ? 'open' : 'requested', source: staff ? ('source' in who ? who.source : 'back_office') : 'portal',
       refundTo: input.refundTo, refundCents: total, approvalId: input.approvalId ?? null, note: input.note?.trim() || null, requestedBy: staff?.staffId ?? null, accountId: o.accountId,
@@ -102,15 +107,31 @@ export async function reviewReturn(actor: Actor, returnId: number, decision: 'ac
   }, actor.organisationId);
 }
 
+/** Who can finish a return: anyone who manages orders, or who takes returns at the counter (the approval, when
+ *  their role needs one, was used when the return was opened). Portal requests are reviewed by order.manage. */
+export const canCompleteReturn = (actor: Actor) => decide(actor, 'order.manage').outcome === 'allow' || decide(actor, 'return.create').outcome !== 'deny';
+function requireCompleter(actor: Actor) {
+  if (!canCompleteReturn(actor)) requirePermission(actor, 'order.manage');
+}
+
+/** The open cash session a cash refund comes out of: the one given, or the only open one at the location. */
+async function refundSession(tx: Tx, locationId: number, given?: number | null) {
+  const open = await tx.select({ id: cashSessions.id }).from(cashSessions).where(and(eq(cashSessions.locationId, locationId), eq(cashSessions.status, 'open'), eq(cashSessions.training, false)));
+  if (given) return open.some((s) => s.id === given) ? given : fail('That cash session isn’t open at this shop.');
+  if (open.length === 1) return open[0].id;
+  return fail(open.length ? 'More than one till is open here: choose the cash session the money comes from.' : 'Open a cash session at this shop first: the cash refund comes out of the drawer.');
+}
+
 export type CompleteInput = {
   dispositions: { returnLineId: number; disposition: keyof typeof DISPOSITIONS }[];
   exchange?: { variantId: number; quantity: number }[]; // the replacement items, for refundTo = exchange
   exchangePayment?: { method: 'cash' | 'bank_transfer' | 'wallet'; amountCents: number; cashSessionId?: number | null } | null; // when the replacement costs more
+  cashSessionId?: number | null; // the drawer for cash refunds and cash top-ups, when several are open
 };
 
 /** The goods are in: each unit is restocked, damaged or missing, and the money goes back. */
 export async function completeReturn(actor: Actor, returnId: number, input: CompleteInput) {
-  requirePermission(actor, 'order.manage');
+  requireCompleter(actor);
   return withOrg(async (tx) => {
     const [r] = await tx.select().from(returns).where(eq(returns.id, returnId)).for('update');
     if (!r || r.status !== 'open') return fail('Only an open return can be completed.');
@@ -138,7 +159,8 @@ export async function completeReturn(actor: Actor, returnId: number, input: Comp
     // The money
     let refund = r.refundCents, exchangeOrderId: number | null = null;
     if (r.refundTo === 'exchange') {
-      const ex = await exchangeOrder(tx, actor, o, r.number, input.exchange ?? [], refund, input.exchangePayment ?? null);
+      const pay = input.exchangePayment?.method === 'cash' ? { ...input.exchangePayment, cashSessionId: await refundSession(tx, r.locationId, input.exchangePayment.cashSessionId ?? input.cashSessionId) } : input.exchangePayment ?? null;
+      const ex = await exchangeOrder(tx, actor, o, r.number, input.exchange ?? [], refund, pay);
       exchangeOrderId = ex.orderId;
       refund = ex.leftOver; // what the replacement didn't use goes back to the original tender
     }
@@ -151,7 +173,9 @@ export async function completeReturn(actor: Actor, returnId: number, input: Comp
       await tx.insert(creditNotes).values({ organisationId: actor.organisationId, number, companyId: o.companyId, issuedOn: diliDay(), amountCents: refund, reason: `Return ${r.number} on ${o.number}`, createdBy: actor.staffId });
     } else if (refund > 0) {
       const [orig] = await tx.select().from(payments).where(and(eq(payments.orderId, o.id), eq(payments.status, 'captured'), sql`${payments.amountCents} > 0`)).orderBy(asc(payments.id)).limit(1);
-      await tx.insert(payments).values({ organisationId: actor.organisationId, orderId: o.id, method: orig?.method ?? 'cash', tender: orig?.tender ?? null, kind: 'refund', amountCents: -refund, reference: r.number, status: 'captured', staffId: actor.staffId, createdAt: new Date() });
+      const method = orig?.method ?? 'cash';
+      const cashSessionId = method === 'cash' ? await refundSession(tx, r.locationId, input.cashSessionId) : null;
+      await tx.insert(payments).values({ organisationId: actor.organisationId, orderId: o.id, method, tender: orig?.tender ?? null, kind: 'refund', amountCents: -refund, reference: r.number, status: 'captured', cashSessionId, staffId: actor.staffId, createdAt: new Date() });
       const paid = o.paidCents - refund;
       await tx.update(orders).set({ paidCents: paid, paymentStatus: paid <= 0 ? 'refunded' : 'partially_refunded' }).where(eq(orders.id, o.id));
     }
