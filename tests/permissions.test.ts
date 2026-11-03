@@ -55,7 +55,7 @@ describe('permission matrix (pure)', () => {
     const a = actorFor([{ role: 'logistics', locationId: null }, { role: 'accountant', locationId: null }]);
     const d = decide(a, 'report.view');
     expect(d.outcome).toBe('limited');
-    if (d.outcome === 'limited') expect(new Set(d.rule.scope as string[])).toEqual(new Set(['stock', 'deliveries', 'finance']));
+    if (d.outcome === 'limited') expect(new Set(d.rule.scope as string[])).toEqual(new Set(['stock', 'finance']));
   });
 
   it('contact details follow customer.view_contact', () => {

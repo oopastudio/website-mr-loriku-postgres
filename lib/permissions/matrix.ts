@@ -66,14 +66,12 @@ export const MATRIX = {
     manager: A,
     cashier: L({ scope: ['own_shift'] }),
     sales_staff: L({ scope: ['sales', 'purchasing'] }),
-    logistics: L({ scope: ['stock', 'deliveries'] }),
+    logistics: L({ scope: ['stock'] }),
     accountant: L({ scope: ['finance'] }),
   },
   'staff.manage': { owner: A, manager: L({ roles: ['cashier', 'sales_staff', 'logistics'] }) },
   'settings.manage': { owner: A },
   // ---- Section 12 additions ----
-  'inbox.view_all': { owner: A, manager: A },
-  'inbox.reply': { owner: A, manager: A, sales_staff: A },
   'quote.create': { owner: A, manager: A, sales_staff: A },
   'promotion.manage': { owner: A },
   'deposit.change': { owner: A, manager: A, cashier: P, sales_staff: P },
@@ -116,3 +114,6 @@ export function cell(role: RoleKey, permission: Permission): Cell | undefined {
 export function effectOf(c: Cell): Effect {
   return typeof c === 'string' ? c : 'limited';
 }
+
+/** A role's name in the person's language (Tetun unless they chose English). */
+export const roleName = (role: string, language?: string | null) => ROLE_NAMES[role as RoleKey]?.[language === 'en' ? 'en' : 'tet'] ?? role;
