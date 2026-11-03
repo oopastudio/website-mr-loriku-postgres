@@ -150,6 +150,7 @@ export async function createCreditNote(actor: Actor, input: { companyId: number;
   if (!Number.isInteger(input.amountCents) || input.amountCents <= 0) fail('Enter the amount.');
   if (!input.reason.trim()) fail('Say what the credit is for.');
   const issuedOn = input.issuedOn ?? diliDay();
+  if (!isDay(issuedOn) || issuedOn > diliDay()) fail('Enter the credit note date (not in the future).');
   return withOrg(async (tx) => {
     const [c] = await tx.select().from(companies).where(eq(companies.id, input.companyId));
     if (!c) fail('Account not found.');

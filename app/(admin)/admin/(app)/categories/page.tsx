@@ -38,14 +38,14 @@ export default async function CategoriesPage() {
           <thead><tr><th>Category</th><th>Code</th><th>Tetun</th><th>Attributes</th><th>Rules</th><th className="adm-num">Products</th></tr></thead>
           <tbody>
             {ordered.map((c) => (
-              <tr key={c.id}>
+              <tr key={c.id} className={c.active ? undefined : 'adm-muted'}>
                 <td style={{ paddingLeft: 12 + (c.depth - 1) * 22, fontWeight: c.depth === 1 ? 700 : c.depth === 2 ? 600 : 400 }}>
                   <a href={`/admin/products?category=${c.id}`}>{c.nameEn}</a>
                 </td>
                 <td><code>{c.path}</code></td>
                 <td>{c.nameTet === c.nameEn ? <span className="adm-sub">to translate</span> : c.nameTet}</td>
                 <td className="adm-sub">{attrNames(c.id)}</td>
-                <td>{!c.stockTracked && <span className="adm-pill">Not stocked</span>} {c.expiryRequired && <span className="adm-pill warn">Expiry required</span>}</td>
+                <td>{!c.active && <span className="adm-pill bad">Closed</span>} {!c.stockTracked && <span className="adm-pill">Not stocked</span>} {c.expiryRequired && <span className="adm-pill warn">Expiry required</span>}</td>
                 <td className="adm-num">{total(c.path).toLocaleString()}</td>
               </tr>
             ))}

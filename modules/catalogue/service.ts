@@ -18,6 +18,7 @@ export async function setProductCategory(actor: Actor, productIds: number[], cat
   return withOrg(async (tx) => {
     const [cat] = await tx.select().from(categories).where(eq(categories.id, categoryId));
     if (!cat) throw new CatalogueError('Unknown category.');
+    if (!cat.active) throw new CatalogueError(`${cat.nameEn} (${cat.path}) is closed. Choose an open category.`);
     const [child] = await tx.select({ id: categories.id }).from(categories).where(eq(categories.parentId, categoryId)).limit(1);
     if (child) throw new CatalogueError('Choose the most specific category (one with no sub-categories).');
     const before = await tx.select({ id: products.id, categoryId: products.categoryId }).from(products).where(inArray(products.id, productIds));

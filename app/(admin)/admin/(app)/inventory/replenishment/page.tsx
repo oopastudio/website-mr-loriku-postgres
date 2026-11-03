@@ -31,7 +31,10 @@ export default async function ReplenishmentPage({ searchParams }: { searchParams
   ]);
   const code = (id: number) => locations.find((l) => l.id === id)?.code;
   const supName = (id: number | null) => sups.find((x) => x.id === id)?.name;
-  const canAct = can(s.actor, 'transfer.create') || can(s.actor, 'po.draft');
+  // Each suggestion can be ticked only by someone who can draft it: transfers (transfer.create), orders (po.draft)
+  const canMove = can(s.actor, 'transfer.create'), canBuy = can(s.actor, 'po.draft');
+  const canAct = canMove || canBuy;
+  const mayDraft = (x: (typeof sugg)[number]) => (x.kind === 'transfer' ? canMove : canBuy && !!x.supplierId);
   const item = (id: number) => { const n = names.get(id); return <>{n?.product}<div className="adm-sub">{n?.variant} · {n?.sku}</div></>; };
 
   return (
@@ -48,7 +51,7 @@ export default async function ReplenishmentPage({ searchParams }: { searchParams
             <tbody>
               {sugg.map((x, i) => (
                 <tr key={i}>
-                  {canAct && <td><input type="checkbox" name="pick" value={JSON.stringify(x)} defaultChecked aria-label="Include" style={{ width: 'auto', height: 'auto' }} /></td>}
+                  {canAct && <td>{mayDraft(x) && <input type="checkbox" name="pick" value={JSON.stringify(x)} defaultChecked aria-label="Include" style={{ width: 'auto', height: 'auto' }} />}</td>}
                   <td>{item(x.stockItemId)}</td>
                   <td>{x.kind === 'transfer' ? `Move from ${code(x.fromId)}` : x.supplierId ? `Order from ${supName(x.supplierId)}` : <span className="adm-neg">Order (no preferred supplier)</span>}</td>
                   <td>{code(x.toId)}</td>
@@ -59,7 +62,7 @@ export default async function ReplenishmentPage({ searchParams }: { searchParams
             </tbody>
           </table>
         </div>
-        {canAct && sugg.length > 0 && <button className="adm-btn" style={{ marginTop: 12 }}>Draft the ticked transfers and orders</button>}
+        {sugg.some(mayDraft) && <button className="adm-btn" style={{ marginTop: 12 }}>{canMove && canBuy ? 'Draft the ticked transfers and orders' : canMove ? 'Draft the ticked transfers' : 'Draft the ticked orders'}</button>}
       </form>
 
       <h2>Minimum and maximum</h2>

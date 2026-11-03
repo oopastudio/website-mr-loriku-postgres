@@ -181,6 +181,11 @@ export async function suggestions(tx: Tx): Promise<Suggestion[]> {
 
 /** Turns suggestions into draft transfers (lots earliest expiry first) and draft purchase orders, grouped. */
 export async function createFromSuggestions(actor: Actor, picked: Suggestion[]) {
+  // Check every permission before drafting anything, so a refusal never leaves half the drafts behind
+  for (const s of picked) {
+    if (s.kind === 'transfer') requirePermission(actor, 'transfer.create', { locationId: s.fromId });
+    else if (s.supplierId) requirePermission(actor, 'po.draft');
+  }
   const made = { transfers: [] as string[], orders: [] as string[] };
   const moves = new Map<string, Extract<Suggestion, { kind: 'transfer' }>[]>();
   const buys = new Map<string, Extract<Suggestion, { kind: 'purchase' }>[]>();

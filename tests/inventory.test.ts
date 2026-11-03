@@ -11,6 +11,9 @@ import {
   adjustStock, applyMovement, ApprovalRequired, createCount, requestStockAdjust, createLot, decideCount, InventoryError, setCountLine, submitCount, VersionConflict,
 } from '@/modules/inventory/service';
 import { approverRoles, decideRequest, requestApproval } from '@/modules/approvals/service';
+import { setProductCategory } from '@/modules/catalogue/service';
+import { createCreditNote } from '@/modules/customers/service';
+import { createFromSuggestions } from '@/modules/purchasing/transfers';
 import { ORG, seededActor, uid } from './helpers';
 
 // Spec section 3 and brief A4.1–A4.2: on hand always equals the ledger sum; no stock write without ledger.
@@ -239,3 +242,22 @@ describe('stock counts', () => {
   });
 });
 
+
+describe('guards found in the 3 Nov role simulation', () => {
+  it('a product can’t be moved into a closed category', async () => {
+    const owner = await seededActor('owner');
+    const [closed] = await withOrg((tx) => tx.select().from(categories).where(eq(categories.active, false)).limit(1));
+    const [p] = await withOrg((tx) => tx.select({ id: products.id }).from(products).limit(1));
+    if (closed) await expect(setProductCategory(owner, [p.id], closed.id)).rejects.toThrow(/closed/);
+  });
+
+  it('a credit note can’t be dated in the future', async () => {
+    const owner = await seededActor('owner');
+    await expect(createCreditNote(owner, { companyId: 0, amountCents: 100, reason: 'x', issuedOn: '2999-01-01' })).rejects.toThrow(/future/);
+  });
+
+  it('replenishment refuses before drafting anything the person can’t draft', async () => {
+    const logistics = await seededActor('logistics');
+    await expect(createFromSuggestions(logistics, [{ kind: 'transfer', stockItemId: items[0], fromId: loc, toId: loc, quantity: 1 }, { kind: 'purchase', stockItemId: items[0], toId: loc, quantity: 1, supplierId: 1 }])).rejects.toThrow(PermissionDenied);
+  });
+});

@@ -86,7 +86,7 @@ export default async function Dashboard() {
       const negative = await one(tx.select({ v: n }).from(stockLevels).where(sql`${stockLevels.available} < 0`));
       const expiring = (days: number) => one(tx.select({ v: sql<number>`count(distinct ${lots.id})::int` }).from(lots).innerJoin(lotLevels, eq(lotLevels.lotId, lots.id))
         .where(and(sql`${lots.expiresOn} <= ${DILI_TODAY} + ${days}::int`, sql`${lotLevels.available} + ${lotLevels.onHold} > 0`)));
-      const unplaced = await one(tx.select({ v: n }).from(products).where(isNull(products.categoryId)));
+      const unplaced = await one(tx.select({ v: n }).from(products).where(and(isNull(products.categoryId), sql`${products.status} <> 'archived'`)));
       const due = await toReceive(tx);
       const late = due.po.filter((p) => p.expectedOn && p.expectedOn < new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dili' }).format(new Date())).length;
       out.push({

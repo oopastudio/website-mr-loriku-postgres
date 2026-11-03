@@ -28,7 +28,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
     const like = `%${sp.q.replace(/[%_]/g, '')}%`;
     where.push(or(ilike(products.title, like), ilike(products.handle, like), sql`exists (select 1 from variants v where v.product_id = products.id and (v.sku ilike ${like} or v.barcode ilike ${like}))`)!);
   }
-  if (sp.category === 'none') where.push(isNull(products.categoryId));
+  if (sp.category === 'none') where.push(isNull(products.categoryId), sql`${products.status} <> 'archived'`);
   else if (sp.category) {
     // A category and everything under it
     const root = cats.byId.get(Number(sp.category));
@@ -45,7 +45,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
     }).from(products).where(where.length ? and(...where) : undefined).orderBy(asc(products.title)).limit(PAGE_SIZE + 1).offset((page - 1) * PAGE_SIZE),
     orgId,
   );
-  const [{ unplaced }] = await withOrg((tx) => tx.select({ unplaced: sql<number>`count(*)::int` }).from(products).where(isNull(products.categoryId)), orgId);
+  const [{ unplaced }] = await withOrg((tx) => tx.select({ unplaced: sql<number>`count(*)::int` }).from(products).where(and(isNull(products.categoryId), sql`${products.status} <> 'archived'`)), orgId);
   const hasMore = rows.length > PAGE_SIZE;
   const list = rows.slice(0, PAGE_SIZE);
   const here = (p: Record<string, string | number | undefined>) => withParams('/admin/products', { q: sp.q, category: sp.category, ...p });

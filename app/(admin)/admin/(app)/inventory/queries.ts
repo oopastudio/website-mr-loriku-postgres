@@ -18,10 +18,10 @@ export async function categoryIndex(orgId: number) {
     return parts.join(' › ');
   };
   const parents = new Set(rows.map((r) => r.parentId).filter(Boolean));
-  // Leaves in tree order (depth-first)
+  // Open leaves in tree order (depth-first); a closed category and everything under it is left out
   const leaves: { id: number; label: string; path: string }[] = [];
   const walk = (parentId: number | null) => {
-    for (const c of rows.filter((r) => r.parentId === parentId).sort((a, b) => a.position - b.position)) {
+    for (const c of rows.filter((r) => r.parentId === parentId && r.active).sort((a, b) => a.position - b.position)) {
       if (parents.has(c.id)) walk(c.id);
       else leaves.push({ id: c.id, label: label(c.id), path: c.path });
     }
