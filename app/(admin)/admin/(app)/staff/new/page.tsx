@@ -9,7 +9,9 @@ import { NotAllowed } from '../../NotAllowed';
 import { listLocations } from '../../data';
 import { RoleFields } from '../RoleFields';
 
-export const metadata: Metadata = { title: 'Add staff member' };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await staffTr())('Add staff member') };
+}
 
 export default async function NewStaff({ searchParams }: { searchParams: FlashParams }) {
   const s = await requireStaff();

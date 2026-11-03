@@ -7,7 +7,9 @@ import { notifications } from '@/modules/approvals/schema';
 import { markReadAction } from '../approvals/actions';
 import { fmtDate } from '../data';
 
-export const metadata: Metadata = { title: 'Notifications' };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await staffTr())('Notifications') };
+}
 
 export default async function NotificationsPage() {
   const s = await requireStaff();

@@ -23,7 +23,9 @@ import { companyDocuments, contractMilestones, shipments, tenders } from '@/modu
 import { fmtDate } from './data';
 import { SalesHero } from './SalesHero';
 
-export const metadata: Metadata = { title: 'Dashboard' };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await staffTr())('Dashboard') };
+}
 
 // Role dashboards (spec section 12): each role's home shows its own work. Someone with several roles sees
 // each role's section. Every card links to where the work is done.

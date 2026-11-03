@@ -9,7 +9,9 @@ import { staff } from '@/modules/identity/schema';
 import { NotAllowed } from '../NotAllowed';
 import { fmtDate, listLocations, staffRoleRows } from '../data';
 
-export const metadata: Metadata = { title: 'Staff' };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await staffTr())('Staff') };
+}
 
 export default async function StaffList() {
   const s = await requireStaff();

@@ -9,7 +9,9 @@ import { rolePermissions, roles } from '@/modules/identity/schema';
 import { canRoles } from '../access';
 import { NotAllowed } from '../NotAllowed';
 
-export const metadata: Metadata = { title: 'Roles and permissions' };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await staffTr())('Roles and permissions') };
+}
 
 // Read-only view of the permission matrix as stored in the database (seeded from lib/permissions/matrix.ts).
 // Changing the matrix is a code change with tests, not a screen, so it can't drift silently.

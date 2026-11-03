@@ -11,7 +11,9 @@ import { Flash, type FlashParams } from '../Flash';
 import { NotAllowed } from '../NotAllowed';
 import { listLocations } from '../data';
 
-export const metadata: Metadata = { title: 'Settings' };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await staffTr())('Settings') };
+}
 
 export default async function SettingsPage({ searchParams }: { searchParams: FlashParams }) {
   const s = await requireStaff();

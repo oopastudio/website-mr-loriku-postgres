@@ -9,7 +9,9 @@ import { staff } from '@/modules/identity/schema';
 import { NotAllowed } from '../NotAllowed';
 import { fmtDate } from '../data';
 
-export const metadata: Metadata = { title: 'Audit log' };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await staffTr())('Audit log') };
+}
 const PAGE = 50;
 
 export default async function AuditPage({ searchParams }: { searchParams: Promise<{ action?: string; before?: string }> }) {

@@ -13,7 +13,9 @@ import { NotAllowed } from '../NotAllowed';
 import { fmtDate, listLocations } from '../data';
 import { RegisterDeviceForm } from './RegisterDeviceForm';
 
-export const metadata: Metadata = { title: 'Devices' };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await staffTr())('Devices') };
+}
 
 export default async function DevicesPage({ searchParams }: { searchParams: FlashParams }) {
   const s = await requireStaff();

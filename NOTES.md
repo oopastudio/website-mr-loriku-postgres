@@ -209,6 +209,12 @@ Other values M1 had to pick (not in A7, confirm with Han):
   - Left: most page text is still hard-coded English (moving it through `t()` is its own job); `product.price.edit` and `customer.export` stay in the matrix for screens the brief describes but that aren't built; replenishment checks permissions before it starts instead of running in one transaction (`withOrg` doesn't nest).
   - Tests: 471. Every back-office page loaded as each of the six roles (373 loads): no errors, no links that lead to "Not available". Dashboard, approvals, staff and roles checked in the browser at 1280 and 375 with no sideways scrolling.
 
+- 2026-11-03 Back office and till in Tetun. Page text goes through `tr('English text')` (`lib/i18n/tr.ts`; `staffTr()` on the server); the Tetun is in `lib/i18n/tet/`, one file per area, house terms in its README. Action results, service errors and stored notifications arrive as finished English and are translated where they are shown (`tr.msg`, which matches entries with {placeholders}), so URLs and the database stay language-neutral. Dates use Tetun month names and 24-hour time; tab titles translate; the till uses the signed-in cashier's language and Tetun before sign-in. `tests/i18n.test.ts` fails on any `tr()` text without Tetun, a placeholder mismatch, or one English text given two different Tetun.
+  - About 3,000 entries. **They are drafts: a Tetun speaker should read them before launch**, especially trade terms (landed cost, case pack, bill of lading, bid security, float, deposit, proof, back order). Devices are "Ekipamentu" as in the menu; the glossary has "dispositivu".
+  - Left in English on purpose: data (product, category, customer names), document numbers and codes, CSV exports, emails, the printed receipt and delivery docket (customer documents), the school join-code message staff send to parents, permission keys on Roles, audit codes, and the sign-in pages' tab titles.
+  - Also fixed: the tender, shipment and customisation pages scrolled sideways on a phone (a grid column grew to its table); the payment-types setting is now called "Payment methods".
+  - Checked: tsc, lint, 475 tests, build; every page loads for all six roles in English and in Tetun (no errors, no dead links); key pages checked in Tetun at 1280 and 375.
+
 ## How to run locally
 
 ```bash
