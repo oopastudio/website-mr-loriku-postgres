@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { requireStaff } from '@/lib/auth/staff';
+import { staffTr } from '@/lib/i18n/server';
 import { withOrg } from '@/lib/db/client';
 import { can } from '@/lib/permissions';
 import { diliDay } from '@/modules/platform/fx';
@@ -15,11 +16,14 @@ import { BILL_PILL, MATCH_PILL } from '../page';
 import { canBills } from '../../../access';
 import { fmtDay } from '../../../data';
 
-export const metadata: Metadata = { title: 'Supplier bill' };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await staffTr())('Supplier bill') };
+}
 
 export default async function BillPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; error?: string }> }) {
   const s = await requireStaff();
   if (!canBills(s.actor)) return <NotAllowed />;
+  const tr = await staffTr();
   const id = Number((await params).id);
   if (!Number.isSafeInteger(id)) notFound();
   const sp = await searchParams;
@@ -48,39 +52,39 @@ export default async function BillPage({ params, searchParams }: { params: Promi
 
   return (
     <>
-      <p><a href="/admin/purchasing/bills">← Supplier bills</a></p>
+      <p><a href="/admin/purchasing/bills">{tr('← Supplier bills')}</a></p>
       <div className="adm-between">
         <div>
-          <h1 style={{ margin: 0 }}>{b.number}{b.kind === 'credit' && ' (credit note)'}</h1>
+          <h1 style={{ margin: 0 }}>{b.number}{b.kind === 'credit' && ` ${tr('(credit note)')}`}</h1>
           <div className="adm-sub">
-            <a href={`/admin/purchasing/suppliers/${sup.id}`}>{sup.name}</a> · their ref {b.supplierRef} · dated {fmtDay(b.billDate)}{b.kind === 'bill' && ` · due ${fmtDay(b.dueDate)}`}
+            <a href={`/admin/purchasing/suppliers/${sup.id}`}>{sup.name}</a> · {tr('their ref {ref}', { ref: b.supplierRef })} · {tr('dated {date}', { date: fmtDay(b.billDate, tr.lang) })}{b.kind === 'bill' && ` · ${tr('due {date}', { date: fmtDay(b.dueDate, tr.lang) })}`}
             {po && <> · <a href={`/admin/purchasing/orders/${po.id}`}>{po.number}</a></>}
           </div>
         </div>
         <div className="adm-row">
-          {b.kind === 'bill' && b.poId && <span className={`adm-pill ${MATCH_PILL[b.match]}`}>{b.match}</span>}
-          <span className={`adm-pill ${BILL_PILL[b.status] ?? ''}`}>{label(b.status)}</span>
+          {b.kind === 'bill' && b.poId && <span className={`adm-pill ${MATCH_PILL[b.match]}`}>{tr.msg(b.match)}</span>}
+          <span className={`adm-pill ${BILL_PILL[b.status] ?? ''}`}>{tr.msg(label(b.status))}</span>
         </div>
       </div>
       <Flash ok={sp.ok} error={sp.error} />
 
       {variances.length > 0 && (
         <div className={`adm-msg ${b.match === 'variance' ? 'bad' : 'info'}`}>
-          <b>{b.match === 'variance' ? 'This bill doesn’t match the order:' : `Differences accepted${b.varianceNote ? `: ${b.varianceNote}` : ''}.`}</b>
-          <ul style={{ margin: '8px 0 0', paddingLeft: 20 }}>{variances.map((v, i) => <li key={i}>{v.message}</li>)}</ul>
+          <b>{b.match === 'variance' ? tr('This bill doesn’t match the order:') : b.varianceNote ? tr('Differences accepted: {note}.', { note: b.varianceNote }) : tr('Differences accepted.')}</b>
+          <ul style={{ margin: '8px 0 0', paddingLeft: 20 }}>{variances.map((v, i) => <li key={i}>{tr.msg(v.message)}</li>)}</ul>
         </div>
       )}
       {b.match === 'variance' && pay && (
         <form action={acceptVarianceAction} className="adm-row" style={{ marginBottom: 16 }}>
           <input type="hidden" name="billId" value={id} />
-          <input name="note" required placeholder="Why the difference is fine" aria-label="Why the difference is accepted" style={{ width: 320 }} />
-          <button className="adm-btn">Accept the difference</button>
+          <input name="note" required placeholder={tr('Why the difference is fine')} aria-label={tr('Why the difference is accepted')} style={{ width: 320 }} />
+          <button className="adm-btn">{tr('Accept the difference')}</button>
         </form>
       )}
 
       <div className="adm-table-wrap">
         <table className="adm-table">
-          <thead><tr><th>Line</th><th className="adm-num">Quantity</th><th className="adm-num">Unit price</th><th className="adm-num">Amount</th></tr></thead>
+          <thead><tr><th>{tr('Line')}</th><th className="adm-num">{tr('Quantity')}</th><th className="adm-num">{tr('Unit price')}</th><th className="adm-num">{tr('Amount')}</th></tr></thead>
           <tbody>
             {lines.map(({ l, item }) => { const n = item ? items.get(item) : undefined; return (
               <tr key={l.id}>
@@ -92,20 +96,20 @@ export default async function BillPage({ params, searchParams }: { params: Promi
             ); })}
           </tbody>
           <tfoot>
-            <tr><td colSpan={3}><b>Total</b></td><td className="adm-num"><b>{money(b.total, b.currency)}</b></td></tr>
-            {b.currency !== 'USD' && <tr><td colSpan={3} className="adm-muted">Costed at 1 {b.currency} = {Number(b.costRate)} USD</td><td className="adm-num">{money(b.costedUsdCents)}</td></tr>}
-            <tr><td colSpan={3}>{b.kind === 'credit' ? 'Used' : 'Paid or credited'}</td><td className="adm-num">{money(b.paid, b.currency)}</td></tr>
-            <tr><td colSpan={3}><b>{b.kind === 'credit' ? 'Left to use' : 'Left to pay'}</b></td><td className="adm-num"><b>{money(left, b.currency)}</b></td></tr>
+            <tr><td colSpan={3}><b>{tr('Total')}</b></td><td className="adm-num"><b>{money(b.total, b.currency)}</b></td></tr>
+            {b.currency !== 'USD' && <tr><td colSpan={3} className="adm-muted">{tr('Costed at 1 {currency} = {rate} USD', { currency: b.currency, rate: Number(b.costRate) })}</td><td className="adm-num">{money(b.costedUsdCents)}</td></tr>}
+            <tr><td colSpan={3}>{b.kind === 'credit' ? tr('Used') : tr('Paid or credited')}</td><td className="adm-num">{money(b.paid, b.currency)}</td></tr>
+            <tr><td colSpan={3}><b>{b.kind === 'credit' ? tr('Left to use') : tr('Left to pay')}</b></td><td className="adm-num"><b>{money(left, b.currency)}</b></td></tr>
           </tfoot>
         </table>
       </div>
 
       {allocs.length > 0 && (
         <>
-          <h2>{b.kind === 'credit' ? 'Applied to' : 'Payments and credits'}</h2>
+          <h2>{b.kind === 'credit' ? tr('Applied to') : tr('Payments and credits')}</h2>
           <div className="adm-table-wrap">
             <table className="adm-table">
-              <thead><tr><th>Reference</th><th>Date</th><th className="adm-num">Amount</th><th className="adm-num">USD</th><th className="adm-num">Exchange gain / loss</th></tr></thead>
+              <thead><tr><th>{tr('Reference')}</th><th>{tr('Date')}</th><th className="adm-num">{tr('Amount')}</th><th className="adm-num">USD</th><th className="adm-num">{tr('Exchange gain / loss')}</th></tr></thead>
               <tbody>
                 {allocs.map(({ a, pay: p, paidOn, credit }) => (
                   <tr key={a.id}>
@@ -124,36 +128,36 @@ export default async function BillPage({ params, searchParams }: { params: Promi
 
       {payable && (
         <section className="adm-card" style={{ marginTop: 24 }}>
-          <h2 style={{ marginTop: 0 }}>Record a payment</h2>
+          <h2 style={{ marginTop: 0 }}>{tr('Record a payment')}</h2>
           <form action={payBillAction} className="adm-filters">
             <input type="hidden" name="billId" value={id} /><input type="hidden" name="supplierId" value={b.supplierId} /><input type="hidden" name="currency" value={b.currency} />
-            <label>Paid on <input name="paidOn" type="date" required max={diliDay()} defaultValue={diliDay()} /></label>
-            <label>Amount ({b.currency}) <input name="amount" inputMode="decimal" required defaultValue={plain(left)} style={{ width: 130 }} /></label>
-            {b.currency !== 'USD' && <label>USD that left the bank <input name="usd" inputMode="decimal" required style={{ width: 130 }} /></label>}
-            <label>Method <select name="method"><option value="bank_transfer">Bank transfer</option><option value="cash">Cash</option><option value="card">Card</option></select></label>
-            <label className="grow">Reference <input name="reference" placeholder="Bank reference" /></label>
-            <button className="adm-btn">Record payment</button>
+            <label>{tr('Paid on')} <input name="paidOn" type="date" required max={diliDay()} defaultValue={diliDay()} /></label>
+            <label>{tr('Amount ({currency})', { currency: b.currency })} <input name="amount" inputMode="decimal" required defaultValue={plain(left)} style={{ width: 130 }} /></label>
+            {b.currency !== 'USD' && <label>{tr('USD that left the bank')} <input name="usd" inputMode="decimal" required style={{ width: 130 }} /></label>}
+            <label>{tr('Method')} <select name="method"><option value="bank_transfer">{tr('Bank transfer')}</option><option value="cash">{tr('Cash')}</option><option value="card">{tr('Card')}</option></select></label>
+            <label className="grow">{tr('Reference')} <input name="reference" placeholder={tr('Bank reference')} /></label>
+            <button className="adm-btn">{tr('Record payment')}</button>
           </form>
         </section>
       )}
       {b.kind === 'bill' && pay && left > 0 && b.match !== 'variance' && credits.length > 0 && (
         <section className="adm-card" style={{ marginTop: 16 }}>
-          <h3 style={{ marginTop: 0 }}>Use a credit note</h3>
+          <h3 style={{ marginTop: 0 }}>{tr('Use a credit note')}</h3>
           <form action={applyCreditAction} className="adm-filters">
             <input type="hidden" name="billId" value={id} />
-            <label className="grow">Credit note
-              <select name="creditId">{credits.map((c) => <option key={c.id} value={c.id}>{c.number} · {c.supplierRef} · {money(c.total - c.paid, c.currency)} left</option>)}</select>
+            <label className="grow">{tr('Credit note')}
+              <select name="creditId">{credits.map((c) => <option key={c.id} value={c.id}>{c.number} · {c.supplierRef} · {tr('{amount} left', { amount: money(c.total - c.paid, c.currency) })}</option>)}</select>
             </label>
-            <label>Amount <input name="amount" inputMode="decimal" required defaultValue={plain(Math.min(left, credits[0].total - credits[0].paid))} style={{ width: 130 }} /></label>
-            <button className="adm-btn">Apply credit</button>
+            <label>{tr('Amount')} <input name="amount" inputMode="decimal" required defaultValue={plain(Math.min(left, credits[0].total - credits[0].paid))} style={{ width: 130 }} /></label>
+            <button className="adm-btn">{tr('Apply credit')}</button>
           </form>
         </section>
       )}
       {pay && b.paid === 0 && b.status !== 'void' && (
         <form action={voidBillAction} className="adm-row" style={{ marginTop: 24 }}>
           <input type="hidden" name="billId" value={id} />
-          <input name="reason" required placeholder="Why it’s void" aria-label="Why the bill is void" style={{ width: 240 }} />
-          <button className="adm-btn danger ghost">Void {b.kind === 'credit' ? 'credit note' : 'bill'}</button>
+          <input name="reason" required placeholder={tr('Why it’s void')} aria-label={tr('Why the bill is void')} style={{ width: 240 }} />
+          <button className="adm-btn danger ghost">{b.kind === 'credit' ? tr('Void credit note') : tr('Void bill')}</button>
         </form>
       )}
     </>

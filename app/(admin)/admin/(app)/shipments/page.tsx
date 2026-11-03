@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { canTenders } from '../access';
 import { asc, desc, eq, inArray, notInArray, sql } from 'drizzle-orm';
 import { requireStaff } from '@/lib/auth/staff';
+import { staffTr } from '@/lib/i18n/server';
 import { withOrg } from '@/lib/db/client';
 import { can } from '@/lib/permissions';
 import { diliDay } from '@/modules/platform/fx';
@@ -14,13 +15,16 @@ import { NotAllowed } from '../NotAllowed';
 import { fmtDate } from '../data';
 import { fmtDay, METHOD, SHIP_PILL } from './data';
 
-export const metadata: Metadata = { title: 'Shipments' };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await staffTr())('Shipments') };
+}
 const LINE_ROWS = 6; // matches the action
 const DONE = ['received', 'delivered_to_client'];
 
 export default async function ShipmentsPage({ searchParams }: { searchParams: Promise<{ status?: string; tender?: string; ok?: string; error?: string }> }) {
   const s = await requireStaff();
   if (!can(s.actor, 'shipment.manage')) return <NotAllowed />;
+  const tr = await staffTr();
   const sp = await searchParams;
   const filter = sp.status ?? 'active';
   const data = await withOrg(async (tx) => {
@@ -41,79 +45,79 @@ export default async function ShipmentsPage({ searchParams }: { searchParams: Pr
 
   return (
     <>
-      <h1>Shipments</h1>
-      <p className="adm-muted">Imported goods on the way, from order to arrival. Logistics is told when one is more than a few days past its expected arrival.</p>
+      <h1>{tr('Shipments')}</h1>
+      <p className="adm-muted">{tr('Imported goods on the way, from order to arrival. Logistics is told when one is more than a few days past its expected arrival.')}</p>
       <Flash ok={sp.ok} error={sp.error} />
       <form className="adm-filters">
-        <select name="status" defaultValue={filter} aria-label="Status">
-          <option value="active">Still on the way</option>
-          <option value="all">All shipments</option>
-          {SHIPMENT_STATUSES.map((st) => <option key={st} value={st}>{SHIPMENT_LABELS[st]}</option>)}
+        <select name="status" defaultValue={filter} aria-label={tr('Status')}>
+          <option value="active">{tr('Still on the way')}</option>
+          <option value="all">{tr('All shipments')}</option>
+          {SHIPMENT_STATUSES.map((st) => <option key={st} value={st}>{tr.msg(SHIPMENT_LABELS[st])}</option>)}
         </select>
-        <button className="adm-btn ghost">Show</button>
+        <button className="adm-btn ghost">{tr('Show')}</button>
       </form>
       <div className="adm-table-wrap">
         <table className="adm-table">
-          <thead><tr><th>Number</th><th>Method</th><th>For</th><th>Supplier</th><th>Expected</th><th>Status</th></tr></thead>
+          <thead><tr><th>{tr('Number')}</th><th>{tr('Method')}</th><th>{tr('For')}</th><th>{tr('Supplier')}</th><th>{tr('Expected')}</th><th>{tr('Status')}</th></tr></thead>
           <tbody>
             {rows.map(({ x, tender, po, supplier, lines }) => {
               const late = x.eta && x.eta < today && !DONE.includes(x.status);
               return (
                 <tr key={x.id}>
-                  <td style={{ whiteSpace: 'nowrap' }}><a href={`/admin/shipments/${x.id}`}>{x.number}</a><div className="adm-sub">{lines} line{lines === 1 ? '' : 's'} · added {fmtDate(x.createdAt)}</div></td>
-                  <td>{METHOD[x.method] ?? x.method}{(x.carrier || x.reference) && <div className="adm-sub">{[x.carrier, x.reference, x.container].filter(Boolean).join(' · ')}</div>}</td>
+                  <td style={{ whiteSpace: 'nowrap' }}><a href={`/admin/shipments/${x.id}`}>{x.number}</a><div className="adm-sub">{lines === 1 ? tr('{n} line', { n: 1 }) : tr('{n} lines', { n: lines })} · {tr('added {date}', { date: fmtDate(x.createdAt, tr.lang) })}</div></td>
+                  <td>{tr.msg(METHOD[x.method] ?? x.method)}{(x.carrier || x.reference) && <div className="adm-sub">{[x.carrier, x.reference, x.container].filter(Boolean).join(' · ')}</div>}</td>
                   <td>
                     {tender && x.tenderId && <div>{canTenders(s.actor) ? <a href={`/admin/tenders/${x.tenderId}`}>{tender}</a> : tender}</div>}
                     {po && x.poId && <div><a href={`/admin/purchasing/orders/${x.poId}`}>{po}</a></div>}
-                    {!tender && !po && <span className="adm-muted">Stock</span>}
+                    {!tender && !po && <span className="adm-muted">{tr('Stock')}</span>}
                   </td>
-                  <td>{supplier ?? <span className="adm-muted">—</span>}{x.origin && <div className="adm-sub">from {x.origin}</div>}</td>
-                  <td style={{ whiteSpace: 'nowrap' }}>{fmtDay(x.eta)}{late && <div><span className="adm-pill bad">Late</span></div>}{x.delayNote && <div className="adm-sub">{x.delayNote}</div>}</td>
-                  <td><span className={`adm-pill ${SHIP_PILL[x.status] ?? ''}`}>{SHIPMENT_LABELS[x.status as ShipmentStatus] ?? x.status}</span></td>
+                  <td>{supplier ?? <span className="adm-muted">—</span>}{x.origin && <div className="adm-sub">{tr('from {origin}', { origin: x.origin })}</div>}</td>
+                  <td style={{ whiteSpace: 'nowrap' }}>{fmtDay(x.eta, tr.lang)}{late && <div><span className="adm-pill bad">{tr('Late')}</span></div>}{x.delayNote && <div className="adm-sub">{x.delayNote}</div>}</td>
+                  <td><span className={`adm-pill ${SHIP_PILL[x.status] ?? ''}`}>{tr.msg(SHIPMENT_LABELS[x.status as ShipmentStatus] ?? x.status)}</span></td>
                 </tr>
               );
             })}
-            {!rows.length && <tr><td colSpan={6} className="adm-muted">{filter === 'active' ? 'Nothing on the way.' : 'No shipments with this status.'}</td></tr>}
+            {!rows.length && <tr><td colSpan={6} className="adm-muted">{filter === 'active' ? tr('Nothing on the way.') : tr('No shipments with this status.')}</td></tr>}
           </tbody>
         </table>
       </div>
 
       <section id="new" className="adm-card" style={{ marginTop: 24 }}>
-        <h2 style={{ marginTop: 0 }}>Add a shipment</h2>
+        <h2 style={{ marginTop: 0 }}>{tr('Add a shipment')}</h2>
         <form action={createShipmentAction}>
           <div className="adm-filters">
-            <label>For tender
-              <select name="tenderId" defaultValue={sp.tender ?? ''}><option value="">No tender</option>{tenderOpts.map((t) => <option key={t.id} value={t.id}>{t.number} · {t.title}</option>)}</select>
+            <label>{tr('For tender')}
+              <select name="tenderId" defaultValue={sp.tender ?? ''}><option value="">{tr('No tender')}</option>{tenderOpts.map((t) => <option key={t.id} value={t.id}>{t.number} · {t.title}</option>)}</select>
             </label>
-            <label>Purchase order
-              <select name="poId" defaultValue=""><option value="">No purchase order</option>{poOpts.map((p) => <option key={p.id} value={p.id}>{p.number}{supplierName.get(p.supplierId) ? ` · ${supplierName.get(p.supplierId)}` : ''}</option>)}</select>
+            <label>{tr('Purchase order')}
+              <select name="poId" defaultValue=""><option value="">{tr('No purchase order')}</option>{poOpts.map((p) => <option key={p.id} value={p.id}>{p.number}{supplierName.get(p.supplierId) ? ` · ${supplierName.get(p.supplierId)}` : ''}</option>)}</select>
             </label>
-            <label>Supplier
-              <select name="supplierId" defaultValue=""><option value="">Not set</option>{supplierOpts.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
+            <label>{tr('Supplier')}
+              <select name="supplierId" defaultValue=""><option value="">{tr('Not set')}</option>{supplierOpts.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
             </label>
           </div>
           <div className="adm-filters">
-            <label>Method <select name="method" defaultValue="sea"><option value="sea">Sea</option><option value="air">Air</option><option value="courier">Courier</option></select></label>
-            <label>Origin <small>Country code</small><input name="origin" maxLength={2} placeholder="CN" style={{ minWidth: 0, width: 100 }} /></label>
-            <label>Carrier <input name="carrier" /></label>
-            <label>Bill of lading, waybill or tracking no. <input name="reference" /></label>
-            <label>Container <input name="container" /></label>
-            <label>Expected arrival <input name="eta" type="date" /></label>
+            <label>{tr('Method')} <select name="method" defaultValue="sea"><option value="sea">{tr('Sea')}</option><option value="air">{tr('Air')}</option><option value="courier">{tr('Courier')}</option></select></label>
+            <label>{tr('Origin')} <small>{tr('Country code')}</small><input name="origin" maxLength={2} placeholder="CN" style={{ minWidth: 0, width: 100 }} /></label>
+            <label>{tr('Carrier')} <input name="carrier" /></label>
+            <label>{tr('Bill of lading, waybill or tracking no.')} <input name="reference" /></label>
+            <label>{tr('Container')} <input name="container" /></label>
+            <label>{tr('Expected arrival')} <input name="eta" type="date" /></label>
           </div>
           <div className="adm-table-wrap">
             <table className="adm-table">
-              <thead><tr><th>What’s in it</th><th>Quantity</th></tr></thead>
+              <thead><tr><th>{tr('What’s in it')}</th><th>{tr('Quantity')}</th></tr></thead>
               <tbody>
                 {Array.from({ length: LINE_ROWS }, (_, i) => (
                   <tr key={i}>
-                    <td><input name={`desc_${i}`} aria-label={`Line ${i + 1} description`} placeholder={i === 0 ? 'Navy polo shirts, embroidered' : ''} /></td>
-                    <td><input name={`qty_${i}`} type="number" min={0} aria-label={`Line ${i + 1} quantity`} style={{ width: 110 }} /></td>
+                    <td><input name={`desc_${i}`} aria-label={tr('Line {n} description', { n: i + 1 })} placeholder={i === 0 ? tr('Navy polo shirts, embroidered') : ''} /></td>
+                    <td><input name={`qty_${i}`} type="number" min={0} aria-label={tr('Line {n} quantity', { n: i + 1 })} style={{ width: 110 }} /></td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-          <div style={{ marginTop: 12 }}><button className="adm-btn">Add shipment</button></div>
+          <div style={{ marginTop: 12 }}><button className="adm-btn">{tr('Add shipment')}</button></div>
         </form>
       </section>
     </>
