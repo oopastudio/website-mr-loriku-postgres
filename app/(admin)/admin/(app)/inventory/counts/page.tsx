@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { staffTr } from '@/lib/i18n/server';
 import { desc, eq, sql } from 'drizzle-orm';
 import { requireStaff } from '@/lib/auth/staff';
 import { withOrg } from '@/lib/db/client';
@@ -11,13 +12,16 @@ import { NotAllowed } from '../../NotAllowed';
 import { fmtDate, listLocations } from '../../data';
 import { canCounts } from '../../access';
 
-export const metadata: Metadata = { title: 'Stock counts' };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await staffTr())('Stock counts') };
+}
 
 const STATUS_PILL: Record<string, string> = { open: '', submitted: 'warn', approved: 'ok', rejected: 'bad' };
 
 export default async function CountsPage({ searchParams }: { searchParams: FlashParams }) {
   const s = await requireStaff();
   if (!canCounts(s.actor)) return <NotAllowed />;
+  const tr = await staffTr();
   const orgId = s.actor.organisationId;
   const [locations, rows] = await Promise.all([
     listLocations(orgId),
@@ -28,21 +32,21 @@ export default async function CountsPage({ searchParams }: { searchParams: Flash
 
   return (
     <>
-      <h1>Stock counts</h1>
-      <p className="adm-muted">Count what’s on the shelf, submit, and a Manager approves: then one set of history entries posts the differences. Opening stock goes in the same way.</p>
+      <h1>{tr('Stock counts')}</h1>
+      <p className="adm-muted">{tr('Count what’s on the shelf, submit, and a Manager approves: then one set of history entries posts the differences. Opening stock goes in the same way.')}</p>
       <Flash {...await searchParams} />
       {can(s.actor, 'stock.count.submit') && (
         <form className="adm-filters adm-card" action={createCountAction} style={{ padding: 16 }}>
-          <label>Location
+          <label>{tr('Location')}
             <select name="locationId">{locations.map((l) => <option key={l.id} value={l.id}>{l.code} · {l.name}</option>)}</select>
           </label>
-          <label className="grow">Note <input name="note" placeholder="e.g. Opening stock, aisle 3, monthly count" /></label>
-          <button className="adm-btn">Start a count</button>
+          <label className="grow">{tr('Note')} <input name="note" placeholder={tr('e.g. Opening stock, aisle 3, monthly count')} /></label>
+          <button className="adm-btn">{tr('Start a count')}</button>
         </form>
       )}
       <div className="adm-table-wrap">
         <table className="adm-table">
-          <thead><tr><th>Number</th><th>Location</th><th>Note</th><th className="adm-num">Lines</th><th>Started</th><th>Status</th></tr></thead>
+          <thead><tr><th>{tr('Number')}</th><th>{tr('Location')}</th><th>{tr('Note')}</th><th className="adm-num">{tr('Lines')}</th><th>{tr('Started')}</th><th>{tr('Status')}</th></tr></thead>
           <tbody>
             {rows.map(({ c, by, lines }) => (
               <tr key={c.id}>
@@ -50,11 +54,11 @@ export default async function CountsPage({ searchParams }: { searchParams: Flash
                 <td>{locCode.get(c.locationId)}</td>
                 <td>{c.note}</td>
                 <td className="adm-num">{lines}</td>
-                <td>{fmtDate(c.createdAt)}<div className="adm-sub">{by}</div></td>
-                <td><span className={`adm-pill ${STATUS_PILL[c.status]}`}>{c.status}</span></td>
+                <td>{fmtDate(c.createdAt, tr.lang)}<div className="adm-sub">{by}</div></td>
+                <td><span className={`adm-pill ${STATUS_PILL[c.status]}`}>{tr.msg(c.status)}</span></td>
               </tr>
             ))}
-            {!rows.length && <tr><td colSpan={6} className="adm-muted">No counts yet.</td></tr>}
+            {!rows.length && <tr><td colSpan={6} className="adm-muted">{tr('No counts yet.')}</td></tr>}
           </tbody>
         </table>
       </div>

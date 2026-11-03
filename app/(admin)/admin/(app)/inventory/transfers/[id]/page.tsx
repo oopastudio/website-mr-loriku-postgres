@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { staffTr } from '@/lib/i18n/server';
 import { notFound } from 'next/navigation';
 import { asc, eq } from 'drizzle-orm';
 import { requireStaff } from '@/lib/auth/staff';
@@ -14,11 +15,14 @@ import { fmtDate, listLocations } from '../../../data';
 import { TR_PILL } from '../page';
 import { canTransfers } from '../../../access';
 
-export const metadata: Metadata = { title: 'Transfer' };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await staffTr())('Transfer') };
+}
 
 export default async function TransferPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; error?: string }> }) {
   const s = await requireStaff();
   if (!canTransfers(s.actor)) return <NotAllowed />;
+  const tr = await staffTr();
   const id = Number((await params).id);
   if (!Number.isSafeInteger(id)) notFound();
   const sp = await searchParams;
@@ -42,17 +46,17 @@ export default async function TransferPage({ params, searchParams }: { params: P
 
   return (
     <>
-      <p><a href="/admin/inventory/transfers">← Transfers</a></p>
+      <p><a href="/admin/inventory/transfers">{tr('← Transfers')}</a></p>
       <div className="adm-between">
-        <div><h1 style={{ margin: 0 }}>{t.number}</h1><div className="adm-sub">{code(t.originId)} to {code(t.destinationId)}{t.note && ` · ${t.note}`} · created {fmtDate(t.createdAt)}</div></div>
-        <span className={`adm-pill ${TR_PILL[t.status] ?? ''}`}>{label(t.status)}</span>
+        <div><h1 style={{ margin: 0 }}>{t.number}</h1><div className="adm-sub">{tr('{from} to {to}', { from: code(t.originId) ?? '', to: code(t.destinationId) ?? '' })}{t.note && ` · ${t.note}`} · {tr('created {date}', { date: fmtDate(t.createdAt, tr.lang) })}</div></div>
+        <span className={`adm-pill ${TR_PILL[t.status] ?? ''}`}>{tr.msg(label(t.status))}</span>
       </div>
       <Flash ok={sp.ok} error={sp.error} />
       <form action={transferStepAction}>
         <input type="hidden" name="transferId" value={id} /><input type="hidden" name="step" value="receive" />
         <div className="adm-table-wrap">
           <table className="adm-table">
-            <thead><tr><th>Item</th><th>Lot</th><th className="adm-num">Sent</th><th className="adm-num">Received</th><th className="adm-num">Damaged</th>{receiving && <><th>Accept</th><th>Damaged</th><th>Not coming</th></>}</tr></thead>
+            <thead><tr><th>{tr('Item')}</th><th>{tr('Lot')}</th><th className="adm-num">{tr('Sent')}</th><th className="adm-num">{tr('Received')}</th><th className="adm-num">{tr('Damaged')}</th>{receiving && <><th>{tr('Accept')}</th><th>{tr('Damaged')}</th><th>{tr('Not coming')}</th></>}</tr></thead>
             <tbody>
               {lines.map(({ l, lot }) => { const n = names.get(l.stockItemId); const d = due(l); return (
                 <tr key={l.id}>
@@ -63,9 +67,9 @@ export default async function TransferPage({ params, searchParams }: { params: P
                   <td className="adm-num">{l.rejected || ''}</td>
                   {receiving && (
                     <>
-                      <td><input type="hidden" name="lineId" value={l.id} /><input name={`accept_${l.id}`} type="number" min={0} defaultValue={d} aria-label="Accept" style={{ width: 80 }} /></td>
-                      <td><input name={`reject_${l.id}`} type="number" min={0} defaultValue={0} aria-label="Damaged" style={{ width: 80 }} /></td>
-                      <td><input name={`cancel_${l.id}`} type="number" min={0} defaultValue={0} aria-label="Not coming" style={{ width: 80 }} /></td>
+                      <td><input type="hidden" name="lineId" value={l.id} /><input name={`accept_${l.id}`} type="number" min={0} defaultValue={d} aria-label={tr('Accept')} style={{ width: 80 }} /></td>
+                      <td><input name={`reject_${l.id}`} type="number" min={0} defaultValue={0} aria-label={tr('Damaged')} style={{ width: 80 }} /></td>
+                      <td><input name={`cancel_${l.id}`} type="number" min={0} defaultValue={0} aria-label={tr('Not coming')} style={{ width: 80 }} /></td>
                     </>
                   )}
                 </tr>
@@ -73,13 +77,13 @@ export default async function TransferPage({ params, searchParams }: { params: P
             </tbody>
           </table>
         </div>
-        {receiving && <p className="adm-muted">Damaged units go to damaged stock at {code(t.destinationId)}; units not coming go back to available at {code(t.originId)}.</p>}
-        {receiving && <button className="adm-btn">Record receipt</button>}
+        {receiving && <p className="adm-muted">{tr('Damaged units go to damaged stock at {to}; units not coming go back to available at {from}.', { to: code(t.destinationId) ?? '', from: code(t.originId) ?? '' })}</p>}
+        {receiving && <button className="adm-btn">{tr('Record receipt')}</button>}
       </form>
       <div className="adm-row" style={{ marginTop: 16 }}>
-        {t.status === 'draft' && canSend && step('ready', 'Set aside')}
-        {t.status === 'ready' && canSend && step('ship', 'Mark as shipped')}
-        {['draft', 'ready'].includes(t.status) && canSend && step('cancel', 'Cancel transfer', 'adm-btn danger ghost')}
+        {t.status === 'draft' && canSend && step('ready', tr('Set aside'))}
+        {t.status === 'ready' && canSend && step('ship', tr('Mark as shipped'))}
+        {['draft', 'ready'].includes(t.status) && canSend && step('cancel', tr('Cancel transfer'), 'adm-btn danger ghost')}
       </div>
     </>
   );

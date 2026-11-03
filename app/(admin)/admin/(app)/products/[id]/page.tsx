@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { staffTr } from '@/lib/i18n/server';
 import { notFound } from 'next/navigation';
 import { asc, eq, sql } from 'drizzle-orm';
 import { requireStaff } from '@/lib/auth/staff';
@@ -11,12 +12,15 @@ import { categoryIndex } from '../../inventory/queries';
 import { Flash, type FlashParams } from '../../Flash';
 import { NotAllowed } from '../../NotAllowed';
 
-export const metadata: Metadata = { title: 'Product' };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await staffTr())('Product') };
+}
 const money = (cents: number | null) => (cents == null ? '—' : `$${(cents / 100).toFixed(2)}`);
 
 export default async function ProductPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: FlashParams }) {
   const s = await requireStaff();
   if (!can(s.actor, 'product.view')) return <NotAllowed />;
+  const tr = await staffTr();
   const id = Number((await params).id);
   if (!Number.isSafeInteger(id)) notFound();
   const orgId = s.actor.organisationId;
@@ -36,40 +40,40 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
 
   return (
     <>
-      <p><a href="/admin/products">← Products</a></p>
+      <p><a href="/admin/products">{tr('← Products')}</a></p>
       <div className="adm-between">
         <div className="adm-row" style={{ gap: 14 }}>
           {p.image && <img className="adm-thumb" src={p.image} alt="" style={{ width: 56, height: 56 }} />}
           <div>
             <h1 style={{ margin: 0 }}>{product.title}</h1>
-            <div className="adm-sub">{product.vendor} · <a href={`/products/${product.handle}`} target="_blank" rel="noopener">View on website ↗</a></div>
+            <div className="adm-sub">{product.vendor} · <a href={`/products/${product.handle}`} target="_blank" rel="noopener">{tr('View on website ↗')}</a></div>
           </div>
         </div>
-        <span className={`adm-pill ${product.status === 'active' ? 'ok' : ''}`}>{product.status}</span>
+        <span className={`adm-pill ${product.status === 'active' ? 'ok' : ''}`}>{tr.msg(product.status)}</span>
       </div>
       <Flash {...await searchParams} />
 
       <div className="adm-card" style={{ marginBottom: 20 }}>
-        <h2 style={{ marginTop: 0 }}>Category</h2>
-        <p style={{ marginTop: 0 }}>{product.categoryId ? cats.label(product.categoryId) : <span className="adm-pill warn">Needs a category</span>}</p>
+        <h2 style={{ marginTop: 0 }}>{tr('Category')}</h2>
+        <p style={{ marginTop: 0 }}>{product.categoryId ? cats.label(product.categoryId) : <span className="adm-pill warn">{tr('Needs a category')}</span>}</p>
         {canEdit && (
           <form action={setCategoryAction} className="adm-row">
             <input type="hidden" name="productId" value={product.id} />
             <input type="hidden" name="back" value={`/admin/products/${product.id}`} />
-            <select name="categoryId" defaultValue={product.categoryId ?? ''} style={{ maxWidth: 460 }} aria-label="Category">
-              <option value="" disabled>Choose…</option>
+            <select name="categoryId" defaultValue={product.categoryId ?? ''} style={{ maxWidth: 460 }} aria-label={tr('Category')}>
+              <option value="" disabled>{tr('Choose…')}</option>
               {cats.leaves.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
             </select>
-            <button className="adm-btn ghost">Move</button>
+            <button className="adm-btn ghost">{tr('Move')}</button>
           </form>
         )}
-        <p className="adm-sub" style={{ marginBottom: 0 }}>Moving a product keeps its SKUs and is recorded in the audit log.</p>
+        <p className="adm-sub" style={{ marginBottom: 0 }}>{tr('Moving a product keeps its SKUs and is recorded in the audit log.')}</p>
       </div>
 
-      <h2>Variants</h2>
+      <h2>{tr('Variants')}</h2>
       <div className="adm-table-wrap">
         <table className="adm-table">
-          <thead><tr><th>Variant</th><th>SKU</th><th>Barcode</th><th className="adm-num">Price</th><th className="adm-num">Available</th><th className="adm-num">On hand</th><th /></tr></thead>
+          <thead><tr><th>{tr('Variant')}</th><th>{tr('SKU')}</th><th>{tr('Barcode')}</th><th className="adm-num">{tr('Price')}</th><th className="adm-num">{tr('Available')}</th><th className="adm-num">{tr('On hand')}</th><th /></tr></thead>
           <tbody>
             {vs.map(({ v, stockItemId, tracked, available, onHand }) => (
               <tr key={v.id}>
@@ -80,16 +84,16 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
                     <form action={setBarcodeAction} className="adm-row" style={{ gap: 6, flexWrap: 'nowrap' }}>
                       <input type="hidden" name="productId" value={product.id} />
                       <input type="hidden" name="variantId" value={v.id} />
-                      <input name="barcode" defaultValue={v.barcode ?? ''} placeholder="Scan or type" style={{ width: 160, padding: '5px 8px' }} aria-label={`Barcode for ${v.title}`} />
-                      <button className="adm-btn ghost small">Save</button>
+                      <input name="barcode" defaultValue={v.barcode ?? ''} placeholder={tr('Scan or type')} style={{ width: 160, padding: '5px 8px' }} aria-label={tr('Barcode for {name}', { name: v.title })} />
+                      <button className="adm-btn ghost small">{tr('Save')}</button>
                     </form>
                   ) : (v.barcode ?? '—')}
                 </td>
                 <td className="adm-num">{money(v.priceCents)}</td>
-                <td className="adm-num">{tracked === false ? 'Service' : available.toLocaleString()}</td>
+                <td className="adm-num">{tracked === false ? tr('Service') : available.toLocaleString()}</td>
                 <td className="adm-num">{tracked === false ? '' : onHand.toLocaleString()}</td>
                 <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
-                  {canStock && stockItemId && tracked !== false && <a href={`/admin/inventory/${stockItemId}`}>Stock →</a>}
+                  {canStock && stockItemId && tracked !== false && <a href={`/admin/inventory/${stockItemId}`}>{tr('Stock →')}</a>}
                 </td>
               </tr>
             ))}

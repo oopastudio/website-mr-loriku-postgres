@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { staffTr } from '@/lib/i18n/server';
 import { asc, sql } from 'drizzle-orm';
 import { requireStaff } from '@/lib/auth/staff';
 import { withOrg } from '@/lib/db/client';
@@ -7,12 +8,15 @@ import { attributeDefinitions, categoryAttributes, products } from '@/modules/ca
 import { categoryIndex } from '../inventory/queries';
 import { NotAllowed } from '../NotAllowed';
 
-export const metadata: Metadata = { title: 'Categories' };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await staffTr())('Categories') };
+}
 
 // Read-only for now: the tree comes from spec section 2 (seeded); codes are fixed once used.
 export default async function CategoriesPage() {
   const s = await requireStaff();
   if (!can(s.actor, 'product.view')) return <NotAllowed />;
+  const tr = await staffTr();
   const orgId = s.actor.organisationId;
   const [cats, counts, attrs, links] = await Promise.all([
     categoryIndex(orgId),
@@ -31,11 +35,11 @@ export default async function CategoriesPage() {
 
   return (
     <>
-      <h1>Categories</h1>
-      <p className="adm-muted">Each product lives in one lowest-level category. Codes build the SKU and never change once used. {unplaced > 0 && <a href="/admin/products?category=none">{unplaced.toLocaleString()} products still need a category →</a>}</p>
+      <h1>{tr('Categories')}</h1>
+      <p className="adm-muted">{tr('Each product lives in one lowest-level category. Codes build the SKU and never change once used.')} {unplaced > 0 && <a href="/admin/products?category=none">{unplaced === 1 ? tr('{n} product still needs a category →', { n: unplaced.toLocaleString() }) : tr('{n} products still need a category →', { n: unplaced.toLocaleString() })}</a>}</p>
       <div className="adm-table-wrap">
         <table className="adm-table">
-          <thead><tr><th>Category</th><th>Code</th><th>Tetun</th><th>Attributes</th><th>Rules</th><th className="adm-num">Products</th></tr></thead>
+          <thead><tr><th>{tr('Category')}</th><th>{tr('Code')}</th><th>{tr('Tetun')}</th><th>{tr('Attributes')}</th><th>{tr('Rules')}</th><th className="adm-num">{tr('Products')}</th></tr></thead>
           <tbody>
             {ordered.map((c) => (
               <tr key={c.id} className={c.active ? undefined : 'adm-muted'}>
@@ -43,9 +47,9 @@ export default async function CategoriesPage() {
                   <a href={`/admin/products?category=${c.id}`}>{c.nameEn}</a>
                 </td>
                 <td><code>{c.path}</code></td>
-                <td>{c.nameTet === c.nameEn ? <span className="adm-sub">to translate</span> : c.nameTet}</td>
+                <td>{c.nameTet === c.nameEn ? <span className="adm-sub">{tr('to translate')}</span> : c.nameTet}</td>
                 <td className="adm-sub">{attrNames(c.id)}</td>
-                <td>{!c.active && <span className="adm-pill bad">Closed</span>} {!c.stockTracked && <span className="adm-pill">Not stocked</span>} {c.expiryRequired && <span className="adm-pill warn">Expiry required</span>}</td>
+                <td>{!c.active && <span className="adm-pill bad">{tr('Closed')}</span>} {!c.stockTracked && <span className="adm-pill">{tr('Not stocked')}</span>} {c.expiryRequired && <span className="adm-pill warn">{tr('Expiry required')}</span>}</td>
                 <td className="adm-num">{total(c.path).toLocaleString()}</td>
               </tr>
             ))}
@@ -53,15 +57,15 @@ export default async function CategoriesPage() {
         </table>
       </div>
 
-      <h2>Attributes</h2>
+      <h2>{tr('Attributes')}</h2>
       <div className="adm-table-wrap">
         <table className="adm-table">
-          <thead><tr><th>Attribute</th><th>Tetun</th><th>Type</th><th>Variant axis</th><th>Values</th></tr></thead>
+          <thead><tr><th>{tr('Attribute')}</th><th>{tr('Tetun')}</th><th>{tr('Type')}</th><th>{tr('Variant axis')}</th><th>{tr('Values')}</th></tr></thead>
           <tbody>
             {attrs.map((a) => (
               <tr key={a.id}>
-                <td>{a.nameEn}</td><td>{a.nameTet}</td><td>{a.type}</td><td>{a.variantAxis ? 'Yes' : 'No'}</td>
-                <td className="adm-sub">{a.allowedValues?.map((v) => v.en).join(', ') ?? 'Free text'}</td>
+                <td>{a.nameEn}</td><td>{a.nameTet}</td><td>{tr.msg(a.type)}</td><td>{a.variantAxis ? tr('Yes') : tr('No')}</td>
+                <td className="adm-sub">{a.allowedValues?.map((v) => v.en).join(', ') ?? tr('Free text')}</td>
               </tr>
             ))}
           </tbody>

@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { staffTr } from '@/lib/i18n/server';
 import { and, asc, ilike, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
 import { requireStaff } from '@/lib/auth/staff';
 import { withOrg } from '@/lib/db/client';
@@ -10,13 +11,16 @@ import { Flash } from '../Flash';
 import { NotAllowed } from '../NotAllowed';
 import { Pager, withParams } from '../Pager';
 
-export const metadata: Metadata = { title: 'Products' };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await staffTr())('Products') };
+}
 
 type Params = { q?: string; category?: string; page?: string; ok?: string; error?: string };
 
 export default async function ProductsPage({ searchParams }: { searchParams: Promise<Params> }) {
   const s = await requireStaff();
   if (!can(s.actor, 'product.view')) return <NotAllowed />;
+  const tr = await staffTr();
   const sp = await searchParams;
   const page = pageOf(sp.page);
   const orgId = s.actor.organisationId;
@@ -54,48 +58,48 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
   return (
     <>
       <div className="adm-between">
-        <h1>Products</h1>
-        {unplaced > 0 && sp.category !== 'none' && <a className="adm-btn ghost" href="/admin/products?category=none">{unplaced.toLocaleString()} need a category</a>}
+        <h1>{tr('Products')}</h1>
+        {unplaced > 0 && sp.category !== 'none' && <a className="adm-btn ghost" href="/admin/products?category=none">{unplaced === 1 ? tr('{n} needs a category', { n: unplaced.toLocaleString() }) : tr('{n} need a category', { n: unplaced.toLocaleString() })}</a>}
       </div>
       <Flash ok={sp.ok} error={sp.error} />
       <form className="adm-filters">
-        <input className="grow" name="q" placeholder="Search name, SKU or barcode" defaultValue={sp.q} />
+        <input className="grow" name="q" placeholder={tr('Search name, SKU or barcode')} defaultValue={sp.q} />
         <select name="category" defaultValue={sp.category ?? ''}>
-          <option value="">All categories</option>
-          <option value="none">Needs a category</option>
+          <option value="">{tr('All categories')}</option>
+          <option value="none">{tr('Needs a category')}</option>
           {tops.map((c) => <option key={c.id} value={c.id}>{c.depth === 2 ? '   ' : ''}{c.nameEn}</option>)}
         </select>
-        <button className="adm-btn ghost">Filter</button>
+        <button className="adm-btn ghost">{tr('Filter')}</button>
       </form>
 
       <form action={setCategoryAction}>
         <input type="hidden" name="back" value={here({ page })} />
         <div className="adm-table-wrap">
           <table className="adm-table">
-            <thead><tr>{canEdit && <th aria-label="Select" />}<th /><th>Product</th><th>Category</th><th className="adm-num">Variants</th><th className="adm-num">On hand</th><th>Status</th></tr></thead>
+            <thead><tr>{canEdit && <th aria-label={tr('Select')} />}<th /><th>{tr('Product')}</th><th>{tr('Category')}</th><th className="adm-num">{tr('Variants')}</th><th className="adm-num">{tr('On hand')}</th><th>{tr('Status')}</th></tr></thead>
             <tbody>
               {list.map((p) => (
                 <tr key={p.id}>
-                  {canEdit && <td><input type="checkbox" name="productId" value={p.id} aria-label={`Select ${p.title}`} style={{ width: 'auto' }} /></td>}
+                  {canEdit && <td><input type="checkbox" name="productId" value={p.id} aria-label={tr('Select {name}', { name: p.title })} style={{ width: 'auto' }} /></td>}
                   <td>{p.image ? <img className="adm-thumb" src={p.image} alt="" loading="lazy" /> : <span className="adm-thumb" />}</td>
                   <td><a href={`/admin/products/${p.id}`}>{p.title}</a><div className="adm-sub">{p.vendor}</div></td>
-                  <td>{p.categoryId ? cats.label(p.categoryId) : <span className="adm-pill warn">Needs a category</span>}</td>
+                  <td>{p.categoryId ? cats.label(p.categoryId) : <span className="adm-pill warn">{tr('Needs a category')}</span>}</td>
                   <td className="adm-num">{p.variants}</td>
                   <td className="adm-num">{p.onHand.toLocaleString()}</td>
-                  <td><span className={`adm-pill ${p.status === 'active' ? 'ok' : ''}`}>{p.status}</span></td>
+                  <td><span className={`adm-pill ${p.status === 'active' ? 'ok' : ''}`}>{tr.msg(p.status)}</span></td>
                 </tr>
               ))}
-              {!list.length && <tr><td colSpan={7} className="adm-muted">No products match.</td></tr>}
+              {!list.length && <tr><td colSpan={7} className="adm-muted">{tr('No products match.')}</td></tr>}
             </tbody>
           </table>
         </div>
         {canEdit && list.length > 0 && (
           <div className="adm-row" style={{ marginTop: 14 }}>
-            <select name="categoryId" defaultValue="" style={{ maxWidth: 420 }} aria-label="Move selected products to">
-              <option value="" disabled>Move selected to…</option>
+            <select name="categoryId" defaultValue="" style={{ maxWidth: 420 }} aria-label={tr('Move selected products to')}>
+              <option value="" disabled>{tr('Move selected to…')}</option>
               {cats.leaves.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
             </select>
-            <button className="adm-btn">Move</button>
+            <button className="adm-btn">{tr('Move')}</button>
           </div>
         )}
       </form>

@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { staffTr } from '@/lib/i18n/server';
 import { and, asc, eq, ilike, or, sql, type SQL } from 'drizzle-orm';
 import { requireStaff } from '@/lib/auth/staff';
 import { withOrg } from '@/lib/db/client';
@@ -11,13 +12,16 @@ import { listLocations } from '../data';
 import { PAGE_SIZE, pageOf } from './queries';
 import { canCounts } from '../access';
 
-export const metadata: Metadata = { title: 'Stock' };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await staffTr())('Stock') };
+}
 
 type Params = { q?: string; location?: string; show?: string; page?: string };
 
 export default async function StockPage({ searchParams }: { searchParams: Promise<Params> }) {
   const s = await requireStaff();
   if (!can(s.actor, 'stock.view')) return <NotAllowed />;
+  const tr = await staffTr();
   const sp = await searchParams;
   const page = pageOf(sp.page);
   const orgId = s.actor.organisationId;
@@ -48,30 +52,30 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
   return (
     <>
       <div className="adm-between">
-        <h1>Stock</h1>
+        <h1>{tr('Stock')}</h1>
         <div className="adm-row">
-          {canCounts(s.actor) && <a className="adm-btn ghost" href="/admin/inventory/counts">Stock counts</a>}
-          <a className="adm-btn ghost" href="/admin/inventory/ledger">Stock history</a>
+          {canCounts(s.actor) && <a className="adm-btn ghost" href="/admin/inventory/counts">{tr('Stock counts')}</a>}
+          <a className="adm-btn ghost" href="/admin/inventory/ledger">{tr('Stock history')}</a>
         </div>
       </div>
       <form className="adm-filters">
-        <input className="grow" name="q" placeholder="Search name, SKU or barcode" defaultValue={sp.q} />
-        <select name="location" defaultValue={String(locationId)} aria-label="Location">
+        <input className="grow" name="q" placeholder={tr('Search name, SKU or barcode')} defaultValue={sp.q} />
+        <select name="location" defaultValue={String(locationId)} aria-label={tr('Location')}>
           {locations.map((l) => <option key={l.id} value={l.id}>{l.code} · {l.name}</option>)}
         </select>
-        <select name="show" defaultValue={show} aria-label="Show">
-          <option value="stocked">Items with stock</option>
-          <option value="all">All items</option>
-          <option value="negative">Negative available</option>
+        <select name="show" defaultValue={show} aria-label={tr('Show')}>
+          <option value="stocked">{tr('Items with stock')}</option>
+          <option value="all">{tr('All items')}</option>
+          <option value="negative">{tr('Negative available')}</option>
         </select>
-        <button className="adm-btn ghost">Filter</button>
+        <button className="adm-btn ghost">{tr('Filter')}</button>
       </form>
       {show === 'stocked' && !list.length && !sp.q && (
-        <p className="adm-msg info">No stock recorded yet. Opening stock goes in through a {canCounts(s.actor) ? <a href="/admin/inventory/counts">stock count</a> : 'stock count'}, which a Manager approves; or search &ldquo;All items&rdquo; to add stock to one item.</p>
+        <p className="adm-msg info">{tr('No stock recorded yet. Opening stock goes in through a')} {canCounts(s.actor) ? <a href="/admin/inventory/counts">{tr('stock count')}</a> : tr('stock count')}{tr(', which a Manager approves; or search “All items” to add stock to one item.')}</p>
       )}
       <div className="adm-table-wrap">
         <table className="adm-table">
-          <thead><tr><th>Item</th><th>SKU</th><th className="adm-num">Available</th><th className="adm-num">Committed</th><th className="adm-num">Damaged</th><th className="adm-num">On hold</th><th className="adm-num">On hand</th><th className="adm-num">Incoming</th></tr></thead>
+          <thead><tr><th>{tr('Item')}</th><th>{tr('SKU')}</th><th className="adm-num">{tr('Available')}</th><th className="adm-num">{tr('Committed')}</th><th className="adm-num">{tr('Damaged')}</th><th className="adm-num">{tr('On hold')}</th><th className="adm-num">{tr('On hand')}</th><th className="adm-num">{tr('Incoming')}</th></tr></thead>
           <tbody>
             {list.map((r) => (
               <tr key={r.id}>
@@ -85,7 +89,7 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
                 <td className="adm-num">{n(r.l?.incoming)}</td>
               </tr>
             ))}
-            {!list.length && <tr><td colSpan={8} className="adm-muted">Nothing to show.</td></tr>}
+            {!list.length && <tr><td colSpan={8} className="adm-muted">{tr('Nothing to show.')}</td></tr>}
           </tbody>
         </table>
       </div>
