@@ -180,7 +180,7 @@ export async function completeReturn(actor: Actor, returnId: number, input: Comp
       await tx.update(orders).set({ paidCents: paid, paymentStatus: paid <= 0 ? 'refunded' : 'partially_refunded' }).where(eq(orders.id, o.id));
     }
     await tx.update(returns).set({ status: 'closed', closedAt: new Date(), decidedBy: actor.staffId, exchangeOrderId }).where(eq(returns.id, r.id));
-    if (o.customerEmail) await enqueue(tx, actor.organisationId, 'email.send', { to: o.customerEmail, template: 'return_completed', params: { number: r.number, refund: (refund / 100).toFixed(2), to: r.refundTo } });
+    if (o.customerEmail && (refund > 0 || exchangeOrderId)) await enqueue(tx, actor.organisationId, 'email.send', { to: o.customerEmail, template: 'return_completed', params: { number: r.number, refund: (refund / 100).toFixed(2), to: r.refundTo } });
     await writeAudit(tx, { organisationId: actor.organisationId, action: 'return.complete', actorStaffId: actor.staffId, entityType: 'return', entityId: r.id, after: { dispositions: input.dispositions, refund, exchangeOrderId } });
     return { refund, exchangeOrderId };
   }, actor.organisationId);

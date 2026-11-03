@@ -11,6 +11,7 @@ import { locations } from '@/modules/platform/schema';
 import { cashSessions, orderLines, orders, payments } from '@/modules/sales/schema';
 import { canCompleteReturn, completeReturn, createReturn } from '@/modules/orders/returns';
 import { returnLines } from '@/modules/orders/schema';
+import { journal } from '@/modules/finance/journal';
 import { resolveTill, saleNumber, syncOps, unlockWithPin, type TillContext, type TillOp } from '@/modules/sales/service';
 import { variants } from '@/modules/catalogue/schema';
 import { freshStaff, ORG, seededActor, uid } from './helpers';
@@ -225,6 +226,13 @@ describe('approval rules', () => {
     const [late] = await syncOps(ctx, [{ kind: 'void', id: randomUUID(), orderId: s.id, sessionId: o.id, staffId: ids.manager, at: iso(new Date()), reason: 'test' }]);
     expect(late.ok).toBe(false);
     if (!late.ok) expect(late.error).toMatch(/on a return/);
+    // The journal: the void nets to nothing and the return takes the sale back, so nothing is left owing
+    const day = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Dili' });
+    const [loc] = await withOrg((tx) => tx.select({ code: locations.code }).from(locations).where(eq(locations.id, ctx.till.locationId)));
+    const lines = (await withOrg((tx) => journal(tx, day, day))).filter((l) => l.reference === `TILL-${loc.code}-${day}` || l.reference === r.number);
+    const sum = (account: string) => lines.filter((l) => l.account === account).reduce((n, l) => n + l.debit - l.credit, 0);
+    expect(sum('receivables')).toBe(0);
+    expect(lines.filter((l) => l.reference === r.number && l.account === 'sales').reduce((n, l) => n + l.debit, 0)).toBeGreaterThan(0);
   });
 
   it('training sales touch no stock and no real session', async () => {

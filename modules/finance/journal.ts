@@ -1,7 +1,9 @@
 // Accounting export (spec section 12, brief A7: CSV journal export; connectors later). One software-neutral
 // set of journal lines in USD, mapped to the chart of accounts in Settings (chart_of_accounts):
 //
-//   till    daily per location: tenders and the unpaid balance against sales and tax; cash over or short
+//   till    daily per location: tenders and the unpaid balance against sales and tax; cash over or short. Orders on
+//           account are left out: their invoices carry the sale. A void's refunds are tenders too.
+//   return  customer returns: sales and tax back against what is owed (or store credit); goods back to inventory
 //   cogs    monthly cost of goods sold at the cost recorded on each sale line
 //   receipt goods received at landed cost (inventory against goods received not invoiced)
 //   landed  landed cost adjustments (inventory and cost of goods against GRNI)
@@ -19,7 +21,8 @@ import { settings } from '@/modules/platform/schema';
 export type JournalLine = { date: string; journal: string; reference: string; account: string; code: string; debit: number; credit: number; currency: string; original: number | null; description: string };
 
 const DEFAULT_ACCOUNTS: Record<string, string> = { sales: '4000', tax: '2200', cash: '1000', bank: '1010', wallet: '1020', store_credit: '2300', receivables: '1100', inventory: '1200', grni: '2050', payables: '2000', cogs: '5000', fx: '7900', cash_over_short: '6900' };
-const TENDER_ACCOUNT: Record<string, string> = { cash: 'cash', bank_transfer: 'bank', wallet: 'wallet', store_credit: 'store_credit' };
+// An exchange is paid by the return it came from: the return credits receivables and the exchange takes it back
+const TENDER_ACCOUNT: Record<string, string> = { cash: 'cash', bank_transfer: 'bank', wallet: 'wallet', store_credit: 'store_credit', exchange: 'receivables' };
 
 /** The account code for each journal role (sales, cash, cogs…), from Settings over the defaults. */
 export async function accounts(tx: Tx) {
@@ -46,16 +49,17 @@ export async function journal(tx: Tx, from: string, to: string): Promise<Journal
     }
   };
   const range = sql`between ${from}::date and ${to}::date`;
+  const onAccount = sql`(o.payment_method = 'terms' and o.company_id is not null)`;
 
   // Till: sales and payments per location and day
   const sales = await q<{ day: string; loc: string; net: number; tax: number }>(tx, sql`
     select (o.created_at at time zone 'Asia/Dili')::date::text as day, l.code as loc, sum(ol.unit_price_cents::bigint * ol.quantity - ol.discount_cents)::bigint as net, sum(ol.tax_cents)::bigint as tax
     from orders o join order_lines ol on ol.order_id = o.id join locations l on l.id = o.location_id
-    where o.training = false and o.status <> 'cancelled' and (o.created_at at time zone 'Asia/Dili')::date ${range} group by 1, 2`);
+    where o.training = false and o.status <> 'cancelled' and not ${onAccount} and (o.created_at at time zone 'Asia/Dili')::date ${range} group by 1, 2`);
   const pays = await q<{ day: string; loc: string; method: string; amount: number }>(tx, sql`
     select (p.created_at at time zone 'Asia/Dili')::date::text as day, l.code as loc, p.method, sum(p.amount_cents)::bigint as amount
     from payments p join orders o on o.id = p.order_id join locations l on l.id = o.location_id
-    where o.training = false and p.status = 'captured' and (p.created_at at time zone 'Asia/Dili')::date ${range} group by 1, 2, 3`);
+    where o.training = false and not ${onAccount} and (p.status = 'captured' or (p.status = 'refunded' and p.amount_cents < 0)) and (p.created_at at time zone 'Asia/Dili')::date ${range} group by 1, 2, 3`);
   const keys = new Set([...sales, ...pays].map((r) => `${r.day}|${r.loc}`));
   for (const k of [...keys].sort()) {
     const [day, loc] = k.split('|');
@@ -82,6 +86,20 @@ export async function journal(tx: Tx, from: string, to: string): Promise<Journal
     select to_char((o.created_at at time zone 'Asia/Dili')::date, 'YYYY-MM') as month, least(max((o.created_at at time zone 'Asia/Dili')::date), ${to}::date)::text as last, sum(ol.cost_cents)::bigint as cost
     from orders o join order_lines ol on ol.order_id = o.id where o.training = false and o.status <> 'cancelled' and (o.created_at at time zone 'Asia/Dili')::date ${range} group by 1`)) {
     add(m.last, 'cogs', `COGS-${m.month}`, `Cost of goods sold ${m.month}`, [['cogs', Number(m.cost)], ['inventory', 0, Number(m.cost)]]);
+  }
+
+  // Customer returns, on the day they close. On account the credit note reverses the sale, so only the goods move here.
+  for (const r of await q<{ day: string; number: string; refund_to: string; on_account: boolean; refund: number; tax: number; cost: number }>(tx, sql`
+    select (r.closed_at at time zone 'Asia/Dili')::date::text as day, r.number, r.refund_to, bool_or(${onAccount}) as on_account, sum(rl.refund_cents)::bigint as refund,
+      sum(round(ol.tax_cents::numeric * rl.quantity / ol.quantity))::bigint as tax,
+      sum(case when rl.disposition in ('restocked', 'damaged') then round(ol.cost_cents::numeric * rl.quantity / ol.quantity) else 0 end)::bigint as cost
+    from returns r join return_lines rl on rl.return_id = r.id join order_lines ol on ol.id = rl.order_line_id join orders o on o.id = r.order_id
+    where r.status = 'closed' and o.training = false and (r.closed_at at time zone 'Asia/Dili')::date ${range} group by r.id, 1, 2, 3`)) {
+    const refund = r.on_account ? 0 : Number(r.refund), tax = refund ? Math.min(Number(r.tax), refund) : 0;
+    add(r.day, 'return', r.number, `Customer return ${r.number}`, [
+      ['sales', refund - tax], ['tax', tax], [r.refund_to === 'store_credit' ? 'store_credit' : 'receivables', 0, refund],
+      ['inventory', Number(r.cost)], ['cogs', 0, Number(r.cost)],
+    ]);
   }
 
   // Purchasing

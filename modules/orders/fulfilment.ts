@@ -187,11 +187,13 @@ export async function recordDelivery(actor: Actor, docketId: number, input: Deli
       const { number } = await allocate(tx, actor.organisationId, 'return');
       const [r] = await tx.insert(returns).values({ organisationId: actor.organisationId, number, orderId: o.id, locationId: o.locationId, status: 'open', source: 'docket', refundTo: 'original', docketId: d.id, note: `From ${d.number} at delivery`, requestedBy: actor.staffId, accountId: o.accountId }).returning();
       returnId = r.id;
+      // On account nothing is paid back: the invoice covers only what was accepted
+      const onAccount = o.paymentMethod === 'terms' && !!o.companyId;
       let refundCents = 0;
       for (const e of ex) {
         const line = dl.find((x) => x.id === e.docketLineId)!;
         const [ol] = await tx.select().from(orderLines).where(eq(orderLines.id, line.orderLineId));
-        const cents = Math.round((ol.totalCents * e.quantity) / ol.quantity);
+        const cents = onAccount ? 0 : Math.round((ol.totalCents * e.quantity) / ol.quantity);
         refundCents += cents;
         await tx.insert(returnLines).values({ organisationId: actor.organisationId, returnId: r.id, orderLineId: ol.id, quantity: e.quantity, reason: EXCEPTION_REASON[e.type], lotId: line.lots[0]?.lotId ?? null, refundCents: cents });
       }
