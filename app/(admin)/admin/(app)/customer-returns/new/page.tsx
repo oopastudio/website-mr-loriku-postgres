@@ -15,13 +15,15 @@ import { Flash } from '../../Flash';
 import { NotAllowed } from '../../NotAllowed';
 import { fmtDate } from '../../data';
 import { phone } from '@/lib/format';
+import { staffTr } from '@/lib/i18n/server';
 
-export const metadata: Metadata = { title: 'Start a return' };
+export async function generateMetadata(): Promise<Metadata> { return { title: (await staffTr())('Start a return') }; }
 
 export default async function NewReturnPage({ searchParams }: { searchParams: Promise<{ order?: string; ok?: string; error?: string }> }) {
   const s = await requireStaff();
   const d = decide(s.actor, 'return.create');
   if (d.outcome === 'deny') return <NotAllowed />;
+  const tr = await staffTr();
   const sp = await searchParams;
   const ref = (sp.order ?? '').trim();
   const data = ref ? await withOrg(async (tx) => {
@@ -41,8 +43,8 @@ export default async function NewReturnPage({ searchParams }: { searchParams: Pr
 
   const head = (
     <>
-      <p><a href="/admin/customer-returns">← Customer returns</a></p>
-      <h1>Start a return</h1>
+      <p><a href="/admin/customer-returns">{tr('← Customer returns')}</a></p>
+      <h1>{tr('Start a return')}</h1>
       <Flash ok={sp.ok} error={sp.error} />
     </>
   );
@@ -50,10 +52,10 @@ export default async function NewReturnPage({ searchParams }: { searchParams: Pr
     return (
       <>
         {head}
-        {ref && <p className="adm-msg bad">No sale matches “{ref}”.</p>}
+        {ref && <p className="adm-msg bad">{tr('No sale matches “{ref}”.', { ref })}</p>}
         <form className="adm-filters">
-          <input className="grow" name="order" placeholder="Sale number, e.g. S-T1-26-000123 or ORD-26-00045" defaultValue={ref} aria-label="Sale number" autoFocus />
-          <button className="adm-btn ghost">Find the sale</button>
+          <input className="grow" name="order" placeholder={tr('Sale number, e.g. S-T1-26-000123 or ORD-26-00045')} defaultValue={ref} aria-label={tr('Sale number')} autoFocus />
+          <button className="adm-btn ghost">{tr('Find the sale')}</button>
         </form>
       </>
     );
@@ -72,73 +74,73 @@ export default async function NewReturnPage({ searchParams }: { searchParams: Pr
       <div className="adm-card" style={{ marginBottom: 16 }}>
         <div className="adm-between">
           <div>
-            <b><a href={`/admin/orders/${o.id}`}>{o.number}</a></b> <span className="adm-sub">· {fmtDate(o.completedAt ?? o.createdAt)} · {label(o.status)}</span>
-            <div className="adm-sub">{o.customerName ?? 'Walk-in'}{o.customerPhone && ` · ${phone(o.customerPhone)}`}{o.accountId ? ' · has a customer account' : ''}</div>
+            <b><a href={`/admin/orders/${o.id}`}>{o.number}</a></b> <span className="adm-sub">· {fmtDate(o.completedAt ?? o.createdAt, tr.lang)} · {tr.msg(label(o.status))}</span>
+            <div className="adm-sub">{o.customerName ?? tr('Walk-in')}{o.customerPhone && ` · ${phone(o.customerPhone)}`}{o.accountId ? ` · ${tr('has a customer account')}` : ''}</div>
           </div>
           <b>{money(o.totalCents)}</b>
         </div>
       </div>
-      {open.length > 0 && <p className="adm-msg info">Already open on this sale: {open.map((r, i) => <span key={r.id}>{i > 0 && ', '}<a href={`/admin/customer-returns/${r.id}`}>{r.number}</a> ({label(r.status)})</span>)}. Their items are not counted below.</p>}
+      {open.length > 0 && <p className="adm-msg info">{tr('Already open on this sale:')} {open.map((r, i) => <span key={r.id}>{i > 0 && ', '}<a href={`/admin/customer-returns/${r.id}`}>{r.number}</a> ({tr.msg(label(r.status))})</span>)}. {tr('Their items are not counted below.')}</p>}
 
       {needsApproval && !usable.length && anything && (
         <section className="adm-card" style={{ marginBottom: 16 }}>
-          <h2 style={{ marginTop: 0 }}>Manager approval needed</h2>
+          <h2 style={{ marginTop: 0 }}>{tr('Manager approval needed')}</h2>
           {waiting ? (
-            <p>Request <a href={`/admin/approvals/${waiting.id}`}>{waiting.number}</a> is waiting for a Manager. Reload this page once it is approved.</p>
+            <p>{tr('Request')} <a href={`/admin/approvals/${waiting.id}`}>{waiting.number}</a> {tr('is waiting for a Manager. Reload this page once it is approved.')}</p>
           ) : (
             <>
-              <p className="adm-sub">Your role needs a Manager’s approval to take a return. Ask for it here; Managers are notified.</p>
+              <p className="adm-sub">{tr('Your role needs a Manager’s approval to take a return. Ask for it here; Managers are notified.')}</p>
               <form action={requestReturnApprovalAction} className="adm-filters" style={{ marginBottom: 0 }}>
                 <input type="hidden" name="orderId" value={o.id} />
                 <input type="hidden" name="orderNumber" value={o.number} />
                 <input type="hidden" name="locationId" value={o.locationId} />
-                <label>Reason <select name="reason">{REASONS.return.map((r) => <option key={r}>{r}</option>)}</select></label>
-                <label>Refund up to ($) <input name="amount" inputMode="decimal" required placeholder={(lines.reduce((n, x) => n + (x.left > 0 ? Math.round((x.l.totalCents * x.left) / x.l.quantity) : 0), 0) / 100).toFixed(2)} style={{ width: 110 }} /></label>
-                <label className="grow">Note <input name="note" placeholder="What is coming back and why" /></label>
-                <button className="adm-btn">Ask for approval</button>
+                <label>{tr('Reason')} <select name="reason">{REASONS.return.map((r) => <option key={r} value={r}>{tr.msg(r)}</option>)}</select></label>
+                <label>{tr('Refund up to ($)')} <input name="amount" inputMode="decimal" required placeholder={(lines.reduce((n, x) => n + (x.left > 0 ? Math.round((x.l.totalCents * x.left) / x.l.quantity) : 0), 0) / 100).toFixed(2)} style={{ width: 110 }} /></label>
+                <label className="grow">{tr('Note')} <input name="note" placeholder={tr('What is coming back and why')} /></label>
+                <button className="adm-btn">{tr('Ask for approval')}</button>
               </form>
             </>
           )}
           {approvals.filter((a) => !['pending', 'approved', 'approved_with_changes'].includes(a.status)).slice(0, 3).map((a) => (
-            <p key={a.id} className="adm-sub" style={{ margin: '4px 0 0' }}>Earlier request <a href={`/admin/approvals/${a.id}`}>{a.number}</a>: {label(a.status)}</p>
+            <p key={a.id} className="adm-sub" style={{ margin: '4px 0 0' }}>{tr('Earlier request')} <a href={`/admin/approvals/${a.id}`}>{a.number}</a>: {tr.msg(label(a.status))}</p>
           ))}
         </section>
       )}
 
-      {!anything ? <p className="adm-msg info">{o.status === 'cancelled' ? 'This sale was voided: its payment and stock have already gone back, so there is nothing to return.' : 'Nothing on this sale can be returned: items not handed over yet, already returned, or on an open return.'}</p> : (
+      {!anything ? <p className="adm-msg info">{o.status === 'cancelled' ? tr('This sale was voided: its payment and stock have already gone back, so there is nothing to return.') : tr('Nothing on this sale can be returned: items not handed over yet, already returned, or on an open return.')}</p> : (
         <form action={createReturnAction}>
           <input type="hidden" name="orderId" value={o.id} />
           <div className="adm-table-wrap">
             <table className="adm-table">
-              <thead><tr><th>Item</th><th className="adm-num">Bought</th><th className="adm-num">Can return</th><th>Return</th><th>Reason</th></tr></thead>
+              <thead><tr><th>{tr('Item')}</th><th className="adm-num">{tr('Bought')}</th><th className="adm-num">{tr('Can return')}</th><th>{tr('Return')}</th><th>{tr('Reason')}</th></tr></thead>
               <tbody>
                 {lines.map(({ l, left }) => (
                   <tr key={l.id}>
-                    <td>{l.title}<div className="adm-sub">{l.sku}{(l.names?.length || l.jobId) ? ' · personalised: faulty only' : ''} · {money(l.totalCents)}</div></td>
+                    <td>{l.title}<div className="adm-sub">{l.sku}{(l.names?.length || l.jobId) ? ` · ${tr('personalised: faulty only')}` : ''} · {money(l.totalCents)}</div></td>
                     <td className="adm-num">{l.quantity}</td>
                     <td className="adm-num">{left}</td>
-                    <td>{left > 0 ? <><input type="hidden" name="lineId" value={l.id} /><input name={`qty_${l.id}`} type="number" min={0} max={left} defaultValue={0} aria-label="Quantity to return" style={{ width: 80 }} /></> : <span className="adm-muted">—</span>}</td>
-                    <td>{left > 0 && <select name={`reason_${l.id}`} aria-label="Reason">{Object.entries(RETURN_REASONS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>}</td>
+                    <td>{left > 0 ? <><input type="hidden" name="lineId" value={l.id} /><input name={`qty_${l.id}`} type="number" min={0} max={left} defaultValue={0} aria-label={tr('Quantity to return')} style={{ width: 80 }} /></> : <span className="adm-muted">—</span>}</td>
+                    <td>{left > 0 && <select name={`reason_${l.id}`} aria-label={tr('Reason')}>{Object.entries(RETURN_REASONS).map(([k, v]) => <option key={k} value={k}>{tr.msg(v)}</option>)}</select>}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
           <div className="adm-filters" style={{ marginTop: 12 }}>
-            <label>Refund to
+            <label>{tr('Refund to')}
               <select name="refundTo" defaultValue="original">
-                <option value="original">Original payment</option>
-                {o.accountId && <option value="store_credit">Store credit</option>}
-                <option value="exchange">Exchange for other items</option>
+                <option value="original">{tr('Original payment')}</option>
+                {o.accountId && <option value="store_credit">{tr('Store credit')}</option>}
+                <option value="exchange">{tr('Exchange for other items')}</option>
               </select>
             </label>
             {needsApproval && usable.length > 0 && (
-              <label>Approval <select name="approvalId">{usable.map((a) => <option key={a.id} value={a.id}>{a.number}</option>)}</select></label>
+              <label>{tr('Approval')} <select name="approvalId">{usable.map((a) => <option key={a.id} value={a.id}>{a.number}</option>)}</select></label>
             )}
-            <label className="grow">Note <input name="note" placeholder="Condition of the items, what the customer said" /></label>
-            <button className="adm-btn" disabled={needsApproval && !usable.length}>Open the return</button>
+            <label className="grow">{tr('Note')} <input name="note" placeholder={tr('Condition of the items, what the customer said')} /></label>
+            <button className="adm-btn" disabled={needsApproval && !usable.length}>{tr('Open the return')}</button>
           </div>
-          <p className="adm-sub">You choose what happens to each item (back to stock, damaged or missing) and the exchange items when you complete the return.</p>
+          <p className="adm-sub">{tr('You choose what happens to each item (back to stock, damaged or missing) and the exchange items when you complete the return.')}</p>
         </form>
       )}
     </>

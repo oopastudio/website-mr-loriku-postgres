@@ -6,22 +6,24 @@ import { Editor, FindItems } from '../Editor';
 import { findVariants, listCompanies } from '../data';
 import { Flash } from '../../Flash';
 import { NotAllowed } from '../../NotAllowed';
+import { staffTr } from '@/lib/i18n/server';
 
-export const metadata: Metadata = { title: 'New quote' };
+export async function generateMetadata(): Promise<Metadata> { return { title: (await staffTr())('New quote') }; }
 
 export default async function NewQuotePage({ searchParams }: { searchParams: Promise<{ find?: string; ok?: string; error?: string }> }) {
   const s = await requireStaff();
   if (!can(s.actor, 'quote.create')) return <NotAllowed />;
+  const tr = await staffTr();
   const sp = await searchParams;
   const orgId = s.actor.organisationId;
   const [companies, found] = await Promise.all([listCompanies(orgId), findVariants(orgId, sp.find)]);
   return (
     <>
-      <p><a href="/admin/quotes">← Quotes</a></p>
-      <h1>New quote</h1>
+      <p><a href="/admin/quotes">{tr('← Quotes')}</a></p>
+      <h1>{tr('New quote')}</h1>
       <Flash ok={sp.ok} error={sp.error} />
       <FindItems path="/admin/quotes/new" find={sp.find} />
-      <Editor action={createQuoteAction} hidden={{}} companies={companies} lines={[]} found={found} find={sp.find} submit="Save draft" />
+      <Editor action={createQuoteAction} hidden={{}} companies={companies} lines={[]} found={found} find={sp.find} submit={tr('Save draft')} />
     </>
   );
 }

@@ -19,14 +19,16 @@ import { Flash } from '../../Flash';
 import { NotAllowed } from '../../NotAllowed';
 import { fmtDate, fmtDay } from '../../data';
 import { phone } from '@/lib/format';
+import { staffTr } from '@/lib/i18n/server';
 
-export const metadata: Metadata = { title: 'Quote' };
+export async function generateMetadata(): Promise<Metadata> { return { title: (await staffTr())('Quote') }; }
 
 export default async function QuotePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ find?: string; link?: string; ok?: string; error?: string }> }) {
   const s = await requireStaff();
   if (!can(s.actor, 'quote.create')) return <NotAllowed />;
   const id = Number((await params).id);
   if (!Number.isSafeInteger(id)) notFound();
+  const tr = await staffTr();
   const sp = await searchParams;
   const orgId = s.actor.organisationId;
   const data = await withOrg(async (tx) => {
@@ -61,79 +63,79 @@ export default async function QuotePage({ params, searchParams }: { params: Prom
     <>
       <FindItems path={`/admin/quotes/${q.id}`} find={sp.find} />
       <Editor action={reviseQuoteAction} hidden={{ quoteId: q.id, status: q.status }} companies={companyList} lines={lines} found={found} find={sp.find} values={q}
-        submit={q.status === 'draft' ? 'Save draft' : 'Save as a new version'} />
+        submit={q.status === 'draft' ? tr('Save draft') : tr('Save as a new version')} />
     </>
   );
 
   return (
     <>
-      <p><a href="/admin/quotes">← Quotes</a></p>
+      <p><a href="/admin/quotes">{tr('← Quotes')}</a></p>
       <div className="adm-between">
         <div>
-          <h1 style={{ margin: 0 }}>{q.number} <span className="adm-muted">version {q.version}</span></h1>
-          <div className="adm-sub">Created {fmtDate(q.createdAt)} by {data.by}{q.sentAt && ` · sent ${fmtDate(q.sentAt)}`}{q.decidedAt && ` · decided ${fmtDate(q.decidedAt)}`}</div>
+          <h1 style={{ margin: 0 }}>{q.number} <span className="adm-muted">{tr('version {n}', { n: q.version })}</span></h1>
+          <div className="adm-sub">{tr('Created {when} by {name}', { when: fmtDate(q.createdAt, tr.lang), name: data.by ?? '' })}{q.sentAt && ` · ${tr('sent {when}', { when: fmtDate(q.sentAt, tr.lang) })}`}{q.decidedAt && ` · ${tr('decided {when}', { when: fmtDate(q.decidedAt, tr.lang) })}`}</div>
         </div>
-        <span className={`adm-pill ${QUOTE_PILL[q.status] ?? ''}`}>{label(q.status)}</span>
+        <span className={`adm-pill ${QUOTE_PILL[q.status] ?? ''}`}>{tr.msg(label(q.status))}</span>
       </div>
       <Flash ok={sp.ok} error={sp.error} />
       {fullLink && (
         <div className="adm-msg info">
-          Customer link (only shown now; sending again makes a new one):<br />
+          {tr('Customer link (only shown now; sending again makes a new one):')}<br />
           <code style={{ wordBreak: 'break-all' }}>{fullLink}</code>
         </div>
       )}
-      {!isLatest && <p className="adm-msg info">This is an older version. <a href={`/admin/quotes/${latest.id}`}>Open version {latest.version}</a> to change or send it.</p>}
-      {q.status === 'sent' && expired && <p className="adm-msg info">This quote passed its date on {fmtDay(q.validUntil)}. Save a new version with a later date to send it again.</p>}
-      {q.orderId && <p className="adm-msg ok">Converted to order <a href={`/admin/orders/${q.orderId}`}>{data.order}</a>.</p>}
+      {!isLatest && <p className="adm-msg info">{tr('This is an older version.')} <a href={`/admin/quotes/${latest.id}`}>{tr('Open version {n}', { n: latest.version })}</a> {tr('to change or send it.')}</p>}
+      {q.status === 'sent' && expired && <p className="adm-msg info">{tr('This quote passed its date on {date}. Save a new version with a later date to send it again.', { date: fmtDay(q.validUntil, tr.lang) })}</p>}
+      {q.orderId && <p className="adm-msg ok">{tr('Converted to order')} <a href={`/admin/orders/${q.orderId}`}>{data.order}</a>.</p>}
 
       <div className="adm-two">
         <div className="adm-table-wrap">
           <table className="adm-table">
-            <thead><tr><th>Item</th><th className="adm-num">Qty</th><th className="adm-num">Price</th><th className="adm-num">Total</th></tr></thead>
+            <thead><tr><th>{tr('Item')}</th><th className="adm-num">{tr('Qty')}</th><th className="adm-num">{tr('Price')}</th><th className="adm-num">{tr('Total')}</th></tr></thead>
             <tbody>
               {lines.map((l) => (
                 <tr key={l.id}>
-                  <td>{l.title}<div className="adm-sub">{[l.sku, l.service && (SERVICES[l.service as keyof typeof SERVICES] ?? l.service), !l.variantId && 'free text', l.note].filter(Boolean).join(' · ')}</div></td>
+                  <td>{l.title}<div className="adm-sub">{[l.sku, l.service && (SERVICES[l.service as keyof typeof SERVICES] ? tr.msg(SERVICES[l.service as keyof typeof SERVICES]) : l.service), !l.variantId && tr('free text'), l.note].filter(Boolean).join(' · ')}</div></td>
                   <td className="adm-num">{l.quantity}</td><td className="adm-num">{money(l.unitPriceCents)}</td><td className="adm-num">{money(l.quantity * l.unitPriceCents)}</td>
                 </tr>
               ))}
-              <tr><td colSpan={3}>Subtotal</td><td className="adm-num">{money(q.subtotalCents)}</td></tr>
-              {q.discountCents > 0 && <tr><td colSpan={3}>Discount</td><td className="adm-num">{money(-q.discountCents)}</td></tr>}
-              <tr><td colSpan={3}><b>Total</b></td><td className="adm-num"><b>{money(q.totalCents)}</b></td></tr>
-              {q.depositDueCents > 0 && <tr><td colSpan={3}>Deposit due</td><td className="adm-num">{money(q.depositDueCents)}</td></tr>}
+              <tr><td colSpan={3}>{tr('Subtotal')}</td><td className="adm-num">{money(q.subtotalCents)}</td></tr>
+              {q.discountCents > 0 && <tr><td colSpan={3}>{tr('Discount')}</td><td className="adm-num">{money(-q.discountCents)}</td></tr>}
+              <tr><td colSpan={3}><b>{tr('Total')}</b></td><td className="adm-num"><b>{money(q.totalCents)}</b></td></tr>
+              {q.depositDueCents > 0 && <tr><td colSpan={3}>{tr('Deposit due')}</td><td className="adm-num">{money(q.depositDueCents)}</td></tr>}
             </tbody>
           </table>
         </div>
         <aside className="adm-card">
-          <h2 style={{ marginTop: 0 }}>Customer</h2>
-          <p>{data.company && <>{data.company}<br /></>}{q.customerName}{q.customerName && <br />}{phone(q.customerPhone ?? data.companyPhone)}{(q.customerPhone ?? data.companyPhone) && <br />}{q.customerEmail ?? data.companyEmail ?? <span className="adm-muted">No email: the link can’t be sent</span>}</p>
-          <h2>Terms</h2>
-          <p>{q.termsDays ? `${q.termsDays} days on account` : 'Pay on order'}<br />Valid until {fmtDay(q.validUntil)}</p>
+          <h2 style={{ marginTop: 0 }}>{tr('Customer')}</h2>
+          <p>{data.company && <>{data.company}<br /></>}{q.customerName}{q.customerName && <br />}{phone(q.customerPhone ?? data.companyPhone)}{(q.customerPhone ?? data.companyPhone) && <br />}{q.customerEmail ?? data.companyEmail ?? <span className="adm-muted">{tr('No email: the link can’t be sent')}</span>}</p>
+          <h2>{tr('Terms')}</h2>
+          <p>{q.termsDays ? tr('{n} days on account', { n: q.termsDays }) : tr('Pay on order')}<br />{tr('Valid until {date}', { date: fmtDay(q.validUntil, tr.lang) })}</p>
           {q.note && <p className="adm-sub" style={{ whiteSpace: 'pre-line' }}>{q.note}</p>}
           {canSend && data.approval && !['approved', 'approved_with_changes'].includes(data.approval) && (
-            data.approval === 'pending' ? <p className="adm-msg info">Waiting for a Manager to approve {money(data.given.total)} off the list price. You can send it once it is approved.</p> : (
+            data.approval === 'pending' ? <p className="adm-msg info">{tr('Waiting for a Manager to approve {amount} off the list price. You can send it once it is approved.', { amount: money(data.given.total) })}</p> : (
               <form action={requestQuoteApprovalAction} className="adm-form">
                 <input type="hidden" name="quoteId" value={q.id} />
-                <p className="adm-sub" style={{ margin: 0 }}>{data.approval === 'none' ? '' : `The last request was ${label(data.approval)}. `}This quote gives {money(data.given.total)} off the list price{data.given.below > 0 && data.given.discount > 0 ? ' (discount and prices under list)' : data.given.below > 0 ? ' (prices under list)' : ''}, so a Manager approves it before it is sent.</p>
-                <label>Reason<select name="reason" required defaultValue="">{[<option key="" value="" disabled>Choose…</option>, ...REASONS.discount.map((r) => <option key={r}>{r}</option>)]}</select></label>
-                <label>Note<input name="note" /></label>
-                <button className="adm-btn">Ask for approval</button>
+                <p className="adm-sub" style={{ margin: 0 }}>{data.approval === 'none' ? '' : `${tr('The last request was {status}.', { status: tr.msg(label(data.approval)) })} `}{tr('This quote gives {amount} off the list price', { amount: money(data.given.total) })}{data.given.below > 0 && data.given.discount > 0 ? ` ${tr('(discount and prices under list)')}` : data.given.below > 0 ? ` ${tr('(prices under list)')}` : ''}{tr(', so a Manager approves it before it is sent.')}</p>
+                <label>{tr('Reason')}<select name="reason" required defaultValue="">{[<option key="" value="" disabled>{tr('Choose…')}</option>, ...REASONS.discount.map((r) => <option key={r} value={r}>{tr.msg(r)}</option>)]}</select></label>
+                <label>{tr('Note')}<input name="note" /></label>
+                <button className="adm-btn">{tr('Ask for approval')}</button>
               </form>
             )
           )}
           {canSend && (!data.approval || ['approved', 'approved_with_changes'].includes(data.approval)) && (
             <form action={sendQuoteAction}>
               <input type="hidden" name="quoteId" value={q.id} />
-              <button className="adm-btn">{q.status === 'draft' ? 'Send to the customer' : 'Send again with a new link'}</button>
+              <button className="adm-btn">{q.status === 'draft' ? tr('Send to the customer') : tr('Send again with a new link')}</button>
             </form>
           )}
           {versions.length > 1 && (
             <>
-              <h2>Versions</h2>
+              <h2>{tr('Versions')}</h2>
               {versions.map((v) => (
                 <p key={v.id} style={{ margin: '0 0 4px' }}>
-                  {v.id === q.id ? <b>Version {v.version}</b> : <a href={`/admin/quotes/${v.id}`}>Version {v.version}</a>}
-                  <span className="adm-sub"> · {label(v.status)} · {money(v.totalCents)} · {fmtDate(v.sentAt ?? v.createdAt)}</span>
+                  {v.id === q.id ? <b>{tr('Version {n}', { n: v.version })}</b> : <a href={`/admin/quotes/${v.id}`}>{tr('Version {n}', { n: v.version })}</a>}
+                  <span className="adm-sub"> · {tr.msg(label(v.status))} · {money(v.totalCents)} · {fmtDate(v.sentAt ?? v.createdAt, tr.lang)}</span>
                 </p>
               ))}
             </>
@@ -143,23 +145,23 @@ export default async function QuotePage({ params, searchParams }: { params: Prom
 
       {canConvert && (
         <section className="adm-card" style={{ marginTop: 24 }}>
-          <h2 style={{ marginTop: 0 }}>Turn into an order</h2>
-          <p className="adm-sub">When the customer accepted by phone or in person. The order uses the quoted prices and sets the stock aside.</p>
+          <h2 style={{ marginTop: 0 }}>{tr('Turn into an order')}</h2>
+          <p className="adm-sub">{tr('When the customer accepted by phone or in person. The order uses the quoted prices and sets the stock aside.')}</p>
           <form action={convertQuoteAction} className="adm-filters" style={{ marginBottom: 0 }}>
             <input type="hidden" name="quoteId" value={q.id} />
-            <label>Fulfilment <select name="fulfilment" defaultValue="pickup"><option value="pickup">Pickup</option><option value="delivery">Delivery</option></select></label>
-            <label className="grow">Delivery address <input name="deliveryAddress" placeholder="Needed for delivery" /></label>
-            <label>Customer PO <input name="clientPo" /></label>
-            <button className="adm-btn">Create order</button>
+            <label>{tr('Fulfilment')} <select name="fulfilment" defaultValue="pickup"><option value="pickup">{tr('Pickup')}</option><option value="delivery">{tr('Delivery')}</option></select></label>
+            <label className="grow">{tr('Delivery address')} <input name="deliveryAddress" placeholder={tr('Needed for delivery')} /></label>
+            <label>{tr('Customer PO')} <input name="clientPo" /></label>
+            <button className="adm-btn">{tr('Create order')}</button>
           </form>
         </section>
       )}
 
       {editor && (q.status === 'draft' ? (
-        <section style={{ marginTop: 24 }}><h2>Edit draft</h2>{editor}</section>
+        <section style={{ marginTop: 24 }}><h2>{tr('Edit draft')}</h2>{editor}</section>
       ) : (
         <details style={{ marginTop: 24 }} open={!!sp.find}>
-          <summary><b>Change the quote</b> <span className="adm-sub">(saves version {q.version + 1} as a draft; this version stays as sent)</span></summary>
+          <summary><b>{tr('Change the quote')}</b> <span className="adm-sub">{tr('(saves version {n} as a draft; this version stays as sent)', { n: q.version + 1 })}</span></summary>
           <div style={{ marginTop: 12 }}>{editor}</div>
         </details>
       ))}

@@ -1,6 +1,10 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { Lang } from '@/lib/i18n';
+import { common } from '@/lib/i18n/tet/common';
+import { sales } from '@/lib/i18n/tet/sales';
+import { makeTrFrom } from '@/lib/i18n/tr-core';
 
 // Proof of delivery on the driver's phone. A signed record goes into a queue kept on the phone
 // (localStorage) and is posted to /api/dockets/<id>/deliver whenever there is signal: on load, when the
@@ -81,7 +85,9 @@ async function shrinkPhoto(file: File): Promise<string> {
   }
 }
 
-export function SignDelivery({ docket, lines }: { docket: Docket; lines: Line[] }) {
+export function SignDelivery({ docket, lines, lang }: { docket: Docket; lines: Line[]; lang: Lang }) {
+  // Messages are kept in English (they can come from the server) and translated where they are shown
+  const tr = useMemo(() => makeTrFrom(lang, { ...common, ...sales }), [lang]);
   const [name, setName] = useState('');
   const [notes, setNotes] = useState('');
   const [photos, setPhotos] = useState<string[]>([]);
@@ -329,39 +335,39 @@ export function SignDelivery({ docket, lines }: { docket: Docket; lines: Line[] 
       `}</style>
 
       <a href={`/admin/dockets/${docket.id}`} style={{ display: 'inline-block', minHeight: 44, lineHeight: '44px' }}>← {docket.number}</a>
-      <h1>Sign for delivery</h1>
-      <div className="adm-muted">{docket.number} · order {docket.orderNumber} · {docket.packages} package{docket.packages === 1 ? '' : 's'}</div>
+      <h1>{tr('Sign for delivery')}</h1>
+      <div className="adm-muted">{docket.number} · {tr('order {number}', { number: docket.orderNumber })} · {docket.packages === 1 ? tr('{n} package', { n: docket.packages }) : tr('{n} packages', { n: docket.packages })}</div>
       <div className="sg-card">
         <b>{docket.customer}</b>
         {docket.phone && <div><a href={`tel:${docket.phone}`}>{docket.phone}</a></div>}
         {docket.address && <div style={{ whiteSpace: 'pre-line' }}>{docket.address}</div>}
       </div>
 
-      {!online && <div className="sg-status wait">No signal right now.<p>You can still sign. The delivery is saved on this phone and sent when you are back online.</p></div>}
+      {!online && <div className="sg-status wait">{tr('No signal right now.')}<p>{tr('You can still sign. The delivery is saved on this phone and sent when you are back online.')}</p></div>}
 
       {mine && (
         <div className="sg-status wait">
-          {sending ? 'Sending…' : 'Saved on this phone, will send when online.'}
-          <p>Received by {mine.record.receivedByName}{mine.record.exceptions.length ? ` · ${mine.record.exceptions.length} item${mine.record.exceptions.length === 1 ? '' : 's'} with a problem` : ''}. Keep this page or come back to it later; it sends by itself.</p>
-          {!stored && <p><b>This phone couldn’t store it.</b> Keep this page open until it says Sent.</p>}
-          {problem && <p>{problem}</p>}
-          {!sending && online && <button type="button" className="sg-btn ghost" style={{ marginTop: 10 }} onClick={() => void flush()}>Try sending now</button>}
+          {sending ? tr('Sending…') : tr('Saved on this phone, will send when online.')}
+          <p>{tr('Received by {name}', { name: mine.record.receivedByName })}{mine.record.exceptions.length ? ` · ${mine.record.exceptions.length === 1 ? tr('{n} item with a problem', { n: 1 }) : tr('{n} items with a problem', { n: mine.record.exceptions.length })}` : ''}. {tr('Keep this page or come back to it later; it sends by itself.')}</p>
+          {!stored && <p><b>{tr('This phone couldn’t store it.')}</b> {tr('Keep this page open until it says Sent.')}</p>}
+          {problem && <p>{tr.msg(problem)}</p>}
+          {!sending && online && <button type="button" className="sg-btn ghost" style={{ marginTop: 10 }} onClick={() => void flush()}>{tr('Try sending now')}</button>}
         </div>
       )}
-      {sentHere && !mine && <div className="sg-status ok">Sent.<p>The delivery is recorded and the customer is told.</p></div>}
-      {myDrop && <div className="sg-status bad">Not accepted: {myDrop.error}<p>Nothing was recorded for this docket. Check with the shop, then sign again if needed.</p></div>}
-      {dropped.filter((d) => d.docketId !== docket.id).map((d, i) => <div key={i} className="sg-status bad">{d.docketNumber} was not accepted: {d.error}</div>)}
-      {others.length > 0 && <div className="sg-status wait">{others.length} other deliver{others.length === 1 ? 'y' : 'ies'} saved on this phone: {others.map((q) => q.docketNumber).join(', ')}.{problem && !mine && <p>{problem}</p>}</div>}
+      {sentHere && !mine && <div className="sg-status ok">{tr('Sent.')}<p>{tr('The delivery is recorded and the customer is told.')}</p></div>}
+      {myDrop && <div className="sg-status bad">{tr('Not accepted: {error}', { error: tr.msg(myDrop.error) })}<p>{tr('Nothing was recorded for this docket. Check with the shop, then sign again if needed.')}</p></div>}
+      {dropped.filter((d) => d.docketId !== docket.id).map((d, i) => <div key={i} className="sg-status bad">{tr('{number} was not accepted: {error}', { number: d.docketNumber, error: tr.msg(d.error) })}</div>)}
+      {others.length > 0 && <div className="sg-status wait">{others.length === 1 ? tr('{n} other delivery saved on this phone: {numbers}.', { n: 1, numbers: others.map((q) => q.docketNumber).join(', ') }) : tr('{n} other deliveries saved on this phone: {numbers}.', { n: others.length, numbers: others.map((q) => q.docketNumber).join(', ') })}{problem && !mine && <p>{tr.msg(problem)}</p>}</div>}
 
       {!showForm && !mine && !sentHere && (
-        docket.status === 'draft' ? <div className="sg-status bad">This docket hasn’t been dispatched yet.<p>Dispatch it in the back office before it leaves.</p></div>
-          : docket.status === 'cancelled' ? <div className="sg-status bad">This docket was cancelled.</div>
-            : <div className="sg-status ok">Already delivered{docket.receivedByName ? `, signed by ${docket.receivedByName}` : ''}.</div>
+        docket.status === 'draft' ? <div className="sg-status bad">{tr('This docket hasn’t been dispatched yet.')}<p>{tr('Dispatch it in the back office before it leaves.')}</p></div>
+          : docket.status === 'cancelled' ? <div className="sg-status bad">{tr('This docket was cancelled.')}</div>
+            : <div className="sg-status ok">{docket.receivedByName ? tr('Already delivered, signed by {name}.', { name: docket.receivedByName }) : tr('Already delivered.')}</div>
       )}
 
       {showForm && (
         <form onSubmit={submit} noValidate>
-          <h2>What was delivered</h2>
+          <h2>{tr('What was delivered')}</h2>
           <div className="sg-card">
             {lines.map((l) => {
               const x = exceptions[l.id];
@@ -369,52 +375,52 @@ export function SignDelivery({ docket, lines }: { docket: Docket; lines: Line[] 
                 <div key={l.id} className="sg-line">
                   <div><b>{l.quantity} ×</b> {l.title}{l.sku && <div className="sg-hint">{l.sku}</div>}</div>
                   <div className="sg-ex">
-                    <select value={x?.type ?? ''} onChange={(e) => setEx(l.id, { type: e.target.value as Exception['type'] })} aria-label={`Problem with ${l.title}`}>
-                      <option value="">All received</option>
-                      <option value="short">Short (missing)</option>
-                      <option value="damaged">Damaged</option>
-                      <option value="refused">Refused</option>
+                    <select value={x?.type ?? ''} onChange={(e) => setEx(l.id, { type: e.target.value as Exception['type'] })} aria-label={tr('Problem with {item}', { item: l.title })}>
+                      <option value="">{tr('All received')}</option>
+                      <option value="short">{tr('Short (missing)')}</option>
+                      <option value="damaged">{tr('Damaged')}</option>
+                      <option value="refused">{tr('Refused')}</option>
                     </select>
-                    {x?.type ? <input type="number" inputMode="numeric" min={1} max={l.quantity} value={x.quantity} onChange={(e) => setEx(l.id, { quantity: Number(e.target.value) })} aria-label="How many" /> : <span />}
+                    {x?.type ? <input type="number" inputMode="numeric" min={1} max={l.quantity} value={x.quantity} onChange={(e) => setEx(l.id, { quantity: Number(e.target.value) })} aria-label={tr('How many')} /> : <span />}
                   </div>
-                  {x?.type && <input type="text" style={{ marginTop: 8 }} value={x.note} maxLength={300} onChange={(e) => setEx(l.id, { note: e.target.value })} placeholder="What happened (optional)" aria-label={`Note for ${l.title}`} />}
+                  {x?.type && <input type="text" style={{ marginTop: 8 }} value={x.note} maxLength={300} onChange={(e) => setEx(l.id, { note: e.target.value })} placeholder={tr('What happened (optional)')} aria-label={tr('Note for {item}', { item: l.title })} />}
                 </div>
               );
             })}
           </div>
 
-          <h2>Received by</h2>
-          <label htmlFor="sg-name" className="adm-muted" style={{ fontWeight: 400 }}>Name of the person receiving</label>
+          <h2>{tr('Received by')}</h2>
+          <label htmlFor="sg-name" className="adm-muted" style={{ fontWeight: 400 }}>{tr('Name of the person receiving')}</label>
           <input id="sg-name" type="text" value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" maxLength={200} required />
 
-          <h2>Signature</h2>
+          <h2>{tr('Signature')}</h2>
           <div className="sg-pad">
-            <canvas ref={canvasRef} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} aria-label="Signature pad: sign with a finger" role="img" />
-            <button type="button" className="sg-btn ghost" onClick={prepareCanvas}>Clear</button>
+            <canvas ref={canvasRef} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} aria-label={tr('Signature pad: sign with a finger')} role="img" />
+            <button type="button" className="sg-btn ghost" onClick={prepareCanvas}>{tr('Clear')}</button>
           </div>
-          <div className="sg-hint">Ask the receiver to sign with a finger.</div>
+          <div className="sg-hint">{tr('Ask the receiver to sign with a finger.')}</div>
 
-          <h2>Photos (optional)</h2>
+          <h2>{tr('Photos (optional)')}</h2>
           <label className="sg-btn ghost" style={{ display: 'inline-flex', fontWeight: 600, margin: 0, position: 'relative' }}>
-            {photoBusy ? 'Preparing…' : 'Take or add a photo'}
+            {photoBusy ? tr('Preparing…') : tr('Take or add a photo')}
             <input className="sg-file" type="file" accept="image/*" capture="environment" multiple disabled={photoBusy || photos.length >= MAX_PHOTOS} onChange={(e) => { void addPhotos(e.target.files); e.target.value = ''; }} />
           </label>
           {photos.length > 0 && (
             <div className="sg-photos">
               {photos.map((p, i) => (
                 <div key={i}>
-                  <img src={p} alt={`Photo ${i + 1}`} />
-                  <button type="button" onClick={() => setPhotos((ps) => ps.filter((_, j) => j !== i))} aria-label={`Remove photo ${i + 1}`}>Remove</button>
+                  <img src={p} alt={tr('Photo {n}', { n: i + 1 })} />
+                  <button type="button" onClick={() => setPhotos((ps) => ps.filter((_, j) => j !== i))} aria-label={tr('Remove photo {n}', { n: i + 1 })}>{tr('Remove')}</button>
                 </div>
               ))}
             </div>
           )}
 
-          <h2>Notes (optional)</h2>
-          <textarea value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={1000} placeholder="For example: left with security at the gate" aria-label="Notes" />
+          <h2>{tr('Notes (optional)')}</h2>
+          <textarea value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={1000} placeholder={tr('For example: left with security at the gate')} aria-label={tr('Notes')} />
 
-          {formError && <div className="sg-status bad" role="alert">{formError}</div>}
-          <button className="sg-btn wide" disabled={photoBusy}>Save delivery</button>
+          {formError && <div className="sg-status bad" role="alert">{tr.msg(formError)}</div>}
+          <button className="sg-btn wide" disabled={photoBusy}>{tr('Save delivery')}</button>
         </form>
       )}
     </div>

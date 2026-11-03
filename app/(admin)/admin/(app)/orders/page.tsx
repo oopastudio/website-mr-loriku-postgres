@@ -9,8 +9,9 @@ import { orders, tills } from '@/modules/sales/schema';
 import { NotAllowed } from '../NotAllowed';
 import { Pager, withParams } from '../Pager';
 import { fmtDate } from '../data';
+import { staffTr } from '@/lib/i18n/server';
 
-export const metadata: Metadata = { title: 'Sales' };
+export async function generateMetadata(): Promise<Metadata> { return { title: (await staffTr())('Sales') }; }
 const money = (c: number) => `$${(c / 100).toFixed(2)}`;
 const PAGE = 50;
 const CHANNELS: Record<string, string> = { till: 'Till', portal: 'Portal', staff: 'Staff', exchange: 'Exchange' };
@@ -21,6 +22,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
   const s = await requireStaff();
   const contact = contactFields(s.actor);
   if (!can(s.actor, 'sale.create') && !can(s.actor, 'report.view') && !can(s.actor, 'order.pick_pack_dispatch')) return <NotAllowed />;
+  const tr = await staffTr();
   const sp = await searchParams;
   const page = Math.max(1, Number(sp.page) || 1);
   // Cashiers see their own sales (report.view: own shift); others see all
@@ -37,29 +39,29 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
   const list = rows.slice(0, PAGE);
   return (
     <>
-      <h1>Sales</h1>
+      <h1>{tr('Sales')}</h1>
       <form className="adm-filters">
-        <input className="grow" name="q" placeholder="Sale number (with or without prefix), customer name or phone" defaultValue={sp.q} />
-        <select name="training" defaultValue={sp.training ?? ''} aria-label="Kind"><option value="">Real sales</option><option value="1">Training sales</option></select>
-        <select name="channel" defaultValue={sp.channel ?? ''} aria-label="Channel"><option value="">All channels</option>{Object.entries(CHANNELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
-        <button className="adm-btn ghost">Search</button>
+        <input className="grow" name="q" placeholder={tr('Sale number (with or without prefix), customer name or phone')} defaultValue={sp.q} />
+        <select name="training" defaultValue={sp.training ?? ''} aria-label={tr('Kind')}><option value="">{tr('Real sales')}</option><option value="1">{tr('Training sales')}</option></select>
+        <select name="channel" defaultValue={sp.channel ?? ''} aria-label={tr('Channel')}><option value="">{tr('All channels')}</option>{Object.entries(CHANNELS).map(([k, v]) => <option key={k} value={k}>{tr.msg(v)}</option>)}</select>
+        <button className="adm-btn ghost">{tr('Search')}</button>
       </form>
       <div className="adm-table-wrap">
         <table className="adm-table">
-          <thead><tr><th>Number</th><th>When</th><th>Till or channel</th><th>Staff</th><th>Customer</th><th className="adm-num">Total</th><th>Payment</th><th>Fulfilment</th><th>Status</th></tr></thead>
+          <thead><tr><th>{tr('Number')}</th><th>{tr('When')}</th><th>{tr('Till or channel')}</th><th>{tr('Staff')}</th><th>{tr('Customer')}</th><th className="adm-num">{tr('Total')}</th><th>{tr('Payment')}</th><th>{tr('Fulfilment')}</th><th>{tr('Status')}</th></tr></thead>
           <tbody>
             {list.map(({ o, by, till }) => (
               <tr key={o.id}>
-                <td style={{ whiteSpace: 'nowrap' }}><a href={`/admin/orders/${o.id}`}>{o.number}</a>{o.flags.length > 0 && <div><span className="adm-pill bad">{o.flags.join(', ').replace(/_/g, ' ')}</span></div>}</td>
-                <td style={{ whiteSpace: 'nowrap' }}>{fmtDate(o.createdAt)}{o.offline && <div className="adm-sub">made offline</div>}</td>
-                <td>{o.channel === 'till' ? till : CHANNELS[o.channel] ?? o.channel}</td><td>{by}</td><td>{o.customerName ?? (contact.phone ? o.customerPhone : null) ?? <span className="adm-muted">Walk-in</span>}</td>
+                <td style={{ whiteSpace: 'nowrap' }}><a href={`/admin/orders/${o.id}`}>{o.number}</a>{o.flags.length > 0 && <div><span className="adm-pill bad">{o.flags.map((f) => tr.msg(f.replace(/_/g, ' '))).join(', ')}</span></div>}</td>
+                <td style={{ whiteSpace: 'nowrap' }}>{fmtDate(o.createdAt, tr.lang)}{o.offline && <div className="adm-sub">{tr('made offline')}</div>}</td>
+                <td>{o.channel === 'till' ? till : (CHANNELS[o.channel] ? tr.msg(CHANNELS[o.channel]) : o.channel)}</td><td>{by}</td><td>{o.customerName ?? (contact.phone ? o.customerPhone : null) ?? <span className="adm-muted">{tr('Walk-in')}</span>}</td>
                 <td className="adm-num">{money(o.totalCents)}</td>
-                <td><span className={`adm-pill ${o.paymentStatus === 'paid' ? 'ok' : o.paymentStatus.includes('refund') ? '' : 'warn'}`}>{o.paymentStatus.replace(/_/g, ' ')}</span></td>
-                <td>{o.channel === 'till' ? <span className="adm-muted">At the till</span> : <><span className={`adm-pill ${FULFIL_PILL[o.fulfilmentStatus] ?? ''}`}>{FULFIL[o.fulfilmentStatus] ?? o.fulfilmentStatus.replace(/_/g, ' ')}</span><div className="adm-sub">{o.fulfilment === 'delivery' ? 'Delivery' : 'Pickup'}{o.approval === 'staff' || o.approval === 'buyer' ? ' · waiting for approval' : ''}</div></>}</td>
-                <td>{o.status === 'cancelled' ? <span className="adm-pill bad">voided</span> : o.status}</td>
+                <td><span className={`adm-pill ${o.paymentStatus === 'paid' ? 'ok' : o.paymentStatus.includes('refund') ? '' : 'warn'}`}>{tr.msg(o.paymentStatus.replace(/_/g, ' '))}</span></td>
+                <td>{o.channel === 'till' ? <span className="adm-muted">{tr('At the till')}</span> : <><span className={`adm-pill ${FULFIL_PILL[o.fulfilmentStatus] ?? ''}`}>{FULFIL[o.fulfilmentStatus] ? tr.msg(FULFIL[o.fulfilmentStatus]) : tr.msg(o.fulfilmentStatus.replace(/_/g, ' '))}</span><div className="adm-sub">{o.fulfilment === 'delivery' ? tr('Delivery') : tr('Pickup')}{o.approval === 'staff' || o.approval === 'buyer' ? ` · ${tr('waiting for approval')}` : ''}</div></>}</td>
+                <td>{o.status === 'cancelled' ? <span className="adm-pill bad">{tr('voided')}</span> : tr.msg(o.status)}</td>
               </tr>
             ))}
-            {!list.length && <tr><td colSpan={9} className="adm-muted">No sales yet. They appear here as tills sync.</td></tr>}
+            {!list.length && <tr><td colSpan={9} className="adm-muted">{tr('No sales yet. They appear here as tills sync.')}</td></tr>}
           </tbody>
         </table>
       </div>

@@ -8,14 +8,16 @@ import { can } from '@/lib/permissions';
 import { products, variants } from '@/modules/catalogue/schema';
 import { lots, stockItems } from '@/modules/inventory/schema';
 import { PrintButton } from './PrintButton';
+import { staffTr } from '@/lib/i18n/server';
 
-export const metadata: Metadata = { title: 'Labels' };
+export async function generateMetadata(): Promise<Metadata> { return { title: (await staffTr())('Labels') }; }
 
 // Barcode and lot labels, one page per label, sized 50 × 25 mm (brief A7). Print, or "Save as PDF" in the
 // print dialog; the printer driver is chosen at hardware selection.
 export default async function LabelsPage({ searchParams }: { searchParams: Promise<{ item?: string; lot?: string; qty?: string }> }) {
   const s = await requireStaff();
   if (!can(s.actor, 'label.print') && !can(s.actor, 'stock.view')) notFound();
+  const tr = await staffTr();
   const sp = await searchParams;
   const orgId = s.actor.organisationId;
   const [row] = await withOrg((tx) => tx.select({ v: variants, p: products }).from(stockItems).innerJoin(variants, eq(variants.id, stockItems.variantId))
@@ -43,15 +45,15 @@ export default async function LabelsPage({ searchParams }: { searchParams: Promi
         @media print { .lbl-bar { display: none; } body.adm { background: #fff; } .lbl-sheet { padding: 0; gap: 0; display: block; } .lbl { page-break-after: always; break-after: page; } }
       `}</style>
       <div className="lbl-bar">
-        <a href={`/admin/inventory/${sp.item}`}>← Back</a>
-        <b>{qty} label{qty === 1 ? '' : 's'}: {row.p.title} · {row.v.title}</b>
+        <a href={`/admin/inventory/${sp.item}`}>← {tr('Back')}</a>
+        <b>{qty === 1 ? tr('{n} label', { n: qty }) : tr('{n} labels', { n: qty })}: {row.p.title} · {row.v.title}</b>
         <form className="adm-row" style={{ marginLeft: 'auto' }}>
           <input type="hidden" name="item" value={sp.item} />
           {sp.lot && <input type="hidden" name="lot" value={sp.lot} />}
-          <input name="qty" type="number" min={1} max={500} defaultValue={qty} style={{ width: 90 }} aria-label="How many" />
-          <button className="adm-btn ghost small">Update</button>
+          <input name="qty" type="number" min={1} max={500} defaultValue={qty} style={{ width: 90 }} aria-label={tr('How many')} />
+          <button className="adm-btn ghost small">{tr('Update')}</button>
         </form>
-        {canPrint ? <PrintButton /> : <span className="adm-muted">Your role can’t print labels.</span>}
+        {canPrint ? <PrintButton label={tr('Print or save as PDF')} /> : <span className="adm-muted">{tr('Your role can’t print labels.')}</span>}
       </div>
       <div className="lbl-sheet">
         {Array.from({ length: qty }, (_, i) => (

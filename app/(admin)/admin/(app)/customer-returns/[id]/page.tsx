@@ -19,8 +19,9 @@ import { NotAllowed } from '../../NotAllowed';
 import { fmtDate } from '../../data';
 import { FindMore } from '../../FindMore';
 import { phone } from '@/lib/format';
+import { staffTr } from '@/lib/i18n/server';
 
-export const metadata: Metadata = { title: 'Customer return' };
+export async function generateMetadata(): Promise<Metadata> { return { title: (await staffTr())('Customer return') }; }
 const TENDER: Record<string, string> = { cash: 'cash', bank_transfer: 'bank transfer', wallet: 'mobile wallet', store_credit: 'store credit', terms: 'account' };
 
 export default async function CustomerReturnPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ find?: string; ok?: string; error?: string }> }) {
@@ -28,6 +29,7 @@ export default async function CustomerReturnPage({ params, searchParams }: { par
   if (!can(s.actor, 'return.create') && !can(s.actor, 'order.manage')) return <NotAllowed />;
   const id = Number((await params).id);
   if (!Number.isSafeInteger(id)) notFound();
+  const tr = await staffTr();
   const sp = await searchParams;
   const orgId = s.actor.organisationId;
   const requester = alias(staff, 'requester');
@@ -53,26 +55,26 @@ export default async function CustomerReturnPage({ params, searchParams }: { par
   const isExchange = r.refundTo === 'exchange';
   const found = r.status === 'open' && complete && isExchange ? await findVariants(orgId, sp.find) : [];
   // Where the money goes when the return is completed (the same order of checks as the service)
-  const destination = r.refundTo === 'store_credit' ? 'Store credit on the customer’s account'
-    : r.refundTo === 'exchange' ? 'Exchange: the refund pays for the replacement items; anything left goes back to the original payment'
-    : o.paymentMethod === 'terms' && o.companyId ? 'Credit note against the company’s account'
-    : `Back to the original payment${data.firstPay ? ` (${TENDER[data.firstPay.method] ?? data.firstPay.method})` : ''}`;
+  const destination = r.refundTo === 'store_credit' ? tr('Store credit on the customer’s account')
+    : r.refundTo === 'exchange' ? tr('Exchange: the refund pays for the replacement items; anything left goes back to the original payment')
+    : o.paymentMethod === 'terms' && o.companyId ? tr('Credit note against the company’s account')
+    : `${tr('Back to the original payment')}${data.firstPay ? ` (${TENDER[data.firstPay.method] ? tr.msg(TENDER[data.firstPay.method]) : data.firstPay.method})` : ''}`;
 
   return (
     <>
-      <p><a href="/admin/customer-returns">← Customer returns</a></p>
+      <p><a href="/admin/customer-returns">{tr('← Customer returns')}</a></p>
       <div className="adm-between">
         <div>
           <h1 style={{ margin: 0 }}>{r.number}</h1>
-          <div className="adm-sub">{fmtDate(r.createdAt)} · {SOURCES[r.source] ?? r.source}{data.by && ` · ${data.by}`}{r.closedAt && ` · closed ${fmtDate(r.closedAt)}`}{data.decidedBy && ` by ${data.decidedBy}`}</div>
+          <div className="adm-sub">{fmtDate(r.createdAt, tr.lang)} · {SOURCES[r.source] ? tr.msg(SOURCES[r.source]) : r.source}{data.by && ` · ${data.by}`}{r.closedAt && ` · ${tr('closed {when}', { when: fmtDate(r.closedAt, tr.lang) })}`}{data.decidedBy && ` ${tr('by {name}', { name: data.decidedBy })}`}</div>
         </div>
-        <span className={`adm-pill ${RETURN_PILL[r.status] ?? ''}`}>{label(r.status)}</span>
+        <span className={`adm-pill ${RETURN_PILL[r.status] ?? ''}`}>{tr.msg(label(r.status))}</span>
       </div>
       <Flash ok={sp.ok} error={sp.error} />
-      {r.status === 'requested' && <p className="adm-msg info">The customer asked for this return in the portal. Accept it to tell them to bring the items in, or decline it.</p>}
+      {r.status === 'requested' && <p className="adm-msg info">{tr('The customer asked for this return in the portal. Accept it to tell them to bring the items in, or decline it.')}</p>}
       {data.approval && (
         <p className={`adm-msg ${data.approval.status === 'completed' ? 'ok' : 'info'}`}>
-          Manager approval <a href={`/admin/approvals/${data.approval.id}`}>{data.approval.number}</a>: {data.approval.status === 'completed' ? 'approved and used for this return' : label(data.approval.status)}.
+          {tr('Manager approval')} <a href={`/admin/approvals/${data.approval.id}`}>{data.approval.number}</a>: {data.approval.status === 'completed' ? tr('approved and used for this return') : tr.msg(label(data.approval.status))}.
         </p>
       )}
       {r.note && <p className="adm-msg info" style={{ whiteSpace: 'pre-line' }}>{r.note}</p>}
@@ -80,65 +82,65 @@ export default async function CustomerReturnPage({ params, searchParams }: { par
       <div className="adm-two">
         <div className="adm-table-wrap">
           <table className="adm-table">
-            <thead><tr><th>Item</th><th className="adm-num">Qty</th><th>Reason</th><th>What happened</th><th className="adm-num">Refund</th></tr></thead>
+            <thead><tr><th>{tr('Item')}</th><th className="adm-num">{tr('Qty')}</th><th>{tr('Reason')}</th><th>{tr('What happened')}</th><th className="adm-num">{tr('Refund')}</th></tr></thead>
             <tbody>
               {lines.map(({ rl, title, sku, lot }) => (
                 <tr key={rl.id}>
-                  <td>{title}<div className="adm-sub">{sku}{lot && ` · lot ${lot}`}</div></td>
+                  <td>{title}<div className="adm-sub">{sku}{lot && ` · ${tr('lot {lots}', { lots: lot })}`}</div></td>
                   <td className="adm-num">{rl.quantity}</td>
-                  <td>{RETURN_REASONS[rl.reason as keyof typeof RETURN_REASONS] ?? rl.reason}</td>
-                  <td>{rl.disposition ? DISPOSITIONS[rl.disposition as keyof typeof DISPOSITIONS] ?? rl.disposition : <span className="adm-muted">Not checked in yet</span>}</td>
+                  <td>{RETURN_REASONS[rl.reason as keyof typeof RETURN_REASONS] ? tr.msg(RETURN_REASONS[rl.reason as keyof typeof RETURN_REASONS]) : rl.reason}</td>
+                  <td>{rl.disposition ? (DISPOSITIONS[rl.disposition as keyof typeof DISPOSITIONS] ? tr.msg(DISPOSITIONS[rl.disposition as keyof typeof DISPOSITIONS]) : rl.disposition) : <span className="adm-muted">{tr('Not checked in yet')}</span>}</td>
                   <td className="adm-num">{money(rl.refundCents)}</td>
                 </tr>
               ))}
-              <tr><td colSpan={4}><b>Total</b></td><td className="adm-num"><b>{money(r.refundCents)}</b></td></tr>
+              <tr><td colSpan={4}><b>{tr('Total')}</b></td><td className="adm-num"><b>{money(r.refundCents)}</b></td></tr>
             </tbody>
           </table>
         </div>
         <aside className="adm-card">
-          <h2 style={{ marginTop: 0 }}>Sale</h2>
-          <p><a href={`/admin/orders/${o.id}`}>{o.number}</a><br />{o.customerName ?? 'Walk-in'}{o.customerPhone && <><br />{phone(o.customerPhone)}</>}</p>
-          <h2>Refund</h2>
-          <p>{REFUND_TO[r.refundTo] ?? r.refundTo}<br /><span className="adm-sub">{destination}</span></p>
-          {data.exchange && <><h2>Exchange order</h2><p><a href={`/admin/orders/${data.exchange.id}`}>{data.exchange.number}</a> <span className="adm-sub">· {money(data.exchange.totalCents)}</span></p></>}
+          <h2 style={{ marginTop: 0 }}>{tr('Sale')}</h2>
+          <p><a href={`/admin/orders/${o.id}`}>{o.number}</a><br />{o.customerName ?? tr('Walk-in')}{o.customerPhone && <><br />{phone(o.customerPhone)}</>}</p>
+          <h2>{tr('Refund')}</h2>
+          <p>{REFUND_TO[r.refundTo] ? tr.msg(REFUND_TO[r.refundTo]) : r.refundTo}<br /><span className="adm-sub">{destination}</span></p>
+          {data.exchange && <><h2>{tr('Exchange order')}</h2><p><a href={`/admin/orders/${data.exchange.id}`}>{data.exchange.number}</a> <span className="adm-sub">· {money(data.exchange.totalCents)}</span></p></>}
         </aside>
       </div>
 
       {r.status === 'requested' && manage && (
         <section className="adm-card" style={{ marginTop: 24 }}>
-          <h2 style={{ marginTop: 0 }}>Review the request</h2>
+          <h2 style={{ marginTop: 0 }}>{tr('Review the request')}</h2>
           <form action={reviewReturnAction} className="adm-filters" style={{ marginBottom: 0 }}>
             <input type="hidden" name="returnId" value={r.id} />
-            <label className="grow">Note to the customer <input name="note" placeholder="Optional; sent with the email" /></label>
-            <button className="adm-btn" name="decision" value="accept">Accept the return</button>
-            <button className="adm-btn ghost" name="decision" value="decline">Decline</button>
+            <label className="grow">{tr('Note to the customer')} <input name="note" placeholder={tr('Optional; sent with the email')} /></label>
+            <button className="adm-btn" name="decision" value="accept">{tr('Accept the return')}</button>
+            <button className="adm-btn ghost" name="decision" value="decline">{tr('Decline')}</button>
           </form>
         </section>
       )}
 
       {r.status === 'open' && complete && (
         <section className="adm-card" style={{ marginTop: 24 }}>
-          <h2 style={{ marginTop: 0 }}>Complete the return</h2>
-          <p className="adm-sub">Check each item in. Back to stock puts it on sale again; damaged keeps it out of stock on its lot for a supplier claim; missing means it never came back.</p>
+          <h2 style={{ marginTop: 0 }}>{tr('Complete the return')}</h2>
+          <p className="adm-sub">{tr('Check each item in. Back to stock puts it on sale again; damaged keeps it out of stock on its lot for a supplier claim; missing means it never came back.')}</p>
           {isExchange && (
             <form className="adm-filters" action={`/admin/customer-returns/${r.id}`}>
-              <input className="grow" name="find" placeholder="Find the replacement: scan a barcode, or type a SKU or name" defaultValue={sp.find} aria-label="Find a replacement item" autoFocus={!!sp.find} />
-              <button className="adm-btn ghost">Find</button>
+              <input className="grow" name="find" placeholder={tr('Find the replacement: scan a barcode, or type a SKU or name')} defaultValue={sp.find} aria-label={tr('Find a replacement item')} autoFocus={!!sp.find} />
+              <button className="adm-btn ghost">{tr('Find')}</button>
             </form>
           )}
           <form action={completeReturnAction}>
             <input type="hidden" name="returnId" value={r.id} />
             <div className="adm-table-wrap">
               <table className="adm-table">
-                <thead><tr><th>Item</th><th className="adm-num">Qty</th><th>What happens to it</th></tr></thead>
+                <thead><tr><th>{tr('Item')}</th><th className="adm-num">{tr('Qty')}</th><th>{tr('What happens to it')}</th></tr></thead>
                 <tbody>
                   {lines.map(({ rl, title }) => (
                     <tr key={rl.id}>
                       <td>{title}<input type="hidden" name="returnLineId" value={rl.id} /></td>
                       <td className="adm-num">{rl.quantity}</td>
                       <td>
-                        <select name={`disp_${rl.id}`} defaultValue={rl.reason === 'faulty' || rl.reason === 'warranty' ? 'damaged' : 'restocked'} aria-label="What happens to it">
-                          {Object.entries(DISPOSITIONS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                        <select name={`disp_${rl.id}`} defaultValue={rl.reason === 'faulty' || rl.reason === 'warranty' ? 'damaged' : 'restocked'} aria-label={tr('What happens to it')}>
+                          {Object.entries(DISPOSITIONS).map(([k, v]) => <option key={k} value={k}>{tr.msg(v)}</option>)}
                         </select>
                       </td>
                     </tr>
@@ -148,41 +150,41 @@ export default async function CustomerReturnPage({ params, searchParams }: { par
             </div>
             {isExchange && (
               <>
-                <h3>Replacement items</h3>
+                <h3>{tr('Replacement items')}</h3>
                 {found.length > 0 ? (
                   <div className="adm-table-wrap">
                     <table className="adm-table">
-                      <thead><tr><th>Item</th><th className="adm-num">Retail price</th><th>Quantity</th></tr></thead>
+                      <thead><tr><th>{tr('Item')}</th><th className="adm-num">{tr('Retail price')}</th><th>{tr('Quantity')}</th></tr></thead>
                       <tbody>
                         {found.map((v) => (
                           <tr key={v.id}>
                             <td>{v.product}<div className="adm-sub">{v.variant !== 'Default Title' && `${v.variant} · `}{v.sku}</div><input type="hidden" name="exVariant" value={v.id} /></td>
                             <td className="adm-num">{money(v.priceCents)}</td>
-                            <td><input name={`exQty_${v.id}`} type="number" min={0} defaultValue={0} aria-label="Quantity" style={{ width: 80 }} /></td>
+                            <td><input name={`exQty_${v.id}`} type="number" min={0} defaultValue={0} aria-label={tr('Quantity')} style={{ width: 80 }} /></td>
                           </tr>
                         ))}
                       </tbody>
                     </table>
                   </div>
-                ) : <p className="adm-muted">{sp.find ? `Nothing matches “${sp.find}”.` : 'Find the replacement items above first.'}</p>}
+                ) : <p className="adm-muted">{sp.find ? tr('Nothing matches “{find}”.', { find: sp.find }) : tr('Find the replacement items above first.')}</p>}
                 <FindMore count={found.length} find={sp.find} />
-                <p className="adm-sub">The refund of {money(r.refundCents)} pays for them. If they cost more, take the difference now and enter it below.</p>
+                <p className="adm-sub">{tr('The refund of {amount} pays for them. If they cost more, take the difference now and enter it below.', { amount: money(r.refundCents) })}</p>
                 <div className="adm-filters">
-                  <label>Customer pays the difference by
-                    <select name="payMethod" defaultValue=""><option value="">Nothing more to pay</option><option value="cash">Cash</option><option value="bank_transfer">Bank transfer</option><option value="wallet">Mobile wallet</option></select>
+                  <label>{tr('Customer pays the difference by')}
+                    <select name="payMethod" defaultValue=""><option value="">{tr('Nothing more to pay')}</option><option value="cash">{tr('Cash')}</option><option value="bank_transfer">{tr('Bank transfer')}</option><option value="wallet">{tr('Mobile wallet')}</option></select>
                   </label>
-                  <label>Amount ($) <input name="payAmount" inputMode="decimal" placeholder="0.00" /></label>
+                  <label>{tr('Amount ($)')} <input name="payAmount" inputMode="decimal" placeholder="0.00" /></label>
                 </div>
               </>
             )}
             {data.drawers.length > 1 && (
               <div className="adm-filters">
-                <label>Cash comes from or goes into
+                <label>{tr('Cash comes from or goes into')}
                   <select name="cashSessionId">{data.drawers.map((d) => <option key={d.id} value={d.id}>{d.number}</option>)}</select>
                 </label>
               </div>
             )}
-            <p><button className="adm-btn">{isExchange ? 'Complete the exchange' : 'Complete and refund'}</button></p>
+            <p><button className="adm-btn">{isExchange ? tr('Complete the exchange') : tr('Complete and refund')}</button></p>
           </form>
         </section>
       )}

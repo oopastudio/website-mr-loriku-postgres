@@ -14,14 +14,15 @@ import { orderLines, orders } from '@/modules/sales/schema';
 import { moveJobAction, saveJobAction, sendProofAction } from '../actions';
 import { Flash } from '../../Flash';
 import { NotAllowed } from '../../NotAllowed';
-import { fmtDate } from '../../data';
+import { fmtDate, fmtDay as fmtShared } from '../../data';
+import { staffTr } from '@/lib/i18n/server';
 import { money, plain } from '../../purchasing/data';
 
-export const metadata: Metadata = { title: 'Customisation job' };
+export async function generateMetadata(): Promise<Metadata> { return { title: (await staffTr())('Customisation job') }; }
 const SERVICE: Record<string, string> = { embroidery: 'Embroidery', printing: 'Printing', alterations: 'Alterations' };
 const PILL: Partial<Record<JobStatus, string>> = { awaiting_artwork: 'warn', proof_sent: 'lim', approved: 'ok', scheduled: 'lim', in_production: 'lim', quality_check: 'warn', done: 'ok', cancelled: 'bad' };
 const MOVE: Partial<Record<JobStatus, string>> = { awaiting_artwork: 'Back to waiting for artwork', approved: 'Back to approved', scheduled: 'Schedule', in_production: 'Start production', quality_check: 'Send to quality check', done: 'Mark as done', cancelled: 'Cancel job' };
-const fmtDay = (d: string | null) => (d ? new Date(`${d}T00:00:00Z`).toLocaleDateString('en-AU', { timeZone: 'UTC', dateStyle: 'medium' }) : '—');
+const fmtDay = (d: string | null, lang?: string) => fmtShared(d, lang);
 
 export default async function JobPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; error?: string; proof?: string }> }) {
   const s = await requireStaff();
@@ -29,6 +30,7 @@ export default async function JobPage({ params, searchParams }: { params: Promis
   if (!can(s.actor, 'customisation.view') && !can(s.actor, 'customisation.update_status')) return <NotAllowed />;
   const id = Number((await params).id);
   if (!Number.isSafeInteger(id)) notFound();
+  const tr = await staffTr();
   const sp = await searchParams;
   const data = await withOrg(async (tx) => {
     const [row] = await tx.select({ j: customisationJobs, o: orders }).from(customisationJobs).innerJoin(orders, eq(orders.id, customisationJobs.orderId)).where(eq(customisationJobs.id, id));
@@ -58,118 +60,118 @@ export default async function JobPage({ params, searchParams }: { params: Promis
 
   return (
     <>
-      <p><a href="/admin/customisation">← Customisation</a></p>
+      <p><a href="/admin/customisation">{tr('← Customisation')}</a></p>
       <div className="adm-between">
         <div>
           <h1 style={{ margin: 0 }}>{j.number}</h1>
-          <div className="adm-sub">{SERVICE[j.service] ?? j.service} · order <a href={`/admin/orders/${o.id}`}>{o.number}</a>{(o.customerName || o.customerPhone) && ` · ${o.customerName ?? o.customerPhone}`}</div>
+          <div className="adm-sub">{SERVICE[j.service] ? tr.msg(SERVICE[j.service]) : j.service} · {tr('order')} <a href={`/admin/orders/${o.id}`}>{o.number}</a>{(o.customerName || o.customerPhone) && ` · ${o.customerName ?? o.customerPhone}`}</div>
         </div>
         <div className="adm-row">
-          {late && <span className="adm-pill bad">Late</span>}
-          <span className={`adm-pill ${PILL[status] ?? ''}`}>{JOB_LABELS[status] ?? j.status}</span>
+          {late && <span className="adm-pill bad">{tr('Late')}</span>}
+          <span className={`adm-pill ${PILL[status] ?? ''}`}>{JOB_LABELS[status] ? tr.msg(JOB_LABELS[status]) : j.status}</span>
         </div>
       </div>
       <Flash ok={sp.ok} error={sp.error} />
       {proofLink && (
         <div className="adm-msg info">
-          Customer link for this proof (shown only now, copy it if you need to send it yourself):<br />
+          {tr('Customer link for this proof (shown only now, copy it if you need to send it yourself):')}<br />
           <a href={proofLink} style={{ overflowWrap: 'anywhere' }}>{proofLink}</a>
         </div>
       )}
 
       <div className="adm-two">
-        <div style={{ display: 'grid', gap: 20 }}>
+        <div style={{ display: 'grid', gap: 20, gridTemplateColumns: 'minmax(0, 1fr)' }}>
           <div className="adm-table-wrap">
             <table className="adm-table">
-              <thead><tr><th>Item</th><th className="adm-num">Qty</th><th>Names to add</th></tr></thead>
+              <thead><tr><th>{tr('Item')}</th><th className="adm-num">{tr('Qty')}</th><th>{tr('Names to add')}</th></tr></thead>
               <tbody>
                 {lines.map((l) => (
                   <tr key={l.id}>
                     <td>{l.title}<div className="adm-sub">{l.sku}</div></td>
                     <td className="adm-num">{l.quantity}</td>
-                    <td>{l.names?.filter((n) => n.trim()).join(', ') || <span className="adm-muted">None</span>}</td>
+                    <td>{l.names?.filter((n) => n.trim()).join(', ') || <span className="adm-muted">{tr('None')}</span>}</td>
                   </tr>
                 ))}
-                {!lines.length && <tr><td colSpan={3} className="adm-muted">No order lines are linked to this job.</td></tr>}
+                {!lines.length && <tr><td colSpan={3} className="adm-muted">{tr('No order lines are linked to this job.')}</td></tr>}
               </tbody>
             </table>
           </div>
 
           <section className="adm-card">
-            <h2 style={{ marginTop: 0 }}>Proof</h2>
-            <p style={{ margin: '0 0 4px' }}>Artwork: {j.artwork ? <a href={j.artwork}>{j.artwork}</a> : <span className="adm-muted">not received</span>}</p>
-            <p style={{ margin: '0 0 4px' }}>Proof: {j.proof ? <a href={j.proof}>{j.proof}</a> : <span className="adm-muted">not sent</span>}</p>
-            <p className="adm-sub" style={{ margin: '0 0 12px' }}>{[j.placement && `Placement: ${j.placement}`, j.colours && `Colours: ${j.colours}`, j.stitchCount != null && `${j.stitchCount.toLocaleString('en-AU')} stitches`].filter(Boolean).join(' · ') || 'No placement, colours or stitch count yet.'}</p>
+            <h2 style={{ marginTop: 0 }}>{tr('Proof')}</h2>
+            <p style={{ margin: '0 0 4px' }}>{tr('Artwork:')} {j.artwork ? <a href={j.artwork}>{j.artwork}</a> : <span className="adm-muted">{tr('not received')}</span>}</p>
+            <p style={{ margin: '0 0 4px' }}>{tr('Proof:')} {j.proof ? <a href={j.proof}>{j.proof}</a> : <span className="adm-muted">{tr('not sent')}</span>}</p>
+            <p className="adm-sub" style={{ margin: '0 0 12px' }}>{[j.placement && tr('Placement: {text}', { text: j.placement }), j.colours && tr('Colours: {text}', { text: j.colours }), j.stitchCount != null && tr('{n} stitches', { n: j.stitchCount.toLocaleString('en-AU') })].filter(Boolean).join(' · ') || tr('No placement, colours or stitch count yet.')}</p>
             {j.proofDecision ? (
               <p className={`adm-msg ${j.proofDecision === 'approved' ? 'ok' : 'bad'}`} style={{ margin: 0 }}>
-                The customer {j.proofDecision === 'approved' ? 'approved the proof' : 'asked for changes'} on {fmtDate(j.proofDecidedAt)}.
-                {j.proofNote && <><br />Their note: “{j.proofNote}”</>}
+                {j.proofDecision === 'approved' ? tr('The customer approved the proof on {when}.', { when: fmtDate(j.proofDecidedAt, tr.lang) }) : tr('The customer asked for changes on {when}.', { when: fmtDate(j.proofDecidedAt, tr.lang) })}
+                {j.proofNote && <><br />{tr('Their note: “{note}”', { note: j.proofNote })}</>}
               </p>
-            ) : status === 'proof_sent' ? <p className="adm-muted" style={{ margin: 0 }}>Waiting for the customer to answer.</p> : null}
+            ) : status === 'proof_sent' ? <p className="adm-muted" style={{ margin: 0 }}>{tr('Waiting for the customer to answer.')}</p> : null}
 
             {canChange && proofOpen && (
               <form action={sendProofAction} className="adm-form" style={{ marginTop: 16 }}>
                 <input type="hidden" name="jobId" value={j.id} />
-                <label>Artwork <small>Link to the customer’s logo file.</small><input name="artwork" defaultValue={j.artwork ?? ''} /></label>
-                <label>Proof <small>Link to the mock-up the customer will approve.</small><input name="proof" required defaultValue="" /></label>
-                <label>Placement <input name="placement" defaultValue={j.placement ?? ''} placeholder="Left chest" /></label>
-                <label>Colours <input name="colours" defaultValue={j.colours ?? ''} /></label>
-                <label>Stitch count <input name="stitchCount" type="number" min={0} defaultValue={j.stitchCount ?? ''} /></label>
-                <div><button className="adm-btn">{status === 'proof_sent' ? 'Send a new proof' : 'Send proof to customer'}</button></div>
+                <label>{tr('Artwork')} <small>{tr('Link to the customer’s logo file.')}</small><input name="artwork" defaultValue={j.artwork ?? ''} /></label>
+                <label>{tr('Proof')} <small>{tr('Link to the mock-up the customer will approve.')}</small><input name="proof" required defaultValue="" /></label>
+                <label>{tr('Placement')} <input name="placement" defaultValue={j.placement ?? ''} placeholder={tr('Left chest')} /></label>
+                <label>{tr('Colours')} <input name="colours" defaultValue={j.colours ?? ''} /></label>
+                <label>{tr('Stitch count')} <input name="stitchCount" type="number" min={0} defaultValue={j.stitchCount ?? ''} /></label>
+                <div><button className="adm-btn">{status === 'proof_sent' ? tr('Send a new proof') : tr('Send proof to customer')}</button></div>
               </form>
             )}
           </section>
         </div>
 
-        <aside style={{ display: 'grid', gap: 20 }}>
+        <aside style={{ display: 'grid', gap: 20, gridTemplateColumns: 'minmax(0, 1fr)' }}>
           <section className="adm-card">
-            <h2 style={{ marginTop: 0 }}>Production</h2>
-            <p style={{ margin: '0 0 4px' }}>Due: {fmtDay(j.dueOn)}</p>
-            <p style={{ margin: '0 0 4px' }}>Scheduled: {fmtDay(j.scheduledOn)}</p>
-            <p style={{ margin: '0 0 4px' }}>Machine: {j.machine ?? '—'} · Operator: {operator ?? '—'}</p>
+            <h2 style={{ marginTop: 0 }}>{tr('Production')}</h2>
+            <p style={{ margin: '0 0 4px' }}>{tr('Due: {date}', { date: fmtDay(j.dueOn, tr.lang) })}</p>
+            <p style={{ margin: '0 0 4px' }}>{tr('Scheduled: {date}', { date: fmtDay(j.scheduledOn, tr.lang) })}</p>
+            <p style={{ margin: '0 0 4px' }}>{tr('Machine: {machine}', { machine: j.machine ?? '—' })} · {tr('Operator: {name}', { name: operator ?? '—' })}</p>
             {seesCost ? (
               <>
-                <p style={{ margin: '0 0 4px' }}>Cost: <b>{money(jobCost(j, rate))}</b></p>
-                <p className="adm-sub" style={{ margin: 0 }}>{j.machineMinutes} min at {money(rate)} an hour, plus {money(j.materialsCents)} materials</p>
+                <p style={{ margin: '0 0 4px' }}>{tr('Cost:')} <b>{money(jobCost(j, rate))}</b></p>
+                <p className="adm-sub" style={{ margin: 0 }}>{tr('{n} min at {rate} an hour, plus {materials} materials', { n: j.machineMinutes, rate: money(rate), materials: money(j.materialsCents) })}</p>
               </>
-            ) : <p style={{ margin: '0 0 4px' }}>Machine time: {j.machineMinutes} min</p>}
-            {j.doneAt && <p className="adm-sub">Done {fmtDate(j.doneAt)}</p>}
+            ) : <p style={{ margin: '0 0 4px' }}>{tr('Machine time: {n} min', { n: j.machineMinutes })}</p>}
+            {j.doneAt && <p className="adm-sub">{tr('Done {when}', { when: fmtDate(j.doneAt, tr.lang) })}</p>}
           </section>
 
           {canChange && next.length > 0 && (
             <section className="adm-card">
-              <h2 style={{ marginTop: 0 }}>Move the job</h2>
+              <h2 style={{ marginTop: 0 }}>{tr('Move the job')}</h2>
               <div style={{ display: 'grid', gap: 8 }}>
                 {next.map((st) => (
                   <form key={st} action={moveJobAction} className="adm-row">
                     <input type="hidden" name="jobId" value={j.id} />
                     <input type="hidden" name="status" value={st} />
-                    {st === 'scheduled' && <input name="scheduledOn" type="date" required defaultValue={j.scheduledOn ?? ''} aria-label="Scheduled for" style={{ width: 170 }} />}
-                    <button className={`adm-btn small ${st === 'cancelled' || nextIsBack(status, st) ? 'ghost' : ''}`}>{status === 'quality_check' && st === 'in_production' ? 'Back to production' : MOVE[st] ?? JOB_LABELS[st]}</button>
+                    {st === 'scheduled' && <input name="scheduledOn" type="date" required defaultValue={j.scheduledOn ?? ''} aria-label={tr('Scheduled for')} style={{ width: 170 }} />}
+                    <button className={`adm-btn small ${st === 'cancelled' || nextIsBack(status, st) ? 'ghost' : ''}`}>{status === 'quality_check' && st === 'in_production' ? tr('Back to production') : tr.msg(MOVE[st] ?? JOB_LABELS[st])}</button>
                   </form>
                 ))}
               </div>
-              {status === 'proof_sent' && <p className="adm-sub" style={{ marginBottom: 0 }}>The job moves to approved when the customer approves the proof.</p>}
+              {status === 'proof_sent' && <p className="adm-sub" style={{ marginBottom: 0 }}>{tr('The job moves to approved when the customer approves the proof.')}</p>}
             </section>
           )}
 
           {canChange && status !== 'done' && status !== 'cancelled' && (
             <section className="adm-card">
-              <h2 style={{ marginTop: 0 }}>Schedule and cost</h2>
+              <h2 style={{ marginTop: 0 }}>{tr('Schedule and cost')}</h2>
               <form action={saveJobAction} className="adm-form">
                 <input type="hidden" name="jobId" value={j.id} />
-                <label>Machine <input name="machine" defaultValue={j.machine ?? ''} placeholder="Embroidery 1" /></label>
-                <label>Operator
+                <label>{tr('Machine')} <input name="machine" defaultValue={j.machine ?? ''} placeholder={tr('Embroidery 1')} /></label>
+                <label>{tr('Operator')}
                   <select name="operatorId" defaultValue={j.operatorId ?? ''}>
-                    <option value="">Not assigned</option>
+                    <option value="">{tr('Not assigned')}</option>
                     {people.filter((p) => p.status === 'active' || p.id === j.operatorId).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
                   </select>
                 </label>
-                <label>Scheduled for <input name="scheduledOn" type="date" defaultValue={j.scheduledOn ?? ''} /></label>
-                <label>Due <input name="dueOn" type="date" defaultValue={j.dueOn ?? ''} /></label>
-                <label>Machine time <small>Minutes</small><input name="machineMinutes" type="number" min={0} defaultValue={j.machineMinutes} /></label>
-                <label>Materials <small>Thread, backing, transfers, in dollars</small><input name="materials" inputMode="decimal" defaultValue={plain(j.materialsCents)} /></label>
-                <div><button className="adm-btn">Save</button></div>
+                <label>{tr('Scheduled for')} <input name="scheduledOn" type="date" defaultValue={j.scheduledOn ?? ''} /></label>
+                <label>{tr('Due')} <input name="dueOn" type="date" defaultValue={j.dueOn ?? ''} /></label>
+                <label>{tr('Machine time')} <small>{tr('Minutes')}</small><input name="machineMinutes" type="number" min={0} defaultValue={j.machineMinutes} /></label>
+                <label>{tr('Materials')} <small>{tr('Thread, backing, transfers, in dollars')}</small><input name="materials" inputMode="decimal" defaultValue={plain(j.materialsCents)} /></label>
+                <div><button className="adm-btn">{tr('Save')}</button></div>
               </form>
             </section>
           )}

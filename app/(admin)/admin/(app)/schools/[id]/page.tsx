@@ -14,20 +14,22 @@ import { resetJoinCodeAction, setSchoolItemAction } from '../actions';
 import { findVariants, shopPrice, variantNames } from '../data';
 import { FIND_LIMIT } from '@/modules/catalogue/search';
 import { FindMore } from '../../FindMore';
+import { staffTr } from '@/lib/i18n/server';
 
-export const metadata: Metadata = { title: 'School' };
+export async function generateMetadata(): Promise<Metadata> { return { title: (await staffTr())('School') }; }
 
-function ItemFields({ form, price, limit, service, active }: { form: string; price: string; limit: number | null; service: string | null; active: boolean }) {
+async function ItemFields({ form, price, limit, service, active }: { form: string; price: string; limit: number | null; service: string | null; active: boolean }) {
+  const tr = await staffTr();
   return (
     <>
-      <td><input form={form} name="price" inputMode="decimal" required defaultValue={price} aria-label="School price in dollars" style={{ width: 96 }} /></td>
-      <td><input form={form} name="nameMaxChars" type="number" min={1} max={40} defaultValue={limit ?? ''} placeholder="No names" aria-label="Most characters in a name" style={{ width: 110 }} /></td>
+      <td><input form={form} name="price" inputMode="decimal" required defaultValue={price} aria-label={tr('School price in dollars')} style={{ width: 96 }} /></td>
+      <td><input form={form} name="nameMaxChars" type="number" min={1} max={40} defaultValue={limit ?? ''} placeholder={tr('No names')} aria-label={tr('Most characters in a name')} style={{ width: 110 }} /></td>
       <td>
-        <select form={form} name="service" defaultValue={service ?? ''} aria-label="How names are added">
-          <option value="">No names</option><option value="embroidery">Embroidery</option><option value="printing">Printing</option>
+        <select form={form} name="service" defaultValue={service ?? ''} aria-label={tr('How names are added')}>
+          <option value="">{tr('No names')}</option><option value="embroidery">{tr('Embroidery')}</option><option value="printing">{tr('Printing')}</option>
         </select>
       </td>
-      <td><label className="adm-check"><input form={form} type="checkbox" name="active" defaultChecked={active} /> On sale</label></td>
+      <td><label className="adm-check"><input form={form} type="checkbox" name="active" defaultChecked={active} /> {tr('On sale')}</label></td>
     </>
   );
 }
@@ -37,6 +39,7 @@ export default async function SchoolPage({ params, searchParams }: { params: Pro
   if (!can(s.actor, 'school_storefront.manage')) return <NotAllowed />;
   const id = Number((await params).id);
   if (!Number.isSafeInteger(id)) notFound();
+  const tr = await staffTr();
   const sp = await searchParams;
   const orgId = s.actor.organisationId;
   const [data, found] = await Promise.all([
@@ -58,70 +61,70 @@ export default async function SchoolPage({ params, searchParams }: { params: Pro
 
   return (
     <>
-      <p><a href="/admin/schools">← Schools</a></p>
+      <p><a href="/admin/schools">{tr('← Schools')}</a></p>
       <div className="adm-between">
-        <div><h1 style={{ margin: 0 }}>{c.name}</h1><div className="adm-sub">{c.code} · {parents} {parents === 1 ? 'parent' : 'parents'} joined</div></div>
-        <a className="adm-btn ghost" href={`/admin/accounts/${c.id}`}>Open account</a>
+        <div><h1 style={{ margin: 0 }}>{c.name}</h1><div className="adm-sub">{c.code} · {parents === 1 ? tr('{n} parent joined', { n: parents }) : tr('{n} parents joined', { n: parents })}</div></div>
+        <a className="adm-btn ghost" href={`/admin/accounts/${c.id}`}>{tr('Open account')}</a>
       </div>
       <Flash ok={sp.ok} error={sp.error} />
-      {c.status !== 'approved' && <p className="adm-msg info">This school’s account is {c.status}. Parents can join only once it’s approved.</p>}
+      {c.status !== 'approved' && <p className="adm-msg info">{tr('This school’s account is {status}. Parents can join only once it’s approved.', { status: tr.msg(c.status) })}</p>}
 
       <section className="adm-card">
-        <h2 style={{ marginTop: 0 }}>Join code</h2>
+        <h2 style={{ marginTop: 0 }}>{tr('Join code')}</h2>
         {c.joinCode ? (
           <>
             <p style={{ margin: '0 0 12px' }}><code style={{ fontSize: 20, letterSpacing: 2 }}>{c.joinCode}</code></p>
-            <p className="adm-sub" style={{ margin: '0 0 4px' }}>Text for the school to send parents:</p>
+            <p className="adm-sub" style={{ margin: '0 0 4px' }}>{tr('Text for the school to send parents:')}</p>
             <p className="adm-secret" style={{ textAlign: 'left', margin: '0 0 16px' }}>
               Order {c.name} uniforms from Mr. Loriku: sign in or create an account at {site}/account, then enter the school code {c.joinCode} under School uniforms.
             </p>
           </>
-        ) : <p className="adm-muted">No code yet. Make one to let parents join.</p>}
+        ) : <p className="adm-muted">{tr('No code yet. Make one to let parents join.')}</p>}
         <form action={resetJoinCodeAction}>
           <input type="hidden" name="schoolId" value={c.id} />
-          <button className="adm-btn ghost">{c.joinCode ? 'Make a new code' : 'Make a code'}</button>
-          {c.joinCode && <span className="adm-sub" style={{ marginLeft: 12 }}>The current code stops working. Parents who already joined stay joined.</span>}
+          <button className="adm-btn ghost">{c.joinCode ? tr('Make a new code') : tr('Make a code')}</button>
+          {c.joinCode && <span className="adm-sub" style={{ marginLeft: 12 }}>{tr('The current code stops working. Parents who already joined stay joined.')}</span>}
         </form>
       </section>
 
-      <h2>Items</h2>
-      <p className="adm-muted">Only these items show in the school’s shop. Set a name limit to let parents add a name, and how it’s added.</p>
+      <h2>{tr('Items')}</h2>
+      <p className="adm-muted">{tr('Only these items show in the school’s shop. Set a name limit to let parents add a name, and how it’s added.')}</p>
       <div className="adm-table-wrap">
         <table className="adm-table">
-          <thead><tr><th>Item</th><th className="adm-num">Shop price</th><th>School price ($)</th><th>Name limit</th><th>Names by</th><th>Status</th><th /></tr></thead>
+          <thead><tr><th>{tr('Item')}</th><th className="adm-num">{tr('Shop price')}</th><th>{tr('School price ($)')}</th><th>{tr('Name limit')}</th><th>{tr('Names by')}</th><th>{tr('Status')}</th><th /></tr></thead>
           <tbody>
             {sorted.map((i) => {
               const n = names.get(i.variantId);
               const form = `si-${i.id}`;
               return (
                 <tr key={i.id}>
-                  <td>{n?.product ?? `Variant ${i.variantId}`}<div className="adm-sub">{n?.variant}{n?.sku ? ` · ${n.sku}` : ''}</div></td>
+                  <td>{n?.product ?? tr('Variant {id}', { id: i.variantId })}<div className="adm-sub">{n?.variant}{n?.sku ? ` · ${n.sku}` : ''}</div></td>
                   <td className="adm-num">{n ? money(shopPrice(n)) : ''}</td>
                   <ItemFields form={form} price={plain(i.priceCents)} limit={i.nameMaxChars} service={i.service} active={i.active} />
                   <td>
                     <form id={form} action={setSchoolItemAction}>
                       <input type="hidden" name="schoolId" value={c.id} /><input type="hidden" name="variantId" value={i.variantId} />
-                      <button className="adm-btn small">Save</button>
+                      <button className="adm-btn small">{tr('Save')}</button>
                     </form>
                   </td>
                 </tr>
               );
             })}
-            {!sorted.length && <tr><td colSpan={7} className="adm-muted">No items yet. Find one below to add it.</td></tr>}
+            {!sorted.length && <tr><td colSpan={7} className="adm-muted">{tr('No items yet. Find one below to add it.')}</td></tr>}
           </tbody>
         </table>
       </div>
 
       <section className="adm-card" style={{ marginTop: 24 }}>
-        <h2 style={{ marginTop: 0 }}>Add an item</h2>
+        <h2 style={{ marginTop: 0 }}>{tr('Add an item')}</h2>
         <form className="adm-filters">
-          <input className="grow" name="find" defaultValue={sp.find} placeholder="SKU, barcode or product name" aria-label="Find an item" />
-          <button className="adm-btn ghost">Find</button>
+          <input className="grow" name="find" defaultValue={sp.find} placeholder={tr('SKU, barcode or product name')} aria-label={tr('Find an item')} />
+          <button className="adm-btn ghost">{tr('Find')}</button>
         </form>
         {sp.find && (
           <div className="adm-table-wrap">
             <table className="adm-table">
-              <thead><tr><th>Item</th><th className="adm-num">Shop price</th><th>School price ($)</th><th>Name limit</th><th>Names by</th><th>Status</th><th /></tr></thead>
+              <thead><tr><th>{tr('Item')}</th><th className="adm-num">{tr('Shop price')}</th><th>{tr('School price ($)')}</th><th>{tr('Name limit')}</th><th>{tr('Names by')}</th><th>{tr('Status')}</th><th /></tr></thead>
               <tbody>
                 {found.map((v) => {
                   const form = `nv-${v.id}`;
@@ -129,13 +132,13 @@ export default async function SchoolPage({ params, searchParams }: { params: Pro
                     <tr key={v.id}>
                       <td>{v.product}<div className="adm-sub">{v.variant}{v.sku ? ` · ${v.sku}` : ''}</div></td>
                       <td className="adm-num">{money(shopPrice(v))}</td>
-                      {have.has(v.id) ? <td colSpan={5} className="adm-muted">Already on the list above.</td> : (
+                      {have.has(v.id) ? <td colSpan={5} className="adm-muted">{tr('Already on the list above.')}</td> : (
                         <>
                           <ItemFields form={form} price={plain(shopPrice(v))} limit={null} service={null} active />
                           <td>
                             <form id={form} action={setSchoolItemAction}>
                               <input type="hidden" name="schoolId" value={c.id} /><input type="hidden" name="variantId" value={v.id} />
-                              <button className="adm-btn small">Add</button>
+                              <button className="adm-btn small">{tr('Add')}</button>
                             </form>
                           </td>
                         </>
@@ -143,7 +146,7 @@ export default async function SchoolPage({ params, searchParams }: { params: Pro
                     </tr>
                   );
                 })}
-                {!found.length && <tr><td colSpan={7} className="adm-muted">Nothing matches “{sp.find}”.</td></tr>}
+                {!found.length && <tr><td colSpan={7} className="adm-muted">{tr('Nothing matches “{find}”.', { find: sp.find })}</td></tr>}
 {found.length >= FIND_LIMIT && <tr><td colSpan={7}><FindMore count={found.length} find={sp.find} /></td></tr>}
               </tbody>
             </table>

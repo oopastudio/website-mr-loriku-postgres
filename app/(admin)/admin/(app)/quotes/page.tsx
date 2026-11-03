@@ -12,14 +12,16 @@ import { Pager, withParams } from '../Pager';
 import { fmtDate, fmtDay } from '../data';
 import { label, money, QUOTE_PILL } from './data';
 import { phone } from '@/lib/format';
+import { staffTr } from '@/lib/i18n/server';
 
-export const metadata: Metadata = { title: 'Quotes' };
+export async function generateMetadata(): Promise<Metadata> { return { title: (await staffTr())('Quotes') }; }
 const PAGE = 50;
 const STATUSES = ['draft', 'sent', 'accepted', 'converted', 'declined', 'expired'];
 
 export default async function QuotesPage({ searchParams }: { searchParams: Promise<{ status?: string; q?: string; page?: string; ok?: string; error?: string }> }) {
   const s = await requireStaff();
   if (!can(s.actor, 'quote.create')) return <NotAllowed />;
+  const tr = await staffTr();
   const sp = await searchParams;
   const page = Math.max(1, Number(sp.page) || 1);
   // One row per quote number: its latest version
@@ -36,33 +38,33 @@ export default async function QuotesPage({ searchParams }: { searchParams: Promi
   return (
     <>
       <div className="adm-between">
-        <h1>Quotes</h1>
-        <a className="adm-btn" href="/admin/quotes/new">New quote</a>
+        <h1>{tr('Quotes')}</h1>
+        <a className="adm-btn" href="/admin/quotes/new">{tr('New quote')}</a>
       </div>
       <Flash ok={sp.ok} error={sp.error} />
       <form className="adm-filters">
-        <input className="grow" name="q" placeholder="Quote number, customer or account" defaultValue={sp.q} aria-label="Search" />
-        <select name="status" defaultValue={sp.status ?? ''} aria-label="Status">
-          <option value="">Any status</option>
-          {STATUSES.map((x) => <option key={x} value={x}>{label(x)}</option>)}
+        <input className="grow" name="q" placeholder={tr('Quote number, customer or account')} defaultValue={sp.q} aria-label={tr('Search')} />
+        <select name="status" defaultValue={sp.status ?? ''} aria-label={tr('Status')}>
+          <option value="">{tr('Any status')}</option>
+          {STATUSES.map((x) => <option key={x} value={x}>{tr.msg(label(x))}</option>)}
         </select>
-        <button className="adm-btn ghost">Search</button>
+        <button className="adm-btn ghost">{tr('Search')}</button>
       </form>
       <div className="adm-table-wrap">
         <table className="adm-table">
-          <thead><tr><th>Number</th><th>Customer</th><th>Created</th><th>Valid until</th><th className="adm-num">Total</th><th>Status</th></tr></thead>
+          <thead><tr><th>{tr('Number')}</th><th>{tr('Customer')}</th><th>{tr('Created')}</th><th>{tr('Valid until')}</th><th className="adm-num">{tr('Total')}</th><th>{tr('Status')}</th></tr></thead>
           <tbody>
             {list.map(({ q, company }) => (
               <tr key={q.id}>
-                <td style={{ whiteSpace: 'nowrap' }}><a href={`/admin/quotes/${q.id}`}>{q.number}</a>{q.version > 1 && <span className="adm-sub"> · version {q.version}</span>}</td>
+                <td style={{ whiteSpace: 'nowrap' }}><a href={`/admin/quotes/${q.id}`}>{q.number}</a>{q.version > 1 && <span className="adm-sub"> · {tr('version {n}', { n: q.version })}</span>}</td>
                 <td>{company ?? q.customerName}{company && q.customerName && <div className="adm-sub">{q.customerName}</div>}{q.customerPhone && <div className="adm-sub">{phone(q.customerPhone)}</div>}</td>
-                <td style={{ whiteSpace: 'nowrap' }}>{fmtDate(q.createdAt)}</td>
-                <td style={{ whiteSpace: 'nowrap' }}>{fmtDay(q.validUntil)}{q.status === 'sent' && q.validUntil < today && <div className="adm-sub">past its date</div>}</td>
+                <td style={{ whiteSpace: 'nowrap' }}>{fmtDate(q.createdAt, tr.lang)}</td>
+                <td style={{ whiteSpace: 'nowrap' }}>{fmtDay(q.validUntil, tr.lang)}{q.status === 'sent' && q.validUntil < today && <div className="adm-sub">{tr('past its date')}</div>}</td>
                 <td className="adm-num">{money(q.totalCents)}</td>
-                <td><span className={`adm-pill ${QUOTE_PILL[q.status] ?? ''}`}>{label(q.status)}</span></td>
+                <td><span className={`adm-pill ${QUOTE_PILL[q.status] ?? ''}`}>{tr.msg(label(q.status))}</span></td>
               </tr>
             ))}
-            {!list.length && <tr><td colSpan={6} className="adm-muted">{sp.q || sp.status ? 'No quotes match.' : 'No quotes yet.'}</td></tr>}
+            {!list.length && <tr><td colSpan={6} className="adm-muted">{sp.q || sp.status ? tr('No quotes match.') : tr('No quotes yet.')}</td></tr>}
           </tbody>
         </table>
       </div>

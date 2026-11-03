@@ -12,13 +12,15 @@ import { NotAllowed } from '../NotAllowed';
 import { Pager, withParams } from '../Pager';
 import { fmtDate } from '../data';
 import { DOCKET_PILL, DOCKET_STATUS } from './data';
+import { staffTr } from '@/lib/i18n/server';
 
-export const metadata: Metadata = { title: 'Delivery dockets' };
+export async function generateMetadata(): Promise<Metadata> { return { title: (await staffTr())('Delivery dockets') }; }
 const PAGE = 50;
 
 export default async function DocketsPage({ searchParams }: { searchParams: Promise<{ status?: string; q?: string; page?: string; ok?: string; error?: string }> }) {
   const s = await requireStaff();
   if (!canDockets(s.actor)) return <NotAllowed />;
+  const tr = await staffTr();
   const sp = await searchParams;
   const page = Math.max(1, Number(sp.page) || 1);
   const where: SQL[] = [];
@@ -34,30 +36,30 @@ export default async function DocketsPage({ searchParams }: { searchParams: Prom
 
   return (
     <>
-      <h1>Delivery dockets</h1>
-      <p className="adm-muted">Dockets are drafted from a delivery order, dispatched when they leave, and signed for on the driver’s phone.</p>
+      <h1>{tr('Delivery dockets')}</h1>
+      <p className="adm-muted">{tr('Dockets are drafted from a delivery order, dispatched when they leave, and signed for on the driver’s phone.')}</p>
       <Flash ok={sp.ok} error={sp.error} />
       <form className="adm-filters">
-        <input className="grow" name="q" placeholder="Docket or order number, customer or company" defaultValue={sp.q} />
-        <select name="status" defaultValue={sp.status ?? ''} aria-label="Status"><option value="">Every status</option>{Object.entries(DOCKET_STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
-        <button className="adm-btn ghost">Search</button>
+        <input className="grow" name="q" placeholder={tr('Docket or order number, customer or company')} defaultValue={sp.q} />
+        <select name="status" defaultValue={sp.status ?? ''} aria-label={tr('Status')}><option value="">{tr('Every status')}</option>{Object.entries(DOCKET_STATUS).map(([k, v]) => <option key={k} value={k}>{tr.msg(v)}</option>)}</select>
+        <button className="adm-btn ghost">{tr('Search')}</button>
       </form>
       <div className="adm-table-wrap">
         <table className="adm-table">
-          <thead><tr><th>Docket</th><th>Order</th><th>Customer</th><th>Address</th><th className="adm-num">Packages</th><th>Created</th><th>Status</th></tr></thead>
+          <thead><tr><th>{tr('Docket')}</th><th>{tr('Order')}</th><th>{tr('Customer')}</th><th>{tr('Address')}</th><th className="adm-num">{tr('Packages')}</th><th>{tr('Created')}</th><th>{tr('Status')}</th></tr></thead>
           <tbody>
             {list.map(({ d, order, customer, phone, company }) => (
               <tr key={d.id}>
                 <td style={{ whiteSpace: 'nowrap' }}><a href={`/admin/dockets/${d.id}`}>{d.number}</a>{d.vehicle && <div className="adm-sub">{d.vehicle}</div>}</td>
-                <td style={{ whiteSpace: 'nowrap' }}><a href={`/admin/orders/${d.orderId}`}>{order}</a>{d.clientPo && <div className="adm-sub">PO {d.clientPo}</div>}</td>
+                <td style={{ whiteSpace: 'nowrap' }}><a href={`/admin/orders/${d.orderId}`}>{order}</a>{d.clientPo && <div className="adm-sub">{tr('PO {po}', { po: d.clientPo })}</div>}</td>
                 <td>{company ?? customer ?? fmtPhone(phone)}{company && customer && <div className="adm-sub">{customer}</div>}</td>
-                <td style={{ whiteSpace: 'pre-line' }}>{d.deliveryAddress ?? <span className="adm-muted">No address</span>}</td>
+                <td style={{ whiteSpace: 'pre-line' }}>{d.deliveryAddress ?? <span className="adm-muted">{tr('No address')}</span>}</td>
                 <td className="adm-num">{d.packages}</td>
-                <td style={{ whiteSpace: 'nowrap' }}>{fmtDate(d.createdAt)}{d.dispatchedAt && <div className="adm-sub">out {fmtDate(d.dispatchedAt)}</div>}</td>
-                <td><span className={`adm-pill ${DOCKET_PILL[d.status] ?? ''}`}>{DOCKET_STATUS[d.status] ?? d.status}</span>{d.receivedByName && <div className="adm-sub">Signed by {d.receivedByName}</div>}</td>
+                <td style={{ whiteSpace: 'nowrap' }}>{fmtDate(d.createdAt, tr.lang)}{d.dispatchedAt && <div className="adm-sub">{tr('out {when}', { when: fmtDate(d.dispatchedAt, tr.lang) })}</div>}</td>
+                <td><span className={`adm-pill ${DOCKET_PILL[d.status] ?? ''}`}>{DOCKET_STATUS[d.status] ? tr.msg(DOCKET_STATUS[d.status]) : d.status}</span>{d.receivedByName && <div className="adm-sub">{tr('Signed by {name}', { name: d.receivedByName })}</div>}</td>
               </tr>
             ))}
-            {!list.length && <tr><td colSpan={7} className="adm-muted">{sp.status || sp.q ? 'No dockets match.' : 'No dockets yet. Draft one from a delivery order.'}</td></tr>}
+            {!list.length && <tr><td colSpan={7} className="adm-muted">{sp.status || sp.q ? tr('No dockets match.') : tr('No dockets yet. Draft one from a delivery order.')}</td></tr>}
           </tbody>
         </table>
       </div>

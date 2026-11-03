@@ -8,13 +8,15 @@ import { docketForPrint } from '@/modules/orders/fulfilment';
 import { locations } from '@/modules/platform/schema';
 import { PrintButton } from '../../../labels/PrintButton';
 import { phone } from '@/lib/format';
+import { staffTr } from '@/lib/i18n/server';
 
-export const metadata: Metadata = { title: 'Print docket' };
+export async function generateMetadata(): Promise<Metadata> { return { title: (await staffTr())('Print docket') }; }
 const money = (c: number) => `$${(c / 100).toFixed(2)}`;
 const day = (d: Date | null | undefined) => (d ? d.toLocaleDateString('en-AU', { timeZone: 'Asia/Dili', dateStyle: 'medium' }) : '');
 
 // A printable delivery docket, A4 portrait. Outside the back-office shell so only the docket prints.
-// Prices show only when the company's account asks for them.
+// Prices show only when the company's account asks for them. The docket itself goes to the customer, so
+// it stays in English; only the toolbar follows the staff member's language.
 export default async function PrintDocketPage({ params }: { params: Promise<{ id: string }> }) {
   const s = await requireStaff();
   if (!can(s.actor, 'order.pick_pack_dispatch') && !can(s.actor, 'delivery.record')) notFound();
@@ -28,6 +30,7 @@ export default async function PrintDocketPage({ params }: { params: Promise<{ id
   }, s.actor.organisationId);
   if (!data) notFound();
   const { docket: d, order: o, company, showPrices, from } = data;
+  const tr = await staffTr();
   const total = data.lines.reduce((n, { dl, l }) => n + Math.round((l.totalCents * dl.quantity) / l.quantity), 0);
 
   return (
@@ -55,7 +58,7 @@ export default async function PrintDocketPage({ params }: { params: Promise<{ id
       `}</style>
       <div className="dkt-bar">
         <a href={`/admin/dockets/${d.id}`}>← {d.number}</a>
-        <span style={{ marginLeft: 'auto' }}><PrintButton /></span>
+        <span style={{ marginLeft: 'auto' }}><PrintButton label={tr('Print or save as PDF')} /></span>
       </div>
       <div className="dkt">
         <div className="dkt-head">
