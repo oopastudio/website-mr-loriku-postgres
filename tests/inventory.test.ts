@@ -8,8 +8,9 @@ import { categories, products, variants } from '@/modules/catalogue/schema';
 import { ledgerEntries, lotLevels, stockItems, stockLevels } from '@/modules/inventory/schema';
 import { locations } from '@/modules/platform/schema';
 import {
-  adjustStock, applyMovement, ApprovalRequired, createCount, createLot, decideCount, InventoryError, setCountLine, submitCount, VersionConflict,
+  adjustStock, applyMovement, ApprovalRequired, createCount, requestStockAdjust, createLot, decideCount, InventoryError, setCountLine, submitCount, VersionConflict,
 } from '@/modules/inventory/service';
+import { approverRoles, decideRequest, requestApproval } from '@/modules/approvals/service';
 import { ORG, seededActor, uid } from './helpers';
 
 // Spec section 3 and brief A4.1–A4.2: on hand always equals the ledger sum; no stock write without ledger.
@@ -155,6 +156,30 @@ describe('who may change stock', () => {
     await expect(adjustStock(await seededActor('logistics'), input)).rejects.toThrow(ApprovalRequired);
     await expect(adjustStock(await seededActor('cashier'), { ...input, idempotencyKey: key() })).rejects.toThrow(PermissionDenied);
     await expect(adjustStock(await seededActor('accountant'), { ...input, idempotencyKey: key() })).rejects.toThrow(PermissionDenied);
+  });
+
+  it('Logistics ask; once a Manager approves, exactly the approved change is applied, once', async () => {
+    const [logistics, manager, accountant] = await Promise.all([seededActor('logistics'), seededActor('manager'), seededActor('accountant')]);
+    const item = nextItem();
+    const lot = await freshLot(item);
+    const req = await requestStockAdjust(logistics, { stockItemId: item, locationId: loc, lotId: lot.id, kind: 'correction', quantity: 4, note: 'found a box', reason: 'Count was wrong' });
+    expect(req.status).toBe('pending');
+    // Only those who hold stock.adjust outright decide it
+    await expect(withOrg((tx) => decideRequest(tx, accountant, req.id, { decision: 'approve' }))).rejects.toThrow(PermissionDenied);
+    await withOrg((tx) => decideRequest(tx, manager, req.id, { decision: 'approve' }));
+    const before = (await level(item))?.available ?? 0;
+    // The form's numbers are ignored: the request's are used
+    await adjustStock(logistics, { stockItemId: item, locationId: loc, lotId: lot.id, kind: 'correction', quantity: 400, note: 'x', expectedVersion: (await level(item))?.version ?? 0, idempotencyKey: key(), approvalId: req.id });
+    expect((await level(item)).available).toBe(before + 4);
+    await expect(adjustStock(logistics, { stockItemId: item, locationId: loc, lotId: lot.id, kind: 'correction', quantity: 4, note: 'x', expectedVersion: (await level(item)).version, idempotencyKey: key(), approvalId: req.id })).rejects.toThrow(/already used/);
+  });
+
+  it('an Accountant’s export request is decided by the Owner, not a Manager or another Accountant', async () => {
+    const [owner, manager, accountant] = await Promise.all([seededActor('owner'), seededActor('manager'), seededActor('accountant')]);
+    const req = await withOrg((tx) => requestApproval(tx, accountant, { type: 'export', refType: 'export', refId: `journal:${uid()}`, details: {}, reason: 'Month-end close' }));
+    await expect(withOrg((tx) => decideRequest(tx, manager, req.id, { decision: 'approve' }))).rejects.toThrow(PermissionDenied);
+    expect(approverRoles('data.export')).toEqual(['owner']);
+    await expect(withOrg((tx) => decideRequest(tx, owner, req.id, { decision: 'approve' }))).resolves.toMatchObject({ status: 'approved' });
   });
 
   it('a lot in a category that expires needs an expiry date', async () => {

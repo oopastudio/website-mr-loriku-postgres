@@ -235,6 +235,21 @@ describe('approval rules', () => {
     expect(lines.filter((l) => l.reference === r.number && l.account === 'sales').reduce((n, l) => n + l.debit, 0)).toBeGreaterThan(0);
   });
 
+  it('a Cashier’s void goes through with an approval tied to the shift', async () => {
+    const cashier = await withOrg(async (tx) => (await import('@/modules/identity/service')).loadActor(tx, { id: ids.cashier, name: 'c', organisationId: ORG }));
+    const manager = await seededActor('manager');
+    const o = open(ids.cashier);
+    await ok([o]);
+    const s = sale(o.id, ids.cashier);
+    await ok([s]);
+    const [session] = await withOrg((tx) => tx.select().from(cashSessions).where(eq(cashSessions.clientId, o.id)));
+    const req = await withOrg((tx) => requestApproval(tx, cashier, { type: 'void', refType: 'order', refId: s.id, amountCents: item.price * 2, details: {}, reason: 'Wrong items', locationId: ctx.till.locationId, tillId: ctx.till.id, cashSessionId: session.id }));
+    await withOrg((tx) => decideRequest(tx, manager, req.id, { decision: 'approve' }));
+    await ok([{ kind: 'void', id: randomUUID(), orderId: s.id, sessionId: o.id, staffId: ids.cashier, at: iso(new Date()), reason: 'Wrong items', approvalId: req.id }]);
+    const [order] = await withOrg((tx) => tx.select().from(orders).where(eq(orders.clientId, s.id)));
+    expect(order.status).toBe('cancelled');
+  });
+
   it('training sales touch no stock and no real session', async () => {
     const o = open(ids.cashier, new Date(), true);
     await ok([o]);

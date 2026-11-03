@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { randomUUID } from 'node:crypto';
-import { and, asc, desc, eq, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import { requireStaff } from '@/lib/auth/staff';
 import { withOrg } from '@/lib/db/client';
 import { can, decide } from '@/lib/permissions';
@@ -9,7 +9,9 @@ import { staff } from '@/modules/identity/schema';
 import { categories, products, variants } from '@/modules/catalogue/schema';
 import { ledgerEntries, lotLevels, lots, stockItems, stockLevels } from '@/modules/inventory/schema';
 import { ADJUST_KINDS } from '@/modules/inventory/service';
-import { adjustStockAction } from '../actions';
+import { approvalRequests } from '@/modules/approvals/schema';
+import { REASONS } from '@/modules/approvals/service';
+import { adjustStockAction, requestStockAdjustAction } from '../actions';
 import { Flash } from '../../Flash';
 import { NotAllowed } from '../../NotAllowed';
 import { fmtDate, fmtDay, listLocations } from '../../data';
@@ -42,6 +44,9 @@ export default async function StockItemPage({ params, searchParams }: { params: 
   const level = levels.find((l) => l.locationId === locationId);
   const adjust = decide(s.actor, 'stock.adjust', { locationId }).outcome;
   const locCode = new Map(locations.map((l) => [l.id, l.code]));
+  // This person's open stock-change requests for the item: waiting, or approved and ready to apply
+  const mine = adjust === 'approval' ? await withOrg((tx) => tx.select().from(approvalRequests).where(and(eq(approvalRequests.type, 'stock_adjust'), eq(approvalRequests.refType, 'stock_item'), eq(approvalRequests.refId, String(id)),
+    eq(approvalRequests.requestedBy, s.actor.staffId), inArray(approvalRequests.status, ['pending', 'approved', 'approved_with_changes']))).orderBy(desc(approvalRequests.id)), orgId) : [];
   const today = new Date().toISOString().slice(0, 10);
 
   return (
@@ -116,9 +121,26 @@ export default async function StockItemPage({ params, searchParams }: { params: 
         <aside className="adm-card">
           <h2 style={{ marginTop: 0 }}>Change stock</h2>
           {adjust === 'deny' && <p className="adm-muted">Your role can view stock but not change it.</p>}
-          {adjust === 'approval' && <p className="adm-msg info">Your role needs a Manager’s approval to change stock. Approval requests arrive with the till (M3); until then ask a Manager.</p>}
-          {(adjust === 'allow' || adjust === 'limited') && (
-            <form className="adm-form" action={adjustStockAction}>
+          {adjust === 'approval' && <p className="adm-sub">Your role needs a Manager’s approval to change stock. Fill in the change and ask; once it is approved, apply it here.</p>}
+          {mine.map((r) => {
+            const a = r.details as { kind: keyof typeof ADJUST_KINDS; quantity: number; locationId: number };
+            const ready = r.status === 'approved' || r.status === 'approved_with_changes';
+            return (
+              <div key={r.id} className={`adm-msg ${ready ? 'ok' : 'info'}`}>
+                {r.number}: {ADJUST_KINDS[a.kind]?.label ?? a.kind}, {a.quantity} at {locCode.get(a.locationId)} · {r.status.replace(/_/g, ' ')}
+                {ready && (
+                  <form action={adjustStockAction} style={{ marginTop: 8 }}>
+                    <input type="hidden" name="stockItemId" value={id} /><input type="hidden" name="locationId" value={a.locationId} /><input type="hidden" name="kind" value={a.kind} />
+                    <input type="hidden" name="quantity" value={a.quantity} /><input type="hidden" name="note" value="approved" /><input type="hidden" name="approvalId" value={r.id} />
+                    <input type="hidden" name="version" value={levels.find((l) => l.locationId === a.locationId)?.version ?? 0} /><input type="hidden" name="key" value={randomUUID()} />
+                    <button className="adm-btn small">Apply the approved change</button>
+                  </form>
+                )}
+              </div>
+            );
+          })}
+          {adjust !== 'deny' && (
+            <form className="adm-form" action={adjust === 'approval' ? requestStockAdjustAction : adjustStockAction}>
               <input type="hidden" name="stockItemId" value={id} />
               <input type="hidden" name="locationId" value={locationId} />
               <input type="hidden" name="version" value={level?.version ?? 0} />
@@ -147,7 +169,8 @@ export default async function StockItemPage({ params, searchParams }: { params: 
                 </div>
               </details>
               <label>Note <small>Why: this goes in the history.</small><textarea name="note" rows={2} required /></label>
-              <div><button className="adm-btn">Save change</button></div>
+              {adjust === 'approval' && <label>Reason<select name="reason" required defaultValue=""><option value="" disabled>Choose…</option>{REASONS.stock_adjust.map((r) => <option key={r}>{r}</option>)}</select></label>}
+              <div><button className="adm-btn">{adjust === 'approval' ? 'Ask for approval' : 'Save change'}</button></div>
             </form>
           )}
         </aside>

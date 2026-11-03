@@ -2,12 +2,16 @@ import type { Metadata } from 'next';
 import { and, desc, eq } from 'drizzle-orm';
 import { requireStaff } from '@/lib/auth/staff';
 import { withOrg } from '@/lib/db/client';
-import { can } from '@/lib/permissions';
+import { can, decide } from '@/lib/permissions';
+import { REASONS as APPROVAL_REASONS } from '@/modules/approvals/service';
+import { exportApproval } from '@/modules/finance/exports';
 import { products, variants } from '@/modules/catalogue/schema';
 import { staff } from '@/modules/identity/schema';
 import { ledgerEntries, lots, stockItems } from '@/modules/inventory/schema';
 import { REASONS } from '@/modules/inventory/service';
-import { ledgerWhere, type LedgerFilters } from '../queries';
+import { requestLedgerExportAction } from '../actions';
+import { ledgerExportRef, ledgerFilters, ledgerWhere, type LedgerFilters } from '../queries';
+import { Flash } from '../../Flash';
 import { NotAllowed } from '../../NotAllowed';
 import { withParams } from '../../Pager';
 import { fmtDate, listLocations } from '../../data';
@@ -15,7 +19,7 @@ import { fmtDate, listLocations } from '../../data';
 export const metadata: Metadata = { title: 'Stock history' };
 const PAGE = 100;
 
-export default async function LedgerPage({ searchParams }: { searchParams: Promise<LedgerFilters> }) {
+export default async function LedgerPage({ searchParams }: { searchParams: Promise<LedgerFilters & { needs?: string; ok?: string; error?: string }> }) {
   const s = await requireStaff();
   if (!can(s.actor, 'stock.view')) return <NotAllowed />;
   const f = await searchParams;
@@ -29,15 +33,31 @@ export default async function LedgerPage({ searchParams }: { searchParams: Promi
       .where(and(...ledgerWhere(f))).orderBy(desc(ledgerEntries.id)).limit(PAGE), orgId),
   ]);
   const locCode = new Map(locations.map((l) => [l.id, l.code]));
-  const { before: _before, ...filters } = f;
-  void _before;
+  // Above the Accountant's row limit the export goes through an approval for these filters
+  const exportState = decide(s.actor, 'data.export').outcome === 'limited' ? { approval: await withOrg((tx) => exportApproval(tx, s.actor, ledgerExportRef(f)), orgId) } : null;
 
   return (
     <>
       <div className="adm-between">
         <h1>Stock history</h1>
-        {can(s.actor, 'data.export') && <a className="adm-btn ghost" href={withParams('/admin/inventory/ledger/export', filters)}>Export CSV</a>}
+        {can(s.actor, 'data.export') && <a className="adm-btn ghost" href={withParams('/admin/inventory/ledger/export', ledgerFilters(f))}>Export CSV</a>}
       </div>
+      <Flash ok={f.ok} error={f.error} />
+      {exportState && (exportState.approval && ['approved', 'approved_with_changes'].includes(exportState.approval.status) ? (
+        <p className="adm-msg ok">Export approved ({exportState.approval.number}); the download can be used once. <a className="adm-btn small" href={withParams('/admin/inventory/ledger/export', { ...ledgerFilters(f), approval: String(exportState.approval.id) })}>Download CSV</a></p>
+      ) : exportState.approval ? (
+        <p className="adm-msg info">Waiting for the Owner to approve this export ({exportState.approval.number}).</p>
+      ) : f.needs ? (
+        <section className="adm-card" style={{ marginBottom: 16 }}>
+          <p style={{ marginTop: 0 }}>This export has {Number(f.needs).toLocaleString()} rows, above what you can export without approval. Narrow the filters, or ask the Owner.</p>
+          <form action={requestLedgerExportAction} className="adm-filters">
+            <input type="hidden" name="filters" value={JSON.stringify(ledgerFilters(f))} /><input type="hidden" name="rows" value={f.needs} />
+            <label>Reason <select name="reason">{APPROVAL_REASONS.export.map((r) => <option key={r}>{r}</option>)}</select></label>
+            <label className="grow">Note <input name="note" /></label>
+            <button className="adm-btn">Ask for approval</button>
+          </form>
+        </section>
+      ) : null)}
       <p className="adm-muted">Every stock change, newest first. Entries are permanent: a mistake is fixed with a new correction, never by editing.</p>
       <form className="adm-filters">
         {f.item && <input type="hidden" name="item" value={f.item} />}
@@ -70,7 +90,7 @@ export default async function LedgerPage({ searchParams }: { searchParams: Promi
           </tbody>
         </table>
       </div>
-      {rows.length === PAGE && <p><a href={withParams('/admin/inventory/ledger', { ...filters, before: rows.at(-1)!.e.id })}>Older →</a></p>}
+      {rows.length === PAGE && <p><a href={withParams('/admin/inventory/ledger', { ...ledgerFilters(f), before: rows.at(-1)!.e.id })}>Older →</a></p>}
     </>
   );
 }

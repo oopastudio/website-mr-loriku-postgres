@@ -9,7 +9,8 @@ import { writeAudit } from '@/lib/audit';
 import { idempotent } from '@/lib/idempotency';
 import { allocate } from '@/lib/numbering';
 import { PermissionDenied, requirePermission, type Actor } from '@/lib/permissions';
-import { notify, staffWithRoles } from '@/modules/approvals/service';
+import { approvalRequests } from '@/modules/approvals/schema';
+import { consumeApproval, notify, requestApproval, staffWithRoles } from '@/modules/approvals/service';
 import { categories, products, variants } from '@/modules/catalogue/schema';
 import { ledgerEntries, lotLevels, lots, stockCountLines, stockCounts, stockItems, stockLevels, type StockState } from './schema';
 
@@ -130,11 +131,28 @@ export const ADJUST_KINDS = {
 } as const;
 export type AdjustKind = keyof typeof ADJUST_KINDS;
 
-export type AdjustInput = { stockItemId: number; locationId: number; lotId: number | null; newLot?: { code?: string; supplierLot?: string; expiresOn?: string | null }; kind: AdjustKind; quantity: number; note: string; expectedVersion: number; idempotencyKey: string };
+export type AdjustInput = { stockItemId: number; locationId: number; lotId: number | null; newLot?: { code?: string; supplierLot?: string; expiresOn?: string | null }; kind: AdjustKind; quantity: number; note: string; expectedVersion: number; idempotencyKey: string; approvalId?: number | null };
+type AdjustDetails = Pick<AdjustInput, 'stockItemId' | 'locationId' | 'lotId' | 'newLot' | 'kind' | 'quantity' | 'note'>;
+
+/** Logistics ask for a stock change: the request carries the change, and applying it later uses exactly that. */
+export async function requestStockAdjust(actor: Actor, input: AdjustDetails & { reason: string }) {
+  if (!(input.kind in ADJUST_KINDS)) throw new InventoryError('Choose what kind of change this is.');
+  if (!Math.trunc(input.quantity) || (input.kind !== 'correction' && input.quantity < 0)) throw new InventoryError('Enter a quantity (negative only for corrections).');
+  if (!input.note?.trim()) throw new InventoryError('Add a note saying why.');
+  const details: AdjustDetails = { stockItemId: input.stockItemId, locationId: input.locationId, lotId: input.lotId, newLot: input.newLot, kind: input.kind, quantity: Math.trunc(input.quantity), note: input.note.trim() };
+  return withOrg((tx) => requestApproval(tx, actor, { type: 'stock_adjust', refType: 'stock_item', refId: String(input.stockItemId), details, reason: input.reason, note: input.note.trim(), locationId: input.locationId }), actor.organisationId);
+}
 
 export async function adjustStock(actor: Actor, input: AdjustInput, ctx: { ip?: string | null; deviceId?: number | null } = {}) {
   const d = requirePermission(actor, 'stock.adjust', { locationId: input.locationId });
-  if (d.outcome === 'approval') throw new ApprovalRequired('stock.adjust');
+  if (d.outcome === 'approval') {
+    if (!input.approvalId) throw new ApprovalRequired('stock.adjust');
+    // Only the change that was approved: take it from the request
+    const [r] = await withOrg((tx) => tx.select().from(approvalRequests).where(eq(approvalRequests.id, input.approvalId!)), actor.organisationId);
+    const a = (r?.details ?? {}) as Partial<AdjustDetails>;
+    if (!r || r.type !== 'stock_adjust' || a.stockItemId !== input.stockItemId) throw new InventoryError('That approval is for a different item.');
+    input = { ...input, locationId: a.locationId!, lotId: a.lotId ?? null, newLot: a.newLot, kind: a.kind!, quantity: a.quantity!, note: a.note! };
+  }
   const q = Math.trunc(input.quantity);
   if (!q || (input.kind !== 'correction' && q < 0)) throw new InventoryError('Enter a quantity (negative only for corrections).');
   if (!input.note?.trim()) throw new InventoryError('Add a note saying why.');
@@ -149,12 +167,13 @@ export async function adjustStock(actor: Actor, input: AdjustInput, ctx: { ip?: 
   const reason = ADJUST_KINDS[input.kind].reason as Reason;
   return withOrg(async (tx) => {
     const { result } = await idempotent(tx, actor.organisationId, 'stock.adjust', input.idempotencyKey, input, async () => {
+      if (input.approvalId && d.outcome === 'approval') await consumeApproval(tx, actor.organisationId, input.approvalId, { type: 'stock_adjust', refType: 'stock_item', refId: String(input.stockItemId), staffId: actor.staffId });
       if (!input.lotId && !(input.kind === 'correction' && q > 0)) throw new InventoryError('Choose the lot this stock belongs to.');
       const lotId = input.lotId ?? (await createLot(tx, actor, { stockItemId: input.stockItemId, ...input.newLot })).id;
       const groupId = await applyMovement(tx, { organisationId: actor.organisationId, reason, staffId: actor.staffId, deviceId: ctx.deviceId, refType: 'adjustment', note: input.note.trim() },
         [{ stockItemId: input.stockItemId, locationId: input.locationId, lotId, deltas, expectedVersion: input.expectedVersion }]);
       await writeAudit(tx, { organisationId: actor.organisationId, action: 'stock.adjust', actorStaffId: actor.staffId, locationId: input.locationId, entityType: 'stock_item', entityId: input.stockItemId,
-        after: { kind: input.kind, quantity: q, lotId, note: input.note.trim(), groupId }, ip: ctx.ip, deviceId: ctx.deviceId });
+        after: { kind: input.kind, quantity: q, lotId, note: input.note.trim(), groupId, approval: input.approvalId ?? null }, ip: ctx.ip, deviceId: ctx.deviceId });
       return { groupId };
     });
     return result;

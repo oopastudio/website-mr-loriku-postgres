@@ -1,10 +1,10 @@
 import type { Metadata } from 'next';
-import { and, desc, eq, inArray, ne, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, lte, ne, or, sql } from 'drizzle-orm';
 import { requireStaff } from '@/lib/auth/staff';
 import { withOrg } from '@/lib/db/client';
 import { can } from '@/lib/permissions';
 import { approvalRequests } from '@/modules/approvals/schema';
-import { TYPES } from '@/modules/approvals/service';
+import { decidable, poApprovalLimit, TYPES } from '@/modules/approvals/service';
 import { staff } from '@/modules/identity/schema';
 import { stockCounts } from '@/modules/inventory/schema';
 import { purchaseOrders, suppliers } from '@/modules/purchasing/schema';
@@ -19,23 +19,24 @@ const money = (c: number | null) => (c == null ? '' : `$${(c / 100).toFixed(2)}`
 export default async function ApprovalsPage({ searchParams }: { searchParams: Promise<{ show?: string }> }) {
   const s = await requireStaff();
   const approver = s.actor.roles.some((r) => r.role === 'owner' || r.role === 'manager');
+  // Requests waiting on this person (for permissions they hold outright), and their own
   const show = (await searchParams).show ?? 'pending';
   const statuses = show === 'pending' ? ['pending'] : show === 'open' ? ['approved', 'approved_with_changes'] : null;
   const rows = await withOrg((tx) => tx.select({ r: approvalRequests, by: staff.name }).from(approvalRequests).leftJoin(staff, eq(staff.id, approvalRequests.requestedBy))
-    .where(sql`${statuses ? inArray(approvalRequests.status, statuses) : sql`true`} and ${approver ? sql`true` : eq(approvalRequests.requestedBy, s.staff.id)}`)
+    .where(and(statuses ? inArray(approvalRequests.status, statuses) : sql`true`, or(decidable(s.actor), eq(approvalRequests.requestedBy, s.staff.id))))
     .orderBy(desc(approvalRequests.id)).limit(100), s.actor.organisationId);
   // Stock counts and purchase orders are approved on their own pages; list the ones waiting here too, so
   // everything waiting on this person is in one place.
-  const [counts, pos] = await withOrg((tx) => Promise.all([
+  const [counts, pos] = await withOrg(async (tx) => { const limit = await poApprovalLimit(tx, s.actor); return Promise.all([
     can(s.actor, 'stock.count.approve')
       ? tx.select({ id: stockCounts.id, number: stockCounts.number, by: staff.name, at: stockCounts.submittedAt }).from(stockCounts).leftJoin(staff, eq(staff.id, stockCounts.submittedBy))
         .where(and(eq(stockCounts.status, 'submitted'), ne(stockCounts.submittedBy, s.staff.id))).orderBy(stockCounts.submittedAt)
       : [],
-    can(s.actor, 'po.approve')
+    limit != null
       ? tx.select({ id: purchaseOrders.id, number: purchaseOrders.number, supplier: suppliers.name, usd: purchaseOrders.estUsdCents, at: purchaseOrders.submittedAt }).from(purchaseOrders).innerJoin(suppliers, eq(suppliers.id, purchaseOrders.supplierId))
-        .where(and(eq(purchaseOrders.status, 'submitted'), ne(purchaseOrders.createdBy, s.staff.id))).orderBy(purchaseOrders.submittedAt)
+        .where(and(eq(purchaseOrders.status, 'submitted'), ne(purchaseOrders.createdBy, s.staff.id), lte(sql`coalesce(${purchaseOrders.estUsdCents}, 0)`, limit))).orderBy(purchaseOrders.submittedAt)
       : [],
-  ]), s.actor.organisationId);
+  ]); }, s.actor.organisationId);
   return (
     <>
       <h1>Approvals</h1>

@@ -8,7 +8,7 @@ import { writeAudit } from '@/lib/audit';
 import { allocate } from '@/lib/numbering';
 import { enqueue } from '@/lib/outbox';
 import { decide, PermissionDenied, type Actor } from '@/lib/permissions';
-import type { Permission } from '@/lib/permissions/matrix';
+import { cell, effectOf, type Permission } from '@/lib/permissions/matrix';
 import { roles, staff, staffRoles } from '@/modules/identity/schema';
 import { settings } from '@/modules/platform/schema';
 import { approvalRequests, notifications, type ApprovalRequest } from './schema';
@@ -103,13 +103,34 @@ export async function requestApproval(tx: Tx, actor: Actor, input: RequestInput)
     locationId: input.locationId ?? null, tillId: input.tillId ?? null, cashSessionId: input.cashSessionId ?? null, refType: input.refType, refId: input.refId,
     amountCents: input.amountCents ?? null, details: input.details, reason: input.reason, note: input.note?.trim() || null,
   }).returning();
-  const approvers = (await staffWithRoles(tx, ['owner', 'manager'], input.locationId)).filter((id) => id !== actor.staffId);
+  const approvers = (await staffWithRoles(tx, approverRoles(permission), input.locationId)).filter((id) => id !== actor.staffId);
   await notify(tx, actor.organisationId, approvers, {
     type: 'approval.requested', title: `${TYPES[input.type].label} request ${number}`,
     body: `${actor.name}: ${input.reason}${input.amountCents ? ` · $${(input.amountCents / 100).toFixed(2)}` : ''}`, href: `/admin/approvals/${req.id}`, refType: 'approval', refId: req.id,
   });
   await writeAudit(tx, { organisationId: actor.organisationId, action: 'approval.request', actorStaffId: actor.staffId, locationId: input.locationId, entityType: 'approval', entityId: req.id, after: { number, type: input.type, amountCents: input.amountCents, reason: input.reason } });
   return req;
+}
+
+/** Who decides a request: the roles that hold its permission outright. A limited grant (the Accountant's export
+ *  up to a row limit) lets someone act within it, not approve others beyond it. */
+export const approverRoles = (permission: Permission) => (['owner', 'manager'] as const).filter((r) => { const c = cell(r, permission); return !!c && effectOf(c) === 'allow'; });
+export const canDecide = (actor: Actor, permission: Permission, locationId?: number | null) => decide(actor, permission, { locationId }).outcome === 'allow';
+
+/** The requests waiting on this person: for permissions they hold outright, and not their own. */
+export function decidable(actor: Actor) {
+  const perms = [...new Set(Object.values(TYPES).map((t) => t.permission))].filter((p) => decide(actor, p as Permission).outcome === 'allow');
+  return perms.length ? and(inArray(approvalRequests.permission, perms), ne(approvalRequests.requestedBy, actor.staffId))! : sql`false`;
+}
+
+/** The largest purchase order (USD cents) this person can approve: all for the Owner, up to the limit for a Manager. */
+export async function poApprovalLimit(tx: Tx, actor: Actor) {
+  const d = decide(actor, 'po.approve');
+  if (d.outcome === 'allow') return Number.MAX_SAFE_INTEGER;
+  if (d.outcome !== 'limited') return null;
+  const key = String((d.rule as { maxUsdCentsSetting?: string }).maxUsdCentsSetting ?? 'po_manager_approval_limit_cents');
+  const [r] = await tx.select({ value: settings.value }).from(settings).where(eq(settings.key, key));
+  return Number(r?.value ?? 50000);
 }
 
 export type Decision = { decision: 'approve' | 'reject'; approvedAmountCents?: number | null; note?: string };
@@ -119,8 +140,7 @@ export async function decideRequest(tx: Tx, approver: Actor, id: number, d: Deci
   const [req] = await tx.select().from(approvalRequests).where(eq(approvalRequests.id, id)).for('update');
   if (!req) throw new ApprovalError('Request not found.');
   if (req.requestedBy === approver.staffId) throw new PermissionDenied(req.permission as Permission);
-  const outcome = decide(approver, req.permission as Permission, { locationId: req.locationId }).outcome;
-  if (outcome !== 'allow' && outcome !== 'limited') throw new PermissionDenied(req.permission as Permission);
+  if (decide(approver, req.permission as Permission, { locationId: req.locationId }).outcome !== 'allow') throw new PermissionDenied(req.permission as Permission);
   if (req.status !== 'pending') throw new ApprovalError(`This request is already ${req.status.replace(/_/g, ' ')}.`);
   if (d.decision === 'reject' && !d.note?.trim()) throw new ApprovalError('Give a reason for rejecting.');
   let status: ApprovalRequest['status'] = d.decision === 'approve' ? 'approved' : 'rejected';

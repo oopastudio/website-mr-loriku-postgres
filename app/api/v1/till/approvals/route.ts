@@ -1,4 +1,5 @@
-import { inArray } from 'drizzle-orm';
+import { and, inArray } from 'drizzle-orm';
+import { cashSessions } from '@/modules/sales/schema';
 import { z } from 'zod';
 import { withOrg } from '@/lib/db/client';
 import { PermissionDenied } from '@/lib/permissions';
@@ -14,6 +15,7 @@ import { json, tillFromRequest } from '../auth';
 const Ask = z.object({
   action: z.literal('request'), staffId: z.number().int(), type: z.enum(Object.keys(TYPES) as [keyof typeof TYPES]), refType: z.string().max(30), refId: z.string().max(60),
   amountCents: z.number().int().min(0).nullable(), details: z.record(z.string(), z.unknown()), reason: z.string().max(60), note: z.string().max(500).optional(), clientId: z.string().max(60),
+  sessionId: z.string().max(60).optional(), // the till's cash session: approvals expire when it closes
 });
 const OnTill = z.object({ action: z.literal('decide_on_till'), approvalId: z.number().int(), pin: z.string(), decision: z.enum(['approve', 'reject']), approvedAmountCents: z.number().int().min(0).optional(), note: z.string().max(500).optional() });
 
@@ -37,7 +39,8 @@ export async function POST(req: Request) {
         const [s] = await tx.select().from(staff).where(eq(staff.id, a.staffId));
         if (!s || s.status !== 'active') throw new ApprovalError('Unknown staff member.');
         const actor = await loadActor(tx, s);
-        return requestApproval(tx, actor, { type: a.type, refType: a.refType, refId: a.refId, amountCents: a.amountCents, details: a.details, reason: a.reason, note: a.note, locationId: ctx.till.locationId, tillId: ctx.till.id, clientId: a.clientId });
+        const [session] = a.sessionId ? await tx.select({ id: cashSessions.id }).from(cashSessions).where(and(eq(cashSessions.clientId, a.sessionId), eq(cashSessions.tillId, ctx.till.id))) : [];
+        return requestApproval(tx, actor, { type: a.type, refType: a.refType, refId: a.refId, amountCents: a.amountCents, details: a.details, reason: a.reason, note: a.note, locationId: ctx.till.locationId, tillId: ctx.till.id, cashSessionId: session?.id ?? null, clientId: a.clientId });
       }, ctx.organisationId);
       return json({ id: r.id, number: r.number, status: r.status });
     }

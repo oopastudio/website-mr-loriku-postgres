@@ -9,6 +9,7 @@ import { isLang, translator } from '@/lib/i18n';
 import { auditEvents } from '@/lib/audit/schema';
 import { outbox } from '@/lib/outbox/schema';
 import { approvalRequests } from '@/modules/approvals/schema';
+import { decidable, poApprovalLimit } from '@/modules/approvals/service';
 import { bankLines, periodLocks } from '@/modules/finance/schema';
 import { devices, staff, staffSessions } from '@/modules/identity/schema';
 import { lotLevels, lots, stockCounts, stockLevels } from '@/modules/inventory/schema';
@@ -49,7 +50,7 @@ export default async function Dashboard() {
 
     if (lead) {
       const [today] = await tx.select({ count: n, total: sql<number>`coalesce(sum(${orders.totalCents}), 0)::int`, disc: sql<number>`coalesce(sum(${orders.discountCents}), 0)::int` }).from(orders).where(realToday);
-      const pending = await one(tx.select({ v: n }).from(approvalRequests).where(eq(approvalRequests.status, 'pending')));
+      const pending = await one(tx.select({ v: n }).from(approvalRequests).where(and(eq(approvalRequests.status, 'pending'), decidable(s.actor))));
       const [disc] = await tx.select({ count: n, sum: sql<number>`coalesce(sum(${cashSessions.discrepancyCents}), 0)::int` }).from(cashSessions)
         .where(and(eq(cashSessions.training, false), sql`${cashSessions.discrepancyCents} <> 0`, gt(cashSessions.closedAt, sql`now() - interval '7 days'`)));
       const flagged = await one(tx.select({ v: n }).from(orders).where(and(sql`jsonb_array_length(${orders.flags}) > 0`, gt(orders.createdAt, sql`now() - interval '7 days'`))));
@@ -110,7 +111,8 @@ export default async function Dashboard() {
       const held = await one(tx.select({ v: n }).from(companies).where(eq(companies.onHold, true)));
       const billsDue = await one(tx.select({ v: n }).from(supplierBills).where(and(eq(supplierBills.kind, 'bill'), inArray(supplierBills.status, ['open', 'part_paid']), sql`${supplierBills.dueDate} <= ${DILI_TODAY} + 7`)));
       const variances = await one(tx.select({ v: n }).from(supplierBills).where(and(eq(supplierBills.match, 'variance'), sql`${supplierBills.status} <> 'void'`)));
-      const toApprove = can(s.actor, 'po.approve') ? await one(tx.select({ v: n }).from(purchaseOrders).where(eq(purchaseOrders.status, 'submitted'))) : 0;
+      const poLimit = await poApprovalLimit(tx, s.actor);
+      const toApprove = poLimit != null ? await one(tx.select({ v: n }).from(purchaseOrders).where(and(eq(purchaseOrders.status, 'submitted'), sql`${purchaseOrders.createdBy} <> ${s.staff.id}`, sql`coalesce(${purchaseOrders.estUsdCents}, 0) <= ${poLimit}`))) : 0;
       out.push({
         label: 'Finance',
         stats: [

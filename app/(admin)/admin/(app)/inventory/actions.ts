@@ -4,7 +4,10 @@ import { redirect } from 'next/navigation';
 import { clientIp, requireStaff } from '@/lib/auth/staff';
 import { PermissionDenied } from '@/lib/permissions';
 import { CatalogueError, setBarcode, setProductCategory } from '@/modules/catalogue/service';
-import { ADJUST_KINDS, adjustStock, createCount, decideCount, InventoryError, removeCountLine, setCountLine, submitCount, type AdjustKind } from '@/modules/inventory/service';
+import { ApprovalError, requestApproval } from '@/modules/approvals/service';
+import { withOrg } from '@/lib/db/client';
+import { ledgerExportRef, ledgerFilters } from './queries';
+import { ADJUST_KINDS, adjustStock, createCount, requestStockAdjust, decideCount, InventoryError, removeCountLine, setCountLine, submitCount, type AdjustKind } from '@/modules/inventory/service';
 import { IdempotencyConflict } from '@/lib/idempotency';
 
 // Thin wrappers: read the form, call the service (which checks permissions, writes ledger and audit),
@@ -21,7 +24,7 @@ async function run(path: string, ok: string, fn: (ip: string | null) => Promise<
     target = back(okPath?.() ?? path, { ok });
   } catch (e) {
     if (e instanceof PermissionDenied) target = back(path, { error: 'not_allowed' });
-    else if (e instanceof InventoryError || e instanceof CatalogueError) target = back(path, { error: e.message });
+    else if (e instanceof InventoryError || e instanceof CatalogueError || e instanceof ApprovalError) target = back(path, { error: e.message });
     else if (e instanceof IdempotencyConflict) target = back(path, { error: 'That form was already submitted.' });
     else throw e;
   }
@@ -39,8 +42,22 @@ export async function adjustStockAction(f: FormData) {
       stockItemId, locationId: Number(str(f, 'locationId')), kind, quantity: Number(str(f, 'quantity')), note: str(f, 'note'),
       lotId: lot && lot !== 'new' ? Number(lot) : null,
       newLot: lot === 'new' ? { code: str(f, 'lotCode') || undefined, supplierLot: str(f, 'supplierLot') || undefined, expiresOn: str(f, 'expiresOn') || null } : undefined,
-      expectedVersion: Number(str(f, 'version')), idempotencyKey: str(f, 'key'),
+      expectedVersion: Number(str(f, 'version')), idempotencyKey: str(f, 'key'), approvalId: Number(str(f, 'approvalId')) || null,
     }, { ip });
+  });
+}
+
+/** For roles whose stock changes need approval: the same form makes a request. */
+export async function requestStockAdjustAction(f: FormData) {
+  const { actor } = await requireStaff();
+  const stockItemId = Number(str(f, 'stockItemId'));
+  await run(`/admin/inventory/${stockItemId}`, 'Approval requested. A Manager has been notified; apply the change here once it is approved.', () => {
+    const lot = str(f, 'lotId');
+    return requestStockAdjust(actor, {
+      stockItemId, locationId: Number(str(f, 'locationId')), kind: str(f, 'kind') as AdjustKind, quantity: Number(str(f, 'quantity')), note: str(f, 'note'), reason: str(f, 'reason'),
+      lotId: lot && lot !== 'new' ? Number(lot) : null,
+      newLot: lot === 'new' ? { code: str(f, 'lotCode') || undefined, supplierLot: str(f, 'supplierLot') || undefined, expiresOn: str(f, 'expiresOn') || null } : undefined,
+    });
   });
 }
 
@@ -97,4 +114,13 @@ export async function setCategoryAction(f: FormData) {
 export async function setBarcodeAction(f: FormData) {
   const { actor } = await requireStaff();
   await run(`/admin/products/${str(f, 'productId')}`, 'Barcode saved.', (ip) => setBarcode(actor, Number(str(f, 'variantId')), str(f, 'barcode'), { ip }));
+}
+
+/** The Accountant asks the Owner to approve a stock history export above their row limit. */
+export async function requestLedgerExportAction(f: FormData) {
+  const { actor } = await requireStaff();
+  const filters = ledgerFilters(JSON.parse(str(f, 'filters') || '{}'));
+  await run(`/admin/inventory/ledger?${new URLSearchParams(filters)}`, 'Asked for approval. The Owner has been notified.', () => withOrg((tx) => requestApproval(tx, actor, {
+    type: 'export', refType: 'export', refId: ledgerExportRef(filters), details: { kind: 'ledger', number: 'stock history', filters, rows: Number(str(f, 'rows')) || null }, reason: str(f, 'reason'), note: str(f, 'note'),
+  }), actor.organisationId));
 }

@@ -282,7 +282,7 @@ export function Till() {
       {modal === 'menu' && <Menu boot={boot} user={user} online={online} queue={queue} problems={problems} recent={recent} session={session} lastSyncAt={lastSyncAt} deviceKey={deviceKey}
         onClose={() => setModal(null)} onCash={() => setModal('cash')} onCloseSession={() => setModal('close')} onSync={sync} onRefresh={refresh}
         onClearProblem={(i) => setProblems((p) => p.filter((_, j) => j !== i))}
-        onVoid={(saleId, reason) => { enqueue({ kind: 'void', id: uuid(), orderId: saleId, sessionId: session.id, staffId: user.id, at: new Date().toISOString(), reason }); setRecent((r) => r.map((x) => (x.id === saleId ? { ...x, voided: true } : x))); flash('Void sent. If your role needs approval, ask a Manager first.'); }} />}
+        onVoid={(saleId, reason, approvalId) => { enqueue({ kind: 'void', id: uuid(), orderId: saleId, sessionId: session.id, staffId: user.id, at: new Date().toISOString(), reason, ...(approvalId ? { approvalId } : {}) }); setRecent((r) => r.map((x) => (x.id === saleId ? { ...x, voided: true } : x))); flash('Void sent.'); }} />}
       {modal === 'cash' && <CashModal user={user} online={online} deviceKey={deviceKey} session={session} onClose={() => setModal(null)} onDone={(op) => { enqueue(op); setModal(null); flash('Cash movement recorded.'); }} />}
       {modal === 'close' && <CloseModal onClose={() => setModal(null)} onCount={(counted, note) => { enqueue({ kind: 'close_session', id: uuid(), sessionId: session.id, staffId: user.id, at: new Date().toISOString(), countedCents: counted, note }); setSession(null); setModal(null); setUser(null); flash('Closing the session. The result shows once it syncs.'); }} />}
       {amountEdit && <AmountModal title={amountEdit.title} cents={amountEdit.cents} onClose={() => setAmountEdit(null)} onSave={(c) => { amountEdit.apply(c); setAmountEdit(null); }} />}
@@ -582,7 +582,7 @@ function ApprovalModal({ deviceKey, online, staff, user, cart, needs, amounts, s
 
   const ask = async () => {
     setError(null);
-    const r = await api('/api/v1/till/approvals', deviceKey, { method: 'POST', body: JSON.stringify({ action: 'request', staffId: user.id, type, refType: 'cart', refId: cart.id, amountCents: amount, details: { lines: cart.lines.length, total: amount, session: session.id }, reason, note, clientId: `${cart.id}:${type}` }) }).catch(() => null);
+    const r = await api('/api/v1/till/approvals', deviceKey, { method: 'POST', body: JSON.stringify({ action: 'request', staffId: user.id, type, refType: 'cart', refId: cart.id, amountCents: amount, details: { lines: cart.lines.length, total: amount, session: session.id }, reason, note, clientId: `${cart.id}:${type}`, sessionId: session.id }) }).catch(() => null);
     if (!r?.ok) return setError(r?.body?.error ?? 'Couldn’t reach the server. Use a Manager PIN instead.');
     onUpdate(type, { id: r.body.id, number: r.body.number, status: r.body.status, amountCents: amount });
   };
@@ -646,7 +646,7 @@ function CashModal({ user, online, deviceKey, session, onClose, onDone }: { user
   const cents = parseMoney(amount);
   const fullNote = [reason, note].filter(Boolean).join(': ');
   const ask = async () => {
-    const r = await api('/api/v1/till/approvals', deviceKey, { method: 'POST', body: JSON.stringify({ action: 'request', staffId: user.id, type: 'cash_movement', refType: 'cash_movement', refId: id, amountCents: cents, details: { direction }, reason, note, clientId: `${id}:cash_movement` }) }).catch(() => null);
+    const r = await api('/api/v1/till/approvals', deviceKey, { method: 'POST', body: JSON.stringify({ action: 'request', staffId: user.id, type: 'cash_movement', refType: 'cash_movement', refId: id, amountCents: cents, details: { direction }, reason, note, clientId: `${id}:cash_movement`, sessionId: session.id }) }).catch(() => null);
     if (!r?.ok) return setError(r?.body?.error ?? 'Couldn’t reach the server.');
     setApproval({ id: r.body.id, number: r.body.number, status: r.body.status });
   };
@@ -683,11 +683,26 @@ function CloseModal({ onClose, onCount }: { onClose: () => void; onCount: (count
   );
 }
 
-function Menu({ boot, user, online, queue, problems, recent, session, lastSyncAt, onClose, onCash, onCloseSession, onSync, onRefresh, onClearProblem, onVoid }: {
+function Menu({ boot, user, online, queue, problems, recent, session, lastSyncAt, deviceKey, onClose, onCash, onCloseSession, onSync, onRefresh, onClearProblem, onVoid }: {
   boot: Boot; user: User; online: boolean; queue: Op[]; problems: Problem[]; recent: { id: string; number: string; total: number; at: string; voided?: boolean }[]; session: Session; lastSyncAt: number; deviceKey: string;
-  onClose: () => void; onCash: () => void; onCloseSession: () => void; onSync: () => void; onRefresh: () => void; onClearProblem: (i: number) => void; onVoid: (id: string, reason: string) => void;
+  onClose: () => void; onCash: () => void; onCloseSession: () => void; onSync: () => void; onRefresh: () => void; onClearProblem: (i: number) => void; onVoid: (id: string, reason: string, approvalId?: number) => void;
 }) {
-  const canVoid = user.permissions['sale.void'] === 'allow'; // Cashiers ask a Manager, who voids from their own PIN
+  // Cashiers and Sales Staff ask a Manager first; once approved, the void goes through with the approval
+  const voidRule = user.permissions['sale.void'];
+  const [asks, setAsks] = useState<Record<string, { id: number; number: string; status: string; reason: string; error?: string }>>({});
+  const askVoid = async (r: { id: string; number: string; total: number }, reason: string) => {
+    if (voidRule === 'allow') return onVoid(r.id, reason);
+    const res = await api('/api/v1/till/approvals', deviceKey, { method: 'POST', body: JSON.stringify({ action: 'request', staffId: user.id, type: 'void', refType: 'order', refId: r.id, amountCents: r.total, details: { number: r.number }, reason, clientId: `${r.id}:void`, sessionId: session.id }) }).catch(() => null);
+    setAsks((a) => ({ ...a, [r.id]: res?.ok ? { id: res.body.id, number: res.body.number, status: res.body.status, reason } : { id: 0, number: '', status: 'failed', reason, error: res?.body?.error ?? 'Couldn’t reach the server.' } }));
+  };
+  const checkVoid = async (saleId: string) => {
+    const a = asks[saleId];
+    const res = await api(`/api/v1/till/approvals?ids=${a.id}`, deviceKey).catch(() => null);
+    const x = res?.body?.approvals?.[0];
+    if (!x) return;
+    if (x.status === 'approved' || x.status === 'approved_with_changes') { onVoid(saleId, a.reason, a.id); setAsks((m) => { const { [saleId]: _, ...rest } = m; void _; return rest; }); }
+    else setAsks((m) => ({ ...m, [saleId]: { ...a, status: x.status } }));
+  };
   return (
     <Modal title="Till" onClose={onClose} wide>
       <div className="till-menu">
@@ -710,7 +725,11 @@ function Menu({ boot, user, online, queue, problems, recent, session, lastSyncAt
           {recent.slice(0, 12).map((r) => (
             <div key={r.id} className="till-sum">
               <span>{r.number}<small> · {new Date(r.at).toLocaleTimeString()}</small></span>
-              <span>{money(r.total)} {r.voided ? <em>voided</em> : canVoid && online && <select className="till-input small" value="" aria-label="Void this sale" onChange={(e) => e.target.value && onVoid(r.id, e.target.value)}><option value="">Void…</option>{['Wrong items', 'Customer changed mind', 'Payment problem', 'Duplicate sale'].map((x) => <option key={x}>{x}</option>)}</select>}</span>
+              <span>{money(r.total)} {r.voided ? <em>voided</em> : asks[r.id] && asks[r.id].status !== 'failed' && asks[r.id].status !== 'rejected' ? (
+                <small>{asks[r.id].number} {asks[r.id].status.replace(/_/g, ' ')} <button className="till-link" onClick={() => void checkVoid(r.id)}>Check</button></small>
+              ) : voidRule && voidRule !== 'deny' && online && (
+                <>{asks[r.id] && <small>{asks[r.id].error ?? `${asks[r.id].number} ${asks[r.id].status}`} </small>}<select className="till-input small" value="" aria-label={voidRule === 'allow' ? 'Void this sale' : 'Ask to void this sale'} onChange={(e) => e.target.value && void askVoid(r, e.target.value)}><option value="">{voidRule === 'allow' ? 'Void…' : 'Ask to void…'}</option>{['Wrong items', 'Customer changed mind', 'Payment problem', 'Duplicate sale'].map((x) => <option key={x}>{x}</option>)}</select></>
+              )}</span>
             </div>
           ))}
           {!recent.length && <p className="till-muted">No sales yet on this till.</p>}

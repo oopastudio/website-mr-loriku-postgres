@@ -10,7 +10,7 @@ import { canAccounts, canBills, canCounts, canDockets, canInsights, canReorder, 
 import { canPurchasing } from './purchasing/data';
 import { Shell, type IconName, type NavGroup, type NavItem } from './Shell';
 import { withOrg } from '@/lib/db/client';
-import { unreadCount } from '@/modules/approvals/service';
+import { decidable, poApprovalLimit, unreadCount } from '@/modules/approvals/service';
 import { sql } from 'drizzle-orm';
 
 // Every page under here needs a fully signed-in staff member. The menu only shows what the role can use;
@@ -124,9 +124,12 @@ export default async function AdminAppLayout({ children }: { children: React.Rea
   const [unread, [{ pending }]] = await Promise.all([
     unreadCount(s.staff.id, s.actor.organisationId),
     // The badge counts what the Approvals page lists: requests, plus stock counts and purchase orders waiting
-    approver ? withOrg((tx) => tx.execute(sql`select (select count(*) from approval_requests where status = 'pending')
-      + (select count(*) from stock_counts where status = 'submitted' and submitted_by <> ${s.staff.id})
-      + (select count(*) from purchase_orders where status = 'submitted' and created_by <> ${s.staff.id}) as pending`) as unknown as Promise<{ pending: number }[]>, s.actor.organisationId) : Promise.resolve([{ pending: 0 }]),
+    approver ? withOrg(async (tx) => {
+      const limit = await poApprovalLimit(tx, s.actor);
+      return tx.execute(sql`select (select count(*) from approval_requests where status = 'pending' and ${decidable(s.actor)})
+        + ${can(s.actor, 'stock.count.approve') ? sql`(select count(*) from stock_counts where status = 'submitted' and submitted_by <> ${s.staff.id})` : sql`0`}
+        + ${limit != null ? sql`(select count(*) from purchase_orders where status = 'submitted' and created_by <> ${s.staff.id} and coalesce(est_usd_cents, 0) <= ${limit})` : sql`0`} as pending`) as unknown as Promise<{ pending: number }[]>;
+    }, s.actor.organisationId) : Promise.resolve([{ pending: 0 }]),
   ]);
   const badges = { approvals: Number(pending), notifications: unread };
   const toItem = (e: Entry): NavItem => ({ href: e.href, label: t(e.key), icon: e.icon, badge: e.badge ? badges[e.badge] : undefined });

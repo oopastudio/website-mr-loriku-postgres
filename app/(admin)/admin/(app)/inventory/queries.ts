@@ -3,6 +3,7 @@ import { asc, eq, gte, lt, lte, sql, type SQL } from 'drizzle-orm';
 import { ledgerEntries } from '@/modules/inventory/schema';
 import { REASONS } from '@/modules/inventory/service';
 import { withOrg } from '@/lib/db/client';
+import { sha256 } from '@/lib/crypto';
 import { categories } from '@/modules/catalogue/schema';
 
 export const PAGE_SIZE = 50;
@@ -35,6 +36,11 @@ export const onHandSql = sql<number>`coalesce((select sum(sl.available + sl.comm
 export const pageOf = (p?: string) => Math.max(1, Number(p) || 1);
 
 export type LedgerFilters = { item?: string; location?: string; reason?: string; staff?: string; from?: string; to?: string; before?: string };
+
+const FILTER_KEYS = ['item', 'location', 'reason', 'staff', 'from', 'to'] as const;
+/** Just the filters, for links and for naming an export (an approval covers exactly these filters). */
+export const ledgerFilters = (f: Record<string, string | undefined>) => Object.fromEntries(FILTER_KEYS.filter((k) => f[k]).map((k) => [k, f[k]!])) as Record<string, string>;
+export const ledgerExportRef = (f: Record<string, string | undefined>) => `ledger:${sha256(JSON.stringify(ledgerFilters(f))).slice(0, 24)}`;
 
 /** Shared with the CSV export. Dates are Dili days. */
 export function ledgerWhere(f: LedgerFilters): SQL[] {

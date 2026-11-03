@@ -30,7 +30,7 @@ export default async function ApprovalPage({ params, searchParams }: { params: P
   }, orgId);
   if (!data) notFound();
   const r = data.r;
-  const approver = r.requestedBy !== s.staff.id && ['allow', 'limited'].includes(decide(s.actor, r.permission as Permission, { locationId: r.locationId }).outcome);
+  const approver = r.requestedBy !== s.staff.id && decide(s.actor, r.permission as Permission, { locationId: r.locationId }).outcome === 'allow';
   if (!approver && r.requestedBy !== s.staff.id) notFound();
   const details = r.details as Record<string, unknown>;
 
