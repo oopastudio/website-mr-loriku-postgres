@@ -90,8 +90,8 @@ export function Shell({ groups, bottom, path, initialCollapsed, user, labels, ne
   return (
     <div className={`adm-shell${collapsed ? ' is-collapsed' : ''}${open ? ' is-open' : ''}`}>
       <header className="adm-topbar">
-        <img src="/assets/ml-logo-footer-wide.png" alt="Mr. Loriku" width={1200} height={305} />
         <button className="adm-icon-btn" onClick={() => setOpen(true)} aria-label={labels.menu}><Menu size={22} /></button>
+        <img src="/assets/ml-logo-footer-wide.png" alt="Mr. Loriku" width={1200} height={305} />
       </header>
       <div className="adm-scrim" onClick={() => setOpen(false)} aria-hidden />
 
