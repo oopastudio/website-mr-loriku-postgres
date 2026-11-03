@@ -1,68 +1,94 @@
-# Role simulation, 1 Nov 2026
+# Role simulation, 3 Nov 2026
 
-**Status (same day): fixed, except 3 and 25 (catalogue data, needs a decision) and 16 (matches the brief's numbering table). Details in NOTES.md.**
+**Status: report only, nothing fixed yet.** The 1 Nov report is in git history (commit 55ea383).
 
-All six test accounts (Owner, Manager, Cashier, Sales Staff, Logistics, Accountant) signed in on local dev. Every back-office page was opened as each role (about 410 page loads, following links to one instance of each detail page). Then these flows were run in the browser: Sales Staff made a quote, Logistics counted stock, the Manager approved the count and opened staff, and the Cashier started a return.
+How this was run:
+- **Pages:** every back-office page was opened as each of the six roles on local dev, 370 page loads in all, with the sidebar checked against what each role can open. Spot checks at phone width (390) for the Cashier and Logistics.
+- **Processes:** each role's processes were run end to end on staging through the services: till, returns, voids, quotes, orders, deliveries, counts, transfers, purchasing, bills, returns to supplier, finance and staff. Each role also tried actions it shouldn't be able to do.
+- **Code:** permissions were compared across the matrix, the pages, the actions and the services.
 
-No page crashed or returned a server error. The issues below are what to fix.
+**What works:** no page crashed, and every sidebar link opens for its role. These behaved as the matrix says:
+- the approval engine, including self-approval refused and "approve with changes";
+- the Manager's purchase-order limit, and which roles the Manager can create;
+- counts, transfers and stock movements for returns to supplier;
+- the three-way bill check and period close;
+- deposit approvals.
 
-## High
+Every email queued uses a valid template, and nothing is queued for WhatsApp or SMS. Archived products are hidden from the storefront.
 
-1. **Till sales can't be returned.** `modules/sales/service.ts:364` inserts till sale lines without `fulfilled`, so it stays 0. `modules/orders/returns.ts:43` works out what's left to return as `fulfilled − returned`, which is always 0. Start a return on S-T2-26-000001 and it says "Nothing on this sale can be returned". Fix: set `fulfilled: l.quantity` on till lines and backfill the existing completed till sales.
-2. **Supplier bills and customer accounts open to the wrong roles.** `purchasing/bills/page.tsx:19`, `purchasing/bills/[id]/page.tsx:20` and `accounts/page.tsx:18` let anyone with `report.view` in. That passes for every limited scope too, so:
-   - the Cashier (own shift only) and Logistics can read payables, every bill and the customer accounts with receivables;
-   - Sales Staff can read the bills.
+## High: money or stock goes wrong
 
-   Fix: gate on `reportAccess(...).keys` including `payables` or `receivables`, plus the bill or credit permissions.
-3. **Sizes and colours share one SKU, and nothing has a barcode.** There are 47,546 variants but only 12,858 different SKUs; 372 have no SKU and 0 have a barcode. For example, all 15 Swindon Polo variants are A49022. Scanning or typing a SKU at counts, quotes or the till can't pick out a size. The import needs per-variant SKUs, or barcodes.
+1. **A voided till sale can still be returned, so the money is refunded twice.** The stock is also put back twice. `modules/orders/returns.ts:39-58` never checks whether the order is cancelled or already refunded.
+2. **A sale can be voided after a return, refunding and restocking a second time.** `modules/sales/service.ts:420-439` refunds every payment and restocks every lot, ignoring what was already returned.
+3. **Return refunds aren't recorded in the cash session, so the drawer comes up short.** `returns.ts:154` inserts the refund without `cashSessionId`. Exchange top-ups also get no session (`customer-returns/actions.ts:62`).
+4. **The accounting journal misstates voids and returns.** A sale and its void net to $0, but the journal posted $31.40 of sales.
+   - Void refunds have the status `refunded`, and the journal only counts `captured` payments.
+   - Returns never reverse sales or cost of goods sold (`modules/finance/journal.ts:51-85`).
+   - Exchange payments are posted to the bank account.
+5. **Orders on account are counted as revenue twice.** The till section of the journal includes every order channel (portal, staff, exchange), and the invoice for the same order is journaled again (`journal.ts:51-54`, `:125-128`).
+6. **A quote's discount is lost when it becomes an order.** The order total is correct, but the lines carry no discount. The delivery invoice, which is built from the lines, then charges full price (`modules/orders/quotes.ts:181,189` and `fulfilment.ts:63`). Converted quotes are also saved with the channel "portal".
+7. **Returns opened from a delivery exception refund $0.** The customer is then sent an email saying their refund was $0.00 (`fulfilment.ts:188`, where the return is saved without the refund amount).
 
-## Medium
+## High: a role can do more than the matrix allows
 
-4. **Search results are capped, and differently in each place.** On a quote, "polo" adds 15 lines from a single product; on a count it lists 12. The rest of that product's variants (Navy/Dynasty Green L and up) can't be reached without a narrower search.
-5. **Sizes sort XL before L.** This follows the import positions and shows in quotes and counts.
-6. **A submitted count only reaches the dashboard.** It shows on the Manager's dashboard as "Counts to approve", but not on Approvals, and no notification is sent.
-7. **"Settings" links that most roles can't open.** `/admin/settings` is Owner-only, but other pages point people there:
-   - Settings › Accounting (Accountant) says the account codes are in Settings. The Accountant can't open Settings, though they're the one who needs those codes.
-   - Inventory › Reorder says the look-back and days are in Settings. That is a dead end for the Manager, Cashier, Sales Staff, Logistics and Accountant.
-8. **Docket links that go nowhere.** On an order page, the docket number links to `/admin/dockets/[id]`. For Sales Staff and the Accountant that page says "Not available".
-9. **Two contradicting messages on returns.** Start a return as the Cashier and it shows the "Ask for approval" form and "Nothing on this sale can be returned" together. Also, the placeholder `S-26-00123` doesn't match real sale numbers like `S-T2-26-000001`.
-10. **Reorder is open to everyone with `stock.view`.** The Cashier, Sales Staff and Accountant can see reorder suggestions, and the page is in their sidebar. Confirm this is intended.
-11. **Logistics sees "Counts to approve"** on their dashboard, but they can't approve counts.
-12. **The sidebar and page access don't match:**
-    - Pages you can open but can't reach from the sidebar: Supplier bills for the Manager; Supplier returns for Sales Staff and the Accountant.
-    - In the Cashier's sidebar: the Roles matrix, plus Inventory counts, transfers and replenishment.
+8. **Report CSV export ignores `data.export`.** Every role with any report scope can download CSVs, and the Accountant's row limit is skipped (`reports/export/route.ts:17-20`). The matrix gives export to the Owner, and to the Accountant up to a row limit.
+9. **Reports show costs to roles without `cost.view`:**
+   - the Cashier and Sales Staff see gross profit;
+   - Sales Staff see a cost column;
+   - Logistics see stock value at cost (`reports/page.tsx:44,77,137`, and the matching CSVs);
+   - Sales Staff and Logistics see customisation job costs (`customisation/page.tsx:58`, `[id]/page.tsx:129`).
+10. **The `customer.view_contact` rule is never applied.** Logistics (allowed only the delivery address and phone) see customer emails on orders, and the Accountant (no grant) sees full contact details through Sales (`orders/[id]/page.tsx:183`). On an order, Logistics also see prices and payments.
+11. **Sales Staff can discount or price below list on quotes with no approval.** A 50%-off quote was sent and converted (`quotes.ts:46-63`). The matrix puts discounts and price overrides through approval for Sales Staff.
 
-## Low and wording
+## Medium: a flow that can't be finished, or routed to the wrong person
 
-13. Plurals: "1 sales" (My sales today) and "1 payments" (Transfers waiting).
-14. "All clear" says "no approvals, late deliveries, unmatched bank lines or stock problems" for every role, the Cashier included.
-15. The attention row "Being prepared · Tenders · 1 due within 7 days" doesn't say what it is. Something like "Tender due within 7 days" would.
-16. Document numbers are padded differently:
-    - 5 digits: QT-26-00001, ORD-26-00001
-    - 4 digits: CNT-26-0001, PO-26-0001, TND-26-0001
-    - 6 digits: S-T2-26-000001
-17. Date formats are mixed: a quote shows "Valid until 2026-11-15", while elsewhere it's "1 Nov 2026".
-18. Phone numbers show as `+67077000000`, unformatted.
-19. On a count, the column "In system" becomes "Expected" after submitting. Once approved, it doesn't say who approved.
-20. A count submitted by Logistics says "Another Manager or the Owner approves it".
-21. The staff page button reads "Deactivate Test" (first name only).
-22. Status pills are lower case: draft, open, submitted, completed, paid.
-23. After saving a quote, the page stays scrolled to the edit form at the bottom, so the "Draft saved" message is off screen.
-24. For the Cashier, Sales Staff and Logistics, Reports sits alone under a "Finance" group.
-25. 1,351 products have no category (data).
+12. **Logistics can't adjust stock.** The matrix says it becomes an approval request, but the service throws and no request is created (`modules/inventory/service.ts:137`). The page still says "Approval requests arrive with the till (M3)".
+13. **The Cashier can start a return but can't complete it.** Completing needs `order.manage` (`returns.ts:113`).
+14. **Return approvals carry no amount,** so the Manager approves without seeing the value (`customer-returns/actions.ts:51`).
+15. **Till approvals aren't tied to the shift,** so they don't expire when it closes (`api/v1/till/approvals/route.ts:40`).
+16. **The till's Void button is only shown to roles allowed to void outright.** So the Cashier and Sales Staff can't request a void (`Till.tsx:690`).
+17. **The Accountant's export approval requests reach the wrong people.**
+    - They go to Managers, who get a 404 when they open one.
+    - A second Accountant can approve them (`approvals/service.ts:106,123`).
+    - Above the row limit, the stock history export refuses instead of offering an approval request.
+18. **Replenishment run by Logistics half-completes.** It creates the transfer, fails on `po.draft`, and leaves the transfer behind (`purchasing/transfers.ts:183-205`).
+19. **Purchase orders above the Manager's limit still count as theirs to approve** in Approvals, the badge and the dashboard.
+20. **Closed categories are still offered and accepted.** A product could be moved into PPE › Foot › Gumboots after it was closed (`catalogue/service.ts:19-22`, `inventory/queries.ts:25`). The Categories page doesn't show which categories are closed.
+21. **Links that lead to "Not available":**
+    - Logistics: tender links on shipments.
+    - Sales Staff, Logistics and Cashier: the company link on an order.
+    - Logistics and Accountant: customer-return links on orders and dockets.
+    - Sales Staff and Logistics: credit-note links on returns to supplier.
+22. **Credit notes accept a future date,** which takes the start of next year's number series (`customers/service.ts:152`).
+23. **"Products without a category: 3" on the dashboard** counts the 3 archived non-products.
+24. **Someone with two roles that each have a limited grant gets only one of them** (`lib/permissions/index.ts:44`).
+
+## Low
+
+25. Matrix entries that nothing uses:
+    - `inbox.view_all` and `inbox.reply` (left over from WhatsApp; still seeded and shown on Roles);
+    - `product.price.edit` (there is no price-edit screen);
+    - `customer.export`.
+    Logistics' "deliveries" report scope matches no report.
+26. The Cashier's "own shift" report scope actually shows their own sales over any date range.
+27. Reorder suggestions are open to Sales Staff and the Accountant, but neither can act on them.
+28. A supplier credit is accepted in any currency, with no check against the value of the return to supplier.
+29. Left over from the 1 Nov fixes:
+    - raw `2026-11-03` dates on reports, insights, accounts and bills;
+    - unformatted phone numbers in four lists;
+    - Finance › Accounting export still sends the Accountant to Settings.
+30. Wording:
+    - role names show in English even when the page language is Tetun;
+    - most page text is hard-coded English, not through `t()`;
+    - the menu says "Deliveries" but the page says "Delivery dockets";
+    - approvals show money without a thousands separator;
+    - cash session numbers aren't padded (CS-T51-261103-1).
+31. A cash session opened on 1 Nov is still open on 3 Nov, and nothing warns about it.
 
 ## Not covered
 
-- The till app, the storefront and the Tetun text.
-- Phone layouts for each role.
-- The Accountant's write flows: bills, bank matching, closing a period.
-- Owner-only settings.
+- Accounting sync to Xero (needs a live connection).
+- Portal customer flows (buyer approval, store credit), tenders, shipments and customisation jobs, except through the pages.
+- Offline till approvals, and Tetun text in the browser.
 
-On the dev server only, Next restarted itself once for memory during the crawl.
-
-## Left in the dev database
-
-- Quote QT-26-00001 (Sales Staff).
-- Count CNT-26-0001, approved: +7 Swindon Polo Navy/White M at Dili.
-- New sessions and audit entries for every test account.
-- The seed script ran once more as a side effect; it leaves existing data alone.
+Test rows created on staging are all prefixed `SIM`.
