@@ -6,6 +6,7 @@ import { requireStaff } from '@/lib/auth/staff';
 import { withOrg } from '@/lib/db/client';
 import { can } from '@/lib/permissions';
 import { isLang, translator } from '@/lib/i18n';
+import { staffTr } from '@/lib/i18n/server';
 import { auditEvents } from '@/lib/audit/schema';
 import { outbox } from '@/lib/outbox/schema';
 import { approvalRequests } from '@/modules/approvals/schema';
@@ -32,19 +33,20 @@ const money = (c: number) => `$${(c / 100).toLocaleString('en-AU', { minimumFrac
 const n = sql<number>`count(*)::int`;
 const DILI_TODAY = sql`(now() at time zone 'Asia/Dili')::date`;
 const isToday = (col: unknown) => sql`(${col} at time zone 'Asia/Dili')::date = ${DILI_TODAY}`;
-const TENDER_STATUS: Record<string, string> = { open: 'Open', preparing: 'Preparing', submitted: 'Submitted', won: 'Won', delivering: 'Delivering' };
 const SECTION_ICONS: Record<string, LucideIcon> = { Today: CalendarDays, 'My shift': Clock, Stock: Boxes, Finance: Landmark, Tenders: Gavel, System: Settings };
 type TenderRow = { id: number; number: string; title: string; status: string; deadline: Date; docs: number; ready: number; missing: number; milestones: number; done: number; nextDue: string | null; overdue: number; shipping: number; late: number };
 
 export default async function Dashboard() {
   const s = await requireStaff();
   const t = translator(isLang(s.staff.language) ? s.staff.language : 'tet');
+  const tr = await staffTr();
+  const TENDER_STATUS: Record<string, string> = { open: tr('Open'), preparing: tr('Preparing'), submitted: tr('Submitted'), won: tr('Won'), delivering: tr('Delivering') };
   const has = (...r: string[]) => s.actor.roles.some((x) => r.includes(x.role));
   const lead = has('owner', 'manager');
   const me = s.staff.id;
 
   const sections = await withOrg(async (tx) => {
-    const out: { label: string; stats: Stat[] }[] = [];
+    const out: { label: string; title: string; stats: Stat[] }[] = [];
     const one = async (q: Promise<{ v: number }[]>) => Number((await q)[0]?.v ?? 0);
     const realToday = and(eq(orders.training, false), sql`${orders.status} <> 'cancelled'`, isToday(orders.createdAt));
 
@@ -57,12 +59,13 @@ export default async function Dashboard() {
       const flagged = await one(tx.select({ v: n }).from(orders).where(and(sql`jsonb_array_length(${orders.flags}) > 0`, gt(orders.createdAt, sql`now() - interval '7 days'`))));
       out.push({
         label: 'Today',
+        title: tr('Today'),
         stats: [
-          { label: 'Discounts today', value: money(today.disc), href: '/admin/reports' },
-          { label: 'Waiting for approval', value: String(pending), note: pending ? 'Requests from the till' : 'Nothing waiting', href: '/admin/approvals', bad: pending > 0 },
-          { label: 'Cash differences, 7 days', value: disc.count ? money(disc.sum) : 'None', note: disc.count ? `${disc.count} session${disc.count === 1 ? '' : 's'}` : undefined, href: '/admin/cash-sessions', bad: disc.count > 0 },
-          ...(stale ? [{ label: 'Cash sessions left open', value: String(stale), note: 'Opened before today: count and close them', href: '/admin/cash-sessions', bad: true }] : []),
-          { label: 'Sales flagged, 7 days', value: String(flagged), note: 'Oversold, offline stock conflicts, posted after close', href: '/admin/orders', bad: flagged > 0 },
+          { label: tr('Discounts today'), value: money(today.disc), href: '/admin/reports' },
+          { label: tr('Waiting for approval'), value: String(pending), note: pending ? tr('Requests from the till') : tr('Nothing waiting'), href: '/admin/approvals', bad: pending > 0 },
+          { label: tr('Cash differences, 7 days'), value: disc.count ? money(disc.sum) : tr('None'), note: disc.count ? (disc.count === 1 ? tr('{n} session', { n: disc.count }) : tr('{n} sessions', { n: disc.count })) : undefined, href: '/admin/cash-sessions', bad: disc.count > 0 },
+          ...(stale ? [{ label: tr('Cash sessions left open'), value: String(stale), note: tr('Opened before today: count and close them'), href: '/admin/cash-sessions', bad: true }] : []),
+          { label: tr('Sales flagged, 7 days'), value: String(flagged), note: tr('Oversold, offline stock conflicts, posted after close'), href: '/admin/orders', bad: flagged > 0 },
         ],
       });
     }
@@ -74,11 +77,12 @@ export default async function Dashboard() {
       const session = has('cashier') ? (await tx.select({ number: cashSessions.number, old: sql<boolean>`(${cashSessions.openedAt} at time zone 'Asia/Dili')::date < ${DILI_TODAY}` }).from(cashSessions).where(and(eq(cashSessions.openedBy, me), eq(cashSessions.status, 'open'), eq(cashSessions.training, false))).limit(1))[0] : undefined;
       out.push({
         label: 'My shift',
+        title: tr('My shift'),
         stats: [
-          { label: 'My sales today', value: money(mine.total), note: `${mine.count} sale${mine.count === 1 ? '' : 's'}`, href: '/admin/orders' },
-          { label: 'My requests waiting', value: String(waiting), href: '/admin/approvals' },
-          { label: 'Approved, ready to use', value: String(ready), note: ready ? 'Finish them at the till' : undefined, href: '/admin/approvals?show=open' },
-          ...(has('cashier') ? [{ label: 'Cash session', value: session ? 'Open' : 'Closed', note: session?.old ? `${session.number}, opened before today: close it` : session?.number, href: '/till', bad: !!session?.old }] : []),
+          { label: tr('My sales today'), value: money(mine.total), note: mine.count === 1 ? tr('{n} sale', { n: mine.count }) : tr('{n} sales', { n: mine.count }), href: '/admin/orders' },
+          { label: tr('My requests waiting'), value: String(waiting), href: '/admin/approvals' },
+          { label: tr('Approved, ready to use'), value: String(ready), note: ready ? tr('Finish them at the till') : undefined, href: '/admin/approvals?show=open' },
+          ...(has('cashier') ? [{ label: tr('Cash session'), value: session ? tr('Open') : tr('Closed'), note: session?.old ? tr('{number}, opened before today: close it', { number: session.number }) : session?.number, href: '/till', bad: !!session?.old }] : []),
         ],
       });
     }
@@ -93,12 +97,13 @@ export default async function Dashboard() {
       const late = due.po.filter((p) => p.expectedOn && p.expectedOn < new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dili' }).format(new Date())).length;
       out.push({
         label: 'Stock',
+        title: tr('Stock'),
         stats: [
-          { label: 'To receive', value: String(due.po.length + due.tr.length), note: `${due.po.length} purchase order${due.po.length === 1 ? '' : 's'}, ${due.tr.length} transfer${due.tr.length === 1 ? '' : 's'}${late ? ` · ${late} late` : ''}`, href: '/admin/purchasing/orders?status=ordered', bad: late > 0 },
-          { label: lead ? 'Counts to approve' : 'Counts waiting for approval', value: String(counts), href: '/admin/inventory/counts', bad: counts > 0 && lead },
-          { label: 'Items below zero', value: String(negative), note: 'Sold more than recorded: count them', href: '/admin/inventory?show=negative', bad: negative > 0 },
-          { label: 'Lots expiring in 30 days', value: String(await expiring(30)), note: `${await expiring(90)} within 90 days`, href: '/admin/reports?r=stock' },
-          { label: 'Products without a category', value: unplaced.toLocaleString(), href: '/admin/products?category=none' },
+          { label: tr('To receive'), value: String(due.po.length + due.tr.length), note: `${due.po.length === 1 ? tr('{n} purchase order', { n: due.po.length }) : tr('{n} purchase orders', { n: due.po.length })}, ${due.tr.length === 1 ? tr('{n} transfer', { n: due.tr.length }) : tr('{n} transfers', { n: due.tr.length })}${late ? ` · ${tr('{n} late', { n: late })}` : ''}`, href: '/admin/purchasing/orders?status=ordered', bad: late > 0 },
+          { label: lead ? tr('Counts to approve') : tr('Counts waiting for approval'), value: String(counts), href: '/admin/inventory/counts', bad: counts > 0 && lead },
+          { label: tr('Items below zero'), value: String(negative), note: tr('Sold more than recorded: count them'), href: '/admin/inventory?show=negative', bad: negative > 0 },
+          { label: tr('Lots expiring in 30 days'), value: String(await expiring(30)), note: tr('{n} within 90 days', { n: await expiring(90) }), href: '/admin/reports?r=stock' },
+          { label: tr('Products without a category'), value: unplaced.toLocaleString(), href: '/admin/products?category=none' },
         ],
       });
     }
@@ -117,14 +122,15 @@ export default async function Dashboard() {
       const toApprove = poLimit != null ? await one(tx.select({ v: n }).from(purchaseOrders).where(and(eq(purchaseOrders.status, 'submitted'), sql`${purchaseOrders.createdBy} <> ${s.staff.id}`, sql`coalesce(${purchaseOrders.estUsdCents}, 0) <= ${poLimit}`))) : 0;
       out.push({
         label: 'Finance',
+        title: tr('Finance'),
         stats: [
-          { label: 'Bank lines unmatched', value: String(unmatched), href: '/admin/finance/bank', bad: unmatched > 0 },
-          { label: 'Transfers waiting', value: money(awaiting.sum), note: `${awaiting.count} payment${awaiting.count === 1 ? '' : 's'}`, href: '/admin/finance/bank' },
-          { label: 'Overdue invoices', value: money(overdue.sum), note: `${overdue.count} invoice${overdue.count === 1 ? '' : 's'}${held ? ` · ${held} account${held === 1 ? '' : 's'} on hold` : ''}`, href: '/admin/accounts', bad: overdue.count > 0 },
-          { label: 'Supplier bills due in 7 days', value: String(billsDue), note: variances ? `${variances} don’t match their order` : undefined, href: '/admin/purchasing/bills', bad: variances > 0 },
-          ...(toApprove ? [{ label: 'Purchase orders to approve', value: String(toApprove), href: '/admin/purchasing/orders?status=submitted', bad: true }] : []),
-          { label: 'Last month closed', value: lastClosed?.p ?? 'None yet', href: '/admin/finance/periods' },
-          { label: 'Messages and exports that failed', value: String(failed), note: 'After every retry', bad: failed > 0 },
+          { label: tr('Bank lines unmatched'), value: String(unmatched), href: '/admin/finance/bank', bad: unmatched > 0 },
+          { label: tr('Transfers waiting'), value: money(awaiting.sum), note: awaiting.count === 1 ? tr('{n} payment', { n: awaiting.count }) : tr('{n} payments', { n: awaiting.count }), href: '/admin/finance/bank' },
+          { label: tr('Overdue invoices'), value: money(overdue.sum), note: `${overdue.count === 1 ? tr('{n} invoice', { n: overdue.count }) : tr('{n} invoices', { n: overdue.count })}${held ? ` · ${held === 1 ? tr('{n} account on hold', { n: held }) : tr('{n} accounts on hold', { n: held })}` : ''}`, href: '/admin/accounts', bad: overdue.count > 0 },
+          { label: tr('Supplier bills due in 7 days'), value: String(billsDue), note: variances ? tr('{n} don’t match their order', { n: variances }) : undefined, href: '/admin/purchasing/bills', bad: variances > 0 },
+          ...(toApprove ? [{ label: tr('Purchase orders to approve'), value: String(toApprove), href: '/admin/purchasing/orders?status=submitted', bad: true }] : []),
+          { label: tr('Last month closed'), value: lastClosed?.p ?? tr('None yet'), href: '/admin/finance/periods' },
+          { label: tr('Messages and exports that failed'), value: String(failed), note: tr('After every retry'), bad: failed > 0 },
         ],
       });
     }
@@ -139,13 +145,14 @@ export default async function Dashboard() {
       const expiring = await one(tx.select({ v: n }).from(companyDocuments).where(sql`${companyDocuments.expiresOn} <= ${DILI_TODAY} + 30`));
       out.push({
         label: 'Tenders',
+        title: tr('Tenders'),
         stats: [
-          { label: 'Being prepared', value: String(live), note: soon ? `${soon} due within 7 days` : 'None due this week', href: '/admin/tenders', bad: soon > 0, alert: `Tender${soon === 1 ? '' : 's'} due within 7 days`, alertValue: String(soon) },
-          { label: 'Waiting for a result', value: String(awaiting), href: '/admin/tenders?status=submitted' },
-          { label: 'Contracts running', value: String(contracts.count), note: contracts.count ? `${money(Number(contracts.value))} in all` : undefined, href: '/admin/tenders?status=won' },
-          { label: 'Milestones overdue', value: String(overdue), href: '/admin/tenders', bad: overdue > 0 },
-          { label: 'Shipments late', value: String(lateShips), href: '/admin/shipments', bad: lateShips > 0 },
-          { label: 'Library documents expiring in 30 days', value: String(expiring), href: '/admin/tenders/library', bad: expiring > 0 },
+          { label: tr('Being prepared'), value: String(live), note: soon ? tr('{n} due within 7 days', { n: soon }) : tr('None due this week'), href: '/admin/tenders', bad: soon > 0, alert: soon === 1 ? tr('Tender due within 7 days') : tr('Tenders due within 7 days'), alertValue: String(soon) },
+          { label: tr('Waiting for a result'), value: String(awaiting), href: '/admin/tenders?status=submitted' },
+          { label: tr('Contracts running'), value: String(contracts.count), note: contracts.count ? tr('{amount} in all', { amount: money(Number(contracts.value)) }) : undefined, href: '/admin/tenders?status=won' },
+          { label: tr('Milestones overdue'), value: String(overdue), href: '/admin/tenders', bad: overdue > 0 },
+          { label: tr('Shipments late'), value: String(lateShips), href: '/admin/shipments', bad: lateShips > 0 },
+          { label: tr('Library documents expiring in 30 days'), value: String(expiring), href: '/admin/tenders/library', bad: expiring > 0 },
         ],
       });
     }
@@ -153,11 +160,12 @@ export default async function Dashboard() {
     if (has('owner')) {
       out.push({
         label: 'System',
+        title: tr('System'),
         stats: [
-          { label: 'Active staff', value: String(await one(tx.select({ v: n }).from(staff).where(eq(staff.status, 'active')))), href: can(s.actor, 'staff.manage') ? '/admin/staff' : undefined },
-          { label: 'Signed in now', value: String(await one(tx.select({ v: n }).from(staffSessions).where(and(isNull(staffSessions.revokedAt), eq(staffSessions.twoFactorPassed, true), gt(staffSessions.lastSeenAt, sql`now() - interval '12 hours'`))))) },
-          { label: 'Registered devices', value: String(await one(tx.select({ v: n }).from(devices).where(eq(devices.status, 'active')))), href: '/admin/devices' },
-          { label: 'Messages waiting to send', value: String(await one(tx.select({ v: n }).from(outbox).where(sql`${outbox.status} in ('pending','processing')`))), note: 'Email and push' },
+          { label: tr('Active staff'), value: String(await one(tx.select({ v: n }).from(staff).where(eq(staff.status, 'active')))), href: can(s.actor, 'staff.manage') ? '/admin/staff' : undefined },
+          { label: tr('Signed in now'), value: String(await one(tx.select({ v: n }).from(staffSessions).where(and(isNull(staffSessions.revokedAt), eq(staffSessions.twoFactorPassed, true), gt(staffSessions.lastSeenAt, sql`now() - interval '12 hours'`))))) },
+          { label: tr('Registered devices'), value: String(await one(tx.select({ v: n }).from(devices).where(eq(devices.status, 'active')))), href: '/admin/devices' },
+          { label: tr('Messages waiting to send'), value: String(await one(tx.select({ v: n }).from(outbox).where(sql`${outbox.status} in ('pending','processing')`))), note: tr('Email and push') },
         ],
       });
     }
@@ -179,8 +187,11 @@ export default async function Dashboard() {
       return { days: days.map((d) => ({ ...d, total: Number(d.total) })), weekAgo: Number(weekAgo.total) };
     }, s.actor.organisationId)
     : null;
-  const todayLabel = new Date().toLocaleDateString('en-GB', { timeZone: 'Asia/Dili', weekday: 'long', day: 'numeric', month: 'long' });
-  const attention = sections.flatMap((sec) => sec.stats.filter((st) => st.bad).map((st) => ({ ...st, section: sec.label })));
+  const now = new Date();
+  const part = (o: Intl.DateTimeFormatOptions) => now.toLocaleDateString('en-GB', { timeZone: 'Asia/Dili', ...o });
+  // In Tetun: "Tersa, 3 Novembru"; the weekday and month names come from the dictionary
+  const todayLabel = tr.lang === 'en' ? part({ weekday: 'long', day: 'numeric', month: 'long' }) : `${tr.msg(part({ weekday: 'long' }))}, ${part({ day: 'numeric' })} ${tr.msg(part({ month: 'long' }))}`;
+  const attention = sections.flatMap((sec) => sec.stats.filter((st) => st.bad).map((st) => ({ ...st, section: sec.title })));
 
   // Progress of every live tender: documents while preparing, milestones and shipments once won
   const tenderRows: TenderRow[] = can(s.actor, 'tender.manage')
@@ -209,12 +220,12 @@ export default async function Dashboard() {
   const tenderProgress = tenderRows.length > 0 && (
     <section className="adm-section">
       <div className="adm-between" style={{ marginBottom: 12 }}>
-        <h2 className="adm-dash-head" style={{ margin: 0 }}><span className="adm-dash-icon"><Gavel size={16} aria-hidden /></span>Tender progress</h2>
-        <a href="/admin/tenders" className="adm-muted">All tenders</a>
+        <h2 className="adm-dash-head" style={{ margin: 0 }}><span className="adm-dash-icon"><Gavel size={16} aria-hidden /></span>{tr('Tender progress')}</h2>
+        <a href="/admin/tenders" className="adm-muted">{tr('All tenders')}</a>
       </div>
       <div className="adm-table-wrap">
         <table className="adm-table">
-          <thead><tr><th>Tender</th><th>Status</th><th>Deadline</th><th>Progress</th><th>Needs attention</th></tr></thead>
+          <thead><tr><th>{tr('Tender')}</th><th>{tr('Status')}</th><th>{tr('Deadline')}</th><th>{tr('Progress')}</th><th>{tr('Needs attention')}</th></tr></thead>
           <tbody>
             {tenderRows.map((r) => {
               const preparing = ['open', 'preparing'].includes(r.status);
@@ -223,22 +234,22 @@ export default async function Dashboard() {
               const pct = total ? Math.round((doneCount / total) * 100) : 0;
               const left = daysLeft(r.deadline);
               const issues = [
-                preparing && r.missing ? `${r.missing} document${r.missing === 1 ? '' : 's'} missing` : null,
-                r.overdue ? `${r.overdue} milestone${r.overdue === 1 ? '' : 's'} overdue` : null,
-                r.late ? `${r.late} shipment${r.late === 1 ? '' : 's'} late` : null,
+                preparing && r.missing ? (r.missing === 1 ? tr('{n} document missing', { n: r.missing }) : tr('{n} documents missing', { n: r.missing })) : null,
+                r.overdue ? (r.overdue === 1 ? tr('{n} milestone overdue', { n: r.overdue }) : tr('{n} milestones overdue', { n: r.overdue })) : null,
+                r.late ? (r.late === 1 ? tr('{n} shipment late', { n: r.late }) : tr('{n} shipments late', { n: r.late })) : null,
               ].filter(Boolean);
               return (
                 <tr key={r.id}>
                   <td><a href={`/admin/tenders/${r.id}`}>{r.number}</a><div className="adm-sub">{r.title}</div></td>
                   <td>{TENDER_STATUS[r.status] ?? r.status}</td>
-                  <td style={{ whiteSpace: 'nowrap' }}>{fmtDate(r.deadline)}{preparing && <div className="adm-sub">{left < 0 ? 'Passed' : left === 0 ? 'Today' : `${left} day${left === 1 ? '' : 's'} left`}</div>}</td>
+                  <td style={{ whiteSpace: 'nowrap' }}>{fmtDate(r.deadline, tr.lang)}{preparing && <div className="adm-sub">{left < 0 ? tr('Passed') : left === 0 ? tr('Today') : left === 1 ? tr('{n} day left', { n: left }) : tr('{n} days left', { n: left })}</div>}</td>
                   <td style={{ minWidth: 180 }}>
                     {total ? (
                       <>
-                        <div className="adm-progress" role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={doneCount} aria-label={preparing ? 'Documents ready' : 'Milestones done'}><span style={{ width: `${pct}%` }} /></div>
-                        <div className="adm-sub">{doneCount} of {total} {preparing ? 'documents ready' : 'milestones done'}{!preparing && r.nextDue ? ` · next ${r.nextDue}` : ''}{r.shipping ? ` · ${r.shipping} shipping` : ''}</div>
+                        <div className="adm-progress" role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={doneCount} aria-label={preparing ? tr('Documents ready') : tr('Milestones done')}><span style={{ width: `${pct}%` }} /></div>
+                        <div className="adm-sub">{preparing ? tr('{done} of {total} documents ready', { done: doneCount, total }) : tr('{done} of {total} milestones done', { done: doneCount, total })}{!preparing && r.nextDue ? ` · ${tr('next {date}', { date: r.nextDue })}` : ''}{r.shipping ? ` · ${tr('{n} shipping', { n: r.shipping })}` : ''}</div>
                       </>
-                    ) : <span className="adm-muted">{preparing ? 'No documents listed' : r.status === 'submitted' ? 'Waiting for the result' : 'No milestones yet'}</span>}
+                    ) : <span className="adm-muted">{preparing ? tr('No documents listed') : r.status === 'submitted' ? tr('Waiting for the result') : tr('No milestones yet')}</span>}
                   </td>
                   <td>{issues.length ? issues.map((x) => <span key={x} className="adm-pill bad" style={{ marginRight: 4 }}>{x}</span>) : <span className="adm-muted">—</span>}</td>
                 </tr>
@@ -261,9 +272,9 @@ export default async function Dashboard() {
 
       {(trend || sections.length > 0) && (
         <div className={`adm-dash-top${trend ? '' : ' single'}`}>
-          {trend && <SalesHero days={trend.days} weekAgo={trend.weekAgo} />}
+          {trend && <SalesHero days={trend.days} weekAgo={trend.weekAgo} tr={tr} />}
           <section className={`adm-attention${attention.length ? '' : ' clear'}`} aria-labelledby="attention-head">
-            <h2 id="attention-head"><span className="adm-dash-icon">{attention.length ? <AlertCircle size={16} aria-hidden /> : <CircleCheck size={16} aria-hidden />}</span>{attention.length ? `Needs attention (${attention.length})` : 'All clear'}</h2>
+            <h2 id="attention-head"><span className="adm-dash-icon">{attention.length ? <AlertCircle size={16} aria-hidden /> : <CircleCheck size={16} aria-hidden />}</span>{attention.length ? tr('Needs attention ({n})', { n: attention.length }) : tr('All clear')}</h2>
             {attention.length ? (
               <ul>
                 {attention.map((a) => (
@@ -272,7 +283,7 @@ export default async function Dashboard() {
                   </li>
                 ))}
               </ul>
-            ) : <p className="adm-muted">Nothing on this page needs you right now.</p>}
+            ) : <p className="adm-muted">{tr('Nothing on this page needs you right now.')}</p>}
           </section>
         </div>
       )}
@@ -282,10 +293,10 @@ export default async function Dashboard() {
         return (
         <Fragment key={sec.label}>
           <section className="adm-section">
-            <h2 className="adm-dash-head"><span className="adm-dash-icon"><Icon size={16} aria-hidden /></span>{sec.label}</h2>
+            <h2 className="adm-dash-head"><span className="adm-dash-icon"><Icon size={16} aria-hidden /></span>{sec.title}</h2>
             <div className="adm-stats">
               {sec.stats.map((st) => {
-                const body = <><span>{st.bad && <i className="adm-dot" aria-label="Needs attention" />}{st.label}</span><b>{st.value}</b>{st.note && <small>{st.note}</small>}</>;
+                const body = <><span>{st.bad && <i className="adm-dot" aria-label={tr('Needs attention')} />}{st.label}</span><b>{st.value}</b>{st.note && <small>{st.note}</small>}</>;
                 const cls = `adm-stat-card${st.bad ? ' bad' : ''}`;
                 return st.href ? <a key={st.label} href={st.href} className={cls}>{body}</a> : <div key={st.label} className={cls}>{body}</div>;
               })}
@@ -295,19 +306,19 @@ export default async function Dashboard() {
         </Fragment>
         );
       })}
-      {!sections.length && <p className="adm-muted">Your role’s work appears here as its modules arrive.</p>}
+      {!sections.length && <p className="adm-muted">{tr('Your role’s work appears here as its modules arrive.')}</p>}
       {recent.length > 0 && (
         <section className="adm-section">
           <div className="adm-between" style={{ marginBottom: 14 }}>
             <h2 className="adm-dash-head" style={{ margin: 0 }}><span className="adm-dash-icon"><Clock size={16} aria-hidden /></span>{t('dash.activity')}</h2>
-            <a href="/admin/audit" className="adm-muted">Full audit log</a>
+            <a href="/admin/audit" className="adm-muted">{tr('Full audit log')}</a>
           </div>
           <div className="adm-table-wrap">
             <table className="adm-table">
-              <thead><tr><th>When</th><th>Action</th><th>By</th><th>Entity</th></tr></thead>
+              <thead><tr><th>{tr('When')}</th><th>{tr('Action')}</th><th>{tr('By')}</th><th>{tr('Entity')}</th></tr></thead>
               <tbody>
                 {recent.map(({ e, actor }) => (
-                  <tr key={e.id}><td>{fmtDate(e.createdAt)}</td><td><code>{e.action}</code></td><td>{actor ?? '—'}</td><td>{e.entityType} {e.entityId}</td></tr>
+                  <tr key={e.id}><td>{fmtDate(e.createdAt, tr.lang)}</td><td><code>{e.action}</code></td><td>{actor ?? '—'}</td><td>{e.entityType} {e.entityId}</td></tr>
                 ))}
               </tbody>
             </table>

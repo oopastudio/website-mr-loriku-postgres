@@ -4,6 +4,7 @@ import { requireStaff } from '@/lib/auth/staff';
 import { withOrg } from '@/lib/db/client';
 import { auditEvents } from '@/lib/audit/schema';
 import { can } from '@/lib/permissions';
+import { staffTr } from '@/lib/i18n/server';
 import { staff } from '@/modules/identity/schema';
 import { NotAllowed } from '../NotAllowed';
 import { fmtDate } from '../data';
@@ -23,23 +24,24 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
     s.actor.organisationId,
   );
   const last = rows.at(-1)?.e.id;
+  const tr = await staffTr();
 
   return (
     <>
-      <h1>Audit log</h1>
-      <p className="adm-muted">Every controlled action, newest first. Entries can’t be edited or deleted.</p>
+      <h1>{tr('Audit log')}</h1>
+      <p className="adm-muted">{tr('Every controlled action, newest first. Entries can’t be edited or deleted.')}</p>
       <form className="adm-row" style={{ marginBottom: 14 }}>
-        <input name="action" placeholder="Filter by action, e.g. auth. or staff." defaultValue={action} style={{ maxWidth: 320 }} />
-        <button className="adm-btn ghost">Filter</button>
+        <input name="action" placeholder={tr('Filter by action, e.g. auth. or staff.')} defaultValue={action} style={{ maxWidth: 320 }} />
+        <button className="adm-btn ghost">{tr('Filter')}</button>
       </form>
       <div className="adm-table-wrap">
         <table className="adm-table">
-          <thead><tr><th>#</th><th>When</th><th>Action</th><th>Actor</th><th>Entity</th><th>Before</th><th>After</th><th>IP</th></tr></thead>
+          <thead><tr><th>#</th><th>{tr('When')}</th><th>{tr('Action')}</th><th>{tr('Actor')}</th><th>{tr('Entity')}</th><th>{tr('Before')}</th><th>{tr('After')}</th><th>IP</th></tr></thead>
           <tbody>
             {rows.map(({ e, actor }) => (
               <tr key={e.id}>
                 <td>{e.id}</td>
-                <td style={{ whiteSpace: 'nowrap' }}>{fmtDate(e.createdAt)}</td>
+                <td style={{ whiteSpace: 'nowrap' }}>{fmtDate(e.createdAt, tr.lang)}</td>
                 <td><code>{e.action}</code></td>
                 <td>{actor ?? '—'}</td>
                 <td>{e.entityType} {e.entityId}</td>
@@ -48,12 +50,12 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
                 <td>{e.ip}</td>
               </tr>
             ))}
-            {!rows.length && <tr><td colSpan={8} className="adm-muted">No entries.</td></tr>}
+            {!rows.length && <tr><td colSpan={8} className="adm-muted">{tr('No entries.')}</td></tr>}
           </tbody>
         </table>
       </div>
       {rows.length === PAGE && last && (
-        <p><a href={`/admin/audit?${new URLSearchParams({ ...(action ? { action } : {}), before: String(last) })}`}>Older →</a></p>
+        <p><a href={`/admin/audit?${new URLSearchParams({ ...(action ? { action } : {}), before: String(last) })}`}>{tr('Older →')}</a></p>
       )}
     </>
   );

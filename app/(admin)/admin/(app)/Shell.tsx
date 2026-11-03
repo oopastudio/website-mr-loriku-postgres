@@ -20,7 +20,8 @@ type Props = {
   path: string;
   initialCollapsed: boolean;
   user: { name: string; initials: string; role: string; unread: number };
-  labels: { notifications: string; website: string; signOut: string; language: string; menu: string; collapse: string };
+  // newCount and unreadCount keep a {n} for the number
+  labels: { notifications: string; website: string; signOut: string; language: string; menu: string; collapse: string; close: string; nav: string; home: string; newCount: string; unreadCount: string };
   nextLang: string;
   signOut: (f: FormData) => void;
   switchLanguage: (f: FormData) => void;
@@ -82,7 +83,7 @@ export function Shell({ groups, bottom, path, initialCollapsed, user, labels, ne
       <a key={n.href} href={n.href} className="adm-nav-link" aria-current={isCurrent(n.href, path, allHrefs) ? 'page' : undefined} title={collapsed && !inMenu ? n.label : undefined}>
         <Icon size={19} strokeWidth={1.8} aria-hidden />
         <span>{n.label}</span>
-        {!!n.badge && <b className="adm-badge" aria-label={`${n.badge} new`}>{n.badge > 99 ? '99+' : n.badge}</b>}
+        {!!n.badge && <b className="adm-badge" aria-label={labels.newCount.replace('{n}', String(n.badge))}>{n.badge > 99 ? '99+' : n.badge}</b>}
       </a>
     );
   };
@@ -97,15 +98,15 @@ export function Shell({ groups, bottom, path, initialCollapsed, user, labels, ne
 
       <aside className="adm-side">
         <div className="adm-side-head">
-          <a href="/admin" className="adm-logo" aria-label="Mr. Loriku back office">
+          <a href="/admin" className="adm-logo" aria-label={labels.home}>
             <img className="adm-logo-wide" src="/assets/ml-logo-footer-wide.png" alt="" width={1200} height={305} />
             <img className="adm-logo-mark" src="/shop-images/2025.10.23_Mr._Loriko_Official_logo_redesign_files_LF_v1.png" alt="" width={1000} height={879} />
           </a>
           <button className="adm-icon-btn adm-collapse" onClick={toggle} aria-label={labels.collapse} aria-pressed={collapsed}><PanelLeft size={19} strokeWidth={1.8} /></button>
-          <button className="adm-icon-btn adm-close" onClick={() => setOpen(false)} aria-label="Close"><X size={20} /></button>
+          <button className="adm-icon-btn adm-close" onClick={() => setOpen(false)} aria-label={labels.close}><X size={20} /></button>
         </div>
 
-        <nav className="adm-nav" aria-label="Back office">
+        <nav className="adm-nav" aria-label={labels.nav}>
           {groups.map((g, i) =>
             g.label ? (
               // The icon-only sidebar has no group headings to unfold, so it always shows every icon
@@ -132,7 +133,7 @@ export function Shell({ groups, bottom, path, initialCollapsed, user, labels, ne
               <ChevronsUpDown className="adm-user-chev" size={16} strokeWidth={1.8} aria-hidden />
             </button>
             {/* Collapsed: the bell stacks above the avatar */}
-            <a className="adm-icon-btn adm-bell" href="/admin/notifications" aria-current={path.startsWith('/admin/notifications') ? 'page' : undefined} title={labels.notifications} aria-label={`${labels.notifications}${user.unread ? `, ${user.unread} unread` : ''}`}>
+            <a className="adm-icon-btn adm-bell" href="/admin/notifications" aria-current={path.startsWith('/admin/notifications') ? 'page' : undefined} title={labels.notifications} aria-label={`${labels.notifications}${user.unread ? `, ${labels.unreadCount.replace('{n}', String(user.unread))}` : ''}`}>
               <Bell size={19} strokeWidth={1.8} aria-hidden />
               {user.unread > 0 && <b className="adm-bell-badge">{user.unread > 9 ? '9+' : user.unread}</b>}
             </a>

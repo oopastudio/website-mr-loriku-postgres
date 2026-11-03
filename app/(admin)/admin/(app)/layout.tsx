@@ -3,6 +3,7 @@ import { requireStaff } from '@/lib/auth/staff';
 import { can, type Actor } from '@/lib/permissions';
 import { ROLE_NAMES } from '@/lib/permissions/matrix';
 import { isLang, translator, type Key } from '@/lib/i18n';
+import { trFor } from '@/lib/i18n/tr';
 import type { Permission } from '@/lib/permissions/matrix';
 import { signOutAction } from '../auth-actions';
 import { switchLanguageAction } from './actions';
@@ -114,6 +115,7 @@ export default async function AdminAppLayout({ children }: { children: React.Rea
   const s = await requireStaff();
   const lang = isLang(s.staff.language) ? s.staff.language : 'tet';
   const t = translator(lang);
+  const tr = trFor(lang);
   const path = (await headers()).get('x-pathname') ?? '/admin';
   // Read on the server so a page loads with the sidebar already in the size the user left it
   const collapsed = (await cookies()).get('adm-collapsed')?.value === '1';
@@ -144,7 +146,7 @@ export default async function AdminAppLayout({ children }: { children: React.Rea
       path={path}
       initialCollapsed={collapsed}
       user={{ name: s.staff.name, initials, role: roleNames.join(', ') || s.staff.code, unread }}
-      labels={{ notifications: t('nav.notifications'), website: t('nav.website'), signOut: t('auth.sign_out'), language: t('lang.switch_long'), menu: t('nav.menu'), collapse: t('nav.collapse') }}
+      labels={{ notifications: t('nav.notifications'), website: t('nav.website'), signOut: t('auth.sign_out'), language: t('lang.switch_long'), menu: t('nav.menu'), collapse: t('nav.collapse'), close: tr('Close'), nav: tr('Back office'), home: tr('Mr. Loriku back office'), newCount: tr('{n} new'), unreadCount: tr('{n} unread') }}
       nextLang={lang === 'tet' ? 'en' : 'tet'}
       signOut={signOutAction}
       switchLanguage={switchLanguageAction}

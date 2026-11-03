@@ -3,6 +3,7 @@ import { roleName } from '@/lib/permissions/matrix';
 import { eq } from 'drizzle-orm';
 import { requireStaff } from '@/lib/auth/staff';
 import { withOrg } from '@/lib/db/client';
+import { staffTr } from '@/lib/i18n/server';
 import { PERMISSIONS, ROLES, type RoleKey } from '@/lib/permissions/matrix';
 import { rolePermissions, roles } from '@/modules/identity/schema';
 import { canRoles } from '../access';
@@ -20,19 +21,20 @@ export default async function RolesPage() {
     s.actor.organisationId,
   );
   const cell = new Map(rows.map((r) => [`${r.role}|${r.permission}`, r]));
+  const tr = await staffTr();
   const mine = new Set(s.actor.roles.map((r) => r.role));
 
   return (
     <>
-      <h1>Roles and permissions</h1>
+      <h1>{tr('Roles and permissions')}</h1>
       <p className="adm-muted">
-        ✓ allowed · <span className="adm-pill warn">Approval</span> becomes a request for a Manager or Owner · <span className="adm-pill lim">Limited</span> allowed within a rule (hover for it) · – not allowed. Your roles are highlighted.
+        {tr('✓ allowed')} · <span className="adm-pill warn">{tr('Approval')}</span> {tr('becomes a request for a Manager or Owner')} · <span className="adm-pill lim">{tr('Limited')}</span> {tr('allowed within a rule (hover for it)')} · {tr('– not allowed. Your roles are highlighted.')}
       </p>
       <div className="adm-table-wrap" style={{ maxHeight: '75vh' }}>
         <table className="adm-table">
           <thead>
             <tr>
-              <th>Permission</th>
+              <th>{tr('Permission')}</th>
               {ROLES.map((r) => <th key={r} style={mine.has(r) ? { color: 'var(--accent)' } : undefined}>{roleName(r, s.staff.language)}</th>)}
             </tr>
           </thead>
@@ -46,8 +48,8 @@ export default async function RolesPage() {
                     <td key={r}>
                       {!c ? <span className="adm-muted">–</span>
                         : c.effect === 'allow' ? '✓'
-                        : c.effect === 'approval' ? <span className="adm-pill warn">Approval</span>
-                        : <span className="adm-pill lim" title={JSON.stringify(c.rule)}>Limited</span>}
+                        : c.effect === 'approval' ? <span className="adm-pill warn">{tr('Approval')}</span>
+                        : <span className="adm-pill lim" title={JSON.stringify(c.rule)}>{tr('Limited')}</span>}
                     </td>
                   );
                 })}

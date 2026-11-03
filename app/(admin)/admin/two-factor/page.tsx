@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import QRCode from 'qrcode';
 import { getStaffSession } from '@/lib/auth/staff';
 import { isLang, translator } from '@/lib/i18n';
+import { trFor } from '@/lib/i18n/tr';
 import { cookies } from 'next/headers';
 import { startEnrollment } from '@/modules/identity/service';
 import { signOutAction, twoFactorAction } from '../auth-actions';
@@ -19,6 +20,7 @@ export default async function TwoFactorPage({ searchParams }: { searchParams: Pr
   // A language picked on these screens wins; otherwise the staff member's own
   const lang = (await cookies()).has('ml_lang') ? await loginLang() : isLang(s.staff.language) ? s.staff.language : await loginLang();
   const t = translator(lang);
+  const tr = trFor(lang);
 
   const enrolling = !s.staff.totpEnabledAt;
   const enrol = enrolling ? await startEnrollment(s) : null;
@@ -30,7 +32,7 @@ export default async function TwoFactorPage({ searchParams }: { searchParams: Pr
       <p className="adm-muted">{enrolling ? t('auth.enroll_help') : t('auth.verify_help')}</p>
       {qr && (
         <div className="adm-qr-box">
-          <img className="adm-qr" src={qr} alt="QR code for your authenticator app" />
+          <img className="adm-qr" src={qr} alt={tr('QR code for your authenticator app')} />
           <p className="adm-secret">{enrol!.secret.replace(/(.{4})/g, '$1 ').trim()}</p>
         </div>
       )}

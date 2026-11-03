@@ -3,6 +3,7 @@ import { asc } from 'drizzle-orm';
 import { requireStaff } from '@/lib/auth/staff';
 import { withOrg } from '@/lib/db/client';
 import { can } from '@/lib/permissions';
+import { staffTr } from '@/lib/i18n/server';
 import { SETTINGS, SETTING_KEYS, type SettingDef } from '@/lib/settings/defaults';
 import { currencies, settings } from '@/modules/platform/schema';
 import { updateSettingsAction } from '../actions';
@@ -21,11 +22,12 @@ export default async function SettingsPage({ searchParams }: { searchParams: Fla
     listLocations(orgId),
     withOrg((tx) => tx.select().from(currencies).orderBy(asc(currencies.code)), orgId),
   ]);
+  const tr = await staffTr();
   const value = new Map(rows.map((r) => [r.key, r.value]));
 
   return (
     <>
-      <h1>Settings</h1>
+      <h1>{tr('Settings')}</h1>
       <Flash {...await searchParams} />
       <form className="adm-form adm-card" action={updateSettingsAction} style={{ maxWidth: 640 }}>
         {SETTING_KEYS.map((key) => {
@@ -33,8 +35,8 @@ export default async function SettingsPage({ searchParams }: { searchParams: Fla
           const v = value.get(key) ?? def.default;
           return (
             <label key={key}>
-              {def.label}
-              {def.help && <small>{def.help}</small>}
+              {tr.msg(def.label)}
+              {def.help && <small>{tr.msg(def.help)}</small>}
               {def.type === 'text' && def.options ? (
                 <select name={key} defaultValue={String(v)}>{def.options.map((o) => <option key={o}>{o}</option>)}</select>
               ) : (
@@ -43,24 +45,24 @@ export default async function SettingsPage({ searchParams }: { searchParams: Fla
             </label>
           );
         })}
-        <div><button className="adm-btn">Save settings</button></div>
+        <div><button className="adm-btn">{tr('Save settings')}</button></div>
       </form>
 
-      <h2>Locations</h2>
+      <h2>{tr('Locations')}</h2>
       <div className="adm-table-wrap">
         <table className="adm-table">
-          <thead><tr><th>Code</th><th>Name</th><th>Type</th><th>Time zone</th><th>Status</th></tr></thead>
-          <tbody>{locations.map((l) => <tr key={l.id}><td>{l.code}</td><td>{l.name}</td><td>{l.type}</td><td>{l.timezone}</td><td>{l.active ? 'Active' : 'Closed'}</td></tr>)}</tbody>
+          <thead><tr><th>{tr('Code')}</th><th>{tr('Name')}</th><th>{tr('Type')}</th><th>{tr('Time zone')}</th><th>{tr('Status')}</th></tr></thead>
+          <tbody>{locations.map((l) => <tr key={l.id}><td>{l.code}</td><td>{l.name}</td><td>{tr.msg(l.type)}</td><td>{l.timezone}</td><td>{l.active ? tr('Active') : tr('Closed')}</td></tr>)}</tbody>
         </table>
       </div>
-      <h2>Currencies</h2>
+      <h2>{tr('Currencies')}</h2>
       <div className="adm-table-wrap">
         <table className="adm-table">
-          <thead><tr><th>Code</th><th>Name</th><th>Enabled</th></tr></thead>
-          <tbody>{curr.map((c) => <tr key={c.code}><td>{c.code}</td><td>{c.name}</td><td>{c.enabled ? 'Yes' : 'No'}</td></tr>)}</tbody>
+          <thead><tr><th>{tr('Code')}</th><th>{tr('Name')}</th><th>{tr('Enabled')}</th></tr></thead>
+          <tbody>{curr.map((c) => <tr key={c.code}><td>{c.code}</td><td>{c.name}</td><td>{c.enabled ? tr('Yes') : tr('No')}</td></tr>)}</tbody>
         </table>
       </div>
-      <p className="adm-muted">Adding locations, exchange rates and currencies gets its own screens with stock and finance (M2, M5).</p>
+      <p className="adm-muted">{tr('Adding locations, exchange rates and currencies gets its own screens with stock and finance (M2, M5).')}</p>
     </>
   );
 }
