@@ -115,7 +115,7 @@ const tet: Record<Key, string> = {
   'nav.customer_returns': 'Fila husi kliente',
   'nav.quotes': 'Orsamentu',
   'nav.promotions': 'Promosaun',
-  'nav.dockets': 'Entrega',
+  'nav.dockets': 'Dokumentu entrega',
   'nav.customisation': 'Personalizasaun',
   'nav.group.projects': 'Konkursu',
   'nav.tenders': 'Konkursu',

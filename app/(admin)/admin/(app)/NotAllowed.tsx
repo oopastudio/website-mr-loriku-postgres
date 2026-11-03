@@ -1,8 +1,11 @@
-export function NotAllowed() {
+import { staffTr } from '@/lib/i18n/server';
+
+export async function NotAllowed() {
+  const tr = await staffTr();
   return (
     <>
-      <h1>Not available</h1>
-      <p className="adm-msg bad">Your role doesn’t include this page. Ask the Owner if you need it.</p>
+      <h1>{tr('Not available')}</h1>
+      <p className="adm-msg bad">{tr('Your role doesn’t include this page. Ask the Owner if you need it.')}</p>
     </>
   );
 }

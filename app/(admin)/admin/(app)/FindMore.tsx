@@ -1,7 +1,9 @@
+import { staffTr } from '@/lib/i18n/server';
 import { FIND_LIMIT } from '@/modules/catalogue/search';
 
 /** Under an item finder's results: says when there may be more matches than shown, and how to narrow them. */
-export function FindMore({ count, find }: { count: number; find?: string }) {
+export async function FindMore({ count, find }: { count: number; find?: string }) {
   if (!find || count < FIND_LIMIT) return null;
-  return <p className="adm-muted">Showing the first {FIND_LIMIT} matches. Add a colour or size to narrow it, e.g. “{find.trim()} navy M”.</p>;
+  const tr = await staffTr();
+  return <p className="adm-muted">{tr('Showing the first {n} matches. Add a colour or size to narrow it, e.g. “{example}”.', { n: FIND_LIMIT, example: `${find.trim()} navy M` })}</p>;
 }

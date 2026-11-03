@@ -15,6 +15,20 @@ export const staffRoleRows = (orgId: number, staffId?: number) =>
     orgId,
   );
 
-export const fmtDate = (d: Date | null | undefined) => (d ? d.toLocaleString('en-AU', { timeZone: 'Asia/Dili', dateStyle: 'medium', timeStyle: 'short' }) : '—');
+const TET_MONTHS = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+const dili = (d: Date, tz = 'Asia/Dili') => Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(d).map((p) => [p.type, p.value]));
+
+/** A moment in Dili time: "15 Nov 2026, 5:06 pm", or in Tetun "15 Nov 2026, 17:06". */
+export const fmtDate = (d: Date | null | undefined, lang?: string) => {
+  if (!d) return '—';
+  if (lang !== 'tet') return d.toLocaleString('en-AU', { timeZone: 'Asia/Dili', dateStyle: 'medium', timeStyle: 'short' });
+  const p = dili(d);
+  return `${Number(p.day)} ${TET_MONTHS[Number(p.month) - 1]} ${p.year}, ${p.hour}:${p.minute}`;
+};
 /** A calendar day stored as YYYY-MM-DD, shown like fmtDate's date part: "15 Nov 2026". */
-export const fmtDay = (d: string | null | undefined) => (d ? new Date(`${d.slice(0, 10)}T00:00:00Z`).toLocaleDateString('en-AU', { timeZone: 'UTC', dateStyle: 'medium' }) : '—');
+export const fmtDay = (d: string | null | undefined, lang?: string) => {
+  if (!d) return '—';
+  if (lang !== 'tet') return new Date(`${d.slice(0, 10)}T00:00:00Z`).toLocaleDateString('en-AU', { timeZone: 'UTC', dateStyle: 'medium' });
+  const [y, m, day] = d.slice(0, 10).split('-');
+  return `${Number(day)} ${TET_MONTHS[Number(m) - 1]} ${y}`;
+};

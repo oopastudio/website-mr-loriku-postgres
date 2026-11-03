@@ -1,11 +1,14 @@
+import { staffTr } from '@/lib/i18n/server';
+
 /** Previous / next links for paged lists. `href` builds the link for a page number. */
-export function Pager({ page, hasMore, href }: { page: number; hasMore: boolean; href: (p: number) => string }) {
+export async function Pager({ page, hasMore, href }: { page: number; hasMore: boolean; href: (p: number) => string }) {
   if (page === 1 && !hasMore) return null;
+  const tr = await staffTr();
   return (
-    <nav className="adm-pager" aria-label="Pages">
-      {page > 1 ? <a className="adm-btn ghost small" href={href(page - 1)}>← Previous</a> : <span />}
-      <span className="adm-muted">Page {page}</span>
-      {hasMore ? <a className="adm-btn ghost small" href={href(page + 1)}>Next →</a> : <span />}
+    <nav className="adm-pager" aria-label={tr('Pages')}>
+      {page > 1 ? <a className="adm-btn ghost small" href={href(page - 1)}>{tr('← Previous')}</a> : <span />}
+      <span className="adm-muted">{tr('Page {n}', { n: page })}</span>
+      {hasMore ? <a className="adm-btn ghost small" href={href(page + 1)}>{tr('Next →')}</a> : <span />}
     </nav>
   );
 }
