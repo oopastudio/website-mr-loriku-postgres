@@ -13,7 +13,7 @@ describe('back-office Tetun', () => {
     const missing = new Set<string>();
     for (const f of source) {
       const s = readFileSync(f, 'utf8');
-      for (const m of s.matchAll(/\btr\(\s*(['"])((?:\\.|(?!\1).)*)\1/g)) {
+      for (const m of s.matchAll(/(?:\btr|staffTr\(\)\))\(\s*(['"])((?:\\.|(?!\1).)*)\1/g)) {
         const en = m[2].replace(/\\(['"\\])/g, '$1');
         if (!TET[en]) missing.add(`${f}: ${en}`);
       }
@@ -42,6 +42,9 @@ describe('back-office Tetun', () => {
     expect(tr('Page {n}', { n: 2 })).toBe('Pájina 2');
     expect(tr.msg('Page 3')).toBe('Pájina 3');
     expect(tr.msg('Something only the English has')).toBe('Something only the English has');
+    expect(tr.msg('Send it to the supplier.')).toBe('Haruka ba fornesedór.');
+    expect(tr.msg('PO-26-0001 approved')).toBe('PO-26-0001 aprova ona');
+    expect(tr.msg('Goods were all approved')).toBe('Goods were all approved');
     expect(makeTr('en')('Save changes')).toBe('Save changes');
   });
 });

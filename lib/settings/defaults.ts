@@ -10,7 +10,7 @@ export const SETTINGS = {
   default_language: { type: 'text', label: 'Default website language', default: 'tet', options: ['tet', 'en'] },
   base_currency: { type: 'text', label: 'Base currency', default: 'USD', options: ['USD'] },
   sales_tax_rate_percent: { type: 'number', label: 'Sales tax rate (%)', help: 'Shown on receipts only when above 0.', default: 0, min: 0 },
-  tenders: { type: 'list', label: 'Tenders', help: 'Comma separated. Mobile wallets are added as named custom tenders.', default: ['cash', 'bank_transfer', 'store_credit'] },
+  tenders: { type: 'list', label: 'Payment methods', help: 'Comma separated. Mobile wallets are added as named payment methods.', default: ['cash', 'bank_transfer', 'store_credit'] },
   exchange_rate_source: { type: 'text', label: 'Exchange rates', help: 'Entered manually by the Accountant from the bank’s rate.', default: 'manual', options: ['manual'] },
   credit_hold_days_overdue: { type: 'number', label: 'Credit hold after (days overdue)', default: 30, min: 1 },
   pickup_slot_minutes: { type: 'number', label: 'Pickup slot length (minutes)', default: 30, min: 5 },

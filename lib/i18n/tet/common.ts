@@ -120,6 +120,13 @@ export const common: Record<string, string> = {
   refunded: 'fila osan ona',
   failed: 'la susede',
   used: 'uza ona',
+  // Tab titles
+  Dashboard: 'Painél',
+  'Price list': 'Lista presu',
+  Promotion: 'Promosaun',
+  'Supplier bill': 'Fatura fornesedór',
+  Shipment: 'Karga',
+  'Staff member': 'Funsionáriu',
   // Shared messages
   'Not available': 'La disponivel',
   'Your role doesn’t include this page. Ask the Owner if you need it.': 'Ita-nia knaar la inklui pájina ida-ne’e. Husu ba Na’in se ita presiza.',
