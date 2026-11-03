@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { decide, requirePermission, PermissionDenied, type Actor, type Grant } from '@/lib/permissions';
+import { contactFields, decide, requirePermission, PermissionDenied, type Actor, type Grant } from '@/lib/permissions';
 import { cell, effectOf, PERMISSIONS, ROLES, type RoleKey } from '@/lib/permissions/matrix';
 import { seededActor } from './helpers';
 
@@ -49,6 +49,19 @@ describe('permission matrix (pure)', () => {
     expect(decide(a, 'discount.apply').outcome).toBe('allow');
     const b = actorFor([{ role: 'logistics', locationId: null }, { role: 'sales_staff', locationId: null }]);
     expect(decide(b, 'supplier.manage').outcome).toBe('allow');
+  });
+
+  it('two limited grants combine', () => {
+    const a = actorFor([{ role: 'logistics', locationId: null }, { role: 'accountant', locationId: null }]);
+    const d = decide(a, 'report.view');
+    expect(d.outcome).toBe('limited');
+    if (d.outcome === 'limited') expect(new Set(d.rule.scope as string[])).toEqual(new Set(['stock', 'deliveries', 'finance']));
+  });
+
+  it('contact details follow customer.view_contact', () => {
+    expect(contactFields(actorFor([{ role: 'cashier', locationId: null }]))).toEqual({ email: true, phone: true, address: true });
+    expect(contactFields(actorFor([{ role: 'logistics', locationId: null }]))).toEqual({ email: false, phone: true, address: true });
+    expect(contactFields(actorFor([{ role: 'accountant', locationId: null }]))).toEqual({ email: false, phone: false, address: false });
   });
 
   it('no actor is denied', () => {

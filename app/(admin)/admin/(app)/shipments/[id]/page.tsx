@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { canTenders } from '../../access';
 import { notFound } from 'next/navigation';
 import { asc, eq, inArray } from 'drizzle-orm';
 import { requireStaff } from '@/lib/auth/staff';
@@ -106,7 +107,7 @@ export default async function ShipmentPage({ params, searchParams }: { params: P
           <section className="adm-card">
             <h2 style={{ marginTop: 0 }}>Details</h2>
             <p style={{ margin: '0 0 4px' }}>Expected arrival: <b>{fmtDay(x.eta)}</b></p>
-            {tender && x.tenderId && <p style={{ margin: '0 0 4px' }}>Tender: <a href={`/admin/tenders/${x.tenderId}`}>{tender}</a> <span className="adm-sub">{tenderTitle}</span></p>}
+            {tender && x.tenderId && <p style={{ margin: '0 0 4px' }}>Tender: {canTenders(s.actor) ? <a href={`/admin/tenders/${x.tenderId}`}>{tender}</a> : tender} <span className="adm-sub">{tenderTitle}</span></p>}
             {po && x.poId && <p style={{ margin: '0 0 4px' }}>Purchase order: <a href={`/admin/purchasing/orders/${x.poId}`}>{po}</a></p>}
             {supplier && x.supplierId && <p style={{ margin: '0 0 4px' }}>Supplier: <a href={`/admin/purchasing/suppliers/${x.supplierId}`}>{supplier}</a></p>}
             <p className="adm-sub" style={{ margin: 0 }}>Added {fmtDate(x.createdAt)}</p>

@@ -21,6 +21,11 @@ export function reportAccess(actor: Actor) {
   if (d.outcome === 'allow') return { keys: Object.keys(REPORTS) as ReportKey[], ownOnly: false };
   if (d.outcome !== 'limited') return { keys: [] as ReportKey[], ownOnly: false };
   const scope = (d.rule.scope as string[] | undefined) ?? [];
-  const keys = (Object.keys(REPORTS) as ReportKey[]).filter((k) => REPORTS[k].scopes.some((s) => scope.includes(s)));
+  const keys = (Object.keys(REPORTS) as ReportKey[]).filter((k) => REPORTS[k].scopes.some((s) => scope.includes(s)) && (k !== 'profit' || seesCost(actor)));
   return { keys, ownOnly: scope.includes('own_shift') && !scope.includes('sales') && !scope.includes('finance') };
 }
+
+/** Costs, margins and stock value are for roles with cost.view (Sales Staff see costs only on purchase orders). */
+export const seesCost = (actor: Actor) => decide(actor, 'cost.view').outcome === 'allow';
+/** CSV export is data.export: the Owner, and the Accountant up to the row limit (above it, with approval). */
+export const canExport = (actor: Actor) => decide(actor, 'data.export').outcome !== 'deny';

@@ -9,7 +9,7 @@ import { docketForPrint } from '@/modules/orders/fulfilment';
 import { returns } from '@/modules/orders/schema';
 import { cancelDocketAction, dispatchDocketAction } from '../actions';
 import { Flash } from '../../Flash';
-import { canDockets } from '../../access';
+import { canDockets, canReturns } from '../../access';
 import { NotAllowed } from '../../NotAllowed';
 import { fmtDate } from '../../data';
 import { DOCKET_PILL, DOCKET_STATUS, EXCEPTION } from '../data';
@@ -97,7 +97,7 @@ export default async function DocketPage({ params, searchParams }: { params: Pro
               </form>
             </>
           )}
-          {data.rets.length > 0 && <><h2>Returns</h2>{data.rets.map((r) => <p key={r.id} style={{ margin: '0 0 4px' }}><a href={`/admin/customer-returns/${r.id}`}>{r.number}</a> <span className="adm-sub">{r.status.replace(/_/g, ' ')}</span></p>)}</>}
+          {data.rets.length > 0 && <><h2>Returns</h2>{data.rets.map((r) => <p key={r.id} style={{ margin: '0 0 4px' }}>{canReturns(s.actor) ? <a href={`/admin/customer-returns/${r.id}`}>{r.number}</a> : r.number} <span className="adm-sub">{r.status.replace(/_/g, ' ')}</span></p>)}</>}
         </aside>
       </div>
 

@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { canBills } from '../../access';
 import { desc, eq, inArray } from 'drizzle-orm';
 import { requireStaff } from '@/lib/auth/staff';
 import { withOrg } from '@/lib/db/client';
@@ -57,7 +58,7 @@ export default async function ReturnsPage({ searchParams }: { searchParams: Prom
                 <td>{lines.filter((x) => x.l.rtsId === r.id).map(({ l, lot }) => { const n = names.get(l.stockItemId); return <div key={l.id}>{l.quantity} × {n?.product} <span className="adm-sub">{n?.variant} · {lot}</span></div>; })}</td>
                 <td>{RTS_REASONS[r.reason as keyof typeof RTS_REASONS] ?? r.reason}{r.note && <div className="adm-sub">{r.note}</div>}</td>
                 <td>{fmtDate(r.createdAt)}</td>
-                <td><span className={`adm-pill ${PILL[r.status] ?? ''}`}>{label(r.status)}</span>{credit && r.creditBillId && <div className="adm-sub"><a href={`/admin/purchasing/bills/${r.creditBillId}`}>{credit}</a></div>}</td>
+                <td><span className={`adm-pill ${PILL[r.status] ?? ''}`}>{label(r.status)}</span>{credit && r.creditBillId && <div className="adm-sub">{canBills(s.actor) ? <a href={`/admin/purchasing/bills/${r.creditBillId}`}>{credit}</a> : credit}</div>}</td>
                 <td>
                   {r.status === 'on_hold' && canMove && (
                     <div className="adm-row">

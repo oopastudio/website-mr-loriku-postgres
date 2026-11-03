@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { requireStaff } from '@/lib/auth/staff';
 import { withOrg } from '@/lib/db/client';
-import { can } from '@/lib/permissions';
+import { can, decide } from '@/lib/permissions';
 import { staff } from '@/modules/identity/schema';
 import { JOB_LABELS, JOB_STATUSES, jobBoard, type JobStatus } from '@/modules/orders/jobs';
 import { diliDay } from '@/modules/platform/fx';
@@ -15,6 +15,7 @@ const fmtDay = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString('en-
 
 export default async function CustomisationPage({ searchParams }: { searchParams: FlashParams }) {
   const s = await requireStaff();
+  const seesCost = decide(s.actor, 'cost.view').outcome === 'allow';
   if (!can(s.actor, 'customisation.view') && !can(s.actor, 'customisation.update_status')) return <NotAllowed />;
   const sp = await searchParams;
   const { jobs, people } = await withOrg(async (tx) => ({ jobs: await jobBoard(tx), people: await tx.select({ id: staff.id, name: staff.name }).from(staff) }), s.actor.organisationId);
@@ -55,7 +56,7 @@ export default async function CustomisationPage({ searchParams }: { searchParams
                       <div className="adm-sub" style={{ marginTop: 4 }}>
                         {[j.machine, j.operatorId ? names.get(j.operatorId) : null, j.scheduledOn ? `on ${fmtDay(j.scheduledOn)}` : null].filter(Boolean).join(' · ') || 'No machine or operator yet'}
                       </div>
-                      {costCents > 0 && <div className="adm-sub">Cost {money(costCents)}</div>}
+                      {seesCost && costCents > 0 && <div className="adm-sub">Cost {money(costCents)}</div>}
                     </article>
                   );
                 })}

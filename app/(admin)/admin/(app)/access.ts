@@ -23,3 +23,6 @@ export const canReorder = (a: Actor) => any(a, ['transfer.create', 'po.draft']);
 /** The roles matrix: those who give people roles. */
 export const canRoles = (a: Actor) => any(a, ['staff.manage', 'settings.manage']);
 export const canDockets = (a: Actor) => any(a, ['order.pick_pack_dispatch', 'delivery.record']);
+/** Customer returns: those who take returns or manage orders. */
+export const canReturns = (a: Actor) => any(a, ['return.create', 'order.manage']);
+export const canTenders = (a: Actor) => can(a, 'tender.manage');

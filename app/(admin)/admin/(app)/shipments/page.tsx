@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { canTenders } from '../access';
 import { asc, desc, eq, inArray, notInArray, sql } from 'drizzle-orm';
 import { requireStaff } from '@/lib/auth/staff';
 import { withOrg } from '@/lib/db/client';
@@ -62,7 +63,7 @@ export default async function ShipmentsPage({ searchParams }: { searchParams: Pr
                   <td style={{ whiteSpace: 'nowrap' }}><a href={`/admin/shipments/${x.id}`}>{x.number}</a><div className="adm-sub">{lines} line{lines === 1 ? '' : 's'} · added {fmtDate(x.createdAt)}</div></td>
                   <td>{METHOD[x.method] ?? x.method}{(x.carrier || x.reference) && <div className="adm-sub">{[x.carrier, x.reference, x.container].filter(Boolean).join(' · ')}</div>}</td>
                   <td>
-                    {tender && x.tenderId && <div><a href={`/admin/tenders/${x.tenderId}`}>{tender}</a></div>}
+                    {tender && x.tenderId && <div>{canTenders(s.actor) ? <a href={`/admin/tenders/${x.tenderId}`}>{tender}</a> : tender}</div>}
                     {po && x.poId && <div><a href={`/admin/purchasing/orders/${x.poId}`}>{po}</a></div>}
                     {!tender && !po && <span className="adm-muted">Stock</span>}
                   </td>

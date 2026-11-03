@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { and, desc, eq, ilike, or, sql, type SQL } from 'drizzle-orm';
 import { requireStaff } from '@/lib/auth/staff';
 import { withOrg } from '@/lib/db/client';
-import { can } from '@/lib/permissions';
+import { can, contactFields } from '@/lib/permissions';
 import { normaliseNumber } from '@/lib/numbering';
 import { staff } from '@/modules/identity/schema';
 import { orders, tills } from '@/modules/sales/schema';
@@ -19,6 +19,7 @@ const FULFIL_PILL: Record<string, string> = { unfulfilled: 'warn', ready: 'lim',
 
 export default async function OrdersPage({ searchParams }: { searchParams: Promise<{ q?: string; training?: string; channel?: string; page?: string }> }) {
   const s = await requireStaff();
+  const contact = contactFields(s.actor);
   if (!can(s.actor, 'sale.create') && !can(s.actor, 'report.view') && !can(s.actor, 'order.pick_pack_dispatch')) return <NotAllowed />;
   const sp = await searchParams;
   const page = Math.max(1, Number(sp.page) || 1);
@@ -51,7 +52,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
               <tr key={o.id}>
                 <td style={{ whiteSpace: 'nowrap' }}><a href={`/admin/orders/${o.id}`}>{o.number}</a>{o.flags.length > 0 && <div><span className="adm-pill bad">{o.flags.join(', ').replace(/_/g, ' ')}</span></div>}</td>
                 <td style={{ whiteSpace: 'nowrap' }}>{fmtDate(o.createdAt)}{o.offline && <div className="adm-sub">made offline</div>}</td>
-                <td>{o.channel === 'till' ? till : CHANNELS[o.channel] ?? o.channel}</td><td>{by}</td><td>{o.customerName ?? o.customerPhone ?? <span className="adm-muted">Walk-in</span>}</td>
+                <td>{o.channel === 'till' ? till : CHANNELS[o.channel] ?? o.channel}</td><td>{by}</td><td>{o.customerName ?? (contact.phone ? o.customerPhone : null) ?? <span className="adm-muted">Walk-in</span>}</td>
                 <td className="adm-num">{money(o.totalCents)}</td>
                 <td><span className={`adm-pill ${o.paymentStatus === 'paid' ? 'ok' : o.paymentStatus.includes('refund') ? '' : 'warn'}`}>{o.paymentStatus.replace(/_/g, ' ')}</span></td>
                 <td>{o.channel === 'till' ? <span className="adm-muted">At the till</span> : <><span className={`adm-pill ${FULFIL_PILL[o.fulfilmentStatus] ?? ''}`}>{FULFIL[o.fulfilmentStatus] ?? o.fulfilmentStatus.replace(/_/g, ' ')}</span><div className="adm-sub">{o.fulfilment === 'delivery' ? 'Delivery' : 'Pickup'}{o.approval === 'staff' || o.approval === 'buyer' ? ' · waiting for approval' : ''}</div></>}</td>

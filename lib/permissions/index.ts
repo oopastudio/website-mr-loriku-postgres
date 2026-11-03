@@ -32,7 +32,8 @@ const RANK: Record<Decision['outcome'], number> = { allow: 3, limited: 2, approv
 /**
  * What the actor may do for `permission`, at `locationId` when the action is location-bound.
  * A grant counts when its role is bound to that location or to every location (locationId null).
- * When several roles grant the same permission the most permissive wins: allow > limited > approval.
+ * When several roles grant the same permission the most permissive wins: allow > limited > approval. Two
+ * limited grants combine: lists are joined and the higher number wins (two report scopes give both).
  */
 export function decide(actor: Actor, permission: Permission, opts: { locationId?: number | null } = {}): Decision {
   let best: Decision = { outcome: 'deny', rule: null };
@@ -41,9 +42,29 @@ export function decide(actor: Actor, permission: Permission, opts: { locationId?
     if (opts.locationId != null && g.locationId != null && g.locationId !== opts.locationId) continue;
     const d: Decision =
       g.effect === 'limited' ? { outcome: 'limited', rule: g.rule ?? {} } : { outcome: g.effect, rule: null };
-    if (RANK[d.outcome] > RANK[best.outcome]) best = d;
+    if (d.outcome === 'limited' && best.outcome === 'limited') best = { outcome: 'limited', rule: mergeRules(best.rule, d.rule) };
+    else if (RANK[d.outcome] > RANK[best.outcome]) best = d;
   }
   return best;
+}
+
+function mergeRules(a: Rule, b: Rule): Rule {
+  const out: Record<string, unknown> = { ...a };
+  for (const [k, v] of Object.entries(b)) {
+    const w = out[k];
+    if (Array.isArray(w) && Array.isArray(v)) out[k] = [...new Set([...w, ...v])];
+    else if (typeof w === 'number' && typeof v === 'number') out[k] = Math.max(w, v);
+    else if (w === undefined) out[k] = v;
+  }
+  return out as Rule;
+}
+
+/** Which customer contact details this person sees (customer.view_contact; Logistics: delivery address and phone). */
+export function contactFields(actor: Actor) {
+  const d = decide(actor, 'customer.view_contact');
+  if (d.outcome === 'allow') return { email: true, phone: true, address: true };
+  const f = d.outcome === 'limited' ? ((d.rule.fields as string[] | undefined) ?? []) : [];
+  return { email: f.includes('email'), phone: f.includes('phone'), address: f.includes('delivery_address') };
 }
 
 /**

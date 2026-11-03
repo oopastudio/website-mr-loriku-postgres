@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation';
 import { asc, eq, or, and, inArray } from 'drizzle-orm';
 import { requireStaff } from '@/lib/auth/staff';
 import { withOrg } from '@/lib/db/client';
-import { can, decide } from '@/lib/permissions';
+import { can, contactFields, decide } from '@/lib/permissions';
 import { approvalRequests } from '@/modules/approvals/schema';
 import { REASONS } from '@/modules/approvals/service';
 import { companies } from '@/modules/customers/schema';
@@ -14,7 +14,7 @@ import { orderView } from '@/modules/orders/storefront';
 import { poLines, purchaseOrders } from '@/modules/purchasing/schema';
 import { cashSessions, orderLines, orders, payments, tills } from '@/modules/sales/schema';
 import { Flash } from '../../Flash';
-import { canDockets } from '../../access';
+import { canAccounts, canDockets, canReturns } from '../../access';
 import { fmtDate, fmtDay } from '../../data';
 import { DOCKET_PILL, DOCKET_STATUS } from '../../dockets/data';
 import { cancelOrderAction, changeDepositAction, createDocketAction, handOverAction, markReadyAction, requestDepositApprovalAction, specialOrderAction, staffDecisionAction } from '../actions';
@@ -68,6 +68,9 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
   const approved = o.approval === 'none';
   const owed = o.paymentMethod === 'terms' ? 0 : Math.max(0, o.totalCents - o.paidCents);
   const depositDecision = decide(s.actor, 'deposit.change').outcome;
+  // Logistics pick, pack and deliver: no prices or payments, and only the delivery address and phone
+  const seesMoney = ['sale.create', 'order.manage', 'credit.manage', 'invoice.create'].some((p) => can(s.actor, p as Parameters<typeof can>[1]));
+  const contact = contactFields(s.actor);
   const myDepositApprovals = data.approvals.filter((a) => a.type === 'deposit_change' && a.refId === String(o.id) && a.requestedBy === s.actor.staffId);
   const usable = myDepositApprovals.filter((a) => a.status === 'approved' || a.status === 'approved_with_changes');
   const pending = myDepositApprovals.filter((a) => a.status === 'pending');
@@ -115,27 +118,30 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
       <div className="adm-two">
         <div className="adm-table-wrap">
           <table className="adm-table">
-            <thead><tr><th>Item</th><th className="adm-num">Qty</th><th className="adm-num">Price</th><th className="adm-num">Discount</th><th className="adm-num">Total</th></tr></thead>
+            <thead><tr><th>Item</th><th className="adm-num">Qty</th>{seesMoney && <><th className="adm-num">Price</th><th className="adm-num">Discount</th><th className="adm-num">Total</th></>}</tr></thead>
             <tbody>
               {data.lines.map((l) => (
                 <tr key={l.id}>
                   <td>
-                    {l.title}<div className="adm-sub">{l.sku}{l.custom && ' · custom item'}{l.listPriceCents != null && l.listPriceCents !== l.unitPriceCents && ` · list ${money(l.listPriceCents)}`}{l.lots?.length ? ` · lot ${l.lots.map((u) => u.lotId).join(', ')}` : ''}</div>
+                    {l.title}<div className="adm-sub">{l.sku}{l.custom && ' · custom item'}{seesMoney && l.listPriceCents != null && l.listPriceCents !== l.unitPriceCents && ` · list ${money(l.listPriceCents)}`}{l.lots?.length ? ` · lot ${l.lots.map((u) => u.lotId).join(', ')}` : ''}</div>
                     {x && <div className="adm-sub">{[l.committed && `${l.committed} set aside`, l.fulfilled && `${l.fulfilled} sent`, l.backordered && `${l.backordered} on back order`, l.returned && `${l.returned} returned`, l.special && 'special order'].filter(Boolean).join(' · ')}</div>}
                     {l.names?.length ? <div className="adm-sub">Names: {l.names.join(', ')}</div> : null}
                   </td>
-                  <td className="adm-num">{l.quantity}</td><td className="adm-num">{money(l.unitPriceCents)}</td><td className="adm-num">{l.discountCents ? money(-l.discountCents) : ''}</td><td className="adm-num">{money(l.totalCents)}</td>
+                  <td className="adm-num">{l.quantity}</td>{seesMoney && <><td className="adm-num">{money(l.unitPriceCents)}</td><td className="adm-num">{l.discountCents ? money(-l.discountCents) : ''}</td><td className="adm-num">{money(l.totalCents)}</td></>}
                 </tr>
               ))}
+              {seesMoney && <>
               <tr><td colSpan={4}>Subtotal</td><td className="adm-num">{money(o.subtotalCents)}</td></tr>
               {o.discountCents > 0 && <tr><td colSpan={4}>Discount</td><td className="adm-num">{money(-o.discountCents)}</td></tr>}
               {o.deliveryFeeCents > 0 && <tr><td colSpan={4}>Delivery</td><td className="adm-num">{money(o.deliveryFeeCents)}</td></tr>}
               {o.taxCents > 0 && <tr><td colSpan={4}>Tax</td><td className="adm-num">{money(o.taxCents)}</td></tr>}
               <tr><td colSpan={4}><b>Total</b></td><td className="adm-num"><b>{money(o.totalCents)}</b></td></tr>
+              </>}
             </tbody>
           </table>
         </div>
         <aside className="adm-card">
+          {seesMoney && <>
           <h2 style={{ marginTop: 0 }}>Payments</h2>
           {x && (
             <>
@@ -176,15 +182,16 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
             </details>
           )}
 
+          </>}
           {(o.customerName || o.customerPhone || x?.company) && (
             <>
-              <h2>Customer</h2>
+              <h2 style={seesMoney ? undefined : { marginTop: 0 }}>Customer</h2>
               <p>
-                {o.customerName}{o.customerName && <br />}{phone(o.customerPhone)}{o.customerEmail && <><br />{o.customerEmail}</>}
-                {x?.company && <><br /><a href={`/admin/accounts/${x.company.id}`}>{x.company.name}</a></>}
+                {o.customerName}{o.customerName && <br />}{contact.phone && phone(o.customerPhone)}{contact.email && o.customerEmail && <><br />{o.customerEmail}</>}
+                {x?.company && <><br />{canAccounts(s.actor) ? <a href={`/admin/accounts/${x.company.id}`}>{x.company.name}</a> : x.company.name}</>}
                 {o.clientPo && <><br /><span className="adm-sub">Their PO {o.clientPo}</span></>}
               </p>
-              {o.deliveryAddress && <p className="adm-sub" style={{ whiteSpace: 'pre-line' }}>Deliver to: {o.deliveryAddress}</p>}
+              {contact.address && o.deliveryAddress && <p className="adm-sub" style={{ whiteSpace: 'pre-line' }}>Deliver to: {o.deliveryAddress}</p>}
             </>
           )}
           {data.approvals.length > 0 && <><h2>Approvals</h2>{data.approvals.map((a) => <p key={a.id} style={{ margin: '0 0 4px' }}><a href={`/admin/approvals/${a.id}`}>{a.number}</a> <span className="adm-sub">{a.type.replace(/_/g, ' ')} · {a.status.replace(/_/g, ' ')}{a.decidedOnTill && ' · on till'}</span></p>)}</>}
@@ -291,7 +298,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
                 <h2 style={{ marginTop: 0 }}>Returns</h2>
                 {x.view.returns.map((r) => (
                   <div key={r.id} className="adm-between" style={{ marginTop: 8 }}>
-                    <span><a href={`/admin/customer-returns/${r.id}`}>{r.number}</a> <span className="adm-sub">{fmtDate(r.createdAt)}{r.source === 'docket' && ' · at delivery'}{r.refundCents ? ` · refund ${money(r.refundCents)}` : ''}</span></span>
+                    <span>{canReturns(s.actor) ? <a href={`/admin/customer-returns/${r.id}`}>{r.number}</a> : r.number} <span className="adm-sub">{fmtDate(r.createdAt)}{r.source === 'docket' && ' · at delivery'}{seesMoney && r.refundCents ? ` · refund ${money(r.refundCents)}` : ''}</span></span>
                     <span className={`adm-pill ${RETURN_PILL[r.status] ?? ''}`}>{label(r.status)}</span>
                   </div>
                 ))}

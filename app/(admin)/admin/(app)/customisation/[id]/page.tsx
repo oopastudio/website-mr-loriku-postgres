@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation';
 import { asc, eq } from 'drizzle-orm';
 import { requireStaff } from '@/lib/auth/staff';
 import { withOrg } from '@/lib/db/client';
-import { can } from '@/lib/permissions';
+import { can, decide } from '@/lib/permissions';
 import { staff } from '@/modules/identity/schema';
 import { JOB_LABELS, jobCost, nextStatuses, type JobStatus } from '@/modules/orders/jobs';
 import { customisationJobs } from '@/modules/orders/schema';
@@ -25,6 +25,7 @@ const fmtDay = (d: string | null) => (d ? new Date(`${d}T00:00:00Z`).toLocaleDat
 
 export default async function JobPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; error?: string; proof?: string }> }) {
   const s = await requireStaff();
+  const seesCost = decide(s.actor, 'cost.view').outcome === 'allow';
   if (!can(s.actor, 'customisation.view') && !can(s.actor, 'customisation.update_status')) return <NotAllowed />;
   const id = Number((await params).id);
   if (!Number.isSafeInteger(id)) notFound();
@@ -126,8 +127,12 @@ export default async function JobPage({ params, searchParams }: { params: Promis
             <p style={{ margin: '0 0 4px' }}>Due: {fmtDay(j.dueOn)}</p>
             <p style={{ margin: '0 0 4px' }}>Scheduled: {fmtDay(j.scheduledOn)}</p>
             <p style={{ margin: '0 0 4px' }}>Machine: {j.machine ?? '—'} · Operator: {operator ?? '—'}</p>
-            <p style={{ margin: '0 0 4px' }}>Cost: <b>{money(jobCost(j, rate))}</b></p>
-            <p className="adm-sub" style={{ margin: 0 }}>{j.machineMinutes} min at {money(rate)} an hour, plus {money(j.materialsCents)} materials</p>
+            {seesCost ? (
+              <>
+                <p style={{ margin: '0 0 4px' }}>Cost: <b>{money(jobCost(j, rate))}</b></p>
+                <p className="adm-sub" style={{ margin: 0 }}>{j.machineMinutes} min at {money(rate)} an hour, plus {money(j.materialsCents)} materials</p>
+              </>
+            ) : <p style={{ margin: '0 0 4px' }}>Machine time: {j.machineMinutes} min</p>}
             {j.doneAt && <p className="adm-sub">Done {fmtDate(j.doneAt)}</p>}
           </section>
 

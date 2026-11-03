@@ -9,7 +9,7 @@ import { profitByCategory } from '@/modules/reporting/summaries';
 import { NotAllowed } from '../NotAllowed';
 import { withParams } from '../Pager';
 import { fmtDay, listLocations } from '../data';
-import { REPORTS, reportAccess, type ReportKey } from './access';
+import { canExport, REPORTS, reportAccess, seesCost, type ReportKey } from './access';
 
 export const metadata: Metadata = { title: 'Reports' };
 const money = (c: number | string) => `${Number(c) < 0 ? '−' : ''}$${(Math.abs(Number(c)) / 100).toLocaleString('en-AU', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -36,24 +36,25 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   const range = { from, to, locationId, staffId: access.ownOnly ? s.staff.id : null };
   const orgId = s.actor.organisationId;
   const params = { r: key, from, to, location: sp.location };
+  const cost = seesCost(s.actor);
 
   const body = await withOrg(async (tx) => {
     if (key === 'sales') {
       const rows = await salesByDay(tx, range);
       const sum = rows.reduce((a, r) => ({ orders: a.orders + r.orders, gross: a.gross + r.gross, discounts: a.discounts + r.discounts, net: a.net + r.net, tax: a.tax + r.tax, total: a.total + r.total, cost: a.cost + r.cost, profit: a.profit + r.profit, uncovered: a.uncovered + r.uncovered }), { orders: 0, gross: 0, discounts: 0, net: 0, tax: 0, total: 0, cost: 0, profit: 0, uncovered: 0 });
-      const cells = (r: typeof sum) => [r.orders.toLocaleString(), money(r.gross), money(-r.discounts), money(r.net), money(r.tax), money(r.total), money(r.profit), money(r.uncovered)];
+      const cells = (r: typeof sum) => [r.orders.toLocaleString(), money(r.gross), money(-r.discounts), money(r.net), money(r.tax), money(r.total), ...(cost ? [money(r.profit), money(r.uncovered)] : [])];
       return (
         <>
           {access.ownOnly && <p className="adm-msg info">Your own sales only.</p>}
           <table className="adm-table">
-            <thead><tr><th>Day</th><th className="adm-num">Sales</th><th className="adm-num">Gross</th><th className="adm-num">Discounts</th><th className="adm-num">Net</th><th className="adm-num">Tax</th><th className="adm-num">Total</th><th className="adm-num">Gross profit</th><th className="adm-num">Net without cost</th></tr></thead>
+            <thead><tr><th>Day</th><th className="adm-num">Sales</th><th className="adm-num">Gross</th><th className="adm-num">Discounts</th><th className="adm-num">Net</th><th className="adm-num">Tax</th><th className="adm-num">Total</th>{cost && <><th className="adm-num">Gross profit</th><th className="adm-num">Net without cost</th></>}</tr></thead>
             <tbody>
               {rows.map((r) => <tr key={r.day}><td>{fmtDay(r.day)}</td>{cells(r).map((c, i) => <td key={i} className="adm-num">{c}</td>)}</tr>)}
-              {!rows.length && <tr><td colSpan={9} className="adm-muted">No sales in this range.</td></tr>}
+              {!rows.length && <tr><td colSpan={cost ? 9 : 7} className="adm-muted">No sales in this range.</td></tr>}
               {rows.length > 1 && <tr><td><b>Total</b></td>{cells(sum).map((c, i) => <td key={i} className="adm-num"><b>{c}</b></td>)}</tr>}
             </tbody>
           </table>
-          <p className="adm-sub" style={{ padding: '0 12px' }}>Gross profit counts only lines with a recorded cost; “net without cost” is the sales it can’t cover yet (items received before purchasing started have none). Voided and training sales are left out.</p>
+          <p className="adm-sub" style={{ padding: '0 12px' }}>{cost && 'Gross profit counts only lines with a recorded cost; “net without cost” is the sales it can’t cover yet (items received before purchasing started have none). '}Voided and training sales are left out.</p>
         </>
       );
     }
@@ -74,9 +75,9 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
       const rows = await salesByProduct(tx, range);
       return (
         <table className="adm-table">
-          <thead><tr><th>Item</th><th>SKU</th><th className="adm-num">Units</th><th className="adm-num">Net sales</th><th className="adm-num">Cost</th></tr></thead>
+          <thead><tr><th>Item</th><th>SKU</th><th className="adm-num">Units</th><th className="adm-num">Net sales</th>{cost && <th className="adm-num">Cost</th>}</tr></thead>
           <tbody>
-            {rows.map((r, i) => <tr key={i}><td>{r.title}</td><td><code>{r.sku}</code></td><td className="adm-num">{r.qty}</td><td className="adm-num">{money(r.net)}</td><td className="adm-num">{Number(r.cost) ? money(r.cost) : '—'}</td></tr>)}
+            {rows.map((r, i) => <tr key={i}><td>{r.title}</td><td><code>{r.sku}</code></td><td className="adm-num">{r.qty}</td><td className="adm-num">{money(r.net)}</td>{cost && <td className="adm-num">{Number(r.cost) ? money(r.cost) : '—'}</td>}</tr>)}
             {!rows.length && <tr><td colSpan={5} className="adm-muted">No sales in this range.</td></tr>}
           </tbody>
         </table>
@@ -134,14 +135,14 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
     return (
       <>
         <table className="adm-table">
-          <thead><tr><th>Category</th><th className="adm-num">Units on hand</th><th className="adm-num">Value at average cost</th><th className="adm-num">Items with no cost yet</th></tr></thead>
+          <thead><tr><th>Category</th><th className="adm-num">Units on hand</th>{cost && <><th className="adm-num">Value at average cost</th><th className="adm-num">Items with no cost yet</th></>}</tr></thead>
           <tbody>
-            {rows.map((r) => <tr key={r.path}><td>{r.category}</td><td className="adm-num">{Number(r.units).toLocaleString()}</td><td className="adm-num">{money(r.value)}</td><td className="adm-num">{r.uncosted || ''}</td></tr>)}
-            {!rows.length && <tr><td colSpan={4} className="adm-muted">No stock recorded.</td></tr>}
-            {rows.length > 0 && <tr><td><b>Total</b></td><td className="adm-num"><b>{rows.reduce((n, r) => n + Number(r.units), 0).toLocaleString()}</b></td><td className="adm-num"><b>{money(rows.reduce((n, r) => n + Number(r.value), 0))}</b></td><td /></tr>}
+            {rows.map((r) => <tr key={r.path}><td>{r.category}</td><td className="adm-num">{Number(r.units).toLocaleString()}</td>{cost && <><td className="adm-num">{money(r.value)}</td><td className="adm-num">{r.uncosted || ''}</td></>}</tr>)}
+            {!rows.length && <tr><td colSpan={cost ? 4 : 2} className="adm-muted">No stock recorded.</td></tr>}
+            {rows.length > 0 && <tr><td><b>Total</b></td><td className="adm-num"><b>{rows.reduce((n, r) => n + Number(r.units), 0).toLocaleString()}</b></td>{cost && <><td className="adm-num"><b>{money(rows.reduce((n, r) => n + Number(r.value), 0))}</b></td><td /></>}</tr>}
           </tbody>
         </table>
-        <p className="adm-sub" style={{ padding: '0 12px' }}>As of now; units are checked against the stock ledger. Costs come from purchase receipts and opening stock.</p>
+        <p className="adm-sub" style={{ padding: '0 12px' }}>As of now; units are checked against the stock ledger.{cost && ' Costs come from purchase receipts and opening stock.'}</p>
       </>
     );
   }, orgId);
@@ -150,7 +151,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
     <>
       <div className="adm-between">
         <h1>Reports</h1>
-        <a className="adm-btn ghost" href={withParams('/admin/reports/export', params)}>Export CSV</a>
+        {canExport(s.actor) && <a className="adm-btn ghost" href={withParams('/admin/reports/export', params)}>Export CSV</a>}
       </div>
       <div className="adm-row" style={{ marginBottom: 14 }}>
         {access.keys.map((k) => <a key={k} className={`adm-btn small ${k === key ? '' : 'ghost'}`} href={k === 'day' ? '/admin/reports/day' : withParams('/admin/reports', { ...params, r: k })}>{REPORTS[k].label}</a>)}

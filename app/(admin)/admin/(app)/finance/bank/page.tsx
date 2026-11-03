@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { and, desc, eq } from 'drizzle-orm';
 import { requireStaff } from '@/lib/auth/staff';
 import { withOrg } from '@/lib/db/client';
-import { can } from '@/lib/permissions';
+import { can, contactFields } from '@/lib/permissions';
 import { bankLines } from '@/modules/finance/schema';
 import { settings } from '@/modules/platform/schema';
 import { orders, payments } from '@/modules/sales/schema';
@@ -17,6 +17,7 @@ const money = (c: number) => `$${(c / 100).toFixed(2)}`;
 
 export default async function BankPage({ searchParams }: { searchParams: FlashParams }) {
   const s = await requireStaff();
+  const contact = contactFields(s.actor);
   if (!can(s.actor, 'bank.match')) return <NotAllowed />;
   const orgId = s.actor.organisationId;
   const [lines, waiting, [acc]] = await Promise.all([
@@ -83,7 +84,7 @@ export default async function BankPage({ searchParams }: { searchParams: FlashPa
               <tbody>
                 {waiting.map((w) => (
                   <tr key={w.p.id}>
-                    <td><a href={`/admin/orders/${w.orderId}`}>{w.number}</a><div className="adm-sub">{fmtDate(w.p.createdAt)}{w.customer && ` · ${w.customer}`}{w.phone && ` · ${phone(w.phone)}`}</div></td>
+                    <td><a href={`/admin/orders/${w.orderId}`}>{w.number}</a><div className="adm-sub">{fmtDate(w.p.createdAt)}{w.customer && ` · ${w.customer}`}{contact.phone && w.phone && ` · ${phone(w.phone)}`}</div></td>
                     <td className="adm-num">{money(w.p.amountCents)}</td>
                     <td>
                       <form action={markReceivedAction} className="adm-row" style={{ flexWrap: 'nowrap' }}>
