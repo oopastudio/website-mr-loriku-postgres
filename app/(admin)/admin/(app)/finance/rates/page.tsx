@@ -9,8 +9,11 @@ import { setCurrencyAction, setRateAction } from '../../purchasing/actions';
 import { Flash, type FlashParams } from '../../Flash';
 import { NotAllowed } from '../../NotAllowed';
 import { fmtDate, fmtDay } from '../../data';
+import { staffTr } from '@/lib/i18n/server';
 
-export const metadata: Metadata = { title: 'Exchange rates' };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await staffTr())('Exchange rates') };
+}
 
 export default async function RatesPage({ searchParams }: { searchParams: FlashParams }) {
   const s = await requireStaff();
@@ -24,11 +27,12 @@ export default async function RatesPage({ searchParams }: { searchParams: FlashP
   const latest = new Map<string, (typeof rates)[number]>();
   for (const r of rates) if (!latest.has(r.currency)) latest.set(r.currency, r);
   const today = diliDay();
+  const tr = await staffTr();
 
   return (
     <>
-      <h1>Exchange rates</h1>
-      <p className="adm-muted">US dollars for one unit of each currency, as the bank gave it. Purchase orders take the rate on the day they are approved; stock is costed at the rate on the day it arrives. A day without a rate uses the latest one before it.</p>
+      <h1>{tr('Exchange rates')}</h1>
+      <p className="adm-muted">{tr('US dollars for one unit of each currency, as the bank gave it. Purchase orders take the rate on the day they are approved; stock is costed at the rate on the day it arrives. A day without a rate uses the latest one before it.')}</p>
       <Flash {...await searchParams} />
 
       <div className="adm-stats" style={{ marginBottom: 24 }}>
@@ -36,44 +40,44 @@ export default async function RatesPage({ searchParams }: { searchParams: FlashP
           <div key={c.code} className="adm-stat-card">
             <span>{c.code} · {c.name}</span>
             <b>{r ? Number(r.rateToUsd) : '—'}</b>
-            <small>{r ? `${r.rateDate === today ? 'today' : `from ${fmtDay(r.rateDate)}`}` : 'No rate yet: purchases in this currency can’t be approved.'}</small>
+            <small>{r ? `${r.rateDate === today ? tr('today') : tr('from {date}', { date: fmtDay(r.rateDate, tr.lang) })}` : tr('No rate yet: purchases in this currency can’t be approved.')}</small>
           </div>
         ); })}
       </div>
 
       {can(s.actor, 'cost.edit') && foreign.length > 0 && (
         <form action={setRateAction} className="adm-filters adm-card" style={{ padding: 16 }}>
-          <label>Currency <select name="currency">{foreign.map((c) => <option key={c.code}>{c.code}</option>)}</select></label>
-          <label>Date <input name="rateDate" type="date" required max={today} defaultValue={today} /></label>
-          <label>USD for 1 unit <input name="rate" inputMode="decimal" required placeholder="0.65" style={{ width: 130 }} /></label>
-          <button className="adm-btn">Save rate</button>
+          <label>{tr('Currency')} <select name="currency">{foreign.map((c) => <option key={c.code}>{c.code}</option>)}</select></label>
+          <label>{tr('Date')} <input name="rateDate" type="date" required max={today} defaultValue={today} /></label>
+          <label>{tr('USD for 1 unit')} <input name="rate" inputMode="decimal" required placeholder="0.65" style={{ width: 130 }} /></label>
+          <button className="adm-btn">{tr('Save rate')}</button>
         </form>
       )}
 
-      <h2>History</h2>
+      <h2>{tr('History')}</h2>
       <div className="adm-table-wrap">
         <table className="adm-table">
-          <thead><tr><th>Date</th><th>Currency</th><th className="adm-num">USD for 1 unit</th><th>Entered</th></tr></thead>
+          <thead><tr><th>{tr('Date')}</th><th>{tr('Currency')}</th><th className="adm-num">{tr('USD for 1 unit')}</th><th>{tr('Entered')}</th></tr></thead>
           <tbody>
-            {rates.map((r) => <tr key={r.id}><td>{fmtDay(r.rateDate)}</td><td>{r.currency}</td><td className="adm-num">{Number(r.rateToUsd)}</td><td>{fmtDate(r.createdAt)}</td></tr>)}
-            {!rates.length && <tr><td colSpan={4} className="adm-muted">No rates yet.</td></tr>}
+            {rates.map((r) => <tr key={r.id}><td>{fmtDay(r.rateDate, tr.lang)}</td><td>{r.currency}</td><td className="adm-num">{Number(r.rateToUsd)}</td><td>{fmtDate(r.createdAt, tr.lang)}</td></tr>)}
+            {!rates.length && <tr><td colSpan={4} className="adm-muted">{tr('No rates yet.')}</td></tr>}
           </tbody>
         </table>
       </div>
 
       {can(s.actor, 'settings.manage') && (
         <>
-          <h2>Currencies</h2>
+          <h2>{tr('Currencies')}</h2>
           <div className="adm-table-wrap">
             <table className="adm-table">
-              <thead><tr><th>Code</th><th>Name</th><th>Status</th><th /></tr></thead>
+              <thead><tr><th>{tr('Code')}</th><th>{tr('Name')}</th><th>{tr('Status')}</th><th /></tr></thead>
               <tbody>
                 {curs.map((c) => (
                   <tr key={c.code}>
                     <td>{c.code}</td><td>{c.name}</td>
-                    <td><span className={`adm-pill ${c.enabled ? 'ok' : ''}`}>{c.enabled ? 'enabled' : 'off'}</span></td>
+                    <td><span className={`adm-pill ${c.enabled ? 'ok' : ''}`}>{c.enabled ? tr('enabled') : tr('off')}</span></td>
                     <td style={{ textAlign: 'right' }}>{c.code !== 'USD' && (
-                      <form action={setCurrencyAction}><input type="hidden" name="code" value={c.code} /><input type="hidden" name="enabled" value={c.enabled ? '0' : '1'} /><button className="adm-btn ghost small">{c.enabled ? 'Turn off' : 'Turn on'}</button></form>
+                      <form action={setCurrencyAction}><input type="hidden" name="code" value={c.code} /><input type="hidden" name="enabled" value={c.enabled ? '0' : '1'} /><button className="adm-btn ghost small">{c.enabled ? tr('Turn off') : tr('Turn on')}</button></form>
                     )}</td>
                   </tr>
                 ))}
@@ -82,9 +86,9 @@ export default async function RatesPage({ searchParams }: { searchParams: FlashP
           </div>
           <form action={setCurrencyAction} className="adm-filters" style={{ marginTop: 12 }}>
             <input type="hidden" name="enabled" value="1" />
-            <label>Code <input name="code" required maxLength={3} placeholder="NZD" style={{ width: 90 }} /></label>
-            <label className="grow">Name <input name="name" placeholder="New Zealand dollar" /></label>
-            <button className="adm-btn ghost">Add currency</button>
+            <label>{tr('Code')} <input name="code" required maxLength={3} placeholder="NZD" style={{ width: 90 }} /></label>
+            <label className="grow">{tr('Name')} <input name="name" placeholder={tr('New Zealand dollar')} /></label>
+            <button className="adm-btn ghost">{tr('Add currency')}</button>
           </form>
         </>
       )}

@@ -11,8 +11,11 @@ import { stockCounts } from '@/modules/inventory/schema';
 import { purchaseOrders, suppliers } from '@/modules/purchasing/schema';
 import { fmtDate } from '../data';
 import { withParams } from '../Pager';
+import { staffTr } from '@/lib/i18n/server';
 
-export const metadata: Metadata = { title: 'Approvals' };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await staffTr())('Approvals') };
+}
 const PILL: Record<string, string> = { pending: 'warn', approved: 'ok', approved_with_changes: 'ok', completed: 'ok', rejected: 'bad', expired: '', cancelled: '' };
 const money = (c: number | null) => (c == null ? '' : fmtMoney(c / 100));
 
@@ -38,43 +41,44 @@ export default async function ApprovalsPage({ searchParams }: { searchParams: Pr
         .where(and(eq(purchaseOrders.status, 'submitted'), ne(purchaseOrders.createdBy, s.staff.id), lte(sql`coalesce(${purchaseOrders.estUsdCents}, 0)`, limit))).orderBy(purchaseOrders.submittedAt)
       : [],
   ]); }, s.actor.organisationId);
+  const tr = await staffTr();
   return (
     <>
-      <h1>Approvals</h1>
-      <p className="adm-muted">{approver ? 'Requests from the till and the back office. Nobody approves their own request; an approval is single-use and expires 30 minutes after the decision.' : 'Your requests.'}</p>
+      <h1>{tr('Approvals')}</h1>
+      <p className="adm-muted">{approver ? tr('Requests from the till and the back office. Nobody approves their own request; an approval is single-use and expires 30 minutes after the decision.') : tr('Your requests.')}</p>
       <div className="adm-row" style={{ marginBottom: 14 }}>
-        {[['pending', 'Waiting'], ['open', 'Approved, not used yet'], ['all', 'All']].map(([k, label]) => (
+        {[['pending', tr('Waiting')], ['open', tr('Approved, not used yet')], ['all', tr('All')]].map(([k, label]) => (
           <a key={k} className={`adm-btn small ${show === k ? '' : 'ghost'}`} href={withParams('/admin/approvals', { show: k })}>{label}</a>
         ))}
       </div>
       <div className="adm-table-wrap">
         <table className="adm-table">
-          <thead><tr><th>Number</th><th>What</th><th>Asked by</th><th>Reason</th><th className="adm-num">Amount</th><th>When</th><th>Status</th></tr></thead>
+          <thead><tr><th>{tr('Number')}</th><th>{tr('What')}</th><th>{tr('Asked by')}</th><th>{tr('Reason')}</th><th className="adm-num">{tr('Amount')}</th><th>{tr('When')}</th><th>{tr('Status')}</th></tr></thead>
           <tbody>
             {rows.map(({ r, by }) => (
               <tr key={r.id}>
                 <td><a href={`/admin/approvals/${r.id}`}>{r.number}</a></td>
-                <td>{TYPES[r.type as keyof typeof TYPES]?.label ?? r.type}</td>
+                <td>{tr.msg(TYPES[r.type as keyof typeof TYPES]?.label ?? r.type)}</td>
                 <td>{by}</td>
-                <td>{r.reason}{r.note && <div className="adm-sub">{r.note}</div>}</td>
+                <td>{tr.msg(r.reason)}{r.note && <div className="adm-sub">{r.note}</div>}</td>
                 <td className="adm-num">{money(r.amountCents)}</td>
-                <td>{fmtDate(r.createdAt)}</td>
-                <td><span className={`adm-pill ${PILL[r.status] ?? ''}`}>{r.status.replace(/_/g, ' ')}</span></td>
+                <td>{fmtDate(r.createdAt, tr.lang)}</td>
+                <td><span className={`adm-pill ${PILL[r.status] ?? ''}`}>{tr.msg(r.status.replace(/_/g, ' '))}</span></td>
               </tr>
             ))}
-            {!rows.length && <tr><td colSpan={7} className="adm-muted">Nothing here.</td></tr>}
+            {!rows.length && <tr><td colSpan={7} className="adm-muted">{tr('Nothing here.')}</td></tr>}
           </tbody>
         </table>
       </div>
       {counts.length + pos.length > 0 && (
         <section className="adm-section" style={{ marginTop: 32 }}>
-          <h2 className="adm-section-label">Also waiting for you</h2>
+          <h2 className="adm-section-label">{tr('Also waiting for you')}</h2>
           <div className="adm-table-wrap">
             <table className="adm-table">
-              <thead><tr><th>Number</th><th>What</th><th>From</th><th className="adm-num">Amount</th><th>Submitted</th></tr></thead>
+              <thead><tr><th>{tr('Number')}</th><th>{tr('What')}</th><th>{tr('From')}</th><th className="adm-num">{tr('Amount')}</th><th>{tr('Submitted on')}</th></tr></thead>
               <tbody>
-                {counts.map((c) => <tr key={`c${c.id}`}><td><a href={`/admin/inventory/counts/${c.id}`}>{c.number}</a></td><td>Stock count</td><td>{c.by}</td><td /><td>{c.at ? fmtDate(c.at) : ''}</td></tr>)}
-                {pos.map((p) => <tr key={`p${p.id}`}><td><a href={`/admin/purchasing/orders/${p.id}`}>{p.number}</a></td><td>Purchase order</td><td>{p.supplier}</td><td className="adm-num">{money(p.usd)}</td><td>{p.at ? fmtDate(p.at) : ''}</td></tr>)}
+                {counts.map((c) => <tr key={`c${c.id}`}><td><a href={`/admin/inventory/counts/${c.id}`}>{c.number}</a></td><td>{tr('Stock count')}</td><td>{c.by}</td><td /><td>{c.at ? fmtDate(c.at, tr.lang) : ''}</td></tr>)}
+                {pos.map((p) => <tr key={`p${p.id}`}><td><a href={`/admin/purchasing/orders/${p.id}`}>{p.number}</a></td><td>{tr('Purchase order')}</td><td>{p.supplier}</td><td className="adm-num">{money(p.usd)}</td><td>{p.at ? fmtDate(p.at, tr.lang) : ''}</td></tr>)}
               </tbody>
             </table>
           </div>

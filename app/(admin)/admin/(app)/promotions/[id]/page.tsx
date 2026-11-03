@@ -11,8 +11,11 @@ import { NotAllowed } from '../../NotAllowed';
 import { fmtDate } from '../../data';
 import { money } from '../../quotes/data';
 import { PromotionForm, scopeOptions } from '../PromotionForm';
+import { staffTr } from '@/lib/i18n/server';
 
-export const metadata: Metadata = { title: 'Promotion' };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await staffTr())('Promotion') };
+}
 
 export default async function PromotionPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: FlashParams }) {
   const s = await requireStaff();
@@ -33,23 +36,24 @@ export default async function PromotionPage({ params, searchParams }: { params: 
   ]);
   if (!data) notFound();
   const { p, n, off, recent } = data;
+  const tr = await staffTr();
   return (
     <>
-      <p><a href="/admin/promotions">← Promotions</a></p>
+      <p><a href="/admin/promotions">{tr('← Promotions')}</a></p>
       <h1>{p.name}</h1>
-      <p className="adm-sub">Used {n} {n === 1 ? 'time' : 'times'} · {money(off)} given · added {fmtDate(p.createdAt)}</p>
+      <p className="adm-sub">{n === 1 ? tr('Used {n} time', { n }) : tr('Used {n} times', { n })} · {tr('{amount} given', { amount: money(off) })} · {tr('added {date}', { date: fmtDate(p.createdAt, tr.lang) })}</p>
       <Flash {...await searchParams} />
       <div className="adm-two">
         <section className="adm-card"><PromotionForm p={p} cats={cats} cols={cols} /></section>
         <aside className="adm-card">
-          <h2 style={{ marginTop: 0 }}>Recent uses</h2>
+          <h2 style={{ marginTop: 0 }}>{tr('Recent uses')}</h2>
           {recent.map(({ r, order }) => (
             <div key={r.id} className="adm-between" style={{ marginBottom: 6 }}>
-              <span><a href={`/admin/orders/${r.orderId}`}>{order}</a><span className="adm-sub"> · {fmtDate(r.createdAt)}</span></span>
+              <span><a href={`/admin/orders/${r.orderId}`}>{order}</a><span className="adm-sub"> · {fmtDate(r.createdAt, tr.lang)}</span></span>
               <b>{money(r.discountCents)}</b>
             </div>
           ))}
-          {!recent.length && <p className="adm-muted">Not used yet.</p>}
+          {!recent.length && <p className="adm-muted">{tr('Not used yet.')}</p>}
         </aside>
       </div>
     </>
