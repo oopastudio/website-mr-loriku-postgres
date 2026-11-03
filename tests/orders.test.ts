@@ -11,7 +11,8 @@ import { allocateBackorders, buyerDecision, cancelOrder, handOver, markReady, pl
 import { createDocket, dispatchDocket, recordDelivery } from '@/modules/orders/fulfilment';
 import { decideProof, jobByProofToken, sendProof, updateJob } from '@/modules/orders/jobs';
 import { discountFor, savePromotion } from '@/modules/orders/promotions';
-import { acceptQuote, createQuote, quoteByToken, reviseQuote, sendQuote } from '@/modules/orders/quotes';
+import { acceptQuote, convertQuote, createQuote, quoteByToken, reviseQuote, sendQuote } from '@/modules/orders/quotes';
+import { decideRequest, requestApproval } from '@/modules/approvals/service';
 import { completeReturn, createReturn } from '@/modules/orders/returns';
 import { customisationJobs, deliveryZones, docketLines, quotes, returnLines, returns } from '@/modules/orders/schema';
 import { locations, settings } from '@/modules/platform/schema';
@@ -166,11 +167,11 @@ describe('checkout (acceptance)', () => {
 
 describe('quote to order (acceptance)', () => {
   it('versions a quote, sends a link, and turns the accepted version into an order at the quoted price', async () => {
-    const q1 = await createQuote(sales, { customerName: 'Ministry test', customerPhone: '7712 3456', lines: [{ variantId: variantA, title: 'Uniform shirt', quantity: 10, unitPriceCents: 1500 }], depositDueCents: 5000 });
+    const q1 = await createQuote(sales, { customerName: 'Ministry test', customerPhone: '7712 3456', lines: [{ variantId: variantA, title: 'Uniform shirt', quantity: 10, unitPriceCents: priceA + 100 }], depositDueCents: 5000 });
     expect(q1.number).toMatch(/^QT-\d{2}-\d{5}$/);
     const { path: link1 } = await sendQuote(sales, q1.id);
     const to = `ministry-${uid()}@test.invalid`;
-    const q2 = await reviseQuote(sales, q1.id, { customerName: 'Ministry test', customerPhone: '7712 3456', customerEmail: to, lines: [{ variantId: variantA, title: 'Uniform shirt', quantity: 12, unitPriceCents: 1400 }], depositDueCents: 5000 });
+    const q2 = await reviseQuote(sales, q1.id, { customerName: 'Ministry test', customerPhone: '7712 3456', customerEmail: to, lines: [{ variantId: variantA, title: 'Uniform shirt', quantity: 12, unitPriceCents: priceA }], depositDueCents: 5000 });
     expect(q2.number).toBe(q1.number);
     expect(q2.version).toBe(2);
     expect((await quoteByToken(link1.split('/').pop()!))?.superseded).toBe(true);
@@ -183,7 +184,7 @@ describe('quote to order (acceptance)', () => {
     await expect(acceptQuote(link1.split('/').pop()!, { name: 'Ana', fulfilment: 'pickup' })).rejects.toThrow(/newer version/);
     const before = await level(itemA);
     const order = await acceptQuote(token, { name: 'Ana', fulfilment: 'pickup' });
-    expect(order.totalCents).toBe(12 * 1400);
+    expect(order.totalCents).toBe(12 * priceA);
     expect(order.depositDueCents).toBe(5000);
     expect(order.quoteId).toBe(q2.id);
     expect(order.customerEmail).toBe(to);
@@ -193,6 +194,24 @@ describe('quote to order (acceptance)', () => {
     const [p] = await withOrg((tx) => tx.select().from(payments).where(eq(payments.orderId, order.id)), ORG);
     expect(p).toMatchObject({ kind: 'deposit', amountCents: 5000, status: 'awaiting' });
     await expect(acceptQuote(token, { name: 'Ana', fulfilment: 'pickup' })).rejects.toThrow(/converted/);
+  });
+});
+
+describe('quote discounts', () => {
+  it('Sales Staff discounts and prices under list need approval; the order lines carry the discount', async () => {
+    const q = await createQuote(sales, { customerName: 'Discount test', lines: [{ variantId: variantA, title: 'Shirt', quantity: 2, unitPriceCents: priceA - 100 }, { variantId: null, title: 'Logo setup', quantity: 1, unitPriceCents: 3000 }], discountCents: 500 });
+    await expect(sendQuote(sales, q.id)).rejects.toThrow(/approval/);
+    const req = await withOrg((tx) => requestApproval(tx, sales, { type: 'discount', refType: 'quote', refId: String(q.id), amountCents: 700, details: {}, reason: 'Bulk purchase', locationId: null }), ORG);
+    await withOrg((tx) => decideRequest(tx, manager, req.id, { decision: 'approve' }), ORG);
+    await sendQuote(sales, q.id);
+    const order = await convertQuote(sales, q.id, { fulfilment: 'pickup' });
+    expect(order.channel).toBe('staff');
+    const lines = await linesOf(order.id);
+    expect(lines.reduce((n, l) => n + l.discountCents, 0)).toBe(500);
+    expect(lines.reduce((n, l) => n + l.totalCents, 0)).toBe(order.totalCents);
+    // A Manager sends a discounted quote without asking
+    const m = await createQuote(manager, { customerName: 'Discount test', lines: [{ variantId: null, title: 'Logo setup', quantity: 1, unitPriceCents: 3000 }], discountCents: 500 });
+    await expect(sendQuote(manager, m.id)).resolves.toBeTruthy();
   });
 });
 

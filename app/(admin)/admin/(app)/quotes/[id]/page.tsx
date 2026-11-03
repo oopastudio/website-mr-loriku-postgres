@@ -10,7 +10,9 @@ import { staff } from '@/modules/identity/schema';
 import { quoteLines, quotes } from '@/modules/orders/schema';
 import { diliDay } from '@/modules/platform/fx';
 import { orders } from '@/modules/sales/schema';
-import { convertQuoteAction, reviseQuoteAction, sendQuoteAction } from '../actions';
+import { REASONS } from '@/modules/approvals/service';
+import { concession, needsApproval, quoteApproval } from '@/modules/orders/quotes';
+import { convertQuoteAction, requestQuoteApprovalAction, reviseQuoteAction, sendQuoteAction } from '../actions';
 import { Editor, FindItems } from '../Editor';
 import { findVariants, label, listCompanies, money, QUOTE_PILL, SERVICES } from '../data';
 import { Flash } from '../../Flash';
@@ -31,8 +33,11 @@ export default async function QuotePage({ params, searchParams }: { params: Prom
     const [row] = await tx.select({ q: quotes, company: companies.name, companyPhone: companies.phone, companyEmail: companies.email, by: staff.name, order: orders.number }).from(quotes)
       .leftJoin(companies, eq(companies.id, quotes.companyId)).leftJoin(staff, eq(staff.id, quotes.createdBy)).leftJoin(orders, eq(orders.id, quotes.orderId)).where(eq(quotes.id, id));
     if (!row) return null;
+    const given = await concession(tx, row.q);
     return {
       ...row,
+      given,
+      approval: row.q.status === 'draft' && needsApproval(s.actor, given) ? (await quoteApproval(tx, row.q, s.actor.staffId))?.status ?? 'none' : null,
       lines: await tx.select().from(quoteLines).where(eq(quoteLines.quoteId, id)).orderBy(asc(quoteLines.position)),
       versions: await tx.select({ id: quotes.id, version: quotes.version, status: quotes.status, totalCents: quotes.totalCents, createdAt: quotes.createdAt, sentAt: quotes.sentAt }).from(quotes).where(eq(quotes.number, row.q.number)).orderBy(asc(quotes.version)),
     };
@@ -105,7 +110,18 @@ export default async function QuotePage({ params, searchParams }: { params: Prom
           <h2>Terms</h2>
           <p>{q.termsDays ? `${q.termsDays} days on account` : 'Pay on order'}<br />Valid until {fmtDay(q.validUntil)}</p>
           {q.note && <p className="adm-sub" style={{ whiteSpace: 'pre-line' }}>{q.note}</p>}
-          {canSend && (
+          {canSend && data.approval && !['approved', 'approved_with_changes'].includes(data.approval) && (
+            data.approval === 'pending' ? <p className="adm-msg info">Waiting for a Manager to approve {money(data.given.total)} off the list price. You can send it once it is approved.</p> : (
+              <form action={requestQuoteApprovalAction} className="adm-form">
+                <input type="hidden" name="quoteId" value={q.id} />
+                <p className="adm-sub" style={{ margin: 0 }}>{data.approval === 'none' ? '' : `The last request was ${label(data.approval)}. `}This quote gives {money(data.given.total)} off the list price{data.given.below > 0 && data.given.discount > 0 ? ' (discount and prices under list)' : data.given.below > 0 ? ' (prices under list)' : ''}, so a Manager approves it before it is sent.</p>
+                <label>Reason<select name="reason" required defaultValue="">{[<option key="" value="" disabled>Choose…</option>, ...REASONS.discount.map((r) => <option key={r}>{r}</option>)]}</select></label>
+                <label>Note<input name="note" /></label>
+                <button className="adm-btn">Ask for approval</button>
+              </form>
+            )
+          )}
+          {canSend && (!data.approval || ['approved', 'approved_with_changes'].includes(data.approval)) && (
             <form action={sendQuoteAction}>
               <input type="hidden" name="quoteId" value={q.id} />
               <button className="adm-btn">{q.status === 'draft' ? 'Send to the customer' : 'Send again with a new link'}</button>

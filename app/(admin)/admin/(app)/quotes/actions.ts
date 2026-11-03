@@ -3,7 +3,11 @@
 import { redirect } from 'next/navigation';
 import { requireStaff } from '@/lib/auth/staff';
 import { PermissionDenied } from '@/lib/permissions';
-import { convertQuote, createQuote, QuoteError, reviseQuote, sendQuote, type QuoteInput } from '@/modules/orders/quotes';
+import { withOrg } from '@/lib/db/client';
+import { ApprovalError, requestApproval } from '@/modules/approvals/service';
+import { concession, convertQuote, createQuote, QuoteError, reviseQuote, sendQuote, type QuoteInput } from '@/modules/orders/quotes';
+import { quotes } from '@/modules/orders/schema';
+import { eq } from 'drizzle-orm';
 import { InventoryError } from '@/modules/inventory/service';
 import { OrderError } from '@/modules/orders/checkout';
 
@@ -23,7 +27,7 @@ async function run(path: string, ok: string, fn: () => Promise<unknown>, next?: 
     target = back(next ? next(r) : path, { ok, ...(extra ? extra(r) : {}) });
   } catch (e) {
     if (e instanceof PermissionDenied) target = back(path, { error: 'not_allowed' });
-    else if (e instanceof QuoteError || e instanceof OrderError || e instanceof InventoryError) target = back(path, { error: e.message });
+    else if (e instanceof QuoteError || e instanceof OrderError || e instanceof InventoryError || e instanceof ApprovalError) target = back(path, { error: e.message });
     else throw e;
   }
   redirect(target);
@@ -72,4 +76,16 @@ export async function convertQuoteAction(f: FormData) {
   const id = int(f, 'quoteId');
   const fulfilment = str(f, 'fulfilment') === 'delivery' ? 'delivery' : 'pickup';
   await run(quote(id), 'Order created from the quote.', () => convertQuote(actor, id, { fulfilment, deliveryAddress: str(f, 'deliveryAddress'), clientPo: str(f, 'clientPo') }), (r) => `/admin/orders/${(r as { id: number }).id}`);
+}
+
+/** Asks a Manager to approve what this version gives away (its discount and prices under list). */
+export async function requestQuoteApprovalAction(f: FormData) {
+  const { actor } = await requireStaff();
+  const id = int(f, 'quoteId');
+  await run(quote(id), 'Approval requested. A Manager has been notified; send the quote once it is approved.', () => withOrg(async (tx) => {
+    const [q] = await tx.select().from(quotes).where(eq(quotes.id, id));
+    if (!q || q.status !== 'draft') throw new QuoteError('Only a draft needs approval.');
+    const given = await concession(tx, q);
+    return requestApproval(tx, actor, { type: 'discount', refType: 'quote', refId: String(q.id), amountCents: given.total, details: { number: `${q.number} version ${q.version}`, discountCents: given.discount, belowListCents: given.below }, reason: str(f, 'reason'), note: str(f, 'note'), locationId: null });
+  }, actor.organisationId));
 }

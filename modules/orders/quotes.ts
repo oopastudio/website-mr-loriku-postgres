@@ -1,6 +1,7 @@
 // Quotes (spec section 12 "Quotes"): built by Sales Staff, Manager or Owner (quote.create), sent as a
 // link by email, accepted online. Each change makes a new version of the same number; only the latest
 // sent version can be accepted, until it expires. Accepting turns it into an order at the quoted prices.
+// A discount or a price under list from someone whose role needs approval is approved before the first send.
 
 import { and, asc, desc, eq, lt, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
@@ -9,8 +10,10 @@ import { withOrg, type Tx } from '@/lib/db/client';
 import { allocate } from '@/lib/numbering';
 import { enqueue } from '@/lib/outbox';
 import { randomToken, sha256 } from '@/lib/crypto';
-import { requirePermission, type Actor } from '@/lib/permissions';
-import { notify } from '@/modules/approvals/service';
+import { decide, requirePermission, type Actor } from '@/lib/permissions';
+import { approvalRequests } from '@/modules/approvals/schema';
+import { consumeApproval, notify } from '@/modules/approvals/service';
+import { variants } from '@/modules/catalogue/schema';
 import { companies } from '@/modules/customers/schema';
 import { stockItems } from '@/modules/inventory/schema';
 import { addDays, diliDay } from '@/modules/platform/fx';
@@ -94,6 +97,27 @@ export async function reviseQuote(actor: Actor, quoteId: number, input: QuoteInp
   }, actor.organisationId);
 }
 
+/** What a version gives away: its discount, and any catalogue line priced under its list price. */
+export async function concession(tx: Tx, q: Quote) {
+  const lines = await tx.select({ quantity: quoteLines.quantity, unit: quoteLines.unitPriceCents, list: sql<number | null>`coalesce(${variants.priceCents}, round(${variants.price} * 100))::int` })
+    .from(quoteLines).leftJoin(variants, eq(variants.id, quoteLines.variantId)).where(eq(quoteLines.quoteId, q.id));
+  const below = lines.reduce((n, l) => n + (l.list != null ? Math.max(0, l.list - l.unit) * l.quantity : 0), 0);
+  return { discount: q.discountCents, below, total: q.discountCents + below };
+}
+
+/** Whether this person needs a Manager's approval to send a version: discounts and prices under list go
+ *  through approval for Sales Staff (matrix discount.apply and sale.custom_item). */
+export function needsApproval(actor: Actor, c: { discount: number; below: number }) {
+  return (c.discount > 0 && decide(actor, 'discount.apply').outcome !== 'allow') || (c.below > 0 && decide(actor, 'sale.custom_item').outcome !== 'allow');
+}
+
+/** The approved request for this version, if any (one per version: a new version needs a new approval). */
+export async function quoteApproval(tx: Tx, q: Quote, staffId: number) {
+  const [r] = await tx.select().from(approvalRequests).where(and(eq(approvalRequests.type, 'discount'), eq(approvalRequests.refType, 'quote'), eq(approvalRequests.refId, String(q.id)), eq(approvalRequests.requestedBy, staffId)))
+    .orderBy(desc(approvalRequests.id)).limit(1);
+  return r ?? null;
+}
+
 /** Sends the latest version as a link by email; returns the link path (the token is shown once). */
 export async function sendQuote(actor: Actor, quoteId: number) {
   requirePermission(actor, 'quote.create');
@@ -103,6 +127,13 @@ export async function sendQuote(actor: Actor, quoteId: number) {
     const [latest] = await tx.select({ id: quotes.id }).from(quotes).where(eq(quotes.number, q.number)).orderBy(desc(quotes.version)).limit(1);
     if (latest.id !== q.id) fail('Send the latest version.');
     if (!['draft', 'sent'].includes(q.status)) fail(`This quote is ${q.status}.`);
+    // The first send of a version spends the approval for what it gives away
+    const given = await concession(tx, q);
+    if (q.status === 'draft' && needsApproval(actor, given)) {
+      const a = await quoteApproval(tx, q, actor.staffId);
+      if (!a || !['approved', 'approved_with_changes'].includes(a.status)) fail(`This quote gives $${(given.total / 100).toFixed(2)} off the list price, which needs a Manager’s approval. Ask for one first.`);
+      await consumeApproval(tx, actor.organisationId, a!.id, { type: 'discount', refType: 'quote', refId: String(q.id), amountCents: given.total, staffId: actor.staffId });
+    }
     const token = randomToken();
     await tx.update(quotes).set({ status: 'sent', sentAt: new Date(), accessToken: sha256(token) }).where(eq(quotes.id, q.id));
     const [c] = q.companyId ? await tx.select().from(companies).where(eq(companies.id, q.companyId)) : [];
@@ -177,15 +208,21 @@ async function convert(tx: Tx, q: Quote, who: { name: string; phone: string | nu
   const { number } = await allocate(tx, q.organisationId, 'order');
   const terms = !!q.termsDays && !!c;
   const [order] = await tx.insert(orders).values({
-    organisationId: q.organisationId, clientId: randomUUID(), number, channel: 'portal', locationId, staffId, customerName: who.name || c?.name || null, customerPhone: who.phone ?? c?.phone ?? null, customerEmail: who.email ?? q.customerEmail ?? c?.email ?? null,
+    organisationId: q.organisationId, clientId: randomUUID(), number, channel: 'staff', locationId, staffId, customerName: who.name || c?.name || null, customerPhone: who.phone ?? c?.phone ?? null, customerEmail: who.email ?? q.customerEmail ?? c?.email ?? null,
     accountId: q.accountId, companyId: q.companyId, quoteId: q.id, clientPo: who.clientPo, paymentMethod: terms ? 'terms' : 'bank_transfer', fulfilment: who.fulfilment, deliveryAddress: who.deliveryAddress,
     depositDueCents: q.depositDueCents, subtotalCents: q.subtotalCents, discountCents: q.discountCents, totalCents: q.totalCents, createdAt: new Date(),
   }).returning();
   const variantIds = lines.map((l) => l.variantId).filter((x): x is number => x != null);
   const sis = variantIds.length ? await tx.select().from(stockItems).where(sql`${stockItems.variantId} in (${sql.join(variantIds.map((v) => sql`${v}`), sql`, `)})`) : [];
-  await tx.insert(orderLines).values(lines.map((l) => {
+  // The quote's discount is spread over the lines by value, the last line taking the rounding, so the lines add up
+  // to the order total (invoices and returns are built from the lines)
+  let left = q.discountCents;
+  await tx.insert(orderLines).values(lines.map((l, i) => {
     const si = sis.find((s) => s.variantId === l.variantId);
-    return { organisationId: q.organisationId, orderId: order.id, position: l.position, variantId: l.variantId, stockItemId: si?.tracked ? si.id : null, title: l.title, sku: l.sku, quantity: l.quantity, unitPriceCents: l.unitPriceCents, totalCents: l.quantity * l.unitPriceCents, costCents: si?.avgCostCents ?? 0, service: l.service };
+    const gross = l.quantity * l.unitPriceCents;
+    const share = i === lines.length - 1 ? left : Math.min(left, Math.round((q.discountCents * gross) / Math.max(1, q.subtotalCents)));
+    left -= share;
+    return { organisationId: q.organisationId, orderId: order.id, position: l.position, variantId: l.variantId, stockItemId: si?.tracked ? si.id : null, title: l.title, sku: l.sku, quantity: l.quantity, unitPriceCents: l.unitPriceCents, discountCents: share, totalCents: gross - share, costCents: (si?.avgCostCents ?? 0) * l.quantity, service: l.service };
   }));
   await commitOrder(tx, order, staffId);
   if (!terms) await tx.insert(payments).values({ organisationId: q.organisationId, orderId: order.id, method: 'bank_transfer', kind: q.depositDueCents ? 'deposit' : 'payment', amountCents: q.depositDueCents || q.totalCents, status: 'awaiting', reference: number, staffId, createdAt: new Date() });
