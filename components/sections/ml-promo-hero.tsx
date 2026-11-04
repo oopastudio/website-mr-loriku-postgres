@@ -3,7 +3,7 @@ import { blocksOf } from '@/lib/theme';
 import type { SectionProps } from './registry';
 import MlPromoHeroClient, { type PromoSlide } from './ml-promo-hero.client';
 
-// Text-only homepage banner that rotates through promotions: a sale, stock on the way, featured ranges,
+// Text-only homepage banner that slides through promotions: a sale, stock on the way, featured ranges,
 // bulk orders. No images yet; each slide is a colour block with a big figure on the right (desktop).
 // Section settings: interval (seconds), first_heading_h1. Blocks: slide { tab, tone, title, text, figure,
 // button_label, link }. Tones: sale (red), ink (near black), light (grey), accent (brand orange).

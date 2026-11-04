@@ -68,7 +68,7 @@ export default function MlPromoHeroClient({ slides, interval, firstHeadingH1, la
       onFocus={() => hold('focus', true)}
       onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) hold('focus', false); }}
     >
-      <div className="ml-ph__track">
+      <div className="ml-ph__track" style={{ '--ml-ph-i': index } as CSSProperties}>
         {slides.map((s, i) => {
           const active = i === index;
           const H = i === 0 ? Heading : 'h2';
