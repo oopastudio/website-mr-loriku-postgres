@@ -35,8 +35,10 @@ const nextConfig: NextConfig = {
       { source: '/admin', headers: [{ key: 'Content-Security-Policy', value: adminCsp }, { key: 'X-Frame-Options', value: 'DENY' }, { key: 'Cache-Control', value: 'no-store' }] },
     ];
   },
-  // `npm run check` builds into its own folder so it doesn't disturb a running dev server
-  distDir: process.env.NEXT_DIST_DIR || '.next',
+  // `npm run check` builds into its own folder so it doesn't disturb a running dev server, and a dev server
+  // started without --turbopack (plain `next dev`, webpack) gets its own too: two bundlers writing into one
+  // .next overwrite each other's files and both fail ("Cannot find module …[turbopack]_runtime.js").
+  distDir: process.env.NEXT_DIST_DIR || (dev && !process.env.TURBOPACK ? '.next-webpack' : '.next'),
   // Shopify URL redirects that the site's own menus still link to.
   // The full list (407) lives in Shopify admin > Navigation > URL redirects; import it with the backend.
   async redirects() {

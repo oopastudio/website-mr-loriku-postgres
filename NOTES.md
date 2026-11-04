@@ -219,6 +219,8 @@ Other values M1 had to pick (not in A7, confirm with Han):
   - Placeholder copy: the 30% sale, the December school stock and the slide links need Han's real offers before launch. Images can be added later as a background per slide.
   - Checked at 1280 and 390: no sideways scrolling, targets at least 44 px, tabs keep their names for screen readers on phones.
 
+- 2026-11-04 Back office fills the window: the 1320 px cap on page content is gone, dashboard card rows stretch to the full width (auto-fit), and on phones an odd last card spans the row. A dev server started without --turbopack (plain `next dev`, webpack) now builds into `.next-webpack`, so it no longer breaks a turbopack server running beside it. Run the site with `npm run dev -- -p 3104` (the preview config uses 3104).
+
 ## How to run locally
 
 ```bash
