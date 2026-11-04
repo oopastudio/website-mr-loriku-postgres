@@ -503,7 +503,7 @@
       "title": "EN ISO 11612",
       "subtitle": "Heat and flame",
       "text": "Fire retardant (FR) clothing.",
-      "product": "indura\u00ae-ultra-soft\u00ae-fire-retardant-coverall-3m-fr-reflective-tape",
+      "product": "indura®-ultra-soft®-fire-retardant-coverall-3m-fr-reflective-tape",
       "zoom_x": 40,
       "zoom_y": 36,
       "zoom": 220,
@@ -1282,9 +1282,86 @@
     "heading": "Brands we love",
     "count": 12
    }
+  },
+  "ml_promo_hero": {
+   "type": "ml-promo-hero",
+   "settings": {
+    "label": "This week at Mr. Loriku",
+    "interval": 7
+   },
+   "blocks": {
+    "s1": {
+     "type": "slide",
+     "settings": {
+      "tab": "Sale",
+      "tone": "sale",
+      "title": "Up to 30% off workwear and polo shirts",
+      "text": "Hi-vis, corporate shirts and chef whites, while stock lasts.",
+      "figure": "−30%",
+      "button_label": "Shop the sale",
+      "link": "shopify://collections/fast-sale"
+     }
+    },
+    "s2": {
+     "type": "slide",
+     "settings": {
+      "tab": "Coming soon",
+      "tone": "ink",
+      "title": "School uniforms for 2027 arrive in December",
+      "text": "Order early for your school and we hold the sizes you need.",
+      "figure": "Dec",
+      "button_label": "See school uniforms",
+      "link": "shopify://collections/school-uniforms"
+     }
+    },
+    "s3": {
+     "type": "slide",
+     "settings": {
+      "tab": "New in",
+      "tone": "light",
+      "title": "New arrivals this month",
+      "text": "Fresh stock across safety, hospitality and office wear.",
+      "figure": "New",
+      "button_label": "Shop new arrivals",
+      "link": "shopify://collections/newest-products"
+     }
+    },
+    "s4": {
+     "type": "slide",
+     "settings": {
+      "tab": "Featured",
+      "tone": "accent",
+      "title": "Hi-vis for every site crew",
+      "text": "Vests, shirts and jackets that meet site rules, in stock in Dili.",
+      "figure": "Hi-vis",
+      "button_label": "Shop hi-vis",
+      "link": "shopify://collections/hi-vis"
+     }
+    },
+    "s5": {
+     "type": "slide",
+     "settings": {
+      "tab": "Bulk orders",
+      "tone": "ink",
+      "title": "Uniforms for your whole team",
+      "text": "Schools, ministries and businesses: send your list and get a quote within a day.",
+      "figure": "Quote",
+      "button_label": "Request a quote",
+      "link": "shopify://pages/request-for-quote"
+     }
+    }
+   },
+   "block_order": [
+    "s1",
+    "s2",
+    "s3",
+    "s4",
+    "s5"
+   ]
   }
  },
  "order": [
+  "ml_promo_hero",
   "ml_lookbook",
   "ml_deal_tiles",
   "ml_category_carousel",

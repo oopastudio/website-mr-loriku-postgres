@@ -34,6 +34,7 @@ import MlLookbook from './ml-lookbook';
 import MlPriceTiles from './ml-price-tiles';
 import MlOfferPanels from './ml-offer-panels';
 import MlBrandTiles from './ml-brand-tiles';
+import MlPromoHero from './ml-promo-hero';
 import MlPromoStrip from './ml-promo-strip';
 import MlCardGrid from './ml-card-grid';
 import MlProductScroller from './ml-product-scroller';
@@ -101,6 +102,7 @@ export const registry: Record<string, ComponentType<SectionProps>> = {
   'ml-price-tiles': MlPriceTiles,
   'ml-offer-panels': MlOfferPanels,
   'ml-brand-tiles': MlBrandTiles,
+  'ml-promo-hero': MlPromoHero,
   'ml-promo-strip': MlPromoStrip,
   'ml-card-grid': MlCardGrid,
   'ml-product-scroller': MlProductScroller,
