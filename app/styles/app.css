@@ -103,3 +103,13 @@ html, body, .page-wrapper { background-color: #111; }
    <body data-page> is set by app/layout.tsx and kept current by SmoothNav. */
 body:is([data-page='product'], [data-page='account']) #shopify-section-ml_service_strip,
 body:is([data-page='product'], [data-page='account']) .ml-foot__news { display: none; }
+
+/* Collection and search grids ran edge to edge on phones while everything around them sits 20px in;
+   12px here plus the card's own 8px lines the product text up with the page. */
+@media (max-width: 749px) { .product-grid { padding-inline: 12px; } }
+
+/* Phone gutter: the theme's pages (product, cart, search) used 16px and the home sections 20px, so edges
+   jumped from page to page. One 20px gutter everywhere. */
+@media (max-width: 749px) {
+  .page-width-normal, .page-width-narrow, .page-width-content { --page-margin: max(20px, var(--safe-area-inset-left, 0px), var(--safe-area-inset-right, 0px)); }
+}

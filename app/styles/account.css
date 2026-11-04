@@ -6,6 +6,10 @@
 .ml-pdp-save { position: static; flex: none; width: 48px; height: 48px; border: 1px solid #d5d5d5; background: #fff; box-shadow: none; transition: border-color .15s ease, color .15s ease; }
 .ml-pdp-save:hover { border-color: #111; }
 .ml-pdp-save[aria-pressed='true'] { border-color: #e8501f; }
+/* The theme stretches every buy-button child (and wraps them when stacked), which turned the heart into a
+   full-width oval on phones. Keep it a 48 px circle on the same row as quantity and Add to cart. */
+.product-form-buttons > .ml-pdp-save { flex: 0 0 48px; width: 48px; min-width: 0; padding: 0; }
+.product-form-buttons:has(> .ml-pdp-save) > *:not(.quantity-selector-wrapper, .ml-pdp-save, .product-form-text__error, .quantity-rules, .quantity-label, .volume-pricing) { flex: 1 1 0; min-width: 0; }
 
 /* ---------- Favorites ---------- */
 .ml-fav { padding-block: 36px calc(var(--ml-space, 72px) / 2); }

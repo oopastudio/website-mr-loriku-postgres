@@ -221,6 +221,8 @@ Other values M1 had to pick (not in A7, confirm with Han):
 
 - 2026-11-04 Back office fills the window: the 1320 px cap on page content is gone, dashboard card rows stretch to the full width (auto-fit), and on phones an odd last card spans the row. A dev server started without --turbopack (plain `next dev`, webpack) now builds into `.next-webpack`, so it no longer breaks a turbopack server running beside it. Run the site with `npm run dev -- -p 3104` (the preview config uses 3104).
 
+- 2026-11-04 Storefront on phones: one 20px gutter on every page (the theme's product, cart and search pages used 16px, the home sections 20px); collection and search grids no longer run edge to edge; the product page's save (heart) button is a 48px circle beside Add to cart instead of a full-width oval. Checked 10 pages at 390 (no sideways scrolling, content starts at 20px) and the product page at 1280.
+
 ## How to run locally
 
 ```bash
