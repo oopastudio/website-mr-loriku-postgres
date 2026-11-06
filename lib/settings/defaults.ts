@@ -50,10 +50,16 @@ export const SETTINGS = {
   reorder_cover_days: { type: 'number', label: 'Reorder suggestions: order enough for (days)', help: 'The maximum is the reorder point plus this many days of sales.', default: 30, min: 1 },
   // PDFs of purchase orders, quotes, pro forma invoices and invoices
   document_business_name: { type: 'text', label: 'PDFs: business name', default: 'Mr. Loriku Unipessoal Lda.' },
-  document_address: { type: 'text', label: 'PDFs: address', help: 'Separate lines with a comma.', default: '' },
-  document_contact: { type: 'text', label: 'PDFs: phone and email', help: 'Separate them with a comma.', default: '' },
-  document_tax_number: { type: 'text', label: 'PDFs: tax number (TIN)', default: '' },
-  document_bank_details: { type: 'text', label: 'PDFs: bank details on invoices', help: 'Bank, account name and number. Separate lines with a comma. Empty = the checkout bank transfer details.', default: '' },
+  document_address: { type: 'text', label: 'PDFs: address', help: 'Separate lines with a semicolon.', default: 'Rua de Fatumeta; Branditall Complex, Block F, Surik-Mas, Hudi Laran; Díli; Timor-Leste' },
+  document_contact: { type: 'text', label: 'PDFs: phone, email and website', help: 'Separate them with a comma.', default: '3310210 / +670 78370671, info@branditall.online, www.mrloriku.com' },
+  document_tax_number: { type: 'text', label: 'PDFs: tax ID', default: '' },
+  document_bank_account_name: { type: 'text', label: 'Invoices: bank account name', default: 'Mr. Loriku Unipessoal Lda.' },
+  document_bank_account_no: { type: 'text', label: 'Invoices: bank account number', default: '' },
+  document_bank_iban: { type: 'text', label: 'Invoices: IBAN', default: '' },
+  document_bank_swift: { type: 'text', label: 'Invoices: SWIFT code', default: 'BNCTTLDD' },
+  document_bank_name: { type: 'text', label: 'Invoices: bank', default: 'Banco Nacional de Comércio de Timor-Leste (BNCTL)' },
+  document_bank_address: { type: 'text', label: 'Invoices: bank address', default: 'Av. Presidente Nicolau Lobato, Mandarin, Dili, Timor-Leste' },
+  document_bank_fees: { type: 'text', label: 'Invoices: bank charges line', default: 'Bank charges: please add $5 for TT local transfers and $20 for TT international transfers.' },
 } satisfies Record<string, SettingDef>;
 
 export type SettingKey = keyof typeof SETTINGS;

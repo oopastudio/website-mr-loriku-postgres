@@ -4,7 +4,7 @@ import { desc } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { withOrg } from '@/lib/db/client';
 import { invoices } from '@/modules/customers/schema';
-import { amount, day, invoiceDoc, purchaseOrderDoc, quoteDoc } from '@/modules/documents/load';
+import { amount, day, group, invoiceDoc, purchaseOrderDoc, quoteDoc } from '@/modules/documents/load';
 import { renderDoc, type Doc } from '@/modules/documents/pdf';
 import { quotes } from '@/modules/orders/schema';
 import { purchaseOrders } from '@/modules/purchasing/schema';
@@ -21,22 +21,41 @@ const pdf = async (name: string, d: Doc) => {
 describe('document PDFs', () => {
   it('formats money in the document currency and dates in Dili', () => {
     expect(amount(1234567)).toBe('$12,345.67');
-    expect(amount(-500)).toBe('−$5.00');
+    expect(amount(-500)).toBe('-$5.00');
     expect(amount(12345, 'AUD')).toBe('123.45 AUD');
     expect(amount(1500, 'JPY', 0)).toBe('1,500 JPY');
-    expect(day('2026-11-06')).toBe('6 Nov 2026');
-    expect(day(new Date('2026-11-05T20:00:00Z'))).toBe('6 Nov 2026'); // 05:00 next day in Dili
+    expect(day('2026-11-06')).toBe('06 Nov 2026');
+    expect(day(new Date('2026-11-05T20:00:00Z'))).toBe('06 Nov 2026'); // 05:00 next day in Dili
   });
 
   it('runs a long document over more than one page', async () => {
     const d: Doc = {
-      title: 'Quote', number: 'QT-26-99999', from: ['Mr. Loriku Unipessoal Lda.'], to: { heading: 'Prepared for', lines: ['Escola Básica Comoro'] }, meta: [['Date', '6 Nov 2026']], prices: true,
-      lines: Array.from({ length: 70 }, (_, i) => ({ description: `Polo shirt, school crest — size ${i % 6 + 6}`, detail: `SKU POLO-${i}`, quantity: 10, unit: '$12.00', amount: '$120.00' })),
-      totals: [{ label: 'Total', value: '$8,400.00', strong: true }], notes: [{ heading: 'Notes', text: 'Delivery to the school in two lots.' }],
+      title: 'Quote', numberLabel: 'Quote no', number: 'QT-26-99999', date: '06 Nov 2026', headExtra: [], author: 'Mr. Loriku Unipessoal Lda.',
+      parties: [{ label: 'Bill to', name: 'Escola Básica Comoro', lines: ['Comoro, Díli'] }], strip: [['Line items', '70']], section: 'Items', table: 'sales', prices: true, thumbs: false,
+      groups: Array.from({ length: 70 }, (_, i) => [{ kind: 'item' as const, title: 'Polo shirt, school crest', variant: `Navy · Size ${i % 6 + 6}`, sku: `POLO-${i}`, qty: 10, unit: '$12.00', amount: '$120.00' }]),
+      totals: [{ label: 'Total (USD)', value: '$8,400.00', kind: 'grand' }], notes: [{ label: 'Note', text: 'Delivery to the school in two lots.' }],
     };
     const buf = await renderDoc(d);
     expect(buf.toString('latin1').match(/\/Type\s*\/Page\b/g)?.length).toBeGreaterThan(1);
     if (process.env.DOC_PDF_OUT) writeFileSync(join(process.env.DOC_PDF_OUT, 'long.pdf'), buf);
+  });
+
+  it('groups sizes of one product and colour under one row, with customisation under it', async () => {
+    const L = (product: string, variant: string, sku: string, qty: number, unit: number, custom = false) => ({ product, variant, sku, custom, qty, unitCents: unit, amountCents: qty * unit });
+    const groups = group([
+      L('Stryke Long Sleeve Shirt', 'Black / M', '72399-BLK-M', 2, 25000), L('Stryke Long Sleeve Shirt', 'Black / L', '72399-BLK-L', 3, 25000),
+      L('Embroidery - Left chest logo', 'Thread: White', 'EMB-LC', 5, 1500, true),
+      L('A/T Mid Waterproof Boot', '8 / Black', '12446-BLK-8', 1, 26000), L('Stryke Long Sleeve Shirt', 'Navy / M', '72399-NVY-M', 1, 25000),
+    ], (v) => amount(v), new Map());
+    expect(groups.map((g) => g.map((r) => r.kind))).toEqual([['group', 'cust', 'size', 'size'], ['item'], ['item']]);
+    expect(groups[0][0]).toMatchObject({ title: 'Stryke Long Sleeve Shirt', variant: 'Black', sku: '72399-BLK', qty: 5, amount: '$1,250.00' });
+    expect(groups[0][3]).toMatchObject({ title: 'Size L', last: true });
+    expect(groups[1][0].variant).toBe('Black · Size 8');
+    await pdf('grouped', {
+      title: 'Invoice', numberLabel: 'Invoice no', number: 'INV-2026-99999', date: '06 Nov 2026', headExtra: [], author: 'Mr. Loriku Unipessoal Lda.',
+      parties: [{ label: 'Bill to', name: 'Escola Básica Comoro', lines: ['Comoro', 'Díli'] }], strip: [['Line items', '5']], section: 'Items', table: 'sales', prices: true, thumbs: false,
+      groups, totals: [{ label: 'Total (USD)', value: '$1,826.00', kind: 'grand' }], notes: [],
+    });
   });
 
   it('renders a purchase order, with or without prices', async () => {
@@ -45,7 +64,7 @@ describe('document PDFs', () => {
       expect(po, 'staging has a purchase order (run the purchasing tests)').toBeTruthy();
       const d = (await purchaseOrderDoc(tx, po.id, true))!;
       expect(d.number).toBe(po.number);
-      expect(d.to.heading).toBe('Supplier');
+      expect(d.supplier).toBeTruthy();
       await pdf('purchase-order', d);
       const blind = (await purchaseOrderDoc(tx, po.id, false))!;
       expect(blind.prices).toBe(false);
@@ -59,10 +78,10 @@ describe('document PDFs', () => {
       expect(q, 'staging has a quote (run the orders tests)').toBeTruthy();
       const quote = (await quoteDoc(tx, q.id, false))!;
       const pi = (await quoteDoc(tx, q.id, true))!;
-      expect(quote.totals.at(-1)?.value ?? '').toContain('$');
+      expect(quote.totals.find((t) => t.kind === 'grand')?.value).toBe(amount(q.totalCents));
       expect(pi.number).toBe(q.number.replace(/^QT-/, 'PI-'));
-      expect(pi.notes.map((n) => n.heading)).toContain('How to pay');
-      expect(pi.totals.find((t) => t.strong)?.value).toBe(amount(q.totalCents));
+      expect(pi.pay).toBeTruthy();
+      expect(pi.totals.find((t) => t.kind === 'due')?.value).toBe(amount(q.totalCents));
       await pdf('quote', quote);
       await pdf('pro-forma-invoice', pi);
     }, ORG);
@@ -74,7 +93,7 @@ describe('document PDFs', () => {
       expect(inv, 'staging has an invoice (run the purchasing tests)').toBeTruthy();
       const d = (await invoiceDoc(tx, inv.id))!;
       expect(d.number).toBe(inv.number);
-      expect(d.totals.find((t) => t.strong)?.value).toBe(amount(inv.paidCents > 0 ? inv.totalCents - inv.paidCents : inv.totalCents));
+      expect(d.totals.find((t) => t.kind === 'due')?.value).toBe(amount(inv.status === 'void' ? 0 : inv.totalCents - inv.paidCents));
       await pdf('invoice', d);
     }, ORG);
   });
