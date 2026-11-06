@@ -42,7 +42,7 @@ export default async function ApprovalPage({ params, searchParams }: { params: P
 
   return (
     <>
-      <p><a href="/admin/approvals">{tr('← Approvals')}</a></p>
+      <p><a className="adm-back" href="/admin/approvals">{tr('Back')}</a></p>
       <div className="adm-between">
         <div>
           <h1 style={{ margin: 0 }}>{tr.msg(TYPES[r.type as keyof typeof TYPES]?.label ?? r.type)} · {r.number}</h1>

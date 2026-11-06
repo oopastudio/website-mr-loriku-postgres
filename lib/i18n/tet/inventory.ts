@@ -86,7 +86,6 @@ export const inventory: Record<string, string> = {
   'Nothing to show.': 'La iha buat ida atu hatudu.',
 
   // Stock item
-  '← Stock': '← Stok',
   'no SKU': 'la iha SKU',
   'barcode {code}': 'kódigu barra {code}',
   'Lots at {location}': 'Lote iha {location}',
@@ -133,7 +132,6 @@ export const inventory: Record<string, string> = {
   Lines: 'Liña',
   Started: 'Hahú iha',
   'No counts yet.': 'Seidauk iha konta.',
-  '← Stock counts': '← Konta stok',
   'Submitted by {name} on {date}.': 'Haruka husi {name} iha {date}.',
   'Check the differences, then approve or reject.': 'Haree diferensa sira, depois aprova ka rejeita.',
   'A Manager or the Owner approves it; nobody approves their own count.': 'Jerente ka Na’in mak aprova; ema ida la aprova ninia konta rasik.',
@@ -167,7 +165,6 @@ export const inventory: Record<string, string> = {
   'Quantity to move': 'Kuantidade atu muda',
   'Draft transfer': 'Halo rascunho transferénsia',
   'Nothing available at {location} matches “{find}”.': 'La iha buat disponivel iha {location} ne’ebé hanesan “{find}”.',
-  '← Transfers': '← Transferénsia sira',
   '{from} to {to}': '{from} ba {to}',
   'created {date}': 'kria iha {date}',
   Sent: 'Haruka ona',
@@ -238,7 +235,6 @@ export const inventory: Record<string, string> = {
   'No products match.': 'La iha produtu ne’ebé hanesan.',
   'Move selected products to': 'Muda produtu ne’ebé hili ba',
   'Move selected to…': 'Muda buat ne’ebé hili ba…',
-  '← Products': '← Produtu sira',
   'View on website ↗': 'Haree iha website ↗',
   'Moving a product keeps its SKUs and is recorded in the audit log.': 'Muda produtu ida rai nafatin ninia SKU no rejista iha rejistu auditoria.',
   Variant: 'Variante',
@@ -371,7 +367,6 @@ export const inventory: Record<string, string> = {
   'As of': 'To’o',
 
   // End of day
-  '← Reports': '← Relatóriu sira',
   'Sent to the Owner each evening at closing time.': 'Haruka ba Na’in kalan-kalan bainhira taka.',
   '{n} sale': 'venda {n}',
   '{n} sales': 'venda {n}',

@@ -23,7 +23,7 @@ export default async function NewStaff({ searchParams }: { searchParams: FlashPa
 
   return (
     <>
-      <p><a href="/admin/staff">{tr('← Staff')}</a></p>
+      <p><a className="adm-back" href="/admin/staff">{tr('Back')}</a></p>
       <h1>{tr('Add staff member')}</h1>
       <Flash {...await searchParams} />
       <form className="adm-form adm-card" action={createStaffAction}>

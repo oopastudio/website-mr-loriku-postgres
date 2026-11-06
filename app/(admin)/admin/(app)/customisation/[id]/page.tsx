@@ -60,7 +60,7 @@ export default async function JobPage({ params, searchParams }: { params: Promis
 
   return (
     <>
-      <p><a href="/admin/customisation">{tr('← Customisation')}</a></p>
+      <p><a className="adm-back" href="/admin/customisation">{tr('Back')}</a></p>
       <div className="adm-between">
         <div>
           <h1 style={{ margin: 0 }}>{j.number}</h1>

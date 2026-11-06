@@ -43,7 +43,7 @@ export default async function StaffDetail({ params, searchParams }: { params: Pr
 
   return (
     <>
-      <p><a href="/admin/staff">{tr('← Staff')}</a></p>
+      <p><a className="adm-back" href="/admin/staff">{tr('Back')}</a></p>
       <div className="adm-between">
         <h1>{p.name} <span className="adm-muted" style={{ fontWeight: 400 }}>{p.code}</span></h1>
         {active ? <span className="adm-pill ok">{tr('Active')}</span> : <span className="adm-pill bad">{tr('Deactivated {date}', { date: fmtDate(p.deactivatedAt, tr.lang) })}</span>}

@@ -52,7 +52,7 @@ export default async function PoPage({ params, searchParams }: { params: Promise
 
   return (
     <>
-      <p><a href="/admin/purchasing/orders">{tr('← Purchase orders')}</a></p>
+      <p><a className="adm-back" href="/admin/purchasing/orders">{tr('Back')}</a></p>
       <div className="adm-between">
         <div>
           <h1 style={{ margin: 0 }}>{po.number}</h1>

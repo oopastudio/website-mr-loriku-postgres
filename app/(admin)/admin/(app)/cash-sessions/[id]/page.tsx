@@ -37,7 +37,7 @@ export default async function CashSessionPage({ params }: { params: Promise<{ id
   const tr = await staffTr();
   return (
     <>
-      <p><a href="/admin/cash-sessions">{tr('← Cash sessions')}</a></p>
+      <p><a className="adm-back" href="/admin/cash-sessions">{tr('Back')}</a></p>
       <h1>{c.number} <span className="adm-muted" style={{ fontWeight: 400 }}>{data.till}</span></h1>
       <div className="adm-stats" style={{ marginBottom: 20 }}>
         {[['Float', c.openingFloatCents], ['Expected amount', c.expectedCents ?? data.expectedNow], ['Counted', c.countedCents], ['Difference', c.discrepancyCents]].map(([label, v]) => (

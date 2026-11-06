@@ -67,7 +67,6 @@ export const purchasing: Record<string, string> = {
   'Add a supplier': 'Aumenta fornesedór',
   'Add supplier': 'Aumenta fornesedór',
   // Supplier page
-  '← Suppliers': '← Fornesedór sira',
   '{n} day to pay': 'loron {n} atu selu',
   '{n} days to pay': 'loron {n} atu selu',
   'What we buy from them': 'Saida mak ita sosa husi sira',
@@ -87,7 +86,6 @@ export const purchasing: Record<string, string> = {
   'Est. USD': 'Estimativa USD',
   'No purchase orders {status}.': 'Laiha orden sosa {status}.',
   'No purchase orders.': 'Laiha orden sosa.',
-  '← Purchase orders': '← Orden sosa sira',
   'Add a supplier first:': 'Aumenta fornesedór uluk:',
   'Deliver to': 'Entrega ba',
   'Leave as the supplier’s unless they quoted in another.': 'Husik hanesan fornesedór nian, se sira la fó orsamentu iha moeda seluk.',
@@ -188,7 +186,6 @@ export const purchasing: Record<string, string> = {
   'e.g. Freight': 'ezemplu Frete',
   'Record bill': 'Rejista fatura',
   // Bill page
-  '← Supplier bills': '← Fatura fornesedór sira',
   '(credit note)': '(nota kréditu)',
   'their ref {ref}': 'sira-nia ref {ref}',
   'dated {date}': 'data {date}',
@@ -285,7 +282,6 @@ export const purchasing: Record<string, string> = {
   'Customs clearance': 'Iha alfándega',
   'Delivered to client': 'Entrega ona ba kliente',
   // Shipment page
-  '← Shipments': '← Karga sira',
   'container {container}': 'kontentór {container}',
   'Delay: {note}': 'Tarde: {note}',
   'No lines recorded.': 'Laiha liña rejista.',
@@ -348,7 +344,6 @@ export const purchasing: Record<string, string> = {
   'Start delivering': 'Hahú entrega',
   'Mark as completed': 'Marka kompletu',
   // New tender
-  '← Tenders': '← Konkursu sira',
   Title: 'Títulu',
   'Issuer’s reference': 'Referénsia emisór nian',
   'The business account that issued it, if it has one.': 'Konta negósiu ne’ebé loke konkursu, se iha.',

@@ -41,7 +41,7 @@ export default async function AccountPage({ params, searchParams }: { params: Pr
 
   return (
     <>
-      <p><a href="/admin/accounts">{tr('← Accounts')}</a></p>
+      <p><a className="adm-back" href="/admin/accounts">{tr('Back')}</a></p>
       <div className="adm-between">
         <div><h1 style={{ margin: 0 }}>{c.name}</h1><div className="adm-sub">{c.code} · {tr.msg(c.type)} · {tr('{n} days', { n: c.paymentTermsDays })} · {c.creditLimitCents ? tr('limit {amount}', { amount: money(c.creditLimitCents) }) : tr('no credit limit')}</div></div>
         <div style={{ textAlign: 'right' }}><div className="adm-sub">{tr('Balance')}</div><b style={{ fontSize: 25 }}>{money(balance)}</b></div>

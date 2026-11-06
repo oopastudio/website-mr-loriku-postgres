@@ -55,7 +55,7 @@ export default async function StockItemPage({ params, searchParams }: { params: 
 
   return (
     <>
-      <p><a href={`/admin/inventory?location=${locationId}`}>{tr('← Stock')}</a></p>
+      <p><a className="adm-back" href={`/admin/inventory?location=${locationId}`}>{tr('Back')}</a></p>
       <div className="adm-between">
         <div>
           <h1 style={{ margin: 0 }}>{item.p.title}</h1>

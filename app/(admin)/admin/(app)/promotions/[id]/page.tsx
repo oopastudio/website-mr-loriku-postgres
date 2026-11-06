@@ -39,7 +39,7 @@ export default async function PromotionPage({ params, searchParams }: { params: 
   const tr = await staffTr();
   return (
     <>
-      <p><a href="/admin/promotions">{tr('← Promotions')}</a></p>
+      <p><a className="adm-back" href="/admin/promotions">{tr('Back')}</a></p>
       <h1>{p.name}</h1>
       <p className="adm-sub">{n === 1 ? tr('Used {n} time', { n }) : tr('Used {n} times', { n })} · {tr('{amount} given', { amount: money(off) })} · {tr('added {date}', { date: fmtDate(p.createdAt, tr.lang) })}</p>
       <Flash {...await searchParams} />

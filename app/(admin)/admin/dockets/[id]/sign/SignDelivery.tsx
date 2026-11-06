@@ -334,7 +334,7 @@ export function SignDelivery({ docket, lines, lang }: { docket: Docket; lines: L
         .sg-status p { font-weight: 400; margin: 6px 0 0; }
       `}</style>
 
-      <a href={`/admin/dockets/${docket.id}`} style={{ display: 'inline-block', minHeight: 44, lineHeight: '44px' }}>← {docket.number}</a>
+      <a className="adm-back" href={`/admin/dockets/${docket.id}`}>{tr('Back')}</a>
       <h1>{tr('Sign for delivery')}</h1>
       <div className="adm-muted">{docket.number} · {tr('order {number}', { number: docket.orderNumber })} · {docket.packages === 1 ? tr('{n} package', { n: docket.packages }) : tr('{n} packages', { n: docket.packages })}</div>
       <div className="sg-card">

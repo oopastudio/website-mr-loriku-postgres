@@ -82,7 +82,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
 
   return (
     <>
-      <p><a href="/admin/orders">{tr('← Sales')}</a></p>
+      <p><a className="adm-back" href="/admin/orders">{tr('Back')}</a></p>
       <div className="adm-between">
         <div>
           <h1 style={{ margin: 0 }}>{o.number}</h1>

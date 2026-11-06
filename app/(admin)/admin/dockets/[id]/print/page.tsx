@@ -57,7 +57,7 @@ export default async function PrintDocketPage({ params }: { params: Promise<{ id
         @media print { .dkt-bar { display: none; } body.adm { background: #fff; } .dkt { margin: 0; padding: 0; max-width: none; } }
       `}</style>
       <div className="dkt-bar">
-        <a href={`/admin/dockets/${d.id}`}>← {d.number}</a>
+        <a className="adm-back" href={`/admin/dockets/${d.id}`}>{tr('Back')}</a>
         <span style={{ marginLeft: 'auto' }}><PrintButton label={tr('Print or save as PDF')} /></span>
       </div>
       <div className="dkt">

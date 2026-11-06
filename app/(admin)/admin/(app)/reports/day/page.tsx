@@ -27,7 +27,7 @@ export default async function DayPage({ searchParams }: { searchParams: Promise<
   );
   return (
     <>
-      <p><a href="/admin/reports">{tr('← Reports')}</a></p>
+      <p><a className="adm-back" href="/admin/reports">{tr('Back')}</a></p>
       <div className="adm-between">
         <h1 style={{ margin: 0 }}>{tr('End of day')}</h1>
         <form className="adm-row"><input type="date" name="date" defaultValue={day} aria-label={tr('Day')} /><button className="adm-btn ghost small">{tr('Show')}</button></form>

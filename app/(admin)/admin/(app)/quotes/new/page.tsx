@@ -19,7 +19,7 @@ export default async function NewQuotePage({ searchParams }: { searchParams: Pro
   const [companies, found] = await Promise.all([listCompanies(orgId), findVariants(orgId, sp.find)]);
   return (
     <>
-      <p><a href="/admin/quotes">{tr('← Quotes')}</a></p>
+      <p><a className="adm-back" href="/admin/quotes">{tr('Back')}</a></p>
       <h1>{tr('New quote')}</h1>
       <Flash ok={sp.ok} error={sp.error} />
       <FindItems path="/admin/quotes/new" find={sp.find} />

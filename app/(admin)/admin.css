@@ -347,3 +347,8 @@ a.adm-stat-card:hover { border-color: #cfcfcf; box-shadow: 0 4px 14px rgba(0, 0,
 .adm-chart details { margin-top: 12px; }
 .adm-chart summary { cursor: pointer; color: var(--muted); font-size: 12px; }
 .adm-chart details .adm-table { margin-top: 8px; }
+
+/* Back link at the top of a page: a pill, no arrow. 36px tall; the padding around it makes the 44px target. */
+.adm-back { display: inline-flex; align-items: center; min-height: 36px; padding: 0 16px; border: 1px solid #d6d6d6; border-radius: 999px; background: #fff; color: var(--ink); font-size: 13px; font-weight: 600; text-decoration: none; }
+.adm-back:hover { background: #f0f0f0; }
+.adm-back:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }

@@ -62,7 +62,7 @@ export default async function CountPage({ params, searchParams }: { params: Prom
 
   return (
     <>
-      <p><a href="/admin/inventory/counts">{tr('← Stock counts')}</a></p>
+      <p><a className="adm-back" href="/admin/inventory/counts">{tr('Back')}</a></p>
       <div className="adm-between">
         <div>
           <h1 style={{ margin: 0 }}>{c.number}</h1>

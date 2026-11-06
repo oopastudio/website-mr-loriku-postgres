@@ -61,7 +61,7 @@ export default async function SchoolPage({ params, searchParams }: { params: Pro
 
   return (
     <>
-      <p><a href="/admin/schools">{tr('← Schools')}</a></p>
+      <p><a className="adm-back" href="/admin/schools">{tr('Back')}</a></p>
       <div className="adm-between">
         <div><h1 style={{ margin: 0 }}>{c.name}</h1><div className="adm-sub">{c.code} · {parents === 1 ? tr('{n} parent joined', { n: parents }) : tr('{n} parents joined', { n: parents })}</div></div>
         <a className="adm-btn ghost" href={`/admin/accounts/${c.id}`}>{tr('Open account')}</a>

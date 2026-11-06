@@ -91,7 +91,7 @@ export default async function FulfilmentPage({ searchParams }: { searchParams: P
 
   return (
     <>
-      <p><a href="/admin/settings">{tr('← Settings')}</a></p>
+      <p><a className="adm-back" href="/admin/settings">{tr('Back')}</a></p>
       <h1>{tr('Pickup and delivery')}</h1>
       <p className="adm-muted">{tr('Where we deliver and for how much, when customers can collect, and what deposit an order needs at checkout.')}</p>
       <Flash ok={sp.ok} error={sp.error} />

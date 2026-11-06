@@ -45,7 +45,7 @@ export default async function LabelsPage({ searchParams }: { searchParams: Promi
         @media print { .lbl-bar { display: none; } body.adm { background: #fff; } .lbl-sheet { padding: 0; gap: 0; display: block; } .lbl { page-break-after: always; break-after: page; } }
       `}</style>
       <div className="lbl-bar">
-        <a href={`/admin/inventory/${sp.item}`}>← {tr('Back')}</a>
+        <a className="adm-back" href={`/admin/inventory/${sp.item}`}>{tr('Back')}</a>
         <b>{qty === 1 ? tr('{n} label', { n: qty }) : tr('{n} labels', { n: qty })}: {row.p.title} · {row.v.title}</b>
         <form className="adm-row" style={{ marginLeft: 'auto' }}>
           <input type="hidden" name="item" value={sp.item} />

@@ -22,7 +22,7 @@ export default async function NewPoPage({ searchParams }: { searchParams: FlashP
 
   return (
     <>
-      <p><a href="/admin/purchasing/orders">{tr('← Purchase orders')}</a></p>
+      <p><a className="adm-back" href="/admin/purchasing/orders">{tr('Back')}</a></p>
       <h1>{tr('New purchase order')}</h1>
       <Flash {...await searchParams} />
       {!active.length ? <p className="adm-msg info">{tr('Add a supplier first:')} <a href="/admin/purchasing/suppliers">{tr('Suppliers')}</a>.</p> : (

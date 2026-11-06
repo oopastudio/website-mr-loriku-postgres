@@ -48,7 +48,7 @@ export default async function PriceListPage({ params, searchParams }: { params: 
 
   return (
     <>
-      <p><a href="/admin/accounts/price-lists">{tr('← Price lists')}</a></p>
+      <p><a className="adm-back" href="/admin/accounts/price-lists">{tr('Back')}</a></p>
       <div className="adm-between">
         <div><h1 style={{ margin: 0 }}>{p.name}</h1><div className="adm-sub">{tr.msg(KIND_LABEL[p.kind] ?? p.kind)} · {items.length === 1 ? tr('{n} price', { n: items.length }) : tr('{n} prices', { n: items.length })} · {onList.length === 1 ? tr('{n} account', { n: onList.length }) : tr('{n} accounts', { n: onList.length })}</div></div>
         {!p.active && <span className="adm-pill">{tr('off')}</span>}

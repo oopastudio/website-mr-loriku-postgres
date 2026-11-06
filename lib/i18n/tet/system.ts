@@ -223,7 +223,6 @@ export const system: Record<string, string> = {
   'The maximum is the reorder point plus this many days of sales.': 'Másimu mak pontu orden fali aumenta loron vendas hira ne’e.',
 
   // Settings: pickup and delivery
-  '← Settings': '← Konfigurasaun',
   'Pickup and delivery': 'Foti no entrega',
   'Where we deliver and for how much, when customers can collect, and what deposit an order needs at checkout.': 'Ami entrega ba ne’ebé no ho presu hira, bainhira kliente bele foti, no orden ida presiza sinal hira iha pagamentu.',
   'Delivery zones': 'Zona entrega',
@@ -325,7 +324,6 @@ export const system: Record<string, string> = {
   all: 'hotu',
   'Not set up': 'Seidauk prepara',
   Deactivated: 'Dezativa ona',
-  '← Staff': '← Funsionáriu',
   'Full name': 'Naran kompletu',
   'Temporary password': 'Liafuan-xave tempóriu',
   'At least 10 characters. They sign in with it, then set up two-factor.': 'Pelumenus karakter 10. Sira tama ho ida-ne’e, depois prepara pasu rua.',

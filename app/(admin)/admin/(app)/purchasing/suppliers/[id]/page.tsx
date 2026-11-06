@@ -41,7 +41,7 @@ export default async function SupplierPage({ params, searchParams }: { params: P
 
   return (
     <>
-      <p><a href="/admin/purchasing/suppliers">{tr('← Suppliers')}</a></p>
+      <p><a className="adm-back" href="/admin/purchasing/suppliers">{tr('Back')}</a></p>
       <div className="adm-between">
         <div><h1 style={{ margin: 0 }}>{sup.name}</h1><div className="adm-sub">{sup.code} · {sup.defaultCurrency} · {sup.termsDays === 1 ? tr('{n} day to pay', { n: 1 }) : tr('{n} days to pay', { n: sup.termsDays })}</div></div>
         <span className={`adm-pill ${sup.active ? 'ok' : ''}`}>{sup.active ? tr('active') : tr('inactive')}</span>

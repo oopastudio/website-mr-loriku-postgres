@@ -26,7 +26,7 @@ export default async function LibraryPage({ searchParams }: { searchParams: Flas
 
   return (
     <>
-      <p><a href="/admin/tenders">{tr('← Tenders')}</a></p>
+      <p><a className="adm-back" href="/admin/tenders">{tr('Back')}</a></p>
       <h1>{tr('Document library')}</h1>
       <p className="adm-muted">{tr('Company documents used again and again in tenders: registration, tax clearance, bank letters, certificates. Managers are told {n} days before one expires.', { n: warnDays })}</p>
       <Flash {...await searchParams} />

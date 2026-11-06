@@ -62,7 +62,7 @@ export default async function CustomerReturnPage({ params, searchParams }: { par
 
   return (
     <>
-      <p><a href="/admin/customer-returns">{tr('← Customer returns')}</a></p>
+      <p><a className="adm-back" href="/admin/customer-returns">{tr('Back')}</a></p>
       <div className="adm-between">
         <div>
           <h1 style={{ margin: 0 }}>{r.number}</h1>

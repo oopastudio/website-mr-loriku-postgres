@@ -61,7 +61,7 @@ export default async function ShipmentPage({ params, searchParams }: { params: P
 
   return (
     <>
-      <p><a href="/admin/shipments">{tr('← Shipments')}</a></p>
+      <p><a className="adm-back" href="/admin/shipments">{tr('Back')}</a></p>
       <div className="adm-between">
         <div>
           <h1 style={{ margin: 0 }}>{x.number}</h1>

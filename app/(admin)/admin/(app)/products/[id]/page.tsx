@@ -40,7 +40,7 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
 
   return (
     <>
-      <p><a href="/admin/products">{tr('← Products')}</a></p>
+      <p><a className="adm-back" href="/admin/products">{tr('Back')}</a></p>
       <div className="adm-between">
         <div className="adm-row" style={{ gap: 14 }}>
           {p.image && <img className="adm-thumb" src={p.image} alt="" style={{ width: 56, height: 56 }} />}

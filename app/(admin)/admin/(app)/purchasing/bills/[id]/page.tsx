@@ -52,7 +52,7 @@ export default async function BillPage({ params, searchParams }: { params: Promi
 
   return (
     <>
-      <p><a href="/admin/purchasing/bills">{tr('← Supplier bills')}</a></p>
+      <p><a className="adm-back" href="/admin/purchasing/bills">{tr('Back')}</a></p>
       <div className="adm-between">
         <div>
           <h1 style={{ margin: 0 }}>{b.number}{b.kind === 'credit' && ` ${tr('(credit note)')}`}</h1>

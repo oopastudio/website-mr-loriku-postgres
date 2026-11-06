@@ -69,7 +69,7 @@ export default async function QuotePage({ params, searchParams }: { params: Prom
 
   return (
     <>
-      <p><a href="/admin/quotes">{tr('← Quotes')}</a></p>
+      <p><a className="adm-back" href="/admin/quotes">{tr('Back')}</a></p>
       <div className="adm-between">
         <div>
           <h1 style={{ margin: 0 }}>{q.number} <span className="adm-muted">{tr('version {n}', { n: q.version })}</span></h1>

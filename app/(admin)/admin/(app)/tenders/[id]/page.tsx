@@ -64,7 +64,7 @@ export default async function TenderPage({ params, searchParams }: { params: Pro
 
   return (
     <>
-      <p><a href="/admin/tenders">{tr('← Tenders')}</a></p>
+      <p><a className="adm-back" href="/admin/tenders">{tr('Back')}</a></p>
       <div className="adm-between">
         <div>
           <h1 style={{ margin: 0 }}>{t.number}: {t.title}</h1>

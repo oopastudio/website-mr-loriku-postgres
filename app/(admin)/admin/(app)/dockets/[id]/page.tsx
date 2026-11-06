@@ -43,7 +43,7 @@ export default async function DocketPage({ params, searchParams }: { params: Pro
 
   return (
     <>
-      <p><a href="/admin/dockets">{tr('← Delivery dockets')}</a></p>
+      <p><a className="adm-back" href="/admin/dockets">{tr('Back')}</a></p>
       <div className="adm-between">
         <div>
           <h1 style={{ margin: 0 }}>{d.number}</h1>
