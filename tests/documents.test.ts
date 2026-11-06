@@ -31,7 +31,7 @@ describe('document PDFs', () => {
   it('runs a long document over more than one page', async () => {
     const d: Doc = {
       title: 'Quote', numberLabel: 'Quote no', number: 'QT-26-99999', date: '06 Nov 2026', headExtra: [], author: 'Mr. Loriku Unipessoal Lda.',
-      parties: [{ label: 'Bill to', name: 'Escola Básica Comoro', lines: ['Comoro, Díli'] }], strip: [['Line items', '70']], section: 'Items', table: 'sales', prices: true, thumbs: false,
+      parties: [{ label: 'Bill to', name: 'Escola Básica Comoro', lines: ['Comoro, Díli'] }, { label: 'Customer contact' }, { label: 'Ship to' }], strip: [['Line items', '70']], supplierSku: false, prices: true, contact: ['Mr. Loriku Unipessoal Lda.'],
       groups: Array.from({ length: 70 }, (_, i) => [{ kind: 'item' as const, title: 'Polo shirt, school crest', variant: `Navy · Size ${i % 6 + 6}`, sku: `POLO-${i}`, qty: 10, unit: '$12.00', amount: '$120.00' }]),
       totals: [{ label: 'Total (USD)', value: '$8,400.00', kind: 'grand' }], notes: [{ label: 'Note', text: 'Delivery to the school in two lots.' }],
     };
@@ -53,7 +53,7 @@ describe('document PDFs', () => {
     expect(groups[1][0].variant).toBe('Black · Size 8');
     await pdf('grouped', {
       title: 'Invoice', numberLabel: 'Invoice no', number: 'INV-2026-99999', date: '06 Nov 2026', headExtra: [], author: 'Mr. Loriku Unipessoal Lda.',
-      parties: [{ label: 'Bill to', name: 'Escola Básica Comoro', lines: ['Comoro', 'Díli'] }], strip: [['Line items', '5']], section: 'Items', table: 'sales', prices: true, thumbs: false,
+      parties: [{ label: 'Bill to', name: 'Escola Básica Comoro', lines: ['Comoro', 'Díli'] }, { label: 'Customer contact', kv: [['Name', 'Maria']] }, { label: 'Ship to', lines: ['Collection / no shipping'] }], strip: [['Line items', '5']], supplierSku: false, prices: true, contact: ['Mr. Loriku Unipessoal Lda.'],
       groups, totals: [{ label: 'Total (USD)', value: '$1,826.00', kind: 'grand' }], notes: [],
     });
   });
@@ -64,7 +64,8 @@ describe('document PDFs', () => {
       expect(po, 'staging has a purchase order (run the purchasing tests)').toBeTruthy();
       const d = (await purchaseOrderDoc(tx, po.id, true))!;
       expect(d.number).toBe(po.number);
-      expect(d.supplier).toBeTruthy();
+      expect(d.parties[0].label).toBe('Supplier');
+      expect(d.supplierSku).toBe(true);
       await pdf('purchase-order', d);
       const blind = (await purchaseOrderDoc(tx, po.id, false))!;
       expect(blind.prices).toBe(false);
