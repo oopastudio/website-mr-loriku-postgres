@@ -26,6 +26,8 @@ const adminCsp = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // The PDF renderer (purchase orders, quotes, invoices) breaks when bundled; Node loads it as is.
+  serverExternalPackages: ['@react-pdf/renderer'],
   devIndicators: { position: 'bottom-right' }, // bottom-left covers the back office's sign-out button
   async headers() {
     return [

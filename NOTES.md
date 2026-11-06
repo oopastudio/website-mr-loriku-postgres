@@ -223,6 +223,13 @@ Other values M1 had to pick (not in A7, confirm with Han):
 
 - 2026-11-04 Storefront on phones: one 20px gutter on every page (the theme's product, cart and search pages used 16px, the home sections 20px); collection and search grids no longer run edge to edge; the product page's save (heart) button is a 48px circle beside Add to cart instead of a full-width oval. Checked 10 pages at 390 (no sideways scrolling, content starts at 20px) and the product page at 1280.
 
+- 2026-11-06 PDFs of purchase orders, quotes, pro forma invoices and invoices (`modules/documents`, @react-pdf/renderer 4.9, server-side, A4, Inter with the logo). Buttons: "Download PDF" on a purchase order, "Quote PDF" and "Pro forma invoice PDF" on a quote, and a PDF link beside each invoice on an account page. Same permissions as the pages; a role that can't see costs gets the purchase order without prices. The PDF opens in the browser; saving names it after the document (`invoice_INV-2026-00042.pdf`). Printing changes nothing.
+  - Pro forma invoices are made from a quote and carry its number (QT-26-00012 → PI-26-00012); they are not a numbered series and say they aren't a tax invoice. Invoices show what's been paid and what's left, lot numbers on lines, and the bank details with the invoice number as the reference.
+  - Business details on the PDFs come from Settings › "PDFs: …" (name, address, phone and email, TIN, bank details). Only the name is filled in; Han needs to enter the address, TIN and bank account. Without bank details the checkout's bank transfer text is used.
+  - Documents are in English (customer documents, as with dockets and receipts). No "page 1 of 2" in the footer: react-pdf 4.9 drops page-number text in a fixed footer, so long documents repeat the table heading and the document number on every page instead.
+  - `serverExternalPackages: ['@react-pdf/renderer']` in next.config (it breaks when bundled); the fonts are WOFF 1 copies in `modules/documents/fonts` because react-pdf can't read the site's WOFF2 files. Also: lint now skips `.next-webpack`.
+  - Checked: tsc, lint, 480 tests (5 new in `tests/documents.test.ts`, including a 70-line document over several pages), build; all four documents from the dev data at 200; buttons at 1280 and 375.
+
 ## How to run locally
 
 ```bash

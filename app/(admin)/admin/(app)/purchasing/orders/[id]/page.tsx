@@ -60,7 +60,10 @@ export default async function PoPage({ params, searchParams }: { params: Promise
             <a href={`/admin/purchasing/suppliers/${sup.id}`}>{sup.name}</a> · {tr('to {code}', { code: dest?.code ?? '' })} · {po.currency} · {po.termsDays === 1 ? tr('{n} day', { n: 1 }) : tr('{n} days', { n: po.termsDays })}{po.reference && ` · ${tr('ref {ref}', { ref: po.reference })}`}{po.expectedOn && ` · ${tr('expected {date}', { date: fmtDay(po.expectedOn, tr.lang) })}`}
           </div>
         </div>
-        <span className={`adm-pill ${PO_PILL[po.status] ?? ''}`}>{tr.msg(label(po.status))}</span>
+        <div className="adm-row">
+          <a className="adm-btn ghost small" href={`/admin/purchasing/orders/${po.id}/pdf`} target="_blank" rel="noopener">{tr('Download PDF')}</a>
+          <span className={`adm-pill ${PO_PILL[po.status] ?? ''}`}>{tr.msg(label(po.status))}</span>
+        </div>
       </div>
       <Flash ok={sp.ok} error={sp.error} />
 

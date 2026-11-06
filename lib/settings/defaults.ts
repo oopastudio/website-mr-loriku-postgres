@@ -48,6 +48,12 @@ export const SETTINGS = {
   reorder_lookback_days: { type: 'number', label: 'Reorder suggestions: sales looked at (days)', default: 90, min: 14 },
   reorder_safety_days: { type: 'number', label: 'Reorder suggestions: safety stock (days of sales)', help: 'Added to the supplier lead time for the reorder point.', default: 7, min: 0 },
   reorder_cover_days: { type: 'number', label: 'Reorder suggestions: order enough for (days)', help: 'The maximum is the reorder point plus this many days of sales.', default: 30, min: 1 },
+  // PDFs of purchase orders, quotes, pro forma invoices and invoices
+  document_business_name: { type: 'text', label: 'PDFs: business name', default: 'Mr. Loriku Unipessoal Lda.' },
+  document_address: { type: 'text', label: 'PDFs: address', help: 'Separate lines with a comma.', default: '' },
+  document_contact: { type: 'text', label: 'PDFs: phone and email', help: 'Separate them with a comma.', default: '' },
+  document_tax_number: { type: 'text', label: 'PDFs: tax number (TIN)', default: '' },
+  document_bank_details: { type: 'text', label: 'PDFs: bank details on invoices', help: 'Bank, account name and number. Separate lines with a comma. Empty = the checkout bank transfer details.', default: '' },
 } satisfies Record<string, SettingDef>;
 
 export type SettingKey = keyof typeof SETTINGS;

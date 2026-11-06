@@ -64,7 +64,7 @@ export default async function AccountPage({ params, searchParams }: { params: Pr
           <tbody>
             {invoices.map((i) => (
               <tr key={i.id}>
-                <td>{i.number}</td><td>{fmtDay(i.issuedOn, tr.lang)}</td>
+                <td>{i.number} <a href={`/admin/invoices/${i.id}/pdf`} target="_blank" rel="noopener" className="adm-sub">PDF</a></td><td>{fmtDay(i.issuedOn, tr.lang)}</td>
                 <td className={i.dueOn < today && ['open', 'part_paid'].includes(i.status) ? 'adm-neg' : ''}>{fmtDay(i.dueOn, tr.lang)}</td>
                 <td>{i.customerPo}</td>
                 <td className="adm-num">{money(i.totalCents)}</td>
