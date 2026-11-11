@@ -26,6 +26,9 @@ type Store = {
   pages: Page[];
 };
 
+/** Shop-facing names that differ from the catalogue's own title (the handle stays, so links keep working). */
+const TITLES: Record<string, string> = { 'fast-sale': 'On sale' };
+
 let store: Store | null = null;
 
 /** Set by instrumentation.ts when the catalogue was loaded from the database. */
@@ -41,7 +44,10 @@ function db(): Store {
   const products = loaded?.products ?? readJson<Product[]>('products.json');
   for (const p of products) p.body_html ??= ''; // some products have no description (null in the export)
   const collections = loaded?.collections ?? readJson<Collection[]>('collections.json');
-  for (const c of collections) c.description ??= ''; // 7 collections have no description (null in the export)
+  for (const c of collections) {
+    c.description ??= ''; // 7 collections have no description (null in the export)
+    c.title = TITLES[c.handle] ?? c.title;
+  }
   store = {
     source: catalogSource(),
     products,
