@@ -1,4 +1,5 @@
 import 'server-only';
+import { productTypeParam } from '@/lib/product-types';
 import type { Product } from '@/lib/types';
 
 // Storefront filtering, sorting and pagination for collection and search pages, shaped like the
@@ -111,7 +112,7 @@ function parseQuery(sp: SearchParams): Query {
     availability: all(sp, 'filter.v.availability'),
     gte: num('filter.v.price.gte'),
     lte: num('filter.v.price.lte'),
-    types: all(sp, 'filter.p.product_type'),
+    types: all(sp, 'filter.p.product_type').map(productTypeParam), // old links (?filter.p.product_type=Tees) still work
     vendors: all(sp, 'filter.p.vendor'),
     options,
   };
@@ -271,7 +272,13 @@ export function buildListing(source: Product[], sp: SearchParams, o: ListingOpti
   });
 
   const sortedSet = (xs: string[]) => [...new Set(xs.filter(Boolean))].sort((a, b) => a.localeCompare(b, 'en', { sensitivity: 'base' }));
-  listFilter('filter.p.product_type', 'Product type', 'type', sortedSet(source.map((p) => p.product_type)), q.types, (p, v) => p.product_type === v);
+  // Product types most-used first (the long tail sits behind "Show more"); brands and options A–Z.
+  const byUse = (xs: string[]) => {
+    const n = new Map<string, number>();
+    for (const x of xs) if (x) n.set(x, (n.get(x) ?? 0) + 1);
+    return [...n.keys()].sort((a, b) => n.get(b)! - n.get(a)! || a.localeCompare(b, 'en', { sensitivity: 'base' }));
+  };
+  listFilter('filter.p.product_type', 'Product type', 'type', byUse(source.map((p) => p.product_type)), q.types, (p, v) => p.product_type === v);
   listFilter('filter.p.vendor', 'Brand', 'vendor', sortedSet(source.map((p) => p.vendor)), q.vendors, (p, v) => p.vendor === v);
   for (const { name, label } of OPTION_FILTERS) {
     const values = sortedSet(source.flatMap((p) => optionValues(p, name)));

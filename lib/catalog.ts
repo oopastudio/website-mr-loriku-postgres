@@ -1,6 +1,7 @@
 import 'server-only';
 import fs from 'node:fs';
 import path from 'node:path';
+import { productType, productTypeParam } from './product-types';
 import type { Collection, Menu, Page, Product } from './types';
 
 // Catalogue data access. Products and collections come from the database (MySQL / MariaDB): the server
@@ -41,6 +42,8 @@ const TITLES: Record<string, string> = {
 };
 
 let store: Store | null = null;
+/** Products whose product_type has already been turned into the shop-facing type (the loaded list is reused). */
+const typed = new WeakSet<Product>();
 
 /** Set by instrumentation.ts when the catalogue was loaded from the database. */
 type Loaded = { products: Product[]; collections: Collection[] };
@@ -53,7 +56,11 @@ function db(): Store {
   if (store && store.source === catalogSource()) return store;
   const loaded = fromDb();
   const products = loaded?.products ?? readJson<Product[]>('products.json');
-  for (const p of products) p.body_html ??= ''; // some products have no description (null in the export)
+  for (const p of products) {
+    p.body_html ??= ''; // some products have no description (null in the export)
+    if (!typed.has(p)) p.product_type = productType(p.title, p.product_type ?? ''); // shop-facing type, see lib/product-types.ts
+    typed.add(p);
+  }
   const collections = loaded?.collections ?? readJson<Collection[]>('collections.json');
   for (const c of collections) {
     c.description ??= ''; // 7 collections have no description (null in the export)
@@ -264,7 +271,7 @@ export function parseListingQuery(sp: Record<string, string | string[] | undefin
     priceMin: num('filter.v.price.gte'),
     priceMax: num('filter.v.price.lte'),
     vendors: all('filter.p.vendor'),
-    types: all('filter.p.product_type'),
+    types: all('filter.p.product_type').map(productTypeParam), // old links (?filter.p.product_type=Tees) still work
     options,
   };
 }
