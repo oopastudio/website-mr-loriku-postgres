@@ -261,9 +261,11 @@ function ListFilterView({ filter, filterStyle, sectionId, inDrawer, shouldRender
   const pid = paramId(filter.paramName);
   const vertical = filterStyle === 'vertical';
   const activeCount = filter.activeValues.length;
-  const initialVisible = 10;
+  // Size, waist and shoe size are always pills (in size-chart order); other short-valued filters too.
+  const sizeFilter = /^filter\.v\.option\.(size|waist|shoe_size)$/.test(filter.paramName);
+  const usePills = sizeFilter || (filter.paramName !== 'filter.v.availability' && filter.values.every((v) => v.label.length <= 3));
+  const initialVisible = usePills ? 20 : 10;
   const renderShowMore = filter.values.length > initialVisible + 1;
-  const usePills = filter.paramName !== 'filter.v.availability' && filter.values.every((v) => v.label.length <= 3);
   const listId = `filters-list-${sectionId}-${pid}`;
 
   const items = (

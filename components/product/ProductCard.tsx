@@ -3,6 +3,7 @@ import type { Block, Product, ProductImage, Settings, Variant } from '@/lib/type
 import { imageUrl, money } from '@/lib/format';
 import { iconHtml } from '@/components/collection/icons';
 import { CardGallery, QuickAddAddButton, QuickAddChooseButton } from './ProductCard.client';
+import { sizeLabel } from '@/lib/product-options';
 
 // Shared product card: Horizon blocks/_product-card.liquid -> snippets/product-card.liquid with its
 // child blocks (_product-card-gallery -> snippets/card-gallery.liquid, product-title, price, and the
@@ -199,7 +200,8 @@ function CardMeta({ p }: { p: Product }) {
   const cTotal = colourOpt?.values.length ?? 0;
   const cLim = cTotal > 6 ? 5 : 6;
   // Sizes fit on one line: up to 5 chips, fewer when they're long ("5×5 cm"), the rest as "+N".
-  const sizes = sizeOpt?.values ?? [];
+  // Cleaned labels (XXL → 2XL, OSFA → One size, 97R and 97S → 97), each once; values that aren't sizes stay as they are.
+  const sizes = [...new Set((sizeOpt?.values ?? []).map((v) => sizeLabel(v) ?? v))];
   const sTotal = sizes.length;
   let sLim = 0;
   for (let chars = 0; sLim < Math.min(sTotal, 5); sLim++) {
@@ -250,8 +252,8 @@ function CardMeta({ p }: { p: Product }) {
           <div className="ml-dots" aria-hidden="true" />
         )}
         {sizeOpt ? (
-          <div className="ml-chips" aria-label={`Sizes: ${sizeOpt.values.join(', ')}`}>
-            {sizeOpt.values.slice(0, sLim).map((val) => (
+          <div className="ml-chips" aria-label={`Sizes: ${sizes.join(', ')}`}>
+            {sizes.slice(0, sLim).map((val) => (
               <span key={val} className="ml-chip" aria-hidden="true">
                 {val}
               </span>

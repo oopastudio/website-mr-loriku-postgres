@@ -1,4 +1,5 @@
 import 'server-only';
+import { bySize, facetParam, productFacets, type FacetName } from '@/lib/product-options';
 import { productTypeParam } from '@/lib/product-types';
 import type { Product } from '@/lib/types';
 
@@ -84,8 +85,10 @@ const prices = (p: Product) => p.variants.map((v) => parseFloat(v.price));
 export const priceMin = (p: Product) => Math.min(...prices(p));
 export const priceMax = (p: Product) => Math.max(...prices(p));
 
+const FACETS: string[] = ['color', 'size', 'waist', 'shoe_size'] satisfies FacetName[];
+// Colour and size filter by colour family and cleaned size (lib/product-options.ts); other options as they are.
 const optionValues = (p: Product, name: string) =>
-  p.options.find((o) => o.name.trim().toLowerCase() === name)?.values ?? [];
+  FACETS.includes(name) ? productFacets(p)[name as FacetName] : (p.options.find((o) => o.name.trim().toLowerCase() === name)?.values ?? []);
 
 type Query = {
   availability: string[];
@@ -106,7 +109,7 @@ function parseQuery(sp: SearchParams): Query {
   const options: Record<string, string[]> = {};
   for (const key of Object.keys(sp)) {
     const m = key.match(/^filter\.v\.option\.(.+)$/);
-    if (m) options[m[1].toLowerCase()] = all(sp, key);
+    if (m) options[m[1].toLowerCase()] = all(sp, key).map((v) => facetParam(m[1].toLowerCase(), v)); // old links (Dark Navy, XXL) still work
   }
   return {
     availability: all(sp, 'filter.v.availability'),
@@ -225,9 +228,12 @@ export type ListingOptions = {
   baseParams?: SearchParams;
 };
 
-const OPTION_FILTERS: { name: string; label: string }[] = [
-  { name: 'color', label: 'Color' },
-  { name: 'style', label: 'Style' },
+const OPTION_FILTERS: { name: string; label: string; order: 'use' | 'size' | 'az' }[] = [
+  { name: 'color', label: 'Color', order: 'use' },
+  { name: 'size', label: 'Size', order: 'size' },
+  { name: 'waist', label: 'Waist', order: 'size' },
+  { name: 'shoe_size', label: 'Shoe size', order: 'size' },
+  { name: 'style', label: 'Style', order: 'az' },
 ];
 
 export function buildListing(source: Product[], sp: SearchParams, o: ListingOptions): Listing {
@@ -280,8 +286,9 @@ export function buildListing(source: Product[], sp: SearchParams, o: ListingOpti
   };
   listFilter('filter.p.product_type', 'Product type', 'type', byUse(source.map((p) => p.product_type)), q.types, (p, v) => p.product_type === v);
   listFilter('filter.p.vendor', 'Brand', 'vendor', sortedSet(source.map((p) => p.vendor)), q.vendors, (p, v) => p.vendor === v);
-  for (const { name, label } of OPTION_FILTERS) {
-    const values = sortedSet(source.flatMap((p) => optionValues(p, name)));
+  for (const { name, label, order } of OPTION_FILTERS) {
+    const seen = source.flatMap((p) => optionValues(p, name));
+    const values = order === 'use' ? byUse(seen) : order === 'size' ? [...new Set(seen)].sort(bySize) : sortedSet(seen);
     listFilter(`filter.v.option.${name}`, label, `option:${name}`, values, q.options[name] ?? [], (p, v) => optionValues(p, name).includes(v));
   }
 
