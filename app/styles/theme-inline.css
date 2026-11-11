@@ -1196,6 +1196,13 @@
   /* On a narrow card the "Save %" pill would be cut off; the struck-through price still shows the sale. */
   .product-card__content { container-type: inline-size; }
   @container (max-width: 220px) { .product-card__content .ml-price__save { display: none; } }
+  /* The filter drawer opens from the left (the side the filters sit on at desktop); the cart drawer stays on the right. */
+  #filters-drawer .theme-drawer__dialog { right: auto; left: calc(-1 * var(--theme-drawer-width, var(--sidebar-width))); border-left: none; border-right: var(--style-border-drawer); padding-left: var(--safe-area-inset-left, 0); padding-right: 0; }
+  #filters-drawer .theme-drawer__dialog[open] { left: 0; right: auto; }
+  #filters-drawer .theme-drawer__dialog--opening { animation-name: ml-filters-in; }
+  #filters-drawer .theme-drawer__dialog--closing { animation-name: ml-filters-out; }
+  @keyframes ml-filters-in { 0% { left: calc(-1 * var(--theme-drawer-width, var(--sidebar-width))); } }
+  @keyframes ml-filters-out { to { left: calc(-1 * var(--theme-drawer-width, var(--sidebar-width))); } }
   /* A product without a photo: the grey box with its name centred, clear of the heart and the badge. */
   .product-card .product-card-gallery__title-placeholder { display: grid; place-items: center; padding: 56px 24px !important; text-align: center; font-size: 1rem !important; line-height: 1.4; color: #86868b; }
 
