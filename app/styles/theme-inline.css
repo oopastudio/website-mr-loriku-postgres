@@ -1311,9 +1311,12 @@ a.add-to-cart-button {
   width: 100%;
 }
 
-/* Promo popup close ×: no background, black or white against the image under it (data-tone, set from the image) */
+/* Popup close × (sale and newsletter popups): no background, black or white against the image under it
+   (data-tone, set from the image) */
 .ml-promo__close,
-.ml-promo__close:hover {
+.ml-promo__close:hover,
+.ml-nlp__close,
+.ml-nlp__close:hover {
   top: 6px;
   right: 6px;
   width: 44px;
@@ -1321,13 +1324,16 @@ a.add-to-cart-button {
   background: none;
   color: #111;
 }
-.ml-promo__close[data-tone='light'] {
+.ml-promo__close[data-tone='light'],
+.ml-nlp__close[data-tone='light'] {
   color: #fff;
 }
-.ml-promo__close:hover {
+.ml-promo__close:hover,
+.ml-nlp__close:hover {
   opacity: 0.7;
 }
-.ml-promo__close svg {
+.ml-promo__close svg,
+.ml-nlp__close svg {
   width: 20px;
   height: 20px;
   stroke-width: 2;

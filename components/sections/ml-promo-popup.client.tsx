@@ -223,7 +223,7 @@ export function MlPromoPopupClient(props: Props) {
 
 /** Whether the top-right corner of an image (where the close × sits) is dark. Falls back to dark (white ×)
  *  when the image can't be read (no CORS), since a photo is more often dark than white there. */
-function cornerIsDark(src: string): Promise<boolean> {
+export function cornerIsDark(src: string): Promise<boolean> {
   return new Promise((resolve) => {
     const img = new Image();
     img.crossOrigin = 'anonymous';

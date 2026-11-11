@@ -21,7 +21,7 @@ export default function MlNewsletterPopup({ section, context }: SectionProps) {
       repeat={Number(s.repeat_minutes ?? 0)}
       sectionId={section.id}
     >
-      <button type="button" className="ml-nlp__close" data-close="" aria-label="Close dialog">
+      <button type="button" className="ml-nlp__close" data-close="" data-tone="dark" aria-label="Close dialog">
         <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true" focusable="false">
           <path d="M5 5l10 10M15 5L5 15" />
         </svg>

@@ -290,3 +290,4 @@ Back office: http://localhost:3103/admin (sign in with a test account from `scri
 - The close × has no background circle any more: a bare 20px × in a 44px tap area.
 - Colour follows what's under it: black over the white body or a light image corner, white over a dark one. The popup samples the top-right of its image in the browser (`cornerIsDark` in `ml-promo-popup.client.tsx`); if the image can't be read (no CORS), it uses white.
 - The live popup has no image, so the × is black today.
+- Same for the newsletter popup (`ml-nlp__close`): icon only, tone set from its photo by `cornerIsDark` (now exported). With the current photo (light sky in the corner) the × is black.
