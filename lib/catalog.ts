@@ -27,7 +27,11 @@ type Store = {
 };
 
 /** Shop-facing names that differ from the catalogue's own title (the handle stays, so links keep working). */
-const TITLES: Record<string, string> = { 'fast-sale': 'On sale' };
+const TITLES: Record<string, string> = {
+  'fast-sale': 'On sale',
+  'newest-products': 'New arrivals',
+  'best-selling-products': 'Bestsellers',
+};
 
 let store: Store | null = null;
 
