@@ -73,6 +73,17 @@ export function MlPromoPopupClient(props: Props) {
   const { sectionId, storageKey, delay, days, items } = props;
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [chosen, setChosen] = useState<number[]>(() => initialChoice(items));
+  // The close × has no background: black over a light image corner (or the white body), white over a dark one.
+  const [closeTone, setCloseTone] = useState<'dark' | 'light'>('dark');
+  const imageSrc = props.fallbackImage?.src;
+  useEffect(() => {
+    if (!imageSrc) return;
+    let live = true;
+    cornerIsDark(imageSrc).then((dark) => live && setCloseTone(dark ? 'light' : 'dark'));
+    return () => {
+      live = false;
+    };
+  }, [imageSrc]);
 
   const store = useCallback((): Storage | null => {
     try {
@@ -144,7 +155,7 @@ export function MlPromoPopupClient(props: Props) {
   return (
     <ml-promo-popup className="ml-sec" data-key={storageKey} data-delay={String(delay)} data-days={String(days)} data-section-id={sectionId}>
       <dialog ref={dialogRef} className="ml-promo" aria-labelledby={titleId} onClick={onDialogClick} onCancel={remember}>
-        <button type="button" className="ml-promo__close" data-close="" aria-label="Close dialog">
+        <button type="button" className="ml-promo__close" data-close="" data-tone={closeTone} aria-label="Close dialog">
           <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true" focusable="false">
             <path d="M5 5l10 10M15 5L5 15" />
           </svg>
@@ -208,4 +219,33 @@ export function MlPromoPopupClient(props: Props) {
       </dialog>
     </ml-promo-popup>
   );
+}
+
+/** Whether the top-right corner of an image (where the close × sits) is dark. Falls back to dark (white ×)
+ *  when the image can't be read (no CORS), since a photo is more often dark than white there. */
+function cornerIsDark(src: string): Promise<boolean> {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      try {
+        const w = 40;
+        const h = Math.max(1, Math.round((w * img.naturalHeight) / img.naturalWidth));
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        if (!ctx) return resolve(true);
+        ctx.drawImage(img, 0, 0, w, h);
+        const box = ctx.getImageData(Math.round(w * 0.75), 0, w - Math.round(w * 0.75), Math.max(1, Math.round(h * 0.3))).data;
+        let sum = 0;
+        for (let i = 0; i < box.length; i += 4) sum += 0.2126 * box[i] + 0.7152 * box[i + 1] + 0.0722 * box[i + 2];
+        resolve(sum / (box.length / 4) < 150);
+      } catch {
+        resolve(true);
+      }
+    };
+    img.onerror = () => resolve(true);
+    img.src = src;
+  });
 }

@@ -285,3 +285,8 @@ Back office: http://localhost:3103/admin (sign in with a test account from `scri
   - price filters leave these products out, and price sorting puts them last both ways.
 - Data unchanged: setting real prices in Shopify / the database removes the label on the next load.
 - Not checked: a live checkout with a $0 line (the guard is a one-line check in priceLines).
+
+## Promo popup: plain close button (2026-11-11)
+- The close × has no background circle any more: a bare 20px × in a 44px tap area.
+- Colour follows what's under it: black over the white body or a light image corner, white over a dark one. The popup samples the top-right of its image in the browser (`cornerIsDark` in `ml-promo-popup.client.tsx`); if the image can't be read (no CORS), it uses white.
+- The live popup has no image, so the × is black today.

@@ -1310,3 +1310,25 @@ a.add-to-cart-button {
   text-decoration: none;
   width: 100%;
 }
+
+/* Promo popup close ×: no background, black or white against the image under it (data-tone, set from the image) */
+.ml-promo__close,
+.ml-promo__close:hover {
+  top: 6px;
+  right: 6px;
+  width: 44px;
+  height: 44px;
+  background: none;
+  color: #111;
+}
+.ml-promo__close[data-tone='light'] {
+  color: #fff;
+}
+.ml-promo__close:hover {
+  opacity: 0.7;
+}
+.ml-promo__close svg {
+  width: 20px;
+  height: 20px;
+  stroke-width: 2;
+}
