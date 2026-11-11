@@ -6,7 +6,7 @@ import type { Product } from '@/lib/types';
 // Storefront filtering, sorting and pagination for collection and search pages, shaped like the
 // Liquid objects the theme reads (collection.filters, paginate, sort_options). lib/catalog.ts has a
 // simpler listProducts(); this one reproduces the store's configured filters (Availability with
-// In stock / Out of stock, Price, Product type, Brand, Color, Style), Shopify's facet counts and URLs,
+// In stock / Out of stock, Price, Product type, Brand, Color, Size, Waist, Shoe size), Shopify's facet counts and URLs,
 // and paginate.parts.
 
 export type SearchParams = Record<string, string | string[] | undefined>;
@@ -109,7 +109,7 @@ function parseQuery(sp: SearchParams): Query {
   const options: Record<string, string[]> = {};
   for (const key of Object.keys(sp)) {
     const m = key.match(/^filter\.v\.option\.(.+)$/);
-    if (m) options[m[1].toLowerCase()] = all(sp, key).map((v) => facetParam(m[1].toLowerCase(), v)); // old links (Dark Navy, XXL) still work
+    if (m && OPTION_FILTERS.some((f) => f.name === m[1].toLowerCase())) options[m[1].toLowerCase()] = all(sp, key).map((v) => facetParam(m[1].toLowerCase(), v)); // old links (Dark Navy, XXL) still work
   }
   return {
     availability: all(sp, 'filter.v.availability'),
@@ -228,12 +228,12 @@ export type ListingOptions = {
   baseParams?: SearchParams;
 };
 
-const OPTION_FILTERS: { name: string; label: string; order: 'use' | 'size' | 'az' }[] = [
+// No Style filter: its values (Slim, Regular, Long Sleeve…) overlapped Product type and Size.
+const OPTION_FILTERS: { name: string; label: string; order: 'use' | 'size' }[] = [
   { name: 'color', label: 'Color', order: 'use' },
   { name: 'size', label: 'Size', order: 'size' },
   { name: 'waist', label: 'Waist', order: 'size' },
   { name: 'shoe_size', label: 'Shoe size', order: 'size' },
-  { name: 'style', label: 'Style', order: 'az' },
 ];
 
 export function buildListing(source: Product[], sp: SearchParams, o: ListingOptions): Listing {
@@ -288,7 +288,7 @@ export function buildListing(source: Product[], sp: SearchParams, o: ListingOpti
   listFilter('filter.p.vendor', 'Brand', 'vendor', sortedSet(source.map((p) => p.vendor)), q.vendors, (p, v) => p.vendor === v);
   for (const { name, label, order } of OPTION_FILTERS) {
     const seen = source.flatMap((p) => optionValues(p, name));
-    const values = order === 'use' ? byUse(seen) : order === 'size' ? [...new Set(seen)].sort(bySize) : sortedSet(seen);
+    const values = order === 'use' ? byUse(seen) : [...new Set(seen)].sort(bySize);
     listFilter(`filter.v.option.${name}`, label, `option:${name}`, values, q.options[name] ?? [], (p, v) => optionValues(p, name).includes(v));
   }
 

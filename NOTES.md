@@ -270,3 +270,8 @@ Back office: http://localhost:3103/admin (sign in with a test account from `scri
 2. Push `feature/m0-baseline` and open the pull request (B0.1).
 3. Later, when the VPS and GitHub exist: PostgreSQL 17 and Node on the VPS, staging and production databases, nightly backups and WAL archiving (B0.3); GitHub CI running `npm run check` (B0.4).
 4. After the move is confirmed: drop the old MariaDB database (separate approval).
+
+## Storefront: Style filter removed (2026-11-11)
+- The Style option filter is gone from collection and search pages; its values overlapped Product type and Size.
+- Old links with `filter.v.option.style=…` are ignored (the page shows the unfiltered list) instead of filtering by a hidden facet.
+- Only option params for Color, Size, Waist and Shoe size are read from the URL. Product data is unchanged.
