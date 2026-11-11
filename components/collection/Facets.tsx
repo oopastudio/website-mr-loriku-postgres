@@ -450,7 +450,6 @@ function PriceFilterView({ filter, filterStyle, idPrefix, shouldRenderClear }: {
                 </div>
               </div>
             </div>
-            <div className={`price-facet__highest-price${filterStyle === 'horizontal' ? ' price-facet__highest-price--horizontal' : ''}`}>The highest price is {money(filter.rangeMax)}</div>
             {shouldRenderClear && (
               <facet-clear-component className="clear-filter" tabIndex={active ? 0 : -1} data-ml-clear-param="filter.v.price">
                 <div className={`facets__clear ${active ? 'facets__clear--active' : ''}`}>Clear</div>
