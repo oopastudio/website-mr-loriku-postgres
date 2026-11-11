@@ -1188,6 +1188,16 @@
   .ml-save[aria-pressed='true'] { color: #e8501f; }
   .ml-save[aria-pressed='true'] path { fill: currentColor; }
   .ml-save:focus-visible { outline: 2px solid #111; outline-offset: 2px; }
+  /* Every product card has the same lines in the same places (vendor, SKU, price, sizes, stock), filled or not. */
+  .product-card__content .ml-line--empty { visibility: hidden; }
+  .product-card__content .ml-dots { height: 14px; flex-wrap: nowrap; overflow: hidden; }
+  .product-card__content .ml-chips { height: 22px; flex-wrap: nowrap; overflow: hidden; }
+  .product-card__content .ml-price { height: 20px; flex-wrap: nowrap; overflow: hidden; align-items: center; }
+  /* On a narrow card the "Save %" pill would be cut off; the struck-through price still shows the sale. */
+  .product-card__content { container-type: inline-size; }
+  @container (max-width: 220px) { .product-card__content .ml-price__save { display: none; } }
+  /* A product without a photo: the grey box with its name centred, clear of the heart and the badge. */
+  .product-card .product-card-gallery__title-placeholder { display: grid; place-items: center; padding: 56px 24px !important; text-align: center; font-size: 1rem !important; line-height: 1.4; color: #86868b; }
 
 /* ---- ml-whatsapp ---- */
 

@@ -198,13 +198,23 @@ function CardMeta({ p }: { p: Product }) {
 
   const cTotal = colourOpt?.values.length ?? 0;
   const cLim = cTotal > 6 ? 5 : 6;
-  const sTotal = sizeOpt?.values.length ?? 0;
-  const sLim = sTotal > 5 ? 4 : 5;
+  // Sizes fit on one line: up to 5 chips, fewer when they're long ("5×5 cm"), the rest as "+N".
+  const sizes = sizeOpt?.values ?? [];
+  const sTotal = sizes.length;
+  let sLim = 0;
+  for (let chars = 0; sLim < Math.min(sTotal, 5); sLim++) {
+    chars += Math.max(2, sizes[sLim].length) + 2;
+    if (chars > 30) break;
+  }
+  if (sLim < sTotal && sLim === 5) sLim = 4;
+  sLim = Math.max(1, sLim);
 
   return (
     <>
-      {vendor && vendor.toLowerCase() !== SHOP_NAME && <p className="ml-vendor">{vendor}</p>}
-      {sku && <p className="ml-sku">SKU: {sku}</p>}
+      {/* Vendor and SKU lines are always there (empty when the product has none), so price, sizes and stock
+          sit at the same height on every card in a row. */}
+      {vendor && vendor.toLowerCase() !== SHOP_NAME ? <p className="ml-vendor">{vendor}</p> : <p className="ml-vendor ml-line--empty" aria-hidden="true">&nbsp;</p>}
+      {sku ? <p className="ml-sku">SKU: {sku}</p> : <p className="ml-sku ml-line--empty" aria-hidden="true">&nbsp;</p>}
       <CardPrice p={p} />
       <p className={`ml-stock ml-stock--${stock.toLowerCase().replace(/\s+/g, '-')}`}>{stock}</p>
       <button
