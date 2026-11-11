@@ -42,6 +42,14 @@ export function money(amount: string | number | null | undefined): string {
   return `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
+/** A $0 price in the catalogue means the price isn't set yet: the shop shows "Price on request"
+ *  and doesn't sell that variant (customers ask for a quote instead). */
+export const PRICE_ON_REQUEST = 'Price on request';
+export const hasPrice = (amount: string | number | null | undefined): boolean =>
+  (typeof amount === 'string' ? parseFloat(amount) : amount ?? 0) > 0;
+/** money(), or "Price on request" for a $0 catalogue price. */
+export const priceText = (amount: string | number | null | undefined): string => (hasPrice(amount) ? money(amount) : PRICE_ON_REQUEST);
+
 export function stripHtml(html: string): string {
   return html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
 }

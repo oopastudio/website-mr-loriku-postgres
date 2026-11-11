@@ -11,7 +11,8 @@ export function GET(req: Request) {
     .filter(Boolean)
     .slice(0, 60);
   const products = getProducts(handles).map((p) => {
-    const prices = p.variants.map((v) => parseFloat(v.price));
+    const all = p.variants.map((v) => parseFloat(v.price));
+    const prices = all.some((n) => n > 0) ? all.filter((n) => n > 0) : all; // $0 = price not set
     const compares = p.variants.map((v) => parseFloat(v.compare_at_price ?? '0')).filter((n) => n > 0);
     const price = Math.min(...prices);
     const compareAt = compares.length ? Math.min(...compares) : 0;
@@ -27,7 +28,7 @@ export function GET(req: Request) {
       compareAt: compareAt > price ? compareAt : null,
       available: p.variants.some((v) => v.available),
       // Products without options can go straight into the cart from the favorites page
-      variant: single && single.available ? { id: single.id, sku: single.sku, title: single.title === 'Default Title' ? null : single.title } : null,
+      variant: single && single.available && parseFloat(single.price) > 0 ? { id: single.id, sku: single.sku, title: single.title === 'Default Title' ? null : single.title } : null,
     };
   });
   return NextResponse.json({ products });

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import { useCart, type CartLine } from '@/lib/cart';
-import { imageUrl, money, srcSet } from '@/lib/format';
+import { hasPrice, imageUrl, money, PRICE_ON_REQUEST, priceText, srcSet } from '@/lib/format';
 import type { Product, ProductImage, Settings, Variant } from '@/lib/types';
 import { MlBranding, type BrandingProperties } from './ml-branding.client';
 import {
@@ -60,8 +60,10 @@ const optionValues = (v: Variant) => [v.option1, v.option2, v.option3].slice(0, 
 const ratioOf = (img: ProductImage) => (img.width && img.height ? img.width / img.height : 1);
 
 /** Liquid's selected_or_first_available_variant */
+const QUOTE_URL = '/pages/request-for-quote';
+
 function firstAvailable(p: Product): Variant {
-  return p.variants.find((v) => v.available) ?? p.variants[0];
+  return p.variants.find((v) => v.available && hasPrice(v.price)) ?? p.variants.find((v) => v.available) ?? p.variants[0];
 }
 
 /** product-media-gallery-content.liquid: media order (cover first until a variant is chosen, hide other variants' photos). */
@@ -141,7 +143,7 @@ export function ProductInformationClient(props: Props) {
   };
 
   const addToCart = useCallback(() => {
-    if (!variant || !variant.available) return;
+    if (!variant || !variant.available || !hasPrice(variant.price)) return;
     const qty = Math.max(1, parseInt(quantity, 10) || 1);
     const line: CartLineInput = {
       variantId: variant.id,
@@ -217,8 +219,10 @@ export function ProductInformationClient(props: Props) {
 
   useEffect(() => () => void (addedTimer.current && clearTimeout(addedTimer.current)), []);
 
-  const available = !!variant?.available;
-  const buttonText = available ? 'Add to cart' : variant ? 'Sold out' : 'Unavailable';
+  // A $0 price means the price isn't set yet: no add to cart, a quote link instead (lib/format.ts hasPrice).
+  const onRequest = !!variant && !hasPrice(variant.price);
+  const available = !!variant?.available && !onRequest;
+  const buttonText = available ? 'Add to cart' : onRequest ? PRICE_ON_REQUEST : variant ? 'Sold out' : 'Unavailable';
   const hasMedia = product.images.length > 0;
   const mediaLeft = settings.desktop_media_position !== 'right';
   const gridClass = [
@@ -245,6 +249,7 @@ export function ProductInformationClient(props: Props) {
     quantity,
     setQuantity,
     available,
+    onRequest,
     buttonText,
     added,
     buyButtonsRef,
@@ -297,6 +302,15 @@ export function ProductInformationClient(props: Props) {
             <div className="sticky-add-to-cart__price" data-testid="sticky-price-display">
               <PriceMarkup variant={variant} product={product} saleFirst />
             </div>
+            {onRequest ? (
+              <a className="sticky-add-to-cart__button add-to-cart-button button" href={QUOTE_URL}>
+                <span className="add-to-cart-text">
+                  <span className="add-to-cart-text__content">
+                    <span>Request a quote</span>
+                  </span>
+                </span>
+              </a>
+            ) : (
             <button
               type="button"
               className="sticky-add-to-cart__button add-to-cart-button button"
@@ -321,6 +335,7 @@ export function ProductInformationClient(props: Props) {
               </span>
               <AddedBurst />
             </button>
+            )}
           </div>
         </sticky-add-to-cart>
       ) : null}
@@ -365,7 +380,7 @@ function PriceMarkup({ variant, product, saleFirst }: { variant: Variant | null;
   const v = variant ?? firstAvailable(product);
   const price = parseFloat(v.price);
   const compare = v.compare_at_price ? parseFloat(v.compare_at_price) : 0;
-  if (compare > price) {
+  if (price > 0 && compare > price) {
     const sale = (
       <span className="price-item__group price" key="sale">
         <span className="visually-hidden">Sale price&nbsp;</span>
@@ -382,7 +397,7 @@ function PriceMarkup({ variant, product, saleFirst }: { variant: Variant | null;
   }
   return (
     <div>
-      <span className="price">{money(price)}</span>
+      <span className="price">{priceText(price)}</span>
     </div>
   );
 }
@@ -702,6 +717,7 @@ type DetailsCtx = {
   quantity: string;
   setQuantity: (q: string) => void;
   available: boolean;
+  onRequest: boolean;
   buttonText: string;
   added: boolean;
   buyButtonsRef: React.RefObject<HTMLSpanElement | null>;
@@ -1043,18 +1059,25 @@ function BuyButtons({ ctx, b }: { ctx: DetailsCtx; b: DetailBlock }) {
                 <IconError />
               </span>
             </span>
-            <QuantitySelector
-              value={ctx.quantity}
-              onChange={ctx.setQuantity}
-              onCommit={(n) => ctx.setQuantity(String(n))}
-              disabled={!ctx.available}
-              variantId={variant?.id ?? 0}
-            />
+            {!ctx.onRequest && (
+              <QuantitySelector
+                value={ctx.quantity}
+                onChange={ctx.setQuantity}
+                onCommit={(n) => ctx.setQuantity(String(n))}
+                disabled={!ctx.available}
+                variantId={variant?.id ?? 0}
+              />
+            )}
             <span style={{ '--add-to-cart-font-case': '' } as CSSProperties}>
               <add-to-cart-component
                 data-product-variant-media={imageUrl((variant?.featured_image ?? product.images[0])?.src, 100)}
                 data-add-to-cart-animation="true"
               >
+                {ctx.onRequest ? (
+                  <a className={`button add-to-cart-button button button--${b.id}__add-to-cart`} href={QUOTE_URL} data-testid="request-quote">
+                    Request a quote
+                  </a>
+                ) : (
                 <button
                   id={`BuyButtons-ProductSubmitButton-${b.id}__add-to-cart`}
                   type="submit"
@@ -1072,6 +1095,7 @@ function BuyButtons({ ctx, b }: { ctx: DetailsCtx; b: DetailBlock }) {
                   {ctx.buttonText}
                   <AddedBurst />
                 </button>
+                )}
               </add-to-cart-component>
             </span>
             {/* Favorites heart: handled by the site-wide saved-items listener (components/saved/saved-store.ts) */}
@@ -1083,7 +1107,7 @@ function BuyButtons({ ctx, b }: { ctx: DetailsCtx; b: DetailBlock }) {
               data-title={product.title}
               data-url={`/products/${product.handle}`}
               data-image={imageUrl(product.images[0]?.src, 600)}
-              data-price={money(Math.min(...product.variants.map((v) => parseFloat(v.price))))}
+              data-price={priceText(Math.min(...product.variants.map((v) => parseFloat(v.price)).filter((n) => n > 0)))}
               aria-pressed="false"
               aria-label="Add to favorites"
               title="Add to favorites"

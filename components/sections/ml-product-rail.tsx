@@ -1,5 +1,5 @@
 import { getCollection } from '@/lib/catalog';
-import { cx, money } from '@/lib/format';
+import { cx, money, priceText } from '@/lib/format';
 import type { SectionProps } from './registry';
 import {
   ProductImg,
@@ -54,7 +54,7 @@ export default function MlProductRail({ section }: SectionProps) {
                   <span className="ml-cb__price">
                     <span className={sale ? 'ml-cb__now' : undefined}>
                       {priceVaries(p) ? 'From ' : ''}
-                      {money(price)}
+                      {priceText(price)}
                     </span>
                     {sale ? <s>{money(compare)}</s> : null}
                   </span>

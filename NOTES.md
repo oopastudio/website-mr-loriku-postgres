@@ -275,3 +275,13 @@ Back office: http://localhost:3103/admin (sign in with a test account from `scri
 - The Style option filter is gone from collection and search pages; its values overlapped Product type and Size.
 - Old links with `filter.v.option.style=…` are ignored (the page shows the unfiltered list) instead of filtering by a hidden facet.
 - Only option params for Color, Size, Waist and Shoe size are read from the URL. Product data is unchanged.
+
+## Storefront: $0 prices show "Price on request" (2026-11-11)
+- 272 products (mostly Biz Collection and Biz Care) have $0.00 on every variant; 248 were buyable at $0.
+- A $0 variant price now means "price not set" (`lib/format.ts` `hasPrice` / `priceText`):
+  - cards, home rails, deals, search dropdown and favourites show "Price on request"; partly priced products show their lowest real price;
+  - the product page shows "Price on request" and a "Request a quote" link (to /pages/request-for-quote) instead of quantity and Add to cart, in the sticky bar too;
+  - the cart won't add a $0 line, and checkout (`modules/orders/pricing.ts`) refuses a $0 retail price ("…has no price yet"); school and price-list prices still apply;
+  - price filters leave these products out, and price sorting puts them last both ways.
+- Data unchanged: setting real prices in Shopify / the database removes the label on the next load.
+- Not checked: a live checkout with a $0 line (the guard is a one-line check in priceLines).

@@ -4,7 +4,7 @@ import { usePathname } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import type { SearchSuggestion } from '@/app/api/search/route';
-import { cx } from '@/lib/format';
+import { cx, PRICE_ON_REQUEST } from '@/lib/format';
 
 // Port of snippets/ml-search.liquid (<ml-search>): the search panel that drops down from the header.
 // It takes over every header search button (`search-button button, .search-action button`), lines its
@@ -31,7 +31,7 @@ function mark(text: string, q: string): ReactNode {
 
 const fmt = (v: string) => {
   const n = parseFloat(v);
-  return Number.isNaN(n) ? '' : '$' + n.toFixed(2);
+  return Number.isNaN(n) ? '' : n > 0 ? '$' + n.toFixed(2) : PRICE_ON_REQUEST;
 };
 
 export function MlSearch({ brands, categories, popular }: { brands: string[]; categories: Link[]; popular: string[] }) {

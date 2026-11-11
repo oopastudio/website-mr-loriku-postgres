@@ -1,6 +1,6 @@
 import { Fragment, type CSSProperties, type ReactNode } from 'react';
 import type { Block, Product, ProductImage, Settings, Variant } from '@/lib/types';
-import { imageUrl, money } from '@/lib/format';
+import { hasPrice, imageUrl, money, PRICE_ON_REQUEST, priceText } from '@/lib/format';
 import { iconHtml } from '@/components/collection/icons';
 import { CardGallery, QuickAddAddButton, QuickAddChooseButton } from './ProductCard.client';
 import { sizeLabel } from '@/lib/product-options';
@@ -111,11 +111,11 @@ function typography(s: Settings): Style {
 const ratioText = (r: number) => (Number.isInteger(r) ? r.toFixed(1) : String(Math.round(r * 1e4) / 1e4));
 
 function selectedVariant(p: Product): Variant {
-  return p.variants.find((v) => v.available) ?? p.variants[0];
+  return p.variants.find((v) => v.available && hasPrice(v.price)) ?? p.variants.find((v) => v.available) ?? p.variants[0];
 }
 
 const isAvailable = (p: Product) => p.variants.some((v) => v.available);
-const priceMin = (p: Product) => Math.min(...p.variants.map((v) => parseFloat(v.price)));
+const priceMin = (p: Product) => Math.min(...p.variants.map((v) => parseFloat(v.price)).filter((n) => n > 0));
 const compareMin = (p: Product) => {
   const c = p.variants.map((v) => parseFloat(v.compare_at_price ?? '')).filter((x) => x > 0);
   return c.length ? Math.min(...c) : 0;
@@ -146,6 +146,13 @@ function CardPrice({ p }: { p: Product }) {
   const v = selectedVariant(p);
   const price = parseFloat(v.price);
   const compare = parseFloat(v.compare_at_price ?? '0') || 0;
+  if (!hasPrice(price)) {
+    return (
+      <div className="ml-price ml-price--request">
+        <span className="ml-price__now">{PRICE_ON_REQUEST}</span>
+      </div>
+    );
+  }
   if (compare > price) {
     const pct = Math.round(((compare - price) * 100) / compare);
     return (
@@ -227,7 +234,7 @@ function CardMeta({ p }: { p: Product }) {
         data-title={p.title}
         data-url={`/products/${p.handle}`}
         data-image={featured ? imageUrl(featured.src, 600) : ''}
-        data-price={money(priceMin(p))}
+        data-price={priceText(priceMin(p))}
         aria-pressed="false"
         aria-label="Add to favorites"
         dangerouslySetInnerHTML={iconHtml('heart')}
@@ -513,7 +520,7 @@ function Price({ p, block, cardId }: { p: Product; block: Block & { id: string }
       style={style}
     >
       <div>
-        {compare > price ? (
+        {price > 0 && compare > price ? (
           s.show_sale_price_first !== false ? (
             <>
               <span className="price-item__group price">
@@ -538,7 +545,7 @@ function Price({ p, block, cardId }: { p: Product; block: Block & { id: string }
             </>
           )
         ) : (
-          <span className="price">{money(price)}</span>
+          <span className="price">{priceText(price)}</span>
         )}
       </div>
     </product-price>

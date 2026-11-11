@@ -1,6 +1,6 @@
 import { catalogue } from '@/components/layout/catalogue';
 import { blocksOf } from '@/lib/theme';
-import { cx, imageUrl, money, resolveLink, settingImage } from '@/lib/format';
+import { cx, imageUrl, money, resolveLink, settingImage, priceText } from '@/lib/format';
 import type { Block } from '@/lib/types';
 import type { SectionProps } from './registry';
 import { calmTitle, featuredImage, productCompareAt, productPrice } from './ml-home-shared';
@@ -42,7 +42,7 @@ function productsCard(b: Block & { id: string }): Card | null {
       label: calmTitle(p.title),
       href: `/products/${p.handle}`,
       img: imageUrl(featuredImage(p)!.src, 400),
-      sub: money(productPrice(p)),
+      sub: priceText(productPrice(p)),
       was: pct ? money(compare) : undefined,
       badge: pct ? `-${pct}%` : undefined,
     };

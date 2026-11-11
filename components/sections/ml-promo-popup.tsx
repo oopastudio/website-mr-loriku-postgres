@@ -1,5 +1,5 @@
 import { collectionProducts } from '@/lib/catalog';
-import { assetUrl, handleize, imageUrl, money, settingImage, resolveLink, srcSet } from '@/lib/format';
+import { assetUrl, handleize, imageUrl, money, settingImage, resolveLink, srcSet, priceText } from '@/lib/format';
 import type { Product } from '@/lib/types';
 import type { SectionProps } from './registry';
 import { MlPromoPopupClient, type PromoItem } from './ml-promo-popup.client';
@@ -17,7 +17,9 @@ function genderOf(title: string): 'men' | 'women' | '' {
 
 // Liquid's product.price / product.compare_at_price (the lowest of the variants)
 function prices(p: Product) {
-  const price = Math.min(...p.variants.map((v) => parseFloat(v.price)));
+  const set = p.variants.map((v) => parseFloat(v.price)).filter((n) => n > 0); // $0 = price not set
+  const price = set.length ? Math.min(...set) : 0;
+  if (!price) return { price, compare: 0 };
   const compares = p.variants.map((v) => (v.compare_at_price ? parseFloat(v.compare_at_price) : NaN)).filter((n) => !isNaN(n));
   const compare = compares.length ? Math.min(...compares) : 0;
   return { price, compare };
@@ -41,7 +43,7 @@ function onSaleProducts(handle: string): PromoItem[] {
       gender,
       url: `/products/${p.handle}`,
       title: p.title,
-      price: money(price),
+      price: priceText(price),
       compare: money(compare),
       image: img
         ? {

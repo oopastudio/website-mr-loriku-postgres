@@ -12,19 +12,24 @@ import type { Product, ProductImage } from '@/lib/types';
 
 const num = (v: string | null | undefined) => (v == null || v === '' ? 0 : parseFloat(v));
 
-/** product.price (lowest variant price) */
-export const productPrice = (p: Product) => Math.min(...p.variants.map((v) => num(v.price)));
+// A $0 variant price means the price isn't set yet (lib/format.ts hasPrice): left out of the lowest
+// price, and a product with no price at all shows "Price on request" via priceText().
+const setPrices = (p: Product) => p.variants.map((v) => num(v.price)).filter((n) => n > 0);
+
+/** product.price (lowest variant price; 0 when no variant has a price) */
+export const productPrice = (p: Product) => (setPrices(p).length ? Math.min(...setPrices(p)) : 0);
 
 /** product.compare_at_price (compare_at_price_min: lowest compare-at price among variants that have one) */
 export function productCompareAt(p: Product): number {
+  if (!productPrice(p)) return 0;
   const values = p.variants.map((v) => num(v.compare_at_price)).filter((n) => n > 0);
   return values.length ? Math.min(...values) : 0;
 }
 
 /** product.price_varies */
 export function priceVaries(p: Product): boolean {
-  const prices = p.variants.map((v) => num(v.price));
-  return Math.min(...prices) !== Math.max(...prices);
+  const prices = setPrices(p);
+  return prices.length > 1 && Math.min(...prices) !== Math.max(...prices);
 }
 
 /** product.available */

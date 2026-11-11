@@ -1,5 +1,5 @@
 import { collectionProducts, getCollection } from '@/lib/catalog';
-import { money, stripHtml, truncateWords } from '@/lib/format';
+import { money, stripHtml, truncateWords, priceText } from '@/lib/format';
 import type { Product } from '@/lib/types';
 import { featuredImage, imageTagProps, shopImage, type Img } from './content-helpers';
 import type { SectionProps } from './registry';
@@ -70,7 +70,8 @@ const CSS = `
 `;
 
 const prices = (p: Product) => {
-  const v = p.variants.map((x) => parseFloat(x.price));
+  const v = p.variants.map((x) => parseFloat(x.price)).filter((n) => n > 0); // $0 = price not set
+  if (!v.length) return { price: 0, varies: false, compare: 0 };
   const min = Math.min(...v);
   const cmp = p.variants.map((x) => parseFloat(x.compare_at_price ?? '0')).filter((n) => n > 0);
   return { price: min, varies: Math.max(...v) !== min, compare: cmp.length ? Math.max(...cmp) : 0 };
@@ -149,7 +150,7 @@ export default function MlIndustry({ section, context }: SectionProps) {
                             <span className="ml-cb__price">
                               <span className={sale ? 'ml-cb__now' : undefined}>
                                 {varies ? 'From ' : ''}
-                                {money(price)}
+                                {priceText(price)}
                               </span>
                               {sale && <s>{money(compare)}</s>}
                             </span>

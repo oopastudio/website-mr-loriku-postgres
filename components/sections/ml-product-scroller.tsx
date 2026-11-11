@@ -1,5 +1,5 @@
 import { getCollection } from '@/lib/catalog';
-import { cx, imageUrl, money } from '@/lib/format';
+import { cx, imageUrl, money, priceText } from '@/lib/format';
 import type { SectionProps } from './registry';
 import { SaveButton, calmTitle, featuredImage, priceVaries, productCompareAt, productPrice } from './ml-home-shared';
 import { discountPct, rowProducts } from './home-picks';
@@ -37,10 +37,10 @@ export default function MlProductScroller({ section }: SectionProps) {
                     <span className="ml-dealtile__img">
                       <img src={imageUrl(img.src, 600)} alt="" loading="lazy" width={600} height={800} />
                     </span>
-                    <span className="ml-dealtile__headline">{pct ? `${pct}% off` : money(productPrice(p))}</span>
+                    <span className="ml-dealtile__headline">{pct ? `${pct}% off` : priceText(productPrice(p))}</span>
                     <span className="ml-dealtile__text">
                       {calmTitle(p.title)}
-                      {pct ? ` · now ${money(productPrice(p))}` : ''}
+                      {pct ? ` · now ${priceText(productPrice(p))}` : ''}
                     </span>
                   </a>
                   <SaveButton product={p} title={calmTitle(p.title)} />
@@ -61,7 +61,7 @@ export default function MlProductScroller({ section }: SectionProps) {
                   ) : null}
                   <span className="ml-row__price">
                     {priceVaries(p) && !pct ? 'From ' : ''}
-                    {money(productPrice(p))}
+                    {priceText(productPrice(p))}
                     {pct ? <s>{money(productCompareAt(p))}</s> : null}
                   </span>
                   <span className="ml-row__name">{calmTitle(p.title)}</span>

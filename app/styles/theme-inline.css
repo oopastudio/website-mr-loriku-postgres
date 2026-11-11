@@ -1299,3 +1299,14 @@
     [data-sugg] > li:nth-child(n+6) { display: none; }
     .ml-srch__foot { margin-top: 0; }
   }
+
+/* "Request a quote" link in place of Add to cart ($0 = price not set): same box as the button */
+a.add-to-cart-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  white-space: nowrap;
+  text-decoration: none;
+  width: 100%;
+}

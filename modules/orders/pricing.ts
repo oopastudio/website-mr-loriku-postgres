@@ -38,6 +38,7 @@ export async function priceLines(tx: Tx, buyer: Buyer, lines: { variantId: numbe
     const s = school.find((x) => x.variantId === l.variantId);
     const b = breaks.find((x) => x.variantId === l.variantId && l.quantity >= x.minQty);
     const [unit, source]: [number, PricedLine['priceSource']] = s ? [s.priceCents, 'school'] : b ? [b.priceCents, 'price_list'] : [list, 'retail'];
+    if (source === 'retail' && unit <= 0) throw new PricingError(`${r.p.title} has no price yet. Ask us for a quote instead.`);
     return {
       variantId: r.v.id, productId: r.p.id, categoryId: r.p.categoryId, title: r.v.title && r.v.title !== 'Default Title' ? `${r.p.title} – ${r.v.title}` : r.p.title, sku: r.v.sku, quantity: l.quantity,
       stockItemId: r.si?.id ?? null, tracked: r.si?.tracked ?? false, avgCostCents: r.si?.avg ?? 0,

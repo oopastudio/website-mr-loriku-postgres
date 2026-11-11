@@ -65,6 +65,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   }, [lines, note, loaded]);
 
   const add = useCallback<CartContextValue['add']>((line, quantity = 1) => {
+    if (!(line.price > 0)) return; // $0 = price not set: quote only (lib/format.ts hasPrice)
     const key = lineKey(line.variantId, line.properties);
     setLines((prev) => {
       if (prev.some((l) => l.key === key)) return prev.map((l) => (l.key === key ? { ...l, quantity: l.quantity + quantity } : l));

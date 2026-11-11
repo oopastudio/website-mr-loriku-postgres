@@ -81,9 +81,11 @@ const all = (sp: SearchParams, k: string): string[] => {
 };
 const one = (sp: SearchParams, k: string) => all(sp, k)[0];
 
-const prices = (p: Product) => p.variants.map((v) => parseFloat(v.price));
-export const priceMin = (p: Product) => Math.min(...prices(p));
+// $0 = price not set ("Price on request"): left out of price filters, and sorted last either way.
+const prices = (p: Product) => p.variants.map((v) => parseFloat(v.price)).filter((n) => n > 0);
+export const priceMin = (p: Product) => Math.min(...prices(p)); // Infinity when no price is set
 export const priceMax = (p: Product) => Math.max(...prices(p));
+const priceSortDown = (p: Product) => (prices(p).length ? priceMin(p) : -1);
 
 const FACETS: string[] = ['color', 'size', 'waist', 'shoe_size'] satisfies FacetName[];
 // Colour and size filter by colour family and cleaned size (lib/product-options.ts); other options as they are.
@@ -147,8 +149,8 @@ function sortProducts(list: Product[], sort: string): Product[] {
   switch (sort) {
     case 'title-ascending': return out.sort(byTitle);
     case 'title-descending': return out.sort((a, b) => byTitle(b, a));
-    case 'price-ascending': return out.sort((a, b) => priceMin(a) - priceMin(b));
-    case 'price-descending': return out.sort((a, b) => priceMin(b) - priceMin(a));
+    case 'price-ascending': return out.sort((a, b) => (priceMin(a) === priceMin(b) ? 0 : priceMin(a) - priceMin(b)));
+    case 'price-descending': return out.sort((a, b) => priceSortDown(b) - priceSortDown(a));
     case 'created-ascending': return out.sort((a, b) => a.created_at.localeCompare(b.created_at));
     case 'created-descending': return out.sort((a, b) => b.created_at.localeCompare(a.created_at));
     default: return out; // manual, best-selling, most-relevant, relevance: source order
