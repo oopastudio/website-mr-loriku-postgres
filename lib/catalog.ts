@@ -31,6 +31,13 @@ const TITLES: Record<string, string> = {
   'fast-sale': 'On sale',
   'newest-products': 'New arrivals',
   'best-selling-products': 'Bestsellers',
+  'safety-equipments': 'PPE',
+  'workwear-shirt': 'Workwear shirts',
+  'workwear-pants-mens': 'Work pants',
+  'jacket-hoodies': 'Jackets and hoodies',
+  'hi-vis': 'Hi-vis clothing',
+  mask: 'Respiratory protection',
+  'business-corporate': 'Corporate uniforms',
 };
 
 let store: Store | null = null;
