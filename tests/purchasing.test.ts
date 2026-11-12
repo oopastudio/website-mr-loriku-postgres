@@ -135,6 +135,20 @@ describe('purchase orders and receiving', () => {
     await expect(createPo(logistics, { supplierId: s.id, destinationId: shopA })).rejects.toBeInstanceOf(PermissionDenied);
   });
 
+  it('creates a draft with its lines in one go, merging repeats, and refuses bad lines', async () => {
+    const s = await createSupplier(owner, { name: `Supplier ${uid()}`, country: 'AU', defaultCurrency: 'AUD', termsDays: 30, leadTimeDays: 21 });
+    const po = await createPo(sales, { supplierId: s.id, destinationId: shopA, lines: [
+      { stockItemId: item, quantity: 3, unitCost: 1000 },
+      { stockItemId: item, quantity: 4, unitCost: 1250 }, // same item again: the last one wins
+    ] });
+    expect(po.status).toBe('draft');
+    expect(po.goodsTotal).toBe(5000);
+    const lines = await withOrg((tx) => tx.select().from(poLines).where(eq(poLines.poId, po.id)), ORG);
+    expect(lines.map((l) => [l.stockItemId, l.quantity, l.unitCost])).toEqual([[item, 4, 1250]]);
+    await expect(createPo(sales, { supplierId: s.id, destinationId: shopA, lines: [{ stockItemId: item, quantity: 0, unitCost: 100 }] })).rejects.toThrow();
+    await expect(createPo(sales, { supplierId: s.id, destinationId: shopA, lines: [{ stockItemId: 2_000_000_000, quantity: 1, unitCost: 100 }] })).rejects.toThrow(/no longer stocked/);
+  });
+
   it('landed cost added after receipt splits between stock on hand and cost of goods', async () => {
     const { po, line } = await orderedPo(10);
     await receivePo(logistics, po.id, { idempotencyKey: randomUUID(), lines: [{ poLineId: line.id, accept: 10, expiresOn: '2031-01-01' }] });

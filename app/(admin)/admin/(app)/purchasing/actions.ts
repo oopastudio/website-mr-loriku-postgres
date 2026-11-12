@@ -3,13 +3,14 @@
 import { randomUUID } from 'node:crypto';
 import { redirect } from 'next/navigation';
 import { clientIp, requireStaff } from '@/lib/auth/staff';
-import { PermissionDenied } from '@/lib/permissions';
+import { can, PermissionDenied } from '@/lib/permissions';
 import { AccountsError, createCompany, createCreditNote, createInvoice, recordCustomerPayment, releaseHold, updateCompany, voidInvoice } from '@/modules/customers/service';
 import { InventoryError } from '@/modules/inventory/service';
 import { FxError, setCurrencyEnabled, setRate } from '@/modules/platform/fx';
 import { acceptVariance, applyCredit, cancelRts, createBill, createRts, creditRts, recordSupplierPayment, sendRts, voidBill, RTS_REASONS } from '@/modules/purchasing/payables';
-import { addExtraCost, cancelPo, closePo, createPo, createSupplier, decidePo, EXTRA_TYPES, markOrdered, PurchasingError, receivePo, REJECT_REASONS, setPoLine, setSupplierItem, submitPo, updateSupplier } from '@/modules/purchasing/service';
+import { addExtraCost, cancelPo, closePo, createPo, createSupplier, decidePo, EXTRA_TYPES, markOrdered, PurchasingError, receivePo, REJECT_REASONS, setPoLine, type PoLineInput, setSupplierItem, submitPo, updateSupplier } from '@/modules/purchasing/service';
 import { acceptSuggestion, dismissSuggestion, recalculate } from '@/modules/purchasing/reorder';
+import { browsePoItems, type PoPickRow } from './data';
 import { cancelTransfer, createFromSuggestions, createTransfer, markReady, receiveTransfer, setStockRule, shipTransfer, type Suggestion } from '@/modules/purchasing/transfers';
 
 // Server actions for purchasing, transfers, accounts and exchange rates. Every one re-checks the
@@ -61,10 +62,26 @@ export async function setSupplierItemAction(f: FormData) {
 
 const po = (id: number) => `/admin/purchasing/orders/${id}`;
 
+/** The lines the new-order form sends as JSON: [{ stockItemId, quantity, unitCost: "12.50" }]. */
+function linesOf(f: FormData): PoLineInput[] {
+  try {
+    const raw = JSON.parse(str(f, 'lines') || '[]') as { stockItemId: unknown; quantity: unknown; unitCost: unknown }[];
+    return raw.map((l) => ({ stockItemId: Number(l.stockItemId), quantity: Number(l.quantity), unitCost: Math.round(Number(String(l.unitCost).replace(/[,\s$]/g, '')) * 100) }));
+  } catch { return []; }
+}
+
 export async function createPoAction(f: FormData) {
   const { actor } = await requireStaff();
   const ip = await clientIp();
-  await run('/admin/purchasing/orders/new', 'Draft created. Add the lines.', () => createPo(actor, { supplierId: int(f, 'supplierId'), destinationId: int(f, 'destinationId'), currency: str(f, 'currency') || undefined, reference: str(f, 'reference'), expectedOn: str(f, 'expectedOn') || null, note: str(f, 'note') }, { ip }), (r) => po((r as { id: number }).id));
+  const lines = linesOf(f);
+  await run('/admin/purchasing/orders/new', lines.length ? 'Draft created.' : 'Draft created. Add the lines.', () => createPo(actor, { supplierId: int(f, 'supplierId'), destinationId: int(f, 'destinationId'), currency: str(f, 'currency') || undefined, reference: str(f, 'reference'), expectedOn: str(f, 'expectedOn') || null, note: str(f, 'note'), lines }, { ip }), (r) => po((r as { id: number }).id));
+}
+
+/** For the "Add products" dialog on a new purchase order. */
+export async function searchPoItemsAction(q: string, supplierId: number | null): Promise<PoPickRow[]> {
+  const { actor } = await requireStaff();
+  if (!can(actor, 'po.draft')) return [];
+  return browsePoItems(actor.organisationId, String(q ?? '').slice(0, 100), supplierId && Number.isSafeInteger(supplierId) ? supplierId : null);
 }
 
 export async function setPoLineAction(f: FormData) {

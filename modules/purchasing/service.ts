@@ -127,8 +127,16 @@ async function recalc(tx: Tx, poId: number) {
   return Number(r.total);
 }
 
-export async function createPo(actor: Actor, input: { supplierId: number; destinationId: number; currency?: string; reference?: string; expectedOn?: string | null; note?: string }, ctx: { ip?: string | null } = {}) {
+export type PoLineInput = { stockItemId: number; quantity: number; unitCost: number };
+
+/** A draft purchase order, with its first lines when the form sends them (all in one transaction). */
+export async function createPo(actor: Actor, input: { supplierId: number; destinationId: number; currency?: string; reference?: string; expectedOn?: string | null; note?: string; lines?: PoLineInput[] }, ctx: { ip?: string | null } = {}) {
   requirePermission(actor, 'po.draft');
+  const lines = [...new Map((input.lines ?? []).map((l) => [l.stockItemId, l])).values()];
+  for (const l of lines) {
+    if (!Number.isInteger(l.quantity) || l.quantity < 1 || l.quantity > 1_000_000) fail('Enter a whole number of units for each product.');
+    if (!Number.isInteger(l.unitCost) || l.unitCost < 0) fail('Enter the unit cost for each product.');
+  }
   return withOrg(async (tx) => {
     const [s] = await tx.select().from(suppliers).where(eq(suppliers.id, input.supplierId));
     if (!s || !s.active) fail('Choose an active supplier.');
@@ -141,7 +149,13 @@ export async function createPo(actor: Actor, input: { supplierId: number; destin
       organisationId: actor.organisationId, number, supplierId: s.id, destinationId: loc.id, currency, termsDays: s.termsDays,
       reference: input.reference?.trim() || null, expectedOn: input.expectedOn || null, note: input.note?.trim() || null, createdBy: actor.staffId,
     }).returning();
-    await writeAudit(tx, { organisationId: actor.organisationId, action: 'po.create', actorStaffId: actor.staffId, entityType: 'purchase_order', entityId: po.id, after: { number, supplier: s.code, currency }, ip: ctx.ip });
+    if (lines.length) {
+      const found = await tx.select({ id: stockItems.id }).from(stockItems).where(inArray(stockItems.id, lines.map((l) => l.stockItemId)));
+      if (found.length !== lines.length) fail('One of the products is no longer stocked. Remove it and try again.');
+      await tx.insert(poLines).values(lines.map((l) => ({ organisationId: actor.organisationId, poId: po.id, stockItemId: l.stockItemId, quantity: l.quantity, unitCost: l.unitCost })));
+      po.goodsTotal = await recalc(tx, po.id);
+    }
+    await writeAudit(tx, { organisationId: actor.organisationId, action: 'po.create', actorStaffId: actor.staffId, entityType: 'purchase_order', entityId: po.id, after: { number, supplier: s.code, currency, lines: lines.length }, ip: ctx.ip });
     return po;
   }, actor.organisationId);
 }

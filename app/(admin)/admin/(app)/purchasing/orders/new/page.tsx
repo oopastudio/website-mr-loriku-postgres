@@ -2,17 +2,17 @@ import type { Metadata } from 'next';
 import { requireStaff } from '@/lib/auth/staff';
 import { staffTr } from '@/lib/i18n/server';
 import { can } from '@/lib/permissions';
-import { createPoAction } from '../../actions';
 import { Flash, type FlashParams } from '../../../Flash';
 import { NotAllowed } from '../../../NotAllowed';
 import { listLocations } from '../../../data';
 import { listCurrencies, listSuppliers } from '../../data';
+import { NewPoForm, type NewPoLabels } from './NewPoForm.client';
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await staffTr())('New purchase order') };
 }
 
-// Laid out like Shopify's purchase order: supplier | destination, a row of terms, products, then the note beside the cost summary.
+// Like Shopify's: supplier then destination, products added from the catalogue, cost summary and details on the right.
 export default async function NewPoPage({ searchParams }: { searchParams: FlashParams }) {
   const s = await requireStaff();
   if (!can(s.actor, 'po.draft')) return <NotAllowed />;
@@ -20,6 +20,18 @@ export default async function NewPoPage({ searchParams }: { searchParams: FlashP
   const orgId = s.actor.organisationId;
   const [sups, locations, currencies] = await Promise.all([listSuppliers(orgId), listLocations(orgId), listCurrencies(orgId)]);
   const active = sups.filter((x) => x.active);
+  const t: NewPoLabels = {
+    supplier: tr('Supplier'), selectSupplier: tr('Select supplier'), searchSuppliers: tr('Search suppliers'),
+    destination: tr('Deliver to'), selectDestination: tr('Select destination'), searchLocations: tr('Search locations'), noMatches: tr('Nothing matches.'),
+    products: tr('Products'), supplierSku: tr('Supplier SKU'), qty: tr('Qty'), cost: tr('Cost ({currency})'), total: tr('Total'), remove: tr('Remove'),
+    searchToAdd: tr('Search products to add'), addProducts: tr('Add products'), searchProducts: tr('Search by name, SKU or barcode'), available: tr('Available'),
+    selected: tr('{n} variants selected'), cancel: tr('Cancel'), addToPo: tr('Add to purchase order'), close: tr('Close'),
+    noProducts: tr('No stocked product matches.'), loading: tr('Loading…'),
+    costSummary: tr('Cost summary'), orderDetails: tr('Order details'), variantsItems: tr('{v} variants ({n} items)'),
+    poDetails: tr('Purchase order details'), expectedOn: tr('Expected on'), reference: tr('Their quote or reference'), note: tr('Note to supplier'),
+    terms: tr('Terms'), termsDays: tr('{n} days'), currency: tr('Currency'), createDraft: tr('Create draft'),
+    needSupplier: tr('Choose a supplier first.'), needDestination: tr('Choose where the goods are delivered.'),
+  };
 
   return (
     <div className="adm-po">
@@ -30,58 +42,12 @@ export default async function NewPoPage({ searchParams }: { searchParams: FlashP
       </div>
       <Flash {...await searchParams} />
       {!active.length ? <p className="adm-msg info">{tr('Add a supplier first:')} <a href="/admin/purchasing/suppliers">{tr('Suppliers')}</a>.</p> : (
-        <form id="po-new" action={createPoAction} className="adm-po">
-          <div className="adm-po-card adm-po-split">
-            <section>
-              <label>{tr('Supplier')}
-                <select name="supplierId" required>{active.map((x) => <option key={x.id} value={x.id}>{x.name} · {x.defaultCurrency}</option>)}</select>
-              </label>
-            </section>
-            <section>
-              <label>{tr('Deliver to')}
-                <select name="destinationId" required>{locations.map((l) => <option key={l.id} value={l.id}>{l.code} · {l.name}</option>)}</select>
-              </label>
-            </section>
-          </div>
-
-          <div className="adm-po-card">
-            <section className="adm-po-fields">
-              <label>{tr('Currency')}
-                <select name="currency" defaultValue=""><option value="">{tr('Supplier’s currency')}</option>{currencies.map((c) => <option key={c.code}>{c.code}</option>)}</select>
-              </label>
-              <label>{tr('Expected on')} <input name="expectedOn" type="date" /></label>
-              <label>{tr('Their quote or reference')} <input name="reference" /></label>
-            </section>
-          </div>
-
-          <div className="adm-po-card">
-            <section>
-              <h2>{tr('Products')}</h2>
-              <p className="adm-muted" style={{ margin: 0 }}>{tr('Create the draft, then find and add products to it. Payment terms come from the supplier.')}</p>
-            </section>
-          </div>
-
-          <div className="adm-po-bottom">
-            <div className="adm-po-card">
-              <section>
-                <h2>{tr('Additional details')}</h2>
-                <label>{tr('Note')} <textarea name="note" rows={3} /></label>
-              </section>
-            </div>
-            <div className="adm-po-card">
-              <section>
-                <h2>{tr('Cost summary')}</h2>
-                <dl className="adm-po-sum">
-                  <div><dt>{tr('Products')}</dt><dd>0</dd></div>
-                  <div><dt>{tr('Freight, duty and fees')}</dt><dd>—</dd></div>
-                  <div className="total"><dt>{tr('Goods')}</dt><dd>—</dd></div>
-                </dl>
-              </section>
-            </div>
-          </div>
-
-          <div className="adm-po-foot"><button className="adm-btn">{tr('Create draft')}</button></div>
-        </form>
+        <NewPoForm
+          suppliers={active.map((x) => ({ id: x.id, name: x.name, currency: x.defaultCurrency, termsDays: x.termsDays }))}
+          locations={locations.map((l) => ({ id: l.id, code: l.code, name: l.name }))}
+          currencies={currencies.map((c) => c.code)}
+          t={t}
+        />
       )}
     </div>
   );

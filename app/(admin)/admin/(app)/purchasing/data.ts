@@ -1,12 +1,12 @@
 import 'server-only';
-import { and, asc, eq, gt, inArray } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, sql } from 'drizzle-orm';
 import { withOrg, type Tx } from '@/lib/db/client';
 import { can, decide, type Actor } from '@/lib/permissions';
-import { products, variants } from '@/modules/catalogue/schema';
+import { productImages, products, variants } from '@/modules/catalogue/schema';
 import { bySize, FIND_LIMIT, itemMatch } from '@/modules/catalogue/search';
-import { lotLevels, lots, stockItems } from '@/modules/inventory/schema';
+import { lotLevels, lots, stockItems, stockLevels } from '@/modules/inventory/schema';
 import { currencies } from '@/modules/platform/schema';
-import { suppliers } from '@/modules/purchasing/schema';
+import { supplierItems, suppliers } from '@/modules/purchasing/schema';
 
 /** 12345 → "$123.45" for USD, "123.45 AUD" for anything else. */
 export const money = (minor: number | string | null | undefined, currency = 'USD') => {
@@ -54,4 +54,33 @@ export function findLots(orgId: number, locationId: number, q: string | undefine
     .innerJoin(variants, eq(variants.id, stockItems.variantId)).innerJoin(products, eq(products.id, variants.productId))
     .where(and(eq(lotLevels.locationId, locationId), gt(lotLevels.available, 0), itemMatch(q, [lots.code])))
     .orderBy(asc(products.title), asc(variants.position), asc(lots.code)).limit(FIND_LIMIT), orgId);
+}
+
+export type PoPickRow = { stockItemId: number; productId: number; product: string; variant: string | null; sku: string | null; image: string | null; available: number; supplierSku: string | null; lastCost: number | null; avgCostCents: number };
+
+/** Stocked items for the "Add products" dialog: the first 60 by name, or those matching a barcode, SKU or name. */
+export function browsePoItems(orgId: number, q: string, supplierId: number | null): Promise<PoPickRow[]> {
+  return withOrg(async (tx) => {
+    const rows = await tx.select({ stockItemId: stockItems.id, productId: products.id, product: products.title, variant: variants.title, sku: variants.sku, avgCostCents: stockItems.avgCostCents })
+      .from(stockItems).innerJoin(variants, eq(variants.id, stockItems.variantId)).innerJoin(products, eq(products.id, variants.productId))
+      .where(and(eq(stockItems.tracked, true), sql`${products.status} <> 'archived'`, ...(q.trim() ? [itemMatch(q.trim())] : [])))
+      .orderBy(asc(products.title), asc(variants.position)).limit(60);
+    if (!rows.length) return [];
+    const ids = rows.map((r) => r.stockItemId);
+    const pids = [...new Set(rows.map((r) => r.productId))];
+    const [levels, images, supplied] = await Promise.all([
+      tx.select({ id: stockLevels.stockItemId, n: sql<number>`coalesce(sum(${stockLevels.available}), 0)::int` }).from(stockLevels).where(inArray(stockLevels.stockItemId, ids)).groupBy(stockLevels.stockItemId),
+      tx.select({ productId: productImages.productId, src: productImages.src, position: productImages.position }).from(productImages).where(inArray(productImages.productId, pids)).orderBy(asc(productImages.position)),
+      supplierId ? tx.select().from(supplierItems).where(and(eq(supplierItems.supplierId, supplierId), inArray(supplierItems.stockItemId, ids))) : Promise.resolve([]),
+    ]);
+    return rows.map((r) => {
+      const si = supplied.find((x) => x.stockItemId === r.stockItemId);
+      return {
+        ...r, variant: r.variant && r.variant !== 'Default Title' ? r.variant : null,
+        image: images.find((i) => i.productId === r.productId)?.src ?? null,
+        available: levels.find((l) => l.id === r.stockItemId)?.n ?? 0,
+        supplierSku: si?.supplierSku ?? null, lastCost: si?.lastCost ?? null,
+      };
+    });
+  }, orgId);
 }
