@@ -45,10 +45,10 @@ export default async function PrintDocketPage({ params }: { params: Promise<{ id
         .dkt-head img { height: 12mm; display: block; margin-bottom: 2mm; }
         .dkt-meta { text-align: right; }
         .dkt-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 8mm; margin-bottom: 6mm; }
-        .dkt-label { font-size: 8.5pt; text-transform: uppercase; letter-spacing: .04em; color: #555; margin-bottom: 1mm; }
+        .dkt-label { font-size: 9pt; font-weight: 700; color: #555; margin-bottom: 1mm; }
         .dkt table { width: 100%; border-collapse: collapse; margin-bottom: 8mm; }
         .dkt th, .dkt td { border-bottom: 1px solid #bbb; padding: 2mm 1.5mm; text-align: left; vertical-align: top; }
-        .dkt th { font-size: 8.5pt; text-transform: uppercase; letter-spacing: .04em; color: #555; }
+        .dkt th { font-size: 9pt; font-weight: 700; color: #555; }
         .dkt .num { text-align: right; white-space: nowrap; }
         .dkt .tick { width: 14mm; }
         .dkt-sign { display: grid; grid-template-columns: 1fr 1fr; gap: 10mm; margin-top: 12mm; }

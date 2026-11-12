@@ -136,7 +136,7 @@ export const common: Record<string, string> = {
   'Your role doesn’t allow that.': 'Ita-nia knaar la permite ida-ne’e.',
   'Saved.': 'Rai ona.',
   'Pages': 'Pájina sira',
-  '← Previous': '← Molok',
+  'Previous': 'Molok',
   'Next': 'Tuir mai',
   'Page {n}': 'Pájina {n}',
   'Showing the first {n} matches. Add a colour or size to narrow it, e.g. “{example}”.': 'Hatudu rezultadu {n} dahuluk. Aumenta kór ka medida atu hakotu, ezemplu “{example}”.',

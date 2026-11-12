@@ -425,4 +425,5 @@ export const system: Record<string, string> = {
 
   // Sign-in screens
   'QR code for your authenticator app': 'Kódigu QR ba ita-nia aplikasaun autentikadór',
+  'Skip to content': 'Ba konteúdu',
 };

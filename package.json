@@ -22,7 +22,9 @@
     "dev:totp": "tsx scripts/dev-totp.ts",
     "test": "vitest run",
     "catalogue:review": "tsx scripts/catalogue-review.ts",
-    "catalogue:apply": "tsx scripts/catalogue-apply.ts"
+    "catalogue:apply": "tsx scripts/catalogue-apply.ts",
+    "craft-check": "find 'app/(admin)' -name '*.tsx' -o -name '*.css' | tr '\\n' '\\0' | xargs -0 python3 scripts/slop-check.py",
+    "layout-check": "node scripts/layout-check.js"
   },
   "dependencies": {
     "@node-rs/argon2": "^2.2.2",
@@ -48,6 +50,7 @@
     "drizzle-kit": "^0.31.11",
     "eslint": "^9",
     "eslint-config-next": "15.5.28",
+    "playwright": "^1.65.0",
     "tsx": "^4.23.15",
     "typescript": "^5",
     "vitest": "^4.1.12"

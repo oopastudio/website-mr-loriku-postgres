@@ -9,7 +9,7 @@ export function PasswordInput({ showLabel, hideLabel }: { showLabel: string; hid
     <span className="adm-pw">
       <input name="password" type={shown ? 'text' : 'password'} autoComplete="current-password" required />
       <button type="button" onClick={() => setShown(!shown)} aria-pressed={shown} aria-label={shown ? hideLabel : showLabel} title={shown ? hideLabel : showLabel}>
-        {shown ? <EyeOff size={18} strokeWidth={1.8} aria-hidden /> : <Eye size={18} strokeWidth={1.8} aria-hidden />}
+        {shown ? <EyeOff size={20} strokeWidth={2} aria-hidden /> : <Eye size={20} strokeWidth={2} aria-hidden />}
       </button>
     </span>
   );
