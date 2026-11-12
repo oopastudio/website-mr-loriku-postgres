@@ -25,7 +25,7 @@ const WEEKDAYS = [[1, 'Mon'], [2, 'Tue'], [3, 'Wed'], [4, 'Thu'], [5, 'Fri'], [6
 // Weekday and month names for the Tetun day label; English uses the browser-style format
 const LONG_DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-const ACCOUNT_TYPES = { any: 'Any customer', individual: 'Individual', business: 'Business', reseller: 'Reseller', school: 'School parent' } as const;
+const ACCOUNT_TYPES = { any: 'Any customer', individual: 'Individual', business: 'Business', reseller: 'Reseller' } as const;
 const RELATED = ['pickup_hold_days', 'bank_transfer_details', 'return_window_days'] as const;
 const EMPTY_RULE_ROWS = 3;
 const dayLabel = (d: Date, tr: Tr) => {

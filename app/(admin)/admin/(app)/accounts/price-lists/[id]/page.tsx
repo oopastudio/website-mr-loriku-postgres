@@ -7,7 +7,7 @@ import { can } from '@/lib/permissions';
 import { companies } from '@/modules/customers/schema';
 import { priceListItems, priceLists } from '@/modules/portal/schema';
 import { money, plain } from '../../../purchasing/data';
-import { findVariants, shopPrice, variantNames } from '../../../schools/data';
+import { findVariants, shopPrice, variantNames } from '../variants';
 import { Flash } from '../../../Flash';
 import { NotAllowed } from '../../../NotAllowed';
 import { assignCompanyAction, removePriceListItemAction, setPriceListItemAction, updatePriceListAction } from '../actions';

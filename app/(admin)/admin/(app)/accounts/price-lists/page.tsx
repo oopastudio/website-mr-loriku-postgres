@@ -30,7 +30,7 @@ export default async function PriceListsPage({ searchParams }: { searchParams: F
     <>
       <p><a className="adm-back" href="/admin/accounts">{tr('Back')}</a></p>
       <h1>{tr('Price lists')}</h1>
-      <p className="adm-muted">{tr('Special prices for businesses, resellers and schools. An account on a list pays the list price for an item, with lower prices from a minimum quantity if you set them; items not on the list are at the normal price.')}</p>
+      <p className="adm-muted">{tr('Special prices for businesses and resellers. An account on a list pays the list price for an item, with lower prices from a minimum quantity if you set them; items not on the list are at the normal price.')}</p>
       <Flash {...await searchParams} />
       <div className="adm-table-wrap">
         <table className="adm-table">

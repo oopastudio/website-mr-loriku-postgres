@@ -56,7 +56,6 @@ const GROUPS: { key: Key | null; items: Entry[] }[] = [
     key: 'nav.group.finance',
     items: [
       { href: '/admin/accounts', key: 'nav.accounts', icon: 'accounts', open: canAccounts },
-      { href: '/admin/schools', key: 'nav.schools', icon: 'schools', permission: 'school_storefront.manage' },
       { href: '/admin/finance/bank', key: 'nav.bank', icon: 'bank', permission: 'bank.match' },
       { href: '/admin/finance/rates', key: 'nav.rates', icon: 'rates', permission: 'cost.edit' },
       { href: '/admin/finance/periods', key: 'nav.periods', icon: 'periods', permission: 'period.close' },

@@ -85,7 +85,6 @@ export const MATRIX = {
   'period.close': { owner: A, accountant: A },
   'data.export': { owner: A, accountant: L({ approvalAboveRowsSetting: 'export_row_limit' }) },
   'device.manage': { owner: A, manager: A },
-  'school_storefront.manage': { owner: A, manager: A },
   // M6, not in the spec's tables (recorded in NOTES.md for Han to confirm): portal orders, tenders, shipments
   'order.manage': { owner: A, manager: A, sales_staff: A },
   'tender.manage': { owner: A, manager: A, sales_staff: A },

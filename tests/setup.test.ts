@@ -2,13 +2,10 @@ import { and, asc, eq, gte } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { withOrg } from '@/lib/db/client';
 import { PermissionDenied, type Actor } from '@/lib/permissions';
-import { products, variants } from '@/modules/catalogue/schema';
-import { companies } from '@/modules/customers/schema';
 import { depositFor } from '@/modules/orders/checkout';
 import { depositRules, pickupSlots } from '@/modules/orders/schema';
-import { generateSlots, resetJoinCode, saveDepositRules, saveZone, setSchoolItem, setSlotCapacity, SetupError } from '@/modules/orders/setup';
+import { generateSlots, saveDepositRules, saveZone, setSlotCapacity, SetupError } from '@/modules/orders/setup';
 import { locations } from '@/modules/platform/schema';
-import { schoolItems } from '@/modules/portal/schema';
 import { ORG, seededActor, uid } from './helpers';
 
 // Back-office setup for the portal: zones, pickup slots, deposit rules and school shops.
@@ -53,28 +50,15 @@ describe('setup', () => {
 
   it('applies the first matching deposit rule', async () => {
     await saveDepositRules(owner, [
-      { accountType: 'school', minCents: 0, maxCents: null, kind: 'none', value: 0 },
+      { accountType: 'reseller', minCents: 0, maxCents: null, kind: 'none', value: 0 },
       { accountType: 'any', minCents: 0, maxCents: 50_000, kind: 'none', value: 0 },
       { accountType: 'any', minCents: 50_000, maxCents: null, kind: 'percent', value: 30 },
     ]);
     await withOrg(async (tx) => {
       expect((await depositFor(tx, 'individual', 20_000)).cents).toBe(0);
       expect((await depositFor(tx, 'individual', 100_000)).cents).toBe(30_000);
-      expect((await depositFor(tx, 'school', 100_000)).cents).toBe(0);
+      expect((await depositFor(tx, 'reseller', 100_000)).cents).toBe(0);
     }, ORG);
     await expect(saveDepositRules(owner, [{ accountType: 'any', minCents: 0, maxCents: null, kind: 'percent', value: 120 }])).rejects.toThrow(/between 1 and 100/);
-  });
-
-  it('gives a school a join code and its own items', async () => {
-    const [school] = await withOrg((tx) => tx.insert(companies).values({ organisationId: ORG, code: `SC-${uid()}`, name: 'Setup test school', type: 'school' }).returning(), ORG);
-    const code = await resetJoinCode(owner, school.id);
-    expect(code).toMatch(/^[A-HJ-NP-Z2-9]{8}$/);
-    expect(await resetJoinCode(owner, school.id)).not.toBe(code);
-    const [{ v }] = await withOrg((tx) => tx.select({ v: variants.id }).from(variants).innerJoin(products, eq(products.id, variants.productId)).where(eq(products.status, 'active')).limit(1), ORG);
-    await expect(setSchoolItem(owner, school.id, { variantId: v, priceCents: 1500, nameMaxChars: 12, service: null, active: true })).rejects.toThrow(/how names are added/);
-    await setSchoolItem(owner, school.id, { variantId: v, priceCents: 1500, nameMaxChars: 12, service: 'embroidery', active: true });
-    await setSchoolItem(owner, school.id, { variantId: v, priceCents: 1400, nameMaxChars: null, service: 'embroidery', active: true });
-    const [item] = await withOrg((tx) => tx.select().from(schoolItems).where(eq(schoolItems.companyId, school.id)), ORG);
-    expect(item).toMatchObject({ priceCents: 1400, nameMaxChars: null, service: null });
   });
 });

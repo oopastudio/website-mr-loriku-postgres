@@ -61,8 +61,8 @@ export type CheckoutInput = {
 export function buyerOf(s: CustomerSession | null): Buyer {
   if (!s) return GUEST;
   const c = s.company;
-  if (s.companyUser && c && c.status === 'approved') return { accountType: c.type as Buyer['accountType'], companyId: c.id, priceListId: c.priceListId, schoolId: null };
-  return { accountType: s.account.type as Buyer['accountType'], companyId: null, priceListId: null, schoolId: s.account.schoolId };
+  if (s.companyUser && c && c.status === 'approved') return { accountType: c.type as Buyer['accountType'], companyId: c.id, priceListId: c.priceListId };
+  return { accountType: s.account.type as Buyer['accountType'], companyId: null, priceListId: null };
 }
 
 /** The delivery zone for an area, and its fee for an order of `value` cents. */
@@ -230,7 +230,7 @@ export async function placeOrder(session: CustomerSession | null, input: Checkou
     const pickupCode = String(randomInt(0, 1_000_000)).padStart(6, '0');
     const [order] = await tx.insert(orders).values({
       organisationId: orgId, clientId: input.clientId, number, channel: opts.staff ? 'staff' : 'portal', locationId, staffId: opts.staff?.staffId ?? null,
-      customerName: input.name.trim(), customerPhone: phone, customerEmail: input.email!.trim().toLowerCase(), accountId: session?.account.id ?? null, companyId: buyer.companyId ?? buyer.schoolId,
+      customerName: input.name.trim(), customerPhone: phone, customerEmail: input.email!.trim().toLowerCase(), accountId: session?.account.id ?? null, companyId: buyer.companyId,
       addressId: input.addressId ?? null, clientPo: input.clientPo?.trim() || null, quoteId: input.quoteId ?? null, tenderId: input.tenderId ?? null, approval, paymentMethod: input.paymentMethod,
       fulfilment: input.fulfilment, pickupSlotId: input.fulfilment === 'pickup' ? input.pickupSlotId ?? null : null, pickupCode, deliveryZoneId: zoneId, deliveryAddress, deliveryFeeCents: feeCents,
       depositDueCents: deposit.cents, depositRuleId: deposit.ruleId, promotionCodes: promo.applied.filter((a) => a.code).map((a) => a.code!), language: input.language === 'en' ? 'en' : 'tet',

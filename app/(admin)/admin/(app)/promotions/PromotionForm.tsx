@@ -7,7 +7,7 @@ import { savePromotionAction } from './actions';
 import { staffTr } from '@/lib/i18n/server';
 
 export const KINDS = { percent: 'Percentage off', fixed: 'Fixed amount off', buy_x_get_y: 'Buy X get Y free', bundle: 'Bundle price' } as const;
-export const ACCOUNT_TYPES = { guest: 'Guests', individual: 'Individuals', business: 'Businesses', reseller: 'Resellers', school: 'Schools' } as const;
+export const ACCOUNT_TYPES = { guest: 'Guests', individual: 'Individuals', business: 'Businesses', reseller: 'Resellers' } as const;
 export const CHANNELS = { till: 'Till', portal: 'Portal' } as const;
 
 const plain = (c: number) => (c / 100).toFixed(2);

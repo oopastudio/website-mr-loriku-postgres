@@ -4,7 +4,7 @@ import { redirect } from 'next/navigation';
 import { clearCustomerCookie, customerToken, requireCustomer } from '@/lib/auth/customer';
 import { OrderError, buyerDecision, cancelOrder } from '@/modules/orders/checkout';
 import { ReturnError, createReturn, type ReturnReason } from '@/modules/orders/returns';
-import { PortalError, deleteCustomerAccount, joinSchool, setCompanyUser, signOutCustomer } from '@/modules/portal/auth';
+import { PortalError, deleteCustomerAccount, setCompanyUser, signOutCustomer } from '@/modules/portal/auth';
 
 // Portal actions. Each one re-reads the signed-in customer; the modules check what that customer may do.
 
@@ -27,11 +27,6 @@ export async function signOutAction() {
   await signOutCustomer(await customerToken());
   await clearCustomerCookie();
   redirect('/');
-}
-
-export async function joinSchoolAction(f: FormData) {
-  const s = await requireCustomer();
-  await run('/account', 'You’ve joined your school’s shop.', () => joinSchool(s.account.id, str(f, 'code')), '/account/school');
 }
 
 export async function cancelOrderAction(f: FormData) {

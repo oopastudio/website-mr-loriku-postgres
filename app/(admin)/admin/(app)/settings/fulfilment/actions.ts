@@ -73,7 +73,7 @@ export async function setSlotCapacityAction(f: FormData) {
 
 // ---- Deposit rules ----
 
-const ACCOUNT_TYPES = ['any', 'individual', 'business', 'reseller', 'school'] as const;
+const ACCOUNT_TYPES = ['any', 'individual', 'business', 'reseller'] as const;
 const KINDS = ['none', 'percent', 'fixed'] as const;
 
 /** Reads the rule rows in their order; a row with no kind chosen is dropped. */

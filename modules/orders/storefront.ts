@@ -1,16 +1,15 @@
 // Read-side helpers for the storefront and portal pages: what checkout can offer, an order as the
-// customer sees it, a customer's orders and a school's shop.
+// customer sees it and a customer's orders.
 
-import { and, asc, desc, eq, gt, inArray, lt, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, lt, sql } from 'drizzle-orm';
 import { withOrg, type Tx } from '@/lib/db/client';
-import { products, productImages, variants } from '@/modules/catalogue/schema';
 import { companies } from '@/modules/customers/schema';
 import { settings } from '@/modules/platform/schema';
 import type { CustomerSession } from '@/modules/portal/auth';
-import { companyAddresses, companyUsers, customerAccounts, schoolItems } from '@/modules/portal/schema';
+import { companyAddresses, companyUsers, customerAccounts } from '@/modules/portal/schema';
 import { orderLines, orders, payments } from '@/modules/sales/schema';
 import { buyerOf } from './checkout';
-import { portalLocationId, stockBadges } from './pricing';
+import { portalLocationId } from './pricing';
 import { customisationJobs, deliveryDockets, deliveryZones, pickupSlots, returns } from './schema';
 
 export async function settingText(tx: Tx, key: string, fallback = '') {
@@ -74,27 +73,6 @@ export async function companyPeople(companyId: number) {
     users: await tx.select({ cu: companyUsers, name: customerAccounts.name, email: customerAccounts.email, status: customerAccounts.status }).from(companyUsers).innerJoin(customerAccounts, eq(customerAccounts.id, companyUsers.accountId)).where(eq(companyUsers.companyId, companyId)).orderBy(asc(customerAccounts.name)),
     addresses: await tx.select().from(companyAddresses).where(and(eq(companyAddresses.companyId, companyId), eq(companyAddresses.active, true))).orderBy(asc(companyAddresses.label)),
   }));
-}
-
-/** A school's shop: only its items, at its prices, with the name limit, image and stock badge. */
-export async function schoolShop(schoolId: number) {
-  return withOrg(async (tx) => {
-    const [school] = await tx.select().from(companies).where(and(eq(companies.id, schoolId), eq(companies.type, 'school')));
-    if (!school) return null;
-    const items = await tx.select({ si: schoolItems, v: variants, p: { id: products.id, handle: products.handle, title: products.title } }).from(schoolItems)
-      .innerJoin(variants, eq(variants.id, schoolItems.variantId)).innerJoin(products, eq(products.id, variants.productId))
-      .where(and(eq(schoolItems.companyId, schoolId), eq(schoolItems.active, true), eq(products.status, 'active'))).orderBy(asc(products.title), asc(variants.position));
-    const productIds = [...new Set(items.map((i) => i.p.id))];
-    const images = productIds.length ? await tx.select({ productId: productImages.productId, src: productImages.src, position: productImages.position }).from(productImages).where(inArray(productImages.productId, productIds)).orderBy(asc(productImages.position)) : [];
-    const badges = await stockBadges(tx, items.map((i) => i.v.id)).catch(() => new Map());
-    return {
-      school,
-      items: items.map((i) => ({
-        variantId: i.v.id, productHandle: i.p.handle, productTitle: i.p.title, variantTitle: i.v.title === 'Default Title' ? null : i.v.title, sku: i.v.sku,
-        priceCents: i.si.priceCents, nameMaxChars: i.si.nameMaxChars, image: images.find((x) => x.productId === i.p.id)?.src ?? null, badge: badges.get(i.v.id) ?? 'back_order',
-      })),
-    };
-  });
 }
 
 /** Orders waiting for the buyer admin. */

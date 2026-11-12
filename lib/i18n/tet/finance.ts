@@ -100,7 +100,7 @@ export const finance: Record<string, string> = {
   payment: 'pagamentu',
 
   // Price lists
-  'Special prices for businesses, resellers and schools. An account on a list pays the list price for an item, with lower prices from a minimum quantity if you set them; items not on the list are at the normal price.': 'Presu espesiál ba negósiu, revendedór no eskola. Konta ida iha lista selu presu lista nian ba artigu ida, ho presu ki’ik liu husi kuantidade mínima se ita define; artigu ne’ebé la iha lista selu presu normál.',
+  'Special prices for businesses and resellers. An account on a list pays the list price for an item, with lower prices from a minimum quantity if you set them; items not on the list are at the normal price.': 'Presu espesiál ba negósiu no revendedór. Konta ida iha lista selu presu lista nian ba artigu ida, ho presu ki’ik liu husi kuantidade mínima se ita define; artigu ne’ebé la iha lista selu presu normál.',
   For: 'Ba',
   Prices: 'Presu sira',
   off: 'la ativu',

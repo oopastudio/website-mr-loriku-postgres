@@ -232,10 +232,10 @@ async function main() {
     }
   }
 
-  // ---- Business, reseller and school accounts with invoices on terms ----
+  // ---- Business and reseller accounts with invoices on terms (the two schools buy on a business account) ----
   const COMPANIES = [
-    { name: 'Escola Secundária Nicolau Lobato', type: 'school', paymentTermsDays: 30, creditLimitCents: 500000, address: 'Rua de Becora, Dili' },
-    { name: 'Colégio Santo Inácio de Loiola', type: 'school', paymentTermsDays: 30, creditLimitCents: 400000, address: 'Kasait, Liquiçá' },
+    { name: 'Escola Secundária Nicolau Lobato', type: 'business', paymentTermsDays: 30, creditLimitCents: 500000, address: 'Rua de Becora, Dili' },
+    { name: 'Colégio Santo Inácio de Loiola', type: 'business', paymentTermsDays: 30, creditLimitCents: 400000, address: 'Kasait, Liquiçá' },
     { name: 'Timor Plaza Offices Lda', type: 'business', paymentTermsDays: 14, creditLimitCents: 250000, address: 'Timor Plaza, Comoro' },
     { name: 'Ministério da Saúde: Logística', type: 'business', paymentTermsDays: 45, creditLimitCents: 1500000, address: 'Rua de Caicoli, Dili' },
     { name: 'Hotel Esplanada', type: 'business', paymentTermsDays: 30, creditLimitCents: 300000, address: 'Avenida de Portugal, Dili' },

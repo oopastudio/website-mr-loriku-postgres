@@ -1,6 +1,6 @@
 import { requireCustomer } from '@/lib/auth/customer';
 import { companyPeople, customerOrders, ORDER_STATE, waitingForBuyer } from '@/modules/orders/storefront';
-import { buyerDecisionAction, deleteAccountAction, joinSchoolAction, setCompanyUserAction, signOutAction } from './actions';
+import { buyerDecisionAction, deleteAccountAction, setCompanyUserAction, signOutAction } from './actions';
 
 export const metadata = { title: 'Your account', robots: { index: false } };
 export const dynamic = 'force-dynamic';
@@ -19,7 +19,6 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
     admin && s.company ? companyPeople(s.company.id) : Promise.resolve(null),
     admin && s.company ? waitingForBuyer(s.company.id) : Promise.resolve([]),
   ]);
-  const isParent = !s.companyUser;
 
   return (
     <div className="ml-portal">
@@ -123,20 +122,6 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
         </div>
 
         <div className="ml-portal__col">
-          {isParent && (
-            <section className="ml-portal__card ml-portal__card--tint" aria-labelledby="school-h">
-              <h2 id="school-h">School uniforms</h2>
-              {a.schoolId ? (
-                <p><a className="ml-portal__btn ml-portal__btn--dark" href="/account/school">Open your school’s shop</a></p>
-              ) : (
-                <form action={joinSchoolAction} className="ml-portal__form ml-co" style={{ padding: 0 }}>
-                  <label className="ml-co__field">School code<input name="code" autoCapitalize="characters" required /></label>
-                  <button className="ml-portal__btn ml-portal__btn--dark">Join</button>
-                  <p className="ml-co__muted">The school gives you this code. Its shop shows only its uniform, at its prices, with names added.</p>
-                </form>
-              )}
-            </section>
-          )}
           {a.storeCreditCents > 0 && (
             <section className="ml-portal__card" aria-labelledby="credit-h">
               <h2 id="credit-h">Store credit</h2>
