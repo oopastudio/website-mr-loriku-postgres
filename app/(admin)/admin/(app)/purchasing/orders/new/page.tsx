@@ -29,7 +29,7 @@ export default async function NewPoPage({ searchParams }: { searchParams: FlashP
     noProducts: tr('No stocked product matches.'), loading: tr('Loading…'),
     costSummary: tr('Cost summary'), orderDetails: tr('Order details'), variantsItems: tr('{v} variants ({n} items)'),
     poDetails: tr('Purchase order details'), expectedOn: tr('Expected on'), reference: tr('Their quote or reference'), note: tr('Note to supplier'),
-    terms: tr('Terms'), termsDays: tr('{n} days'), currency: tr('Currency'), createDraft: tr('Create draft'),
+    terms: tr('Terms'), termsDays: tr('{n} days'), currency: tr('Currency'), createDraft: tr('Create purchase order'),
     needSupplier: tr('Choose a supplier first.'), needDestination: tr('Choose where the goods are delivered.'),
   };
 
@@ -38,7 +38,7 @@ export default async function NewPoPage({ searchParams }: { searchParams: FlashP
       <div><a className="adm-back" href="/admin/purchasing/orders">{tr('Back')}</a></div>
       <div className="adm-po-head">
         <h1>{tr('New purchase order')}</h1>
-        {active.length > 0 && <div className="adm-po-actions"><button className="adm-btn" form="po-new">{tr('Create draft')}</button></div>}
+        {active.length > 0 && <div className="adm-po-actions"><button className="adm-btn" form="po-new">{tr('Create purchase order')}</button></div>}
       </div>
       <Flash {...await searchParams} />
       {!active.length ? <p className="adm-msg info">{tr('Add a supplier first:')} <a href="/admin/purchasing/suppliers">{tr('Suppliers')}</a>.</p> : (

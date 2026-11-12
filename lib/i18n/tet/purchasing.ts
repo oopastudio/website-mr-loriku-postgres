@@ -92,7 +92,7 @@ export const purchasing: Record<string, string> = {
   'Supplier’s currency': 'Moeda fornesedór nian',
   'Their quote or reference': 'Sira-nia orsamentu ka referénsia',
   'Expected on': 'Hein iha data',
-  'Create draft': 'Kria rascunho',
+  'Create purchase order': 'Kria orden sosa',
 
   // Purchase order page
   'to {code}': 'ba {code}',
@@ -430,7 +430,8 @@ export const purchasing: Record<string, string> = {
   // Action messages: purchasing (purchasing/actions.ts)
   'Supplier added.': 'Fornesedór aumenta ona.',
   'Item saved.': 'Artigu rai ona.',
-  'Draft created. Add the lines.': 'Rascunho kria ona. Aumenta liña sira.',
+  'Purchase order created.': 'Orden sosa kria ona.',
+  'Purchase order created. Add the lines.': 'Orden sosa kria ona. Aumenta liña sira.',
   'Line saved.': 'Liña rai ona.',
   'Landed cost adjustment posted: average costs updated.': 'Ajustamentu kustu to’o mai rejista ona: kustu médiu atualiza ona.',
   'Cost added.': 'Kustu aumenta ona.',

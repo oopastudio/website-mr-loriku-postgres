@@ -74,7 +74,7 @@ export async function createPoAction(f: FormData) {
   const { actor } = await requireStaff();
   const ip = await clientIp();
   const lines = linesOf(f);
-  await run('/admin/purchasing/orders/new', lines.length ? 'Draft created.' : 'Draft created. Add the lines.', () => createPo(actor, { supplierId: int(f, 'supplierId'), destinationId: int(f, 'destinationId'), currency: str(f, 'currency') || undefined, reference: str(f, 'reference'), expectedOn: str(f, 'expectedOn') || null, note: str(f, 'note'), lines }, { ip }), (r) => po((r as { id: number }).id));
+  await run('/admin/purchasing/orders/new', lines.length ? 'Purchase order created.' : 'Purchase order created. Add the lines.', () => createPo(actor, { supplierId: int(f, 'supplierId'), destinationId: int(f, 'destinationId'), currency: str(f, 'currency') || undefined, reference: str(f, 'reference'), expectedOn: str(f, 'expectedOn') || null, note: str(f, 'note'), lines }, { ip }), (r) => po((r as { id: number }).id));
 }
 
 /** For the "Add products" dialog on a new purchase order. */
