@@ -106,7 +106,7 @@ export default async function CountPage({ params, searchParams }: { params: Prom
       </div>
 
       {c.status === 'open' && canCount && (
-        <section className="adm-card" style={{ marginTop: 20 }}>
+        <section className="adm-card" style={{ marginTop: 24 }}>
           <h2 style={{ marginTop: 0 }}>{tr('Add a counted item')}</h2>
           <form className="adm-filters" style={{ marginBottom: 12 }}>
             <input className="grow" name="find" placeholder={tr('Scan a barcode, or type a SKU or name')} defaultValue={sp.find} autoFocus />
@@ -132,7 +132,7 @@ export default async function CountPage({ params, searchParams }: { params: Prom
         </section>
       )}
 
-      <div className="adm-row" style={{ marginTop: 20 }}>
+      <div className="adm-row" style={{ marginTop: 24 }}>
         {c.status === 'open' && canCount && lines.length > 0 && (
           <form action={submitCountAction}><input type="hidden" name="countId" value={id} /><button className="adm-btn">{tr('Submit for approval')}</button></form>
         )}

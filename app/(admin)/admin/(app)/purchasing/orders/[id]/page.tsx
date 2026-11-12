@@ -143,7 +143,7 @@ export default async function PoPage({ params, searchParams }: { params: Promise
                 {extras.map((x) => (
                   <tr key={x.id}>
                     <td>{tr.msg(EXTRA_TYPES[x.type as keyof typeof EXTRA_TYPES] ?? x.type)}</td>
-                    <td>{x.description}</td>
+                    <td className="adm-wrap">{x.description}</td>
                     <td className="adm-num">{money(x.amount, x.currency)}</td>
                     <td className="adm-num">{x.usdCents == null ? tr('when received') : money(x.usdCents)}</td>
                     <td>{x.adjustment && <span className="adm-pill warn">{tr('adjustment')}</span>}</td>

@@ -95,7 +95,7 @@ export const inventory: Record<string, string> = {
   'No lots yet. Stock arrives by receiving, a stock count or a correction, each with its lot.': 'Seidauk iha lote. Stok tama liuhusi simu, konta stok ka korresaun, ida-idak ho ninia lote.',
   History: 'Istória',
   'No movements yet.': 'Seidauk iha movimentu.',
-  'Full history →': 'Istória kompletu →',
+  'Full history': 'Istória kompletu',
   'Change stock': 'Muda stok',
   'Your role can view stock but not change it.': 'Ita-nia knaar bele haree stok maibé la bele muda.',
   'Your role needs a Manager’s approval to change stock. Fill in the change and ask; once it is approved, apply it here.': 'Ita-nia knaar presiza Jerente nia aprovasaun atu muda stok. Prenxe mudansa no husu; bainhira aprova ona, aplika iha ne’e.',
@@ -123,7 +123,7 @@ export const inventory: Record<string, string> = {
   Anyone: 'Ema hotu',
   'Clear item filter': 'Hamoos filtru artigu',
   'No stock movements match.': 'La iha movimentu stok ne’ebé hanesan.',
-  'Older →': 'Uluk liu →',
+  'Older': 'Uluk liu',
 
   // Stock counts
   'Count what’s on the shelf, submit, and a Manager approves: then one set of history entries posts the differences. Opening stock goes in the same way.': 'Konta saida mak iha prateleira, haruka, no Jerente aprova: depois rejistu istória ida hatama diferensa sira. Stok inisiál tama ho dalan hanesan.',
@@ -242,13 +242,13 @@ export const inventory: Record<string, string> = {
   'Scan or type': 'Scan ka hakerek',
   'Barcode for {name}': 'Kódigu barra ba {name}',
   Service: 'Servisu',
-  'Stock →': 'Stok →',
+  'Stock': 'Stok',
 
   // Categories
   Categories: 'Kategoria sira',
   'Each product lives in one lowest-level category. Codes build the SKU and never change once used.': 'Produtu ida-idak iha kategoria ki’ik liu ida de’it. Kódigu sira harii SKU no nunka muda bainhira uza ona.',
-  '{n} product still needs a category →': 'Produtu {n} sei presiza kategoria →',
-  '{n} products still need a category →': 'Produtu {n} sei presiza kategoria →',
+  '{n} product still needs a category': 'Produtu {n} sei presiza kategoria',
+  '{n} products still need a category': 'Produtu {n} sei presiza kategoria',
   Tetun: 'Tetun',
   Attributes: 'Atributu sira',
   Attribute: 'Atributu',

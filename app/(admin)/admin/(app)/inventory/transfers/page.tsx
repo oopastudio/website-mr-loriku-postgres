@@ -47,7 +47,7 @@ export default async function TransfersPage({ searchParams }: { searchParams: Pr
                 <td><a href={`/admin/inventory/transfers/${t.id}`}>{t.number}</a></td>
                 <td>{loc.get(t.originId ?? 0)}</td>
                 <td>{loc.get(t.destinationId ?? 0)}</td>
-                <td>{t.note}</td>
+                <td className="adm-wrap">{t.note}</td>
                 <td>{fmtDate(t.createdAt, tr.lang)}</td>
                 <td><span className={`adm-pill ${TR_PILL[t.status] ?? ''}`}>{tr.msg(label(t.status))}</span></td>
               </tr>

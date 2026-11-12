@@ -39,7 +39,7 @@ export default async function CashSessionPage({ params }: { params: Promise<{ id
     <>
       <p><a className="adm-back" href="/admin/cash-sessions">{tr('Back')}</a></p>
       <h1>{c.number} <span className="adm-muted" style={{ fontWeight: 400 }}>{data.till}</span></h1>
-      <div className="adm-stats" style={{ marginBottom: 20 }}>
+      <div className="adm-stats" style={{ marginBottom: 24 }}>
         {[['Float', c.openingFloatCents], ['Expected amount', c.expectedCents ?? data.expectedNow], ['Counted', c.countedCents], ['Difference', c.discrepancyCents]].map(([label, v]) => (
           <div key={label as string} className="adm-stat-card" style={{ minHeight: 0 }}><span>{tr.msg(label as string)}</span><b className={label === 'Difference' && (v as number) < 0 ? 'adm-neg' : undefined}>{money(v as number | null)}</b></div>
         ))}

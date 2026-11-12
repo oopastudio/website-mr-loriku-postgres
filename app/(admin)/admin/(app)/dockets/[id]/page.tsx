@@ -80,10 +80,10 @@ export default async function DocketPage({ params, searchParams }: { params: Pro
             {d.clientPo && <><br /><span className="adm-sub">{tr('Their PO {po}', { po: d.clientPo })}</span></>}
           </p>
           <p style={{ whiteSpace: 'pre-line' }}>{d.deliveryAddress ?? <span className="adm-muted">{tr('No address on the docket.')}</span>}</p>
-          <div className="adm-between" style={{ marginBottom: 6 }}><span>{tr('Packages')}</span><b>{d.packages}</b></div>
-          {d.dispatchedAt && <div className="adm-between" style={{ marginBottom: 6 }}><span>{tr('Dispatched')}</span><b>{fmtDate(d.dispatchedAt, tr.lang)}</b></div>}
-          {d.dispatchedBy && <div className="adm-between" style={{ marginBottom: 6 }}><span>{tr('By')}</span><b>{data.people.get(d.dispatchedBy)}</b></div>}
-          {d.vehicle && <div className="adm-between" style={{ marginBottom: 6 }}><span>{tr('Vehicle')}</span><b>{d.vehicle}</b></div>}
+          <div className="adm-between" style={{ marginBottom: 8 }}><span>{tr('Packages')}</span><b>{d.packages}</b></div>
+          {d.dispatchedAt && <div className="adm-between" style={{ marginBottom: 8 }}><span>{tr('Dispatched')}</span><b>{fmtDate(d.dispatchedAt, tr.lang)}</b></div>}
+          {d.dispatchedBy && <div className="adm-between" style={{ marginBottom: 8 }}><span>{tr('By')}</span><b>{data.people.get(d.dispatchedBy)}</b></div>}
+          {d.vehicle && <div className="adm-between" style={{ marginBottom: 8 }}><span>{tr('Vehicle')}</span><b>{d.vehicle}</b></div>}
 
           {d.status === 'draft' && canPack && (
             <>
@@ -104,7 +104,7 @@ export default async function DocketPage({ params, searchParams }: { params: Pro
       </div>
 
       {delivered && (
-        <section className="adm-card" style={{ marginTop: 20 }}>
+        <section className="adm-card" style={{ marginTop: 24 }}>
           <h2 style={{ marginTop: 0 }}>{tr('Proof of delivery')}</h2>
           <div className="adm-grid">
             <div><div className="adm-sub">{tr('Received by')}</div><b>{d.receivedByName}</b></div>

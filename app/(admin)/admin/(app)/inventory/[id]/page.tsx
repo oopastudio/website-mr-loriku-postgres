@@ -119,7 +119,7 @@ export default async function StockItemPage({ params, searchParams }: { params: 
               </tbody>
             </table>
           </div>
-          <p><a href={`/admin/inventory/ledger?item=${id}`}>{tr('Full history →')}</a></p>
+          <p><a href={`/admin/inventory/ledger?item=${id}`}>{tr('Full history')}</a></p>
         </section>
 
         <aside className="adm-card">
@@ -166,7 +166,7 @@ export default async function StockItemPage({ params, searchParams }: { params: 
               </label>
               <details>
                 <summary className="adm-sub" style={{ cursor: 'pointer' }}>{tr('New lot details')}</summary>
-                <div className="adm-form" style={{ marginTop: 10 }}>
+                <div className="adm-form" style={{ marginTop: 12 }}>
                   <label>{tr('Lot code')} <small>{tr('Leave blank to number it automatically (L-YYMMDD-nn).')}</small><input name="lotCode" /></label>
                   <label>{tr('Supplier batch')}<input name="supplierLot" /></label>
                   <label>{tr('Expiry date')} {item.expiryRequired && <small>{tr('Required for this category.')}</small>}<input name="expiresOn" type="date" /></label>

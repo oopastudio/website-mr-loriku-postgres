@@ -137,7 +137,7 @@ export const common: Record<string, string> = {
   'Saved.': 'Rai ona.',
   'Pages': 'Pájina sira',
   '← Previous': '← Molok',
-  'Next →': 'Tuir mai →',
+  'Next': 'Tuir mai',
   'Page {n}': 'Pájina {n}',
   'Showing the first {n} matches. Add a colour or size to narrow it, e.g. “{example}”.': 'Hatudu rezultadu {n} dahuluk. Aumenta kór ka medida atu hakotu, ezemplu “{example}”.',
   'Nothing yet.': 'Seidauk iha buat ida.',

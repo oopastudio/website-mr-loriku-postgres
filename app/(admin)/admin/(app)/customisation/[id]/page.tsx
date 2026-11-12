@@ -80,7 +80,7 @@ export default async function JobPage({ params, searchParams }: { params: Promis
       )}
 
       <div className="adm-two">
-        <div style={{ display: 'grid', gap: 20, gridTemplateColumns: 'minmax(0, 1fr)' }}>
+        <div style={{ display: 'grid', gap: 24, gridTemplateColumns: 'minmax(0, 1fr)' }}>
           <div className="adm-table-wrap">
             <table className="adm-table">
               <thead><tr><th>{tr('Item')}</th><th className="adm-num">{tr('Qty')}</th><th>{tr('Names to add')}</th></tr></thead>
@@ -123,7 +123,7 @@ export default async function JobPage({ params, searchParams }: { params: Promis
           </section>
         </div>
 
-        <aside style={{ display: 'grid', gap: 20, gridTemplateColumns: 'minmax(0, 1fr)' }}>
+        <aside style={{ display: 'grid', gap: 24, gridTemplateColumns: 'minmax(0, 1fr)' }}>
           <section className="adm-card">
             <h2 style={{ marginTop: 0 }}>{tr('Production')}</h2>
             <p style={{ margin: '0 0 4px' }}>{tr('Due: {date}', { date: fmtDay(j.dueOn, tr.lang) })}</p>

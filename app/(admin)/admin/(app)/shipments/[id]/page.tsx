@@ -76,7 +76,7 @@ export default async function ShipmentPage({ params, searchParams }: { params: P
       {x.delayNote && <p className="adm-msg info">{tr('Delay: {note}', { note: x.delayNote })}</p>}
 
       <div className="adm-two">
-        <div style={{ display: 'grid', gap: 20, gridTemplateColumns: 'minmax(0, 1fr)' }}>
+        <div style={{ display: 'grid', gap: 24, gridTemplateColumns: 'minmax(0, 1fr)' }}>
           <div className="adm-table-wrap">
             <table className="adm-table">
               <thead><tr><th>{tr('Item')}</th><th className="adm-num">{tr('Quantity')}</th></tr></thead>
@@ -89,7 +89,7 @@ export default async function ShipmentPage({ params, searchParams }: { params: P
 
           <section className="adm-card">
             <h2 style={{ marginTop: 0 }}>{tr('Progress')}</h2>
-            <ol style={{ margin: 0, paddingLeft: 20, display: 'grid', gap: 4 }}>
+            <ol style={{ margin: 0, paddingLeft: 24, display: 'grid', gap: 4 }}>
               {SHIPMENT_STATUSES.map((st, i) => (
                 <li key={st} className={i > at ? 'adm-muted' : undefined}>
                   {i === at ? <b>{tr.msg(SHIPMENT_LABELS[st])}</b> : tr.msg(SHIPMENT_LABELS[st])}
@@ -107,7 +107,7 @@ export default async function ShipmentPage({ params, searchParams }: { params: P
           )}
         </div>
 
-        <aside style={{ display: 'grid', gap: 20, gridTemplateColumns: 'minmax(0, 1fr)' }}>
+        <aside style={{ display: 'grid', gap: 24, gridTemplateColumns: 'minmax(0, 1fr)' }}>
           <section className="adm-card">
             <h2 style={{ marginTop: 0 }}>{tr('Details')}</h2>
             <p style={{ margin: '0 0 4px' }}>{tr('Expected arrival:')} <b>{fmtDay(x.eta, tr.lang)}</b></p>

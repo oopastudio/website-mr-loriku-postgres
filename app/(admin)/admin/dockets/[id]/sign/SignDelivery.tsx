@@ -351,7 +351,7 @@ export function SignDelivery({ docket, lines, lang }: { docket: Docket; lines: L
           <p>{tr('Received by {name}', { name: mine.record.receivedByName })}{mine.record.exceptions.length ? ` · ${mine.record.exceptions.length === 1 ? tr('{n} item with a problem', { n: 1 }) : tr('{n} items with a problem', { n: mine.record.exceptions.length })}` : ''}. {tr('Keep this page or come back to it later; it sends by itself.')}</p>
           {!stored && <p><b>{tr('This phone couldn’t store it.')}</b> {tr('Keep this page open until it says Sent.')}</p>}
           {problem && <p>{tr.msg(problem)}</p>}
-          {!sending && online && <button type="button" className="sg-btn ghost" style={{ marginTop: 10 }} onClick={() => void flush()}>{tr('Try sending now')}</button>}
+          {!sending && online && <button type="button" className="sg-btn ghost" style={{ marginTop: 12 }} onClick={() => void flush()}>{tr('Try sending now')}</button>}
         </div>
       )}
       {sentHere && !mine && <div className="sg-status ok">{tr('Sent.')}<p>{tr('The delivery is recorded and the customer is told.')}</p></div>}

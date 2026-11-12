@@ -137,7 +137,7 @@ export default async function PriceListPage({ params, searchParams }: { params: 
             </form>
           </section>
 
-          <section className="adm-card" style={{ marginTop: 20 }}>
+          <section className="adm-card" style={{ marginTop: 24 }}>
             <h2 style={{ marginTop: 0 }}>{tr('Accounts on this list')}</h2>
             {onList.length ? (
               <table className="adm-table">

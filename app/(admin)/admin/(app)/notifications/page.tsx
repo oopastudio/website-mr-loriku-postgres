@@ -25,7 +25,7 @@ export default async function NotificationsPage() {
         <table className="adm-table">
           <tbody>
             {rows.map((n) => (
-              <tr key={n.id} style={n.readAt ? undefined : { background: '#fff8f3' }}>
+              <tr key={n.id} style={n.readAt ? undefined : { background: 'var(--accent-tint)' }}>
                 <td style={{ width: 8 }}>{!n.readAt && <span className="adm-dot" aria-label={tr('Unread')} />}</td>
                 <td><b>{tr.msg(n.title)}</b>{n.body && <div className="adm-sub">{tr.msg(n.body)}</div>}</td>
                 <td style={{ whiteSpace: 'nowrap' }}>{fmtDate(n.createdAt, tr.lang)}</td>

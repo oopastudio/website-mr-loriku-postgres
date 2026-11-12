@@ -52,7 +52,7 @@ export default async function CountsPage({ searchParams }: { searchParams: Flash
               <tr key={c.id}>
                 <td><a href={`/admin/inventory/counts/${c.id}`}>{c.number}</a></td>
                 <td>{locCode.get(c.locationId)}</td>
-                <td>{c.note}</td>
+                <td className="adm-wrap">{c.note}</td>
                 <td className="adm-num">{lines}</td>
                 <td>{fmtDate(c.createdAt, tr.lang)}<div className="adm-sub">{by}</div></td>
                 <td><span className={`adm-pill ${STATUS_PILL[c.status]}`}>{tr.msg(c.status)}</span></td>

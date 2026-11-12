@@ -159,7 +159,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
         <h1>{tr('Reports')}</h1>
         {canExport(s.actor) && <a className="adm-btn ghost" href={withParams('/admin/reports/export', params)}>{tr('Export CSV')}</a>}
       </div>
-      <div className="adm-row" style={{ marginBottom: 14 }}>
+      <div className="adm-row" style={{ marginBottom: 16 }}>
         {access.keys.map((k) => <a key={k} className={`adm-btn small ${k === key ? '' : 'ghost'}`} href={k === 'day' ? '/admin/reports/day' : withParams('/admin/reports', { ...params, r: k })}>{tr.msg(REPORTS[k].label)}</a>)}
       </div>
       <form className="adm-filters">

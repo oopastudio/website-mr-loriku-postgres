@@ -415,7 +415,7 @@ export const system: Record<string, string> = {
   Before: 'Molok',
   After: 'Depois',
   'No entries.': 'Laiha rejistu.',
-  'Older →': 'Uluk liu →',
+  'Older': 'Uluk liu',
 
   // Notifications
   Notifications: 'Notifikasaun',

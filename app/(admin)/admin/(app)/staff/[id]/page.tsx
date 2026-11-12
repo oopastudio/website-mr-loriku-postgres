@@ -82,7 +82,7 @@ export default async function StaffDetail({ params, searchParams }: { params: Pr
             </tbody>
           </table>
           {canEdit && active && (
-            <form className="adm-form" action={assignRoleAction} style={{ marginTop: 14 }}>
+            <form className="adm-form" action={assignRoleAction} style={{ marginTop: 16 }}>
               <input type="hidden" name="staffId" value={p.id} />
               <RoleFields roles={manageable} locations={locations} language={s.staff.language} tr={tr} />
               <div><button className="adm-btn ghost">{tr('Add role')}</button></div>
@@ -101,7 +101,7 @@ export default async function StaffDetail({ params, searchParams }: { params: Pr
               <div><button className="adm-btn ghost">{tr('Update')}</button></div>
             </form>
             {p.id !== s.staff.id && (
-              <form action={deactivateStaffAction} style={{ marginTop: 18, borderTop: '1px solid var(--line)', paddingTop: 14 }}>
+              <form action={deactivateStaffAction} style={{ marginTop: 16, borderTop: '1px solid var(--line)', paddingTop: 16 }}>
                 <input type="hidden" name="staffId" value={p.id} />
                 <p className="adm-muted" style={{ marginTop: 0 }}>{tr('Offboarding ends all their sessions and clears their PIN and two-factor. Their history stays.')}</p>
                 <button className="adm-btn danger">{tr('Deactivate {name}', { name: p.name })}</button>

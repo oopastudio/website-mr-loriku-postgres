@@ -291,3 +291,15 @@ Back office: http://localhost:3103/admin (sign in with a test account from `scri
 - Colour follows what's under it: black over the white body or a light image corner, white over a dark one. The popup samples the top-right of its image in the browser (`cornerIsDark` in `ml-promo-popup.client.tsx`); if the image can't be read (no CORS), it uses white.
 - The live popup has no image, so the × is black today.
 - Same for the newsletter popup (`ml-nlp__close`): icon only, tone set from its photo by `cornerIsDark` (now exported). With the current photo (light sky in the corner) the × is black.
+
+## Back office restyle to the web-app-craft foundations (2026-11-12)
+- `app/(admin)/admin.css` rewritten on tokens (spacing 4/8/12/16/24/32/48/64, type roles 13/14/16/18/20/25-31/39, radii by hierarchy, one control height). Class names unchanged, so no page markup moved.
+- Brand from Design Direction.md: navy `#0D1A20` (sidebar, ink, primary buttons) and orange `#FF3C00` (current page, badges, focus, sales chart only). Replaces `#0b0b0b` and the three oranges (`#f26b1d`, `#ff4000`, `#ff6a33`). Inter, self-hosted as on the shop, 400 and 700 only. Kept as the one typeface by the brand direction although the skill avoids Inter for display on marketing pages.
+- Controls: inputs, selects, date fields and buttons all 44px (48px under 768px), 16px side padding, chevron 16px from the right; field text no longer inherits the bold label.
+- Account menu to the dropdown rules: 4px panel padding, 12px panel radius, 8px item radius, 40px items (44px on touch).
+- Tables: sentence-case headers (no tracked capitals), 12x16 cells, row hover, names as bold links without underline (44px tap height), codes and first column on one line, dates never break mid-date (`fmtDate`/`fmtDay` use non-breaking spaces), long notes/descriptions/titles wrap (`adm-wrap`), category paths on one line (`adm-nowrap`).
+- Sidebar group names in sentence case. Sign-in screens: plain navy ground (no orange glow gradient). Stat cards: no hover shadow.
+- Dark mode is its own palette under prefers-color-scheme: base `#11171A`, cards `#1B2226`, raised `#242C30`, text `#E0E4E6`/`#A0AAB0`, orange lifted to `#FF8A5C`.
+- Phones: filter rows stack full width; card padding 16.
+- Inline spacing in 20 admin pages snapped to the grid (print labels and docket print untouched). "→" removed from admin links (English and Tetun).
+- Checked: dashboard, sales, staff, add staff, products, stock, settings at 1280 and 390, light and dark; account menu open. layout-check.js not run (Playwright not installed here); measured in the browser instead: 3 font sizes and 2 weights on the sales list, controls 44px, no off-grid spacing.

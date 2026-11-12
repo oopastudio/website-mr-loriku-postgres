@@ -32,7 +32,7 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
     <>
       <h1>{tr('Audit log')}</h1>
       <p className="adm-muted">{tr('Every controlled action, newest first. Entries can’t be edited or deleted.')}</p>
-      <form className="adm-row" style={{ marginBottom: 14 }}>
+      <form className="adm-row" style={{ marginBottom: 16 }}>
         <input name="action" placeholder={tr('Filter by action, e.g. auth. or staff.')} defaultValue={action} style={{ maxWidth: 320 }} />
         <button className="adm-btn ghost">{tr('Filter')}</button>
       </form>
@@ -57,7 +57,7 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
         </table>
       </div>
       {rows.length === PAGE && last && (
-        <p><a href={`/admin/audit?${new URLSearchParams({ ...(action ? { action } : {}), before: String(last) })}`}>{tr('Older →')}</a></p>
+        <p><a href={`/admin/audit?${new URLSearchParams({ ...(action ? { action } : {}), before: String(last) })}`}>{tr('Older')}</a></p>
       )}
     </>
   );

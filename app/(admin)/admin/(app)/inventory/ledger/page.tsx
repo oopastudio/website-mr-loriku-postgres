@@ -94,7 +94,7 @@ export default async function LedgerPage({ searchParams }: { searchParams: Promi
           </tbody>
         </table>
       </div>
-      {rows.length === PAGE && <p><a href={withParams('/admin/inventory/ledger', { ...ledgerFilters(f), before: rows.at(-1)!.e.id })}>{tr('Older →')}</a></p>}
+      {rows.length === PAGE && <p><a href={withParams('/admin/inventory/ledger', { ...ledgerFilters(f), before: rows.at(-1)!.e.id })}>{tr('Older')}</a></p>}
     </>
   );
 }

@@ -36,7 +36,7 @@ export default async function CategoriesPage() {
   return (
     <>
       <h1>{tr('Categories')}</h1>
-      <p className="adm-muted">{tr('Each product lives in one lowest-level category. Codes build the SKU and never change once used.')} {unplaced > 0 && <a href="/admin/products?category=none">{unplaced === 1 ? tr('{n} product still needs a category →', { n: unplaced.toLocaleString() }) : tr('{n} products still need a category →', { n: unplaced.toLocaleString() })}</a>}</p>
+      <p className="adm-muted">{tr('Each product lives in one lowest-level category. Codes build the SKU and never change once used.')} {unplaced > 0 && <a href="/admin/products?category=none">{unplaced === 1 ? tr('{n} product still needs a category', { n: unplaced.toLocaleString() }) : tr('{n} products still need a category', { n: unplaced.toLocaleString() })}</a>}</p>
       <div className="adm-table-wrap">
         <table className="adm-table">
           <thead><tr><th>{tr('Category')}</th><th>{tr('Code')}</th><th>{tr('Tetun')}</th><th>{tr('Attributes')}</th><th>{tr('Rules')}</th><th className="adm-num">{tr('Products')}</th></tr></thead>

@@ -55,7 +55,7 @@ export default async function BankPage({ searchParams }: { searchParams: FlashPa
                   return (
                     <tr key={l.id}>
                       <td style={{ whiteSpace: 'nowrap' }}>{l.postedOn}<div className="adm-sub">{l.account}</div></td>
-                      <td>{l.description}{l.reference && <div className="adm-sub">{tr('Ref {reference}', { reference: l.reference })}</div>}</td>
+                      <td className="adm-wrap">{l.description}{l.reference && <div className="adm-sub">{tr('Ref {reference}', { reference: l.reference })}</div>}</td>
                       <td className="adm-num">{money(l.amountCents)}</td>
                       <td>
                         <form action={matchAction} className="adm-row" style={{ flexWrap: 'nowrap' }}>
@@ -66,7 +66,7 @@ export default async function BankPage({ searchParams }: { searchParams: FlashPa
                           </select>
                           <button className="adm-btn small" disabled={!same.length}>{tr('Match')}</button>
                         </form>
-                        <form action={ignoreAction} className="adm-row" style={{ marginTop: 6, flexWrap: 'nowrap' }}>
+                        <form action={ignoreAction} className="adm-row" style={{ marginTop: 8, flexWrap: 'nowrap' }}>
                           <input type="hidden" name="lineId" value={l.id} />
                           <input name="note" placeholder={tr('Not a sale? Say why')} style={{ minWidth: 170 }} aria-label={tr('Why ignore this line')} />
                           <button className="adm-btn ghost small">{tr('Set aside')}</button>

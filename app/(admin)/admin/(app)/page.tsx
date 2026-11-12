@@ -311,7 +311,7 @@ export default async function Dashboard() {
       {!sections.length && <p className="adm-muted">{tr('Your role’s work appears here as its modules arrive.')}</p>}
       {recent.length > 0 && (
         <section className="adm-section">
-          <div className="adm-between" style={{ marginBottom: 14 }}>
+          <div className="adm-between" style={{ marginBottom: 16 }}>
             <h2 className="adm-dash-head" style={{ margin: 0 }}><span className="adm-dash-icon"><Clock size={16} aria-hidden /></span>{t('dash.activity')}</h2>
             <a href="/admin/audit" className="adm-muted">{tr('Full audit log')}</a>
           </div>
