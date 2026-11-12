@@ -52,18 +52,13 @@ export default async function PoPage({ params, searchParams }: { params: Promise
   const extraTotal = extras.reduce((t, x) => t + (x.usdCents ?? 0), 0);
 
   return (
-    <>
-      <p><a className="adm-back" href="/admin/purchasing/orders">{tr('Back')}</a></p>
-      <div className="adm-between">
-        <div>
-          <h1 style={{ margin: 0 }}>{po.number}</h1>
-          <div className="adm-sub">
-            <a href={`/admin/purchasing/suppliers/${sup.id}`}>{sup.name}</a> · {tr('to {code}', { code: dest?.code ?? '' })} · {po.currency} · {po.termsDays === 1 ? tr('{n} day', { n: 1 }) : tr('{n} days', { n: po.termsDays })}{po.reference && ` · ${tr('ref {ref}', { ref: po.reference })}`}{po.expectedOn && ` · ${tr('expected {date}', { date: fmtDay(po.expectedOn, tr.lang) })}`}
-          </div>
-        </div>
-        <div className="adm-row">
-          <a className="adm-btn ghost small" href={`/admin/purchasing/orders/${po.id}/pdf`} target="_blank" rel="noopener">{tr('Download PDF')}</a>
-          <span className={`adm-pill ${PO_PILL[po.status] ?? ''}`}>{tr.msg(label(po.status))}</span>
+    <div className="adm-po">
+      <div><a className="adm-back" href="/admin/purchasing/orders">{tr('Back')}</a></div>
+      <div className="adm-po-head">
+        <h1>{po.number}</h1>
+        <span className={`adm-pill ${PO_PILL[po.status] ?? ''}`}>{tr.msg(label(po.status))}</span>
+        <div className="adm-po-actions">
+          <a className="adm-btn ghost" href={`/admin/purchasing/orders/${po.id}/pdf`} target="_blank" rel="noopener">{tr('Download PDF')}</a>
         </div>
       </div>
       <Flash ok={sp.ok} error={sp.error} />
@@ -77,8 +72,58 @@ export default async function PoPage({ params, searchParams }: { params: Promise
       )}
       {po.status === 'cancelled' && <p className="adm-msg bad">{po.decisionNote ? tr('Cancelled: {note}.', { note: po.decisionNote }) : tr('Cancelled.')}</p>}
 
-      <h2>{tr('Lines')}</h2>
-      <div className="adm-table-wrap">
+      <div className="adm-po-card adm-po-split">
+        <section>
+          <h2>{tr('Supplier')}</h2>
+          <div className="adm-po-party">
+            <b><a href={`/admin/purchasing/suppliers/${sup.id}`}>{sup.name}</a></b>
+            <span className="adm-muted">{[sup.code, sup.country, sup.email, sup.phone].filter(Boolean).join(' · ')}</span>
+          </div>
+        </section>
+        <section>
+          <h2>{tr('Deliver to')}</h2>
+          <div className="adm-po-party">
+            <b>{dest?.name}</b>
+            <span className="adm-muted">{dest?.code}</span>
+          </div>
+        </section>
+      </div>
+
+      <div className="adm-po-card">
+        <section>
+          <dl className="adm-po-facts">
+            <div><dt>{tr('Payment terms')}</dt><dd>{po.termsDays === 1 ? tr('{n} day', { n: 1 }) : tr('{n} days', { n: po.termsDays })}</dd></div>
+            <div><dt>{tr('Currency')}</dt><dd>{po.currency}</dd></div>
+            <div><dt>{tr('Expected on')}</dt><dd>{po.expectedOn ? fmtDay(po.expectedOn, tr.lang) : '—'}</dd></div>
+            <div><dt>{tr('Their quote or reference')}</dt><dd>{po.reference || '—'}</dd></div>
+          </dl>
+        </section>
+      </div>
+
+      <div className="adm-po-card">
+        <section>
+          <h2>{tr('Products')}</h2>
+          {draft && canDraft && (
+            <>
+              <form className="adm-filters" style={{ marginBottom: 0 }}>
+                <input className="grow" name="find" placeholder={tr('Scan a barcode, or type a SKU or name')} defaultValue={sp.find} aria-label={tr('Find an item')} autoFocus={!!sp.find} />
+                <button className="adm-btn ghost">{tr('Find')}</button>
+              </form>
+              {found.length > 0 && <div style={{ marginTop: 12 }}>{found.map((f) => { const cur = lines.find((l) => l.stockItemId === f.id); return (
+                <form key={f.id} action={setPoLineAction} className="adm-po-found">
+                  <input type="hidden" name="poId" value={id} /><input type="hidden" name="stockItemId" value={f.id} />
+                  <div className="grow"><b>{f.product}</b><div className="adm-sub">{f.variant} · {f.sku}</div></div>
+                  <input name="quantity" type="number" min={1} required placeholder={tr('Quantity')} defaultValue={cur?.quantity} aria-label={tr('Quantity')} style={{ width: 104 }} />
+                  <input name="unitCost" inputMode="decimal" required placeholder={tr('Unit cost {currency}', { currency: po.currency })} defaultValue={plain(cur?.unitCost)} aria-label={tr('Unit cost in {currency}', { currency: po.currency })} style={{ width: 144 }} />
+                  <button className="adm-btn">{cur ? tr('Update') : tr('Add')}</button>
+                </form>
+              ); })}</div>}
+              {sp.find && !found.length && <p className="adm-muted" style={{ margin: '12px 0 0' }}>{tr('No stocked item matches “{find}”.', { find: sp.find })}</p>}
+              <FindMore count={found.length} find={sp.find} />
+            </>
+          )}
+        </section>
+        <div className="adm-table-wrap">
         <table className="adm-table">
           <thead>
             <tr>
@@ -110,33 +155,36 @@ export default async function PoPage({ params, searchParams }: { params: Promise
           </tbody>
           {cost && lines.length > 0 && <tfoot><tr><td><b>{tr('Goods')}</b></td><td /><td /><td className="adm-num"><b>{money(po.goodsTotal, po.currency)}</b></td></tr></tfoot>}
         </table>
+        </div>
       </div>
 
-      {draft && canDraft && (
-        <section className="adm-card" style={{ marginTop: 16 }}>
-          <h3 style={{ marginTop: 0 }}>{tr('Add or change a line')}</h3>
-          <form className="adm-filters" style={{ marginBottom: 12 }}>
-            <input className="grow" name="find" placeholder={tr('Scan a barcode, or type a SKU or name')} defaultValue={sp.find} aria-label={tr('Find an item')} autoFocus={!!sp.find} />
-            <button className="adm-btn ghost">{tr('Find')}</button>
-          </form>
-          {found.map((f) => { const cur = lines.find((l) => l.stockItemId === f.id); return (
-            <form key={f.id} action={setPoLineAction} className="adm-filters" style={{ borderTop: '1px solid var(--line)', paddingTop: 12 }}>
-              <input type="hidden" name="poId" value={id} /><input type="hidden" name="stockItemId" value={f.id} />
-              <div className="grow"><b>{f.product}</b><div className="adm-sub">{f.variant} · {f.sku}</div></div>
-              <input name="quantity" type="number" min={1} required placeholder={tr('Quantity')} defaultValue={cur?.quantity} aria-label={tr('Quantity')} style={{ width: 100 }} />
-              <input name="unitCost" inputMode="decimal" required placeholder={tr('Unit cost {currency}', { currency: po.currency })} defaultValue={plain(cur?.unitCost)} aria-label={tr('Unit cost in {currency}', { currency: po.currency })} style={{ width: 140 }} />
-              <button className="adm-btn">{cur ? tr('Update') : tr('Add')}</button>
+      <div className="adm-po-bottom">
+        <div className="adm-po-col">
+          <div className="adm-po-card">
+            <section>
+              <h2>{tr('Additional details')}</h2>
+              <dl className="adm-po-facts">
+                <div><dt>{tr('Note')}</dt><dd style={{ fontWeight: 400, whiteSpace: 'pre-wrap' }}>{po.note || '—'}</dd></div>
+                <div><dt>{tr('Drafted by')}</dt><dd style={{ fontWeight: 400 }}>{people.get(po.createdBy) ?? ''}<div className="adm-sub">{fmtDate(po.createdAt, tr.lang)}</div></dd></div>
+              </dl>
+            </section>
+          </div>
+          {cost && (
+            <div className="adm-po-card">
+              <section>
+                <h2>{tr('Freight, duty and fees')}</h2>
+                <p className="adm-muted" style={{ margin: 0 }}>{tr('Spread over the lines by value and added to each unit’s landed cost.')} {anyReceived ? tr('Goods have arrived, so a cost added now is a landed cost adjustment: the share still in stock changes the average cost, the share already sold goes to cost of goods.') : ''}</p>
+          {!['cancelled', 'closed'].includes(po.status) && (anyReceived ? can(s.actor, 'cost.edit') : canDraft) && (
+            <form action={addExtraCostAction} className="adm-filters" style={{ marginTop: 16, marginBottom: 0 }}>
+              <input type="hidden" name="poId" value={id} />
+              <label>{tr('Type')} <select name="type">{Object.entries(EXTRA_TYPES).map(([k, v]) => <option key={k} value={k}>{tr.msg(v)}</option>)}</select></label>
+              <label className="grow">{tr('Description')} <input name="description" placeholder={tr('e.g. Sea freight Darwin to Dili')} /></label>
+              <label>{tr('Amount')} <input name="amount" inputMode="decimal" required style={{ width: 120 }} /></label>
+              <label>{tr('Currency')} <select name="currency" defaultValue={po.currency}>{currencies.map((c) => <option key={c.code}>{c.code}</option>)}</select></label>
+              <button className="adm-btn">{anyReceived ? tr('Post adjustment') : tr('Add cost')}</button>
             </form>
-          ); })}
-          {sp.find && !found.length && <p className="adm-muted">{tr('No stocked item matches “{find}”.', { find: sp.find })}</p>}
-          <FindMore count={found.length} find={sp.find} />
-        </section>
-      )}
-
-      {cost && (
-        <>
-          <h2>{tr('Freight, duty and fees')}</h2>
-          <p className="adm-muted">{tr('Spread over the lines by value and added to each unit’s landed cost.')} {anyReceived ? tr('Goods have arrived, so a cost added now is a landed cost adjustment: the share still in stock changes the average cost, the share already sold goes to cost of goods.') : ''}</p>
+          )}
+              </section>
           <div className="adm-table-wrap">
             <table className="adm-table">
               <thead><tr><th>{tr('Type')}</th><th>{tr('Description')}</th><th className="adm-num">{tr('Amount')}</th><th className="adm-num">USD</th><th /></tr></thead>
@@ -155,22 +203,27 @@ export default async function PoPage({ params, searchParams }: { params: Promise
               {extraTotal > 0 && <tfoot><tr><td colSpan={3}><b>{tr('Costed so far')}</b></td><td className="adm-num"><b>{money(extraTotal)}</b></td><td /></tr></tfoot>}
             </table>
           </div>
-          {!['cancelled', 'closed'].includes(po.status) && (anyReceived ? can(s.actor, 'cost.edit') : canDraft) && (
-            <form action={addExtraCostAction} className="adm-filters adm-card" style={{ padding: 16, marginTop: 12 }}>
-              <input type="hidden" name="poId" value={id} />
-              <label>{tr('Type')} <select name="type">{Object.entries(EXTRA_TYPES).map(([k, v]) => <option key={k} value={k}>{tr.msg(v)}</option>)}</select></label>
-              <label className="grow">{tr('Description')} <input name="description" placeholder={tr('e.g. Sea freight Darwin to Dili')} /></label>
-              <label>{tr('Amount')} <input name="amount" inputMode="decimal" required style={{ width: 120 }} /></label>
-              <label>{tr('Currency')} <select name="currency" defaultValue={po.currency}>{currencies.map((c) => <option key={c.code}>{c.code}</option>)}</select></label>
-              <button className="adm-btn">{anyReceived ? tr('Post adjustment') : tr('Add cost')}</button>
-            </form>
+            </div>
           )}
-        </>
-      )}
+        </div>
+        {cost && (
+          <div className="adm-po-card">
+            <section>
+              <h2>{tr('Cost summary')}</h2>
+              <dl className="adm-po-sum">
+                <div><dt>{tr('Products')}</dt><dd>{lines.reduce((t, l) => t + l.quantity, 0)}</dd></div>
+                <div><dt>{tr('Goods')}</dt><dd>{money(po.goodsTotal, po.currency)}</dd></div>
+                <div><dt>{tr('Freight, duty and fees')}</dt><dd>{extraTotal > 0 ? money(extraTotal) : '—'}</dd></div>
+                <div className="total"><dt>{tr('Estimate in USD')}</dt><dd>{po.estUsdCents != null ? money(po.estUsdCents) : tr('when approved')}</dd></div>
+              </dl>
+            </section>
+          </div>
+        )}
+      </div>
 
       {canReceive && (
-        <section className="adm-card" style={{ marginTop: 24 }}>
-          <h2 style={{ marginTop: 0 }}>{tr('Receive')}</h2>
+        <div className="adm-po-card"><section>
+          <h2>{tr('Receive')}</h2>
           <p className="adm-muted">{tr('Count what arrived. Accepted units go into stock at {code}; rejected ones are recorded with a reason; cancel what will never come.', { code: dest?.code ?? '' })}</p>
           <form action={receivePoAction}>
             <input type="hidden" name="poId" value={id} /><input type="hidden" name="key" value={randomUUID()} />
@@ -193,15 +246,15 @@ export default async function PoPage({ params, searchParams }: { params: Promise
                 </tbody>
               </table>
             </div>
-            <button className="adm-btn" style={{ marginTop: 12 }}>{tr('Record receipt')}</button>
+            <button className="adm-btn" style={{ marginTop: 16 }}>{tr('Record receipt')}</button>
           </form>
-        </section>
+        </section></div>
       )}
       {receiving && po.createdBy === s.staff.id && can(s.actor, 'po.receive') && <p className="adm-msg info">{tr('You drafted this order, so someone else receives it.')}</p>}
 
       {receipts.length > 0 && (
-        <>
-          <h2>{tr('Receipts')}</h2>
+        <div className="adm-po-card">
+          <section><h2 style={{ margin: 0 }}>{tr('Receipts')}</h2></section>
           <div className="adm-table-wrap">
             <table className="adm-table">
               <thead><tr><th>{tr('Date')}</th><th>{tr('Item')}</th><th className="adm-num">{tr('Accepted')}</th><th className="adm-num">{tr('Rejected')}</th>{cost && <th className="adm-num">{tr('Landed unit')}</th>}{cost && <th className="adm-num">{tr('Average cost')}</th>}</tr></thead>
@@ -219,10 +272,10 @@ export default async function PoPage({ params, searchParams }: { params: Promise
               </tbody>
             </table>
           </div>
-        </>
+        </div>
       )}
 
-      <div className="adm-row" style={{ marginTop: 24 }}>
+      <div className="adm-po-actions adm-po-foot">
         {draft && canDraft && lines.length > 0 && <form action={submitPoAction}><input type="hidden" name="poId" value={id} /><button className="adm-btn">{tr('Send for approval')}</button></form>}
         {canApprove && (
           <>
@@ -245,6 +298,6 @@ export default async function PoPage({ params, searchParams }: { params: Promise
           </form>
         )}
       </div>
-    </>
+    </div>
   );
 }

@@ -580,4 +580,12 @@ export const purchasing: Record<string, string> = {
   'A shipment moves forward only.': 'Karga la’o ba oin de’it.',
   'Enter the date.': 'Hakerek data.',
   'Say why the arrival date moved.': 'Hatete tanba saida data to’o muda.',
+  // Purchase order page laid out like Shopify's
+  'Additional details': 'Detalla seluk',
+  'Cost summary': 'Rezumu kustu',
+  'Payment terms': 'Termu pagamentu',
+  'Estimate in USD': 'Estimativa iha USD',
+  'when approved': 'bainhira aprova ona',
+  'Drafted by': 'Prepara husi',
+  'Create the draft, then find and add products to it. Payment terms come from the supplier.': 'Halo rascunho uluk, depois buka no aumenta produtu ba nia. Termu pagamentu mai husi fornesedór.',
 };

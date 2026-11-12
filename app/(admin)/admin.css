@@ -169,7 +169,6 @@
 
 .adm-main { padding: var(--s3) var(--s3) var(--s3) 0; min-width: 0; }
 .adm-panel { background: var(--surface-0); border-radius: var(--r-panel); min-height: calc(100vh - 24px); padding: var(--s7) var(--s7) var(--s8); }
-.adm-panel > * { max-width: 1280px; }
 /* Desktop: the panel's frame stays put and only its content scrolls */
 @media (min-width: 901px) {
   .adm-shell { height: 100vh; }
@@ -476,3 +475,41 @@ a.adm-stat-card:hover { border-color: var(--line-ctl); }
 /* Plain links beside a heading or under a list ("All tenders"): text-sized, with a 44px tall hit area */
 .adm a.adm-muted { display: inline-flex; align-items: center; min-height: 44px; }
 .adm-panel > p { max-width: 56ch; } /* about 70 characters in Inter */ /* page intros keep a readable line length */
+
+/* Purchase order, laid out like Shopify's: supplier | destination, a row of terms, products, then notes beside the cost summary */
+.adm-po { display: grid; gap: var(--s4); }
+.adm-po-head { display: flex; align-items: center; gap: var(--s3); flex-wrap: wrap; }
+.adm-po-head h1 { margin: 0; }
+.adm-po-head .adm-po-actions { margin-left: auto; }
+.adm-po-actions { display: flex; gap: var(--s3); align-items: center; flex-wrap: wrap; }
+.adm-po .adm-msg { margin: 0; }
+.adm-po-card { background: var(--surface-1); border: 1px solid var(--line); border-radius: var(--r-card); overflow: hidden; }
+.adm-po-card > section { padding: var(--s5); }
+.adm-po-card > section + section { border-top: 1px solid var(--line); }
+.adm-po-card h2 { font-size: var(--t-h3); margin: 0 0 var(--s3); }
+.adm-po-card .adm-table-wrap { border: 0; border-radius: 0; border-top: 1px solid var(--line); }
+.adm-po-split { display: grid; grid-template-columns: 1fr 1fr; }
+.adm-po-split > section + section { border-top: 0; border-left: 1px solid var(--line); }
+.adm-po-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--s4); }
+.adm-po-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: var(--s4); margin: 0; }
+.adm-po-facts dt { font-size: var(--t-small); color: var(--ink-2); margin-bottom: var(--s1); }
+.adm-po-facts dd { margin: 0; font-weight: 700; font-size: var(--t-meta); }
+.adm-po-party { display: grid; gap: var(--s1); font-size: var(--t-meta); }
+.adm-po-party b { font-size: var(--t-body); }
+.adm-po-bottom { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--s4); align-items: start; }
+.adm-po-col { display: grid; gap: var(--s4); }
+.adm-po-sum { display: grid; gap: var(--s2); margin: 0; font-size: var(--t-meta); }
+.adm-po-sum > div { display: flex; justify-content: space-between; gap: var(--s3); }
+.adm-po-sum dt { color: var(--ink-2); }
+.adm-po-sum dd { margin: 0; font-variant-numeric: tabular-nums; text-align: right; }
+.adm-po-sum .total { border-top: 1px solid var(--line); padding-top: var(--s3); margin-top: var(--s1); font-weight: 700; }
+.adm-po-sum .total dt { color: var(--ink); }
+.adm-po-found { display: flex; gap: var(--s3); flex-wrap: wrap; align-items: center; padding: var(--s3) 0; border-top: 1px solid var(--line); }
+.adm-po-found .grow { flex: 1 1 200px; }
+.adm-po-foot { display: flex; justify-content: flex-end; }
+@media (max-width: 767px) {
+  .adm-po-split, .adm-po-bottom { grid-template-columns: minmax(0, 1fr); }
+  .adm-po-split > section + section { border-left: 0; border-top: 1px solid var(--line); }
+  .adm-po-head .adm-po-actions { margin-left: 0; width: 100%; }
+  .adm-po-foot .adm-btn { width: 100%; }
+}
