@@ -331,3 +331,8 @@ Back office: http://localhost:3103/admin (sign in with a test account from `scri
 - `createPo` takes `lines` and writes them in the same transaction as the order (repeats of an item merged, quantity 1–1,000,000, cost a whole number of cents ≥ 0, unknown items refused), then sets the goods total. The draft opens on its detail page as before.
 - Phone: pickers full width with 48px rows; each line becomes a small card with labelled qty and cost.
 - Test added for creating a draft with lines; 487 pass.
+
+## Sidebar laid out like Shopify's (2026-11-12, Han)
+- Top level: Home, Approvals, Orders, Products, Customers, Discounts, Analytics, Finance, Staff. Each section is one link (its first page the role may open); its other pages list under it, without icons, only while you are in that section. Icons-only sidebar: the open section's pages show their own icons between hairlines.
+- Same pages and permissions as before; none added or removed. Moves: purchasing (purchase orders, suppliers, bills, returns to supplier) and shipments go under Products with the stock pages; accounts and tenders under Customers; devices and audit log under Staff. Renamed: Dashboard → Home, Sales → Orders, Stock → Inventory, Promotions → Discounts (section), Reports → Analytics (section). Shopify's Growth, Content and Markets have no pages here, so they are not in the menu.
+- Page titles still use the old names (the orders page says "Sales"); align them if Han wants.

@@ -114,15 +114,16 @@
 .adm-logo-mark { width: 36px; height: auto; display: none; }
 .adm-side-head .adm-icon-btn { margin-right: -4px; }
 
-.adm-nav { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: var(--s5); scrollbar-width: none; overscroll-behavior: contain; }
+.adm-nav { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: var(--s1); scrollbar-width: none; overscroll-behavior: contain; }
 .adm-nav::-webkit-scrollbar { display: none; } /* the menu scrolls without a scrollbar */
-.adm-group { display: flex; flex-direction: column; gap: var(--s1); }
-/* Group names in sentence case, no tracking */
-.adm-group summary { list-style: none; display: flex; align-items: center; gap: var(--s1); height: 28px; padding: 0 var(--inset); font-size: var(--t-small); font-weight: 700; color: var(--side-ink-2); cursor: pointer; user-select: none; }
-.adm-group summary::-webkit-details-marker { display: none; }
-.adm-group summary svg { width: 16px; height: 16px; transition: transform .15s; }
-.adm-group:not([open]) summary svg { transform: rotate(-90deg); }
-.adm-group summary:hover { color: var(--side-ink); }
+.adm-nav-sec, .adm-nav-sub { display: flex; flex-direction: column; gap: var(--s1); }
+/* In a section: its link stays bold while one of its pages is open, and the pages sit under it without icons,
+   their text on the section label's line (inset + 20px icon + 12px gap) */
+.adm-nav-sec.is-in > .adm-nav-link { font-weight: 700; color: var(--side-ink-hi); }
+.adm-nav-sec.is-in > .adm-nav-link svg { color: var(--side-accent); }
+.adm-nav-sub .adm-nav-link { padding-left: calc(var(--inset) + 32px); color: var(--side-ink-2); }
+.adm-nav-sub .adm-nav-link svg { display: none; }
+.adm-nav-sub .adm-nav-link:hover, .adm-nav-sub .adm-nav-link[aria-current='page'] { color: var(--side-ink-hi); }
 
 .adm-side form { margin: 0; }
 .adm-side button.adm-nav-link { width: 100%; background: none; font: inherit; font-size: var(--t-meta); cursor: pointer; text-align: left; }
@@ -160,9 +161,10 @@
 .is-collapsed .adm-side-head:hover .adm-logo, .is-collapsed .adm-side-head:has(:focus-visible) .adm-logo { display: none; }
 .is-collapsed .adm-side-head:hover .adm-collapse, .is-collapsed .adm-side-head:has(:focus-visible) .adm-collapse { display: inline-grid; }
 .is-collapsed .adm-nav-link span, .is-collapsed .adm-user-text, .is-collapsed .adm-user-chev { display: none; }
-.is-collapsed .adm-group summary { font-size: 0; justify-content: center; pointer-events: none; padding: 0; }
-.is-collapsed .adm-group summary svg { display: none; }
-.is-collapsed .adm-group summary::before { content: ''; width: 24px; height: 1px; background: var(--side-line); }
+/* Icons only: the open section's pages show their own icons, between hairlines, so each is still reachable */
+.is-collapsed .adm-nav-sub { padding: var(--s1) 0; border-block: 1px solid var(--side-line); }
+.is-collapsed .adm-nav-sub .adm-nav-link { padding-left: var(--inset); }
+.is-collapsed .adm-nav-sub .adm-nav-link svg { display: block; }
 .is-collapsed .adm-user { justify-content: center; }
 .adm .is-collapsed .adm-user-btn { flex: none; width: 100%; height: 48px; padding: 0; justify-content: center; }
 .is-collapsed .adm-avatar { margin: 0; }
@@ -194,9 +196,9 @@
   .is-collapsed .adm-logo-mark { display: none; }
   .is-collapsed .adm-nav-link span { display: inline; }
   .is-collapsed .adm-user-text { display: flex; }
-  .is-collapsed .adm-group summary { font-size: var(--t-small); justify-content: flex-start; pointer-events: auto; padding: 0 var(--inset); }
-  .is-collapsed .adm-group summary svg { display: block; }
-  .is-collapsed .adm-group summary::before { content: none; }
+  .is-collapsed .adm-nav-sub { padding: 0; border-block: 0; }
+  .is-collapsed .adm-nav-sub .adm-nav-link { padding-left: calc(var(--inset) + 32px); }
+  .is-collapsed .adm-nav-sub .adm-nav-link svg { display: none; }
   .is-collapsed .adm-user { justify-content: flex-start; }
   .adm .is-collapsed .adm-user-btn { flex: 1; width: auto; height: 56px; padding: 0 var(--s2) 0 var(--inset); justify-content: flex-start; }
   .is-collapsed .adm-user-chev { display: block; }

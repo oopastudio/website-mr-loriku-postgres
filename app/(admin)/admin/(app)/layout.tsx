@@ -9,7 +9,7 @@ import { signOutAction } from '../auth-actions';
 import { switchLanguageAction } from './actions';
 import { canAccounts, canBills, canCounts, canDockets, canInsights, canReorder, canReplenishment, canRoles, canTransfers } from './access';
 import { canPurchasing } from './purchasing/data';
-import { Shell, type IconName, type NavGroup, type NavItem } from './Shell';
+import { Shell, type IconName, type NavItem, type NavSection } from './Shell';
 import { withOrg } from '@/lib/db/client';
 import { decidable, poApprovalLimit, unreadCount } from '@/modules/approvals/service';
 import { sql } from 'drizzle-orm';
@@ -18,44 +18,63 @@ import { sql } from 'drizzle-orm';
 // each page and action still checks the permission itself on the server.
 // `open` is for pages whose access is more than one permission (./access.ts); the page checks the same function.
 type Entry = { href: string; key: Key; icon: IconName; permission?: Permission; open?: (a: Actor) => boolean; badge?: 'approvals' | 'notifications' };
-const GROUPS: { key: Key | null; items: Entry[] }[] = [
+// Sections like Shopify's sidebar: one top-level link per section (its first page this role may open), and the
+// section's other pages listed under it while you are in that section. A section without a key is a single page.
+const SECTIONS: { key: Key | null; icon: IconName; items: Entry[] }[] = [
+  { key: null, icon: 'dashboard', items: [{ href: '/admin', key: 'nav.dashboard', icon: 'dashboard' }] },
+  { key: null, icon: 'approvals', items: [{ href: '/admin/approvals', key: 'nav.approvals', icon: 'approvals', badge: 'approvals' }] },
   {
-    key: null,
-    items: [
-      { href: '/admin', key: 'nav.dashboard', icon: 'dashboard' },
-      { href: '/admin/approvals', key: 'nav.approvals', icon: 'approvals', badge: 'approvals' },
-    ],
-  },
-  {
-    key: 'nav.group.sales',
+    key: 'nav.sec.orders',
+    icon: 'orders',
     items: [
       { href: '/admin/orders', key: 'nav.orders', icon: 'orders', permission: 'sale.create' },
       { href: '/admin/quotes', key: 'nav.quotes', icon: 'quotes', permission: 'quote.create' },
       { href: '/admin/dockets', key: 'nav.dockets', icon: 'dockets', open: canDockets },
       { href: '/admin/customer-returns', key: 'nav.customer_returns', icon: 'customerReturns', permission: 'return.create' },
       { href: '/admin/customisation', key: 'nav.customisation', icon: 'customisation', permission: 'customisation.view' },
-      { href: '/admin/promotions', key: 'nav.promotions', icon: 'promotions', permission: 'promotion.manage' },
       { href: '/admin/cash-sessions', key: 'nav.cash', icon: 'cash', permission: 'cash.session.view_history' },
     ],
   },
   {
-    key: 'nav.group.projects',
+    key: 'nav.sec.products',
+    icon: 'products',
     items: [
-      { href: '/admin/tenders', key: 'nav.tenders', icon: 'tenders', permission: 'tender.manage' },
+      { href: '/admin/products', key: 'nav.products', icon: 'products', permission: 'product.view' },
+      { href: '/admin/categories', key: 'nav.categories', icon: 'categories', permission: 'product.view' },
+      { href: '/admin/inventory', key: 'nav.stock', icon: 'stock', permission: 'stock.view' },
+      { href: '/admin/inventory/counts', key: 'nav.counts', icon: 'counts', open: canCounts },
+      { href: '/admin/inventory/transfers', key: 'nav.transfers', icon: 'transfers', open: canTransfers },
+      { href: '/admin/inventory/replenishment', key: 'nav.replenishment', icon: 'replenishment', open: canReplenishment },
+      { href: '/admin/inventory/reorder', key: 'nav.reorder', icon: 'reorder', open: canReorder },
+      { href: '/admin/inventory/ledger', key: 'nav.ledger', icon: 'ledger', permission: 'stock.view' },
+      { href: '/admin/purchasing/orders', key: 'nav.purchase_orders', icon: 'purchaseOrders', permission: 'po.draft' },
+      { href: '/admin/purchasing/suppliers', key: 'nav.suppliers', icon: 'suppliers', permission: 'supplier.manage' },
+      { href: '/admin/purchasing/bills', key: 'nav.bills', icon: 'bills', open: canBills },
+      { href: '/admin/purchasing/returns', key: 'nav.returns', icon: 'returns', open: canPurchasing },
       { href: '/admin/shipments', key: 'nav.shipments', icon: 'shipments', permission: 'shipment.manage' },
     ],
   },
   {
-    key: 'nav.group.reports',
+    key: 'nav.sec.customers',
+    icon: 'customers',
+    items: [
+      { href: '/admin/accounts', key: 'nav.accounts', icon: 'accounts', open: canAccounts },
+      { href: '/admin/tenders', key: 'nav.tenders', icon: 'tenders', permission: 'tender.manage' },
+    ],
+  },
+  { key: 'nav.sec.discounts', icon: 'promotions', items: [{ href: '/admin/promotions', key: 'nav.promotions', icon: 'promotions', permission: 'promotion.manage' }] },
+  {
+    key: 'nav.sec.analytics',
+    icon: 'reports',
     items: [
       { href: '/admin/reports', key: 'nav.reports', icon: 'reports', permission: 'report.view' },
       { href: '/admin/insights', key: 'nav.insights', icon: 'insights', open: canInsights },
     ],
   },
   {
-    key: 'nav.group.finance',
+    key: 'nav.sec.finance',
+    icon: 'bank',
     items: [
-      { href: '/admin/accounts', key: 'nav.accounts', icon: 'accounts', open: canAccounts },
       { href: '/admin/finance/bank', key: 'nav.bank', icon: 'bank', permission: 'bank.match' },
       { href: '/admin/finance/rates', key: 'nav.rates', icon: 'rates', permission: 'cost.edit' },
       { href: '/admin/finance/periods', key: 'nav.periods', icon: 'periods', permission: 'period.close' },
@@ -64,42 +83,11 @@ const GROUPS: { key: Key | null; items: Entry[] }[] = [
     ],
   },
   {
-    key: 'nav.group.catalogue',
-    items: [
-      { href: '/admin/products', key: 'nav.products', icon: 'products', permission: 'product.view' },
-      { href: '/admin/categories', key: 'nav.categories', icon: 'categories', permission: 'product.view' },
-    ],
-  },
-  {
-    key: 'nav.group.purchasing',
-    items: [
-      { href: '/admin/purchasing/orders', key: 'nav.purchase_orders', icon: 'purchaseOrders', permission: 'po.draft' },
-      { href: '/admin/purchasing/suppliers', key: 'nav.suppliers', icon: 'suppliers', permission: 'supplier.manage' },
-      { href: '/admin/purchasing/bills', key: 'nav.bills', icon: 'bills', open: canBills },
-      { href: '/admin/purchasing/returns', key: 'nav.returns', icon: 'returns', open: canPurchasing },
-    ],
-  },
-  {
-    key: 'nav.group.inventory',
-    items: [
-      { href: '/admin/inventory', key: 'nav.stock', icon: 'stock', permission: 'stock.view' },
-      { href: '/admin/inventory/counts', key: 'nav.counts', icon: 'counts', open: canCounts },
-      { href: '/admin/inventory/transfers', key: 'nav.transfers', icon: 'transfers', open: canTransfers },
-      { href: '/admin/inventory/replenishment', key: 'nav.replenishment', icon: 'replenishment', open: canReplenishment },
-      { href: '/admin/inventory/reorder', key: 'nav.reorder', icon: 'reorder', open: canReorder },
-      { href: '/admin/inventory/ledger', key: 'nav.ledger', icon: 'ledger', permission: 'stock.view' },
-    ],
-  },
-  {
-    key: 'nav.group.people',
+    key: 'nav.sec.staff',
+    icon: 'staff',
     items: [
       { href: '/admin/staff', key: 'nav.staff', icon: 'staff', permission: 'staff.manage' },
       { href: '/admin/roles', key: 'nav.roles', icon: 'roles', open: canRoles },
-    ],
-  },
-  {
-    key: 'nav.group.system',
-    items: [
       { href: '/admin/devices', key: 'nav.devices', icon: 'devices', permission: 'device.manage' },
       { href: '/admin/audit', key: 'nav.audit', icon: 'audit', permission: 'audit.view' },
     ],
@@ -134,13 +122,16 @@ export default async function AdminAppLayout({ children }: { children: React.Rea
   ]);
   const badges = { approvals: Number(pending), notifications: unread };
   const toItem = (e: Entry): NavItem => ({ href: e.href, label: t(e.key), icon: e.icon, badge: e.badge ? badges[e.badge] : undefined });
-  const groups: NavGroup[] = GROUPS.map((g) => ({ label: g.key ? t(g.key) : null, items: g.items.filter(allowed).map(toItem) })).filter((g) => g.items.length);
+  const sections: NavSection[] = SECTIONS.flatMap((sec) => {
+    const [head, ...rest] = sec.items.filter(allowed).map(toItem);
+    return head ? [{ ...head, label: sec.key ? t(sec.key) : head.label, icon: sec.icon, items: rest }] : [];
+  });
   const roleNames = [...new Set(s.actor.roles.map((r) => ROLE_NAMES[r.role]?.[lang] ?? r.role))];
   const initials = s.staff.name.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
 
   return (
     <Shell
-      groups={groups}
+      sections={sections}
       bottom={BOTTOM.filter(allowed).map(toItem)}
       path={path}
       initialCollapsed={collapsed}
