@@ -125,6 +125,7 @@ export const common: Record<string, string> = {
   used: 'uza ona',
   // Tab titles
   Dashboard: 'Painél',
+  Home: 'Uma',
   'Price list': 'Lista presu',
   Promotion: 'Promosaun',
   'Supplier bill': 'Fatura fornesedór',

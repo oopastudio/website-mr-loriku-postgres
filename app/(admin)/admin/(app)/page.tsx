@@ -24,7 +24,7 @@ import { fmtDate } from './data';
 import { SalesHero } from './SalesHero';
 
 export async function generateMetadata(): Promise<Metadata> {
-  return { title: (await staffTr())('Dashboard') };
+  return { title: (await staffTr())('Home') };
 }
 
 // Role dashboards (spec section 12): each role's home shows its own work. Someone with several roles sees

@@ -14,7 +14,7 @@ import { canCounts } from '../access';
 import { EmptyRows } from '../EmptyRows';
 
 export async function generateMetadata(): Promise<Metadata> {
-  return { title: (await staffTr())('Stock') };
+  return { title: (await staffTr())('Inventory') };
 }
 
 type Params = { q?: string; location?: string; show?: string; page?: string };
@@ -53,7 +53,7 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
   return (
     <>
       <div className="adm-between">
-        <h1>{tr('Stock')}</h1>
+        <h1>{tr('Inventory')}</h1>
         <div className="adm-row">
           {canCounts(s.actor) && <a className="adm-btn ghost" href="/admin/inventory/counts">{tr('Stock counts')}</a>}
           <a className="adm-btn ghost" href="/admin/inventory/ledger">{tr('Stock history')}</a>

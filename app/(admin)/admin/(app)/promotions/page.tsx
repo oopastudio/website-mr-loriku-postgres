@@ -14,7 +14,7 @@ import type { Tr } from '@/lib/i18n/tr-core';
 import { EmptyRows } from '../EmptyRows';
 
 export async function generateMetadata(): Promise<Metadata> {
-  return { title: (await staffTr())('Promotions') };
+  return { title: (await staffTr())('Discounts') };
 }
 
 const offer = (p: Promotion, tr: Tr) =>
@@ -45,7 +45,7 @@ export default async function PromotionsPage({ searchParams }: { searchParams: F
   const tr = await staffTr();
   return (
     <>
-      <h1>{tr('Promotions')}</h1>
+      <h1>{tr('Discounts')}</h1>
       <p className="adm-muted">{tr('Without a code a promotion applies by itself. When several apply, the customer gets the best one, plus any that can be combined.')}</p>
       <Flash {...await searchParams} />
       <div className="adm-table-wrap">
