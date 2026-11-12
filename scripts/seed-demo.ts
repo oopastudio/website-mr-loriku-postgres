@@ -39,6 +39,8 @@ import { syncOps, type TillContext, type TillOp } from '@/modules/sales/service'
 import { cashSessions, tills } from '@/modules/sales/schema';
 import { createShipment, createTender, setTenderDocument } from '@/modules/tenders/service';
 
+/** A drawn line, so the docket shows a signature (the real app stores the PNG the receiver draws). */
+const DEMO_SIGNATURE = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzNjAgMTIwIj48cGF0aCBkPSJNMjAgODBjMjAtNDAgNDAtNTAgNTAtMjBzMTAgMzAgMzAtMTAgMzAtNDAgNDAgMCAyMCAzMCA0MC0xMCAzMC0zMCA1MCAxMCAzMCAyMCA2MC0zMCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMWEyYjVmIiBzdHJva2Utd2lkdGg9IjMiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjwvc3ZnPg==';
 const ORG = Number(process.env.ORGANISATION_ID ?? 1);
 const DAYS = 60;
 
@@ -302,7 +304,7 @@ async function main() {
         const d = await createDocket(logistics, { orderId: o.id, lines: lines.map((l) => ({ orderLineId: Number(l.id), quantity: l.quantity })), packages: 1 });
         if (ago <= 6) return;
         await dispatchDocket(logistics, d.id, { vehicle: 'Hilux 12-345' });
-        await recordDelivery(logistics, d.id, { clientId: randomUUID(), receivedByName: o.customerName ?? 'Customer', signature: 'data:image/png;base64,iVBORw0KGgo=', deliveredAt: diliAt(Math.max(0, ago - 1), 14).toISOString() });
+        await recordDelivery(logistics, d.id, { clientId: randomUUID(), receivedByName: o.customerName ?? 'Customer', signature: DEMO_SIGNATURE, deliveredAt: diliAt(Math.max(0, ago - 1), 14).toISOString() });
       }
     });
     // Move the order back to when it was placed

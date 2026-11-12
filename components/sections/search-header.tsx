@@ -48,7 +48,7 @@ export default function SearchHeader({ section, context }: SectionProps) {
       <div className={`section section--page-width${bg ? ` color-custom-${id}` : ''}`}>
         <div className="spacing-style search-page__header" style={{ '--horizontal-alignment': s.alignment, ...spacingStyle(s) } as Style}>
           <div className={headingClasses(`${id}__heading`, heading)} style={headingStyle}>
-            <h3>{performed ? 'Search results' : 'Search'}</h3>
+            <h1 style={{ fontSize: 'var(--font-h3--size)', lineHeight: 'var(--font-h3--line-height)', letterSpacing: 'var(--font-h3--letter-spacing)' }}>{performed ? 'Search results' : 'Search'}</h1>
           </div>
 
           <form action="/search" method="get" role="search" className="search-page-input__parent">

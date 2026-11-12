@@ -78,8 +78,13 @@ function db(): Store {
   return store;
 }
 
+/** Route params arrive percent-encoded when a handle has ® or ™ in it ("5-11%C2%AE-…"); the store keys are not. */
+function plain(handle: string): string {
+  try { return decodeURIComponent(handle); } catch { return handle; }
+}
+
 export function getProduct(handle: string): Product | undefined {
-  return db().byHandle.get(handle);
+  return db().byHandle.get(handle) ?? db().byHandle.get(plain(handle));
 }
 
 export function getProducts(handles: string[]): Product[] {
@@ -103,7 +108,7 @@ export function getCollection(handle: string): Collection | undefined {
       product_handles: db().products.map((p) => p.handle),
     };
   }
-  return db().collectionByHandle.get(handle);
+  return db().collectionByHandle.get(handle) ?? db().collectionByHandle.get(plain(handle));
 }
 
 export function allCollections(): Collection[] {
