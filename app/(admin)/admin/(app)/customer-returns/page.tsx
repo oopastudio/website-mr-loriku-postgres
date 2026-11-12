@@ -13,6 +13,7 @@ import { fmtDate } from '../data';
 import { label, money } from '../quotes/data';
 import { REFUND_TO, RETURN_PILL, SOURCES } from './labels';
 import { staffTr } from '@/lib/i18n/server';
+import { EmptyRows } from '../EmptyRows';
 
 export async function generateMetadata(): Promise<Metadata> { return { title: (await staffTr())('Customer returns') }; }
 const PAGE = 50;
@@ -66,7 +67,7 @@ export default async function CustomerReturnsPage({ searchParams }: { searchPara
                 <td><span className={`adm-pill ${RETURN_PILL[r.status] ?? ''}`}>{tr.msg(label(r.status))}</span></td>
               </tr>
             ))}
-            {!list.length && <tr><td colSpan={8} className="adm-muted">{sp.q || sp.status ? tr('No returns match.') : tr('No returns yet.')}</td></tr>}
+            {!list.length && <EmptyRows cols={8}>{sp.q || sp.status ? tr('No returns match.') : tr('No returns yet.')}</EmptyRows>}
           </tbody>
         </table>
       </div>

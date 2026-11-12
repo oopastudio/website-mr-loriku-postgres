@@ -17,6 +17,7 @@ import { NotAllowed } from '../../NotAllowed';
 import { fmtDate } from '../../data';
 import { itemNames } from '../../purchasing/data';
 import { fmtDay, METHOD, SHIP_PILL } from '../data';
+import { EmptyRows } from '../../EmptyRows';
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await staffTr())('Shipment') };
@@ -82,7 +83,7 @@ export default async function ShipmentPage({ params, searchParams }: { params: P
               <thead><tr><th>{tr('Item')}</th><th className="adm-num">{tr('Quantity')}</th></tr></thead>
               <tbody>
                 {lines.map((l) => { const n = lineName(l); return <tr key={l.id}><td>{n.title}{n.sub && <div className="adm-sub">{n.sub}</div>}{l.description && n.title !== l.description && <div className="adm-sub">{l.description}</div>}</td><td className="adm-num">{l.quantity}</td></tr>; })}
-                {!lines.length && <tr><td colSpan={2} className="adm-muted">{tr('No lines recorded.')}</td></tr>}
+                {!lines.length && <EmptyRows cols={2}>{tr('No lines recorded.')}</EmptyRows>}
               </tbody>
             </table>
           </div>

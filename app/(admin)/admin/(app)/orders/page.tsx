@@ -10,6 +10,7 @@ import { NotAllowed } from '../NotAllowed';
 import { Pager, withParams } from '../Pager';
 import { fmtDate } from '../data';
 import { staffTr } from '@/lib/i18n/server';
+import { EmptyRows } from '../EmptyRows';
 
 export async function generateMetadata(): Promise<Metadata> { return { title: (await staffTr())('Sales') }; }
 const money = (c: number) => `$${(c / 100).toFixed(2)}`;
@@ -61,7 +62,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                 <td>{o.status === 'cancelled' ? <span className="adm-pill bad">{tr('voided')}</span> : tr.msg(o.status)}</td>
               </tr>
             ))}
-            {!list.length && <tr><td colSpan={9} className="adm-muted">{tr('No sales yet. They appear here as tills sync.')}</td></tr>}
+            {!list.length && <EmptyRows cols={9}>{tr('No sales yet. They appear here as tills sync.')}</EmptyRows>}
           </tbody>
         </table>
       </div>

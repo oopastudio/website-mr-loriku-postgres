@@ -12,6 +12,7 @@ import { Flash, type FlashParams } from '../Flash';
 import { NotAllowed } from '../NotAllowed';
 import { fmtDate, listLocations } from '../data';
 import { RegisterDeviceForm } from './RegisterDeviceForm';
+import { EmptyRows } from '../EmptyRows';
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await staffTr())('Devices') };
@@ -53,7 +54,7 @@ export default async function DevicesPage({ searchParams }: { searchParams: Flas
                 </td>
               </tr>
             ))}
-            {!list.length && <tr><td colSpan={8} className="adm-muted">{tr('No devices yet.')}</td></tr>}
+            {!list.length && <EmptyRows cols={8}>{tr('No devices yet.')}</EmptyRows>}
           </tbody>
         </table>
       </div>

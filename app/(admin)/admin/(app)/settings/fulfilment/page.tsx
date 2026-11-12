@@ -15,6 +15,7 @@ import { Flash } from '../../Flash';
 import { NotAllowed } from '../../NotAllowed';
 import { listLocations } from '../../data';
 import { generateSlotsAction, saveDepositRulesAction, saveZoneAction, setSlotCapacityAction } from './actions';
+import { EmptyRows } from '../../EmptyRows';
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await staffTr())('Pickup and delivery') };
@@ -113,7 +114,7 @@ export default async function FulfilmentPage({ searchParams }: { searchParams: P
                   <td><a className="adm-btn ghost small" href={`/admin/settings/fulfilment?zone=${z.id}`}>{tr('Edit')}</a></td>
                 </tr>
               ))}
-              {!zones.length && <tr><td colSpan={7} className="adm-muted">{tr('No zones yet.')}</td></tr>}
+              {!zones.length && <EmptyRows cols={7}>{tr('No zones yet.')}</EmptyRows>}
             </tbody>
           </table>
         </div>
@@ -149,7 +150,7 @@ export default async function FulfilmentPage({ searchParams }: { searchParams: P
                   </td>
                 </tr>
               )))}
-              {!slots.length && <tr><td colSpan={4} className="adm-muted">{tr('No upcoming slots here. Make some with the form.')}</td></tr>}
+              {!slots.length && <EmptyRows cols={4}>{tr('No upcoming slots here. Make some with the form.')}</EmptyRows>}
             </tbody>
           </table>
         </div>

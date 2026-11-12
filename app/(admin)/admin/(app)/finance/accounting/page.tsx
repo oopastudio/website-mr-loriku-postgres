@@ -10,6 +10,7 @@ import { NotAllowed } from '../../NotAllowed';
 import { connectorAction, connectXeroAction } from './actions';
 import { fmtDay } from '../../data';
 import { staffTr } from '@/lib/i18n/server';
+import { EmptyRows } from '../../EmptyRows';
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await staffTr())('Xero sync') };
@@ -93,7 +94,7 @@ export default async function AccountingSyncPage({ searchParams }: { searchParam
                     <td style={{ whiteSpace: 'nowrap' }}>{when(l.updatedAt)}</td>
                   </tr>
                 ))}
-                {!log.length && <tr><td colSpan={6} className="adm-muted">{tr('Nothing sent yet.')}</td></tr>}
+                {!log.length && <EmptyRows cols={6}>{tr('Nothing sent yet.')}</EmptyRows>}
               </tbody>
             </table>
           </div>

@@ -15,6 +15,7 @@ import { NotAllowed } from '../../../NotAllowed';
 import { fmtDate, fmtDay, listLocations } from '../../../data';
 import { canPurchasing, findItems, itemNames, label, listCurrencies, money, PO_PILL, plain } from '../../data';
 import { FindMore } from '../../../FindMore';
+import { EmptyRows } from '../../../EmptyRows';
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await staffTr())('Purchase order') };
@@ -105,7 +106,7 @@ export default async function PoPage({ params, searchParams }: { params: Promise
                 )}
               </tr>
             ); })}
-            {!lines.length && <tr><td colSpan={7} className="adm-muted">{tr('No lines yet.')}</td></tr>}
+            {!lines.length && <EmptyRows cols={7}>{tr('No lines yet.')}</EmptyRows>}
           </tbody>
           {cost && lines.length > 0 && <tfoot><tr><td><b>{tr('Goods')}</b></td><td /><td /><td className="adm-num"><b>{money(po.goodsTotal, po.currency)}</b></td></tr></tfoot>}
         </table>
@@ -149,7 +150,7 @@ export default async function PoPage({ params, searchParams }: { params: Promise
                     <td>{x.adjustment && <span className="adm-pill warn">{tr('adjustment')}</span>}</td>
                   </tr>
                 ))}
-                {!extras.length && <tr><td colSpan={5} className="adm-muted">{tr('None.')}</td></tr>}
+                {!extras.length && <EmptyRows cols={5}>{tr('None.')}</EmptyRows>}
               </tbody>
               {extraTotal > 0 && <tfoot><tr><td colSpan={3}><b>{tr('Costed so far')}</b></td><td className="adm-num"><b>{money(extraTotal)}</b></td><td /></tr></tfoot>}
             </table>

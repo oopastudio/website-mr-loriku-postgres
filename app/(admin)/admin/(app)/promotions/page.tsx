@@ -11,6 +11,7 @@ import { ACCOUNT_TYPES, KINDS, PromotionForm, scopeOptions } from './PromotionFo
 import { fmtDay } from '../data';
 import { staffTr } from '@/lib/i18n/server';
 import type { Tr } from '@/lib/i18n/tr-core';
+import { EmptyRows } from '../EmptyRows';
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await staffTr())('Promotions') };
@@ -72,7 +73,7 @@ export default async function PromotionsPage({ searchParams }: { searchParams: F
                 </tr>
               );
             })}
-            {!rows.length && <tr><td colSpan={8} className="adm-muted">{tr('No promotions yet.')}</td></tr>}
+            {!rows.length && <EmptyRows cols={8}>{tr('No promotions yet.')}</EmptyRows>}
           </tbody>
         </table>
       </div>

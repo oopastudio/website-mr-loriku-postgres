@@ -11,6 +11,7 @@ import { Pager, withParams } from '../Pager';
 import { listLocations } from '../data';
 import { PAGE_SIZE, pageOf } from './queries';
 import { canCounts } from '../access';
+import { EmptyRows } from '../EmptyRows';
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await staffTr())('Stock') };
@@ -89,7 +90,7 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
                 <td className="adm-num">{n(r.l?.incoming)}</td>
               </tr>
             ))}
-            {!list.length && <tr><td colSpan={8} className="adm-muted">{tr('Nothing to show.')}</td></tr>}
+            {!list.length && <EmptyRows cols={8}>{tr('Nothing to show.')}</EmptyRows>}
           </tbody>
         </table>
       </div>

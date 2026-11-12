@@ -475,4 +475,10 @@ export const sales: Record<string, string> = {
   'Docket cancelled. Its items can go on another docket.': 'Dokumentu entrega kansela ona. Nia artigu bele tama iha dokumentu entrega seluk.',
   // Errors from the order, docket, job, return, quote and school services
   '{item}: not enough in stock for the exchange.': '{item}: stok la to’o ba troka.',
+  // Customisation list headers (shown on the empty table too)
+  'Job': 'Serbisu',
+  'Service': 'Servisu',
+  'Sale': 'Venda',
+  'Due': 'Prazu',
+  'Machine and operator': 'Mákina no operadór',
 };

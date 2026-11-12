@@ -10,6 +10,7 @@ import { NotAllowed } from '../NotAllowed';
 import { money } from '../purchasing/data';
 import { fmtDay as fmtFullDay } from '../data';
 import { staffTr } from '@/lib/i18n/server';
+import { EmptyTable } from '../EmptyRows';
 
 export async function generateMetadata(): Promise<Metadata> { return { title: (await staffTr())('Customisation') }; }
 const SERVICE: Record<string, string> = { embroidery: 'Embroidery', printing: 'Printing', alterations: 'Alterations' };
@@ -31,7 +32,11 @@ export default async function CustomisationPage({ searchParams }: { searchParams
       <h1>{tr('Customisation')}</h1>
       <p className="adm-muted">{tr('Embroidery, printing and alterations from paid orders. A logo job waits for artwork, then the customer approves a proof before it is scheduled. Finished jobs stay here for a week.')}</p>
       <Flash {...sp} />
-      {!jobs.length && <p className="adm-muted">{tr('No customisation jobs right now. They appear here when an order with customisation is paid.')}</p>}
+      {!jobs.length && (
+        <EmptyTable headers={[tr('Job'), tr('Service'), tr('Sale'), tr('Due'), tr('Machine and operator')]}>
+          {tr('No customisation jobs right now. They appear here when an order with customisation is paid.')}
+        </EmptyTable>
+      )}
       {jobs.length > 0 && (
         <div className="adm-board">
           {columns.map((st) => {

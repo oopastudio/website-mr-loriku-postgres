@@ -11,6 +11,7 @@ import { NotAllowed } from '../NotAllowed';
 import { withParams } from '../Pager';
 import { fmtDay, listLocations } from '../data';
 import { canExport, REPORTS, reportAccess, seesCost, type ReportKey } from './access';
+import { EmptyRows } from '../EmptyRows';
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await staffTr())('Reports') };
@@ -71,7 +72,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
           <thead><tr><th>{tr('Payment method')}</th><th>{tr('Status')}</th><th className="adm-num">{tr('Payments')}</th><th className="adm-num">{tr('Amount')}</th></tr></thead>
           <tbody>
             {rows.map((r) => <tr key={`${r.method}${r.status}`}><td>{TENDER[r.method] ? tr.msg(TENDER[r.method]) : r.method}</td><td>{tr.msg(r.status)}</td><td className="adm-num">{r.count}</td><td className="adm-num">{money(r.amount)}</td></tr>)}
-            {!rows.length && <tr><td colSpan={4} className="adm-muted">{tr('No payments in this range.')}</td></tr>}
+            {!rows.length && <EmptyRows cols={4}>{tr('No payments in this range.')}</EmptyRows>}
             {rows.length > 0 && <tr><td colSpan={3}><b>{tr('Total')}</b></td><td className="adm-num"><b>{money(rows.reduce((n, r) => n + Number(r.amount), 0))}</b></td></tr>}
           </tbody>
         </table>
@@ -84,7 +85,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
           <thead><tr><th>{tr('Item')}</th><th>{tr('SKU')}</th><th className="adm-num">{tr('Units')}</th><th className="adm-num">{tr('Net sales')}</th>{cost && <th className="adm-num">{tr('Cost')}</th>}</tr></thead>
           <tbody>
             {rows.map((r, i) => <tr key={i}><td>{r.title}</td><td><code>{r.sku}</code></td><td className="adm-num">{r.qty}</td><td className="adm-num">{money(r.net)}</td>{cost && <td className="adm-num">{Number(r.cost) ? money(r.cost) : '—'}</td>}</tr>)}
-            {!rows.length && <tr><td colSpan={5} className="adm-muted">{tr('No sales in this range.')}</td></tr>}
+            {!rows.length && <EmptyRows cols={5}>{tr('No sales in this range.')}</EmptyRows>}
           </tbody>
         </table>
       );
@@ -99,7 +100,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
             <thead><tr><th>{tr('Category')}</th><th className="adm-num">{tr('Units')}</th><th className="adm-num">{tr('Net sales')}</th><th className="adm-num">{tr('Cost of goods')}</th><th className="adm-num">{tr('Landed adjustments')}</th><th className="adm-num">{tr('Gross profit')}</th><th className="adm-num">{tr('Margin')}</th><th className="adm-num">{tr('Net without cost')}</th></tr></thead>
             <tbody>
               {rows.map((r) => <tr key={r.category}><td>{r.category}</td><td className="adm-num">{r.units}</td><td className="adm-num">{money(r.net)}</td><td className="adm-num">{money(r.cost)}</td><td className="adm-num">{r.adjustments ? money(r.adjustments) : ''}</td><td className="adm-num">{money(r.profit)}</td><td className="adm-num">{r.margin == null ? '—' : `${(r.margin * 100).toFixed(1)}%`}</td><td className="adm-num">{r.uncovered ? money(r.uncovered) : ''}</td></tr>)}
-              {!rows.length && <tr><td colSpan={8} className="adm-muted">{tr('No sales in this range.')}</td></tr>}
+              {!rows.length && <EmptyRows cols={8}>{tr('No sales in this range.')}</EmptyRows>}
               {rows.length > 1 && <tr><td><b>{tr('Total')}</b></td><td /><td className="adm-num"><b>{money(t.net)}</b></td><td className="adm-num"><b>{money(t.cost)}</b></td><td className="adm-num"><b>{money(t.adjustments)}</b></td><td className="adm-num"><b>{money(t.profit)}</b></td><td className="adm-num"><b>{margin(t.profit, t.net, t.uncovered)}</b></td><td className="adm-num"><b>{money(t.uncovered)}</b></td></tr>}
             </tbody>
           </table>
@@ -114,7 +115,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
           <thead><tr><th>{tr('Supplier')}</th><th>{tr('Currency')}</th><th className="adm-num">{tr('Orders')}</th><th className="adm-num">{tr('Goods received')}</th><th className="adm-num">{tr('Landed cost (USD)')}</th></tr></thead>
           <tbody>
             {rows.map((r) => <tr key={`${r.code}${r.currency}`}><td>{r.name}<div className="adm-sub">{r.code}</div></td><td>{r.currency}</td><td className="adm-num">{r.orders}</td><td className="adm-num">{minor(r.amount, r.currency)}</td><td className="adm-num">{money(r.landed_usd)}</td></tr>)}
-            {!rows.length && <tr><td colSpan={5} className="adm-muted">{tr('Nothing received in this range.')}</td></tr>}
+            {!rows.length && <EmptyRows cols={5}>{tr('Nothing received in this range.')}</EmptyRows>}
             {rows.length > 1 && <tr><td colSpan={4}><b>{tr('Total')}</b></td><td className="adm-num"><b>{money(rows.reduce((n, r) => n + Number(r.landed_usd), 0))}</b></td></tr>}
           </tbody>
         </table>
@@ -130,7 +131,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
             <thead><tr><th>{key === 'payables' ? tr('Supplier') : tr('Account')}</th>{BUCKETS.map((b) => <th key={b} className="adm-num">{tr.msg(BUCKET_LABEL[b])}</th>)}<th className="adm-num">{key === 'payables' ? tr('USD (costed)') : tr('Unapplied credit')}</th><th className="adm-num">{tr('Total')}</th></tr></thead>
             <tbody>
               {rows.map((r) => <tr key={`${r.name}${r.currency}`}><td>{r.name}{r.currency !== 'USD' && <div className="adm-sub">{r.currency}</div>}</td>{BUCKETS.map((b) => <td key={b} className="adm-num">{r.b[b] ? minor(r.b[b], r.currency) : ''}</td>)}<td className="adm-num">{r.extra}</td><td className="adm-num"><b>{minor(r.total, r.currency)}</b></td></tr>)}
-              {!rows.length && <tr><td colSpan={8} className="adm-muted">{tr('Nothing outstanding.')}</td></tr>}
+              {!rows.length && <EmptyRows cols={8}>{tr('Nothing outstanding.')}</EmptyRows>}
             </tbody>
           </table>
           <p className="adm-sub" style={{ padding: '0 12px' }}>{tr('As of {date}, by days past the due date.', { date: to })}</p>

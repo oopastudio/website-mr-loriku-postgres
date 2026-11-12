@@ -12,6 +12,7 @@ import { purchaseOrders, suppliers } from '@/modules/purchasing/schema';
 import { fmtDate } from '../data';
 import { withParams } from '../Pager';
 import { staffTr } from '@/lib/i18n/server';
+import { EmptyRows } from '../EmptyRows';
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await staffTr())('Approvals') };
@@ -66,7 +67,7 @@ export default async function ApprovalsPage({ searchParams }: { searchParams: Pr
                 <td><span className={`adm-pill ${PILL[r.status] ?? ''}`}>{tr.msg(r.status.replace(/_/g, ' '))}</span></td>
               </tr>
             ))}
-            {!rows.length && <tr><td colSpan={7} className="adm-muted">{tr('Nothing here.')}</td></tr>}
+            {!rows.length && <EmptyRows cols={7}>{tr('Nothing here.')}</EmptyRows>}
           </tbody>
         </table>
       </div>

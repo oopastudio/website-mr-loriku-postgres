@@ -16,6 +16,7 @@ import { NotAllowed } from '../../NotAllowed';
 import { fmtDate } from '../../data';
 import { money, plain } from '../../purchasing/data';
 import { daysLeft, diliInput, DOC_LABELS, DOC_PILL, fmtDay, isOpen, listLibrary, listStaff, TENDER_LABELS, TENDER_PILL, TYPE_LABELS } from '../data';
+import { EmptyRows } from '../../EmptyRows';
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await staffTr())('Tender') };
@@ -133,7 +134,7 @@ export default async function TenderPage({ params, searchParams }: { params: Pro
                       </tr>
                     );
                   })}
-                  {!docs.length && <tr><td colSpan={5} className="adm-muted">{tr('No documents listed yet.')}</td></tr>}
+                  {!docs.length && <EmptyRows cols={5}>{tr('No documents listed yet.')}</EmptyRows>}
                 </tbody>
               </table>
             </div>
@@ -186,7 +187,7 @@ export default async function TenderPage({ params, searchParams }: { params: Pro
                       </tr>
                     );
                   })}
-                  {!milestones.length && <tr><td colSpan={4} className="adm-muted">{canMilestones ? tr('No milestones yet. Add the delivery and invoice dates from the contract.') : tr('Milestones can be added once the tender is won.')}</td></tr>}
+                  {!milestones.length && <EmptyRows cols={4}>{canMilestones ? tr('No milestones yet. Add the delivery and invoice dates from the contract.') : tr('Milestones can be added once the tender is won.')}</EmptyRows>}
                 </tbody>
               </table>
             </div>
@@ -222,7 +223,7 @@ export default async function TenderPage({ params, searchParams }: { params: Pro
                       </tr>
                     );
                   })}
-                  {!ships.length && <tr><td colSpan={4} className="adm-muted">{tr('No shipments linked to this tender.')}</td></tr>}
+                  {!ships.length && <EmptyRows cols={4}>{tr('No shipments linked to this tender.')}</EmptyRows>}
                 </tbody>
               </table>
             </div>

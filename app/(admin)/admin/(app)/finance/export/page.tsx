@@ -11,6 +11,7 @@ import { money } from '../../purchasing/data';
 import { Flash } from '../../Flash';
 import { NotAllowed } from '../../NotAllowed';
 import { staffTr } from '@/lib/i18n/server';
+import { EmptyRows } from '../../EmptyRows';
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await staffTr())('Accounting export') };
@@ -57,7 +58,7 @@ export default async function ExportPage({ searchParams }: { searchParams: Promi
           <thead><tr><th>{tr('Journal')}</th><th className="adm-num">{tr('Entries')}</th><th className="adm-num">{tr('Debits')}</th><th className="adm-num">{tr('Credits')}</th></tr></thead>
           <tbody>
             {[...byJournal].map(([k, j]) => <tr key={k}><td>{tr.msg(JOURNALS[k] ?? k.replace(/_/g, ' '))}</td><td className="adm-num">{j.entries.size}</td><td className="adm-num">{money(j.debit)}</td><td className="adm-num">{money(j.credit)}</td></tr>)}
-            {!lines.length && <tr><td colSpan={4} className="adm-muted">{tr('Nothing to export in this range.')}</td></tr>}
+            {!lines.length && <EmptyRows cols={4}>{tr('Nothing to export in this range.')}</EmptyRows>}
           </tbody>
           {lines.length > 0 && <tfoot><tr><td><b>{tr('{n} lines', { n: lines.length.toLocaleString() })}</b></td><td /><td className="adm-num"><b>{money(debit)}</b></td><td className="adm-num"><b>{money(credit)}</b></td></tr></tfoot>}
         </table>

@@ -10,6 +10,7 @@ import { Flash, type FlashParams } from '../../Flash';
 import { NotAllowed } from '../../NotAllowed';
 import { fmtDate } from '../../data';
 import { fmtDay, listLibrary } from '../data';
+import { EmptyRows } from '../../EmptyRows';
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await staffTr())('Document library') };
@@ -52,7 +53,7 @@ export default async function LibraryPage({ searchParams }: { searchParams: Flas
                 </tr>
               );
             })}
-            {!docs.length && <tr><td colSpan={4} className="adm-muted">{tr('No documents yet. Add the ones most tenders ask for.')}</td></tr>}
+            {!docs.length && <EmptyRows cols={4}>{tr('No documents yet. Add the ones most tenders ask for.')}</EmptyRows>}
           </tbody>
         </table>
       </div>

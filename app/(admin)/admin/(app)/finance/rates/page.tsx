@@ -10,6 +10,7 @@ import { Flash, type FlashParams } from '../../Flash';
 import { NotAllowed } from '../../NotAllowed';
 import { fmtDate, fmtDay } from '../../data';
 import { staffTr } from '@/lib/i18n/server';
+import { EmptyRows } from '../../EmptyRows';
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await staffTr())('Exchange rates') };
@@ -60,7 +61,7 @@ export default async function RatesPage({ searchParams }: { searchParams: FlashP
           <thead><tr><th>{tr('Date')}</th><th>{tr('Currency')}</th><th className="adm-num">{tr('USD for 1 unit')}</th><th>{tr('Entered')}</th></tr></thead>
           <tbody>
             {rates.map((r) => <tr key={r.id}><td>{fmtDay(r.rateDate, tr.lang)}</td><td>{r.currency}</td><td className="adm-num">{Number(r.rateToUsd)}</td><td>{fmtDate(r.createdAt, tr.lang)}</td></tr>)}
-            {!rates.length && <tr><td colSpan={4} className="adm-muted">{tr('No rates yet.')}</td></tr>}
+            {!rates.length && <EmptyRows cols={4}>{tr('No rates yet.')}</EmptyRows>}
           </tbody>
         </table>
       </div>

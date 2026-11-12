@@ -16,6 +16,7 @@ import { NotAllowed } from '../NotAllowed';
 import { decideApplicationAction } from './portal-actions';
 import { canAccounts } from '../access';
 import { staffTr } from '@/lib/i18n/server';
+import { EmptyRows } from '../EmptyRows';
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await staffTr())('Accounts') };
@@ -109,7 +110,7 @@ export default async function AccountsPage({ searchParams }: { searchParams: Fla
                 <td>{c.onHold ? <span className="adm-pill bad" title={tr.msg(c.holdReason ?? '')}>{tr('on hold')}</span> : <span className={`adm-pill ${c.status === 'approved' ? 'ok' : ''}`}>{tr.msg(c.status)}</span>}</td>
               </tr>
             ))}
-            {!rows.length && <tr><td colSpan={6} className="adm-muted">{tr('No accounts yet.')}</td></tr>}
+            {!rows.length && <EmptyRows cols={6}>{tr('No accounts yet.')}</EmptyRows>}
           </tbody>
         </table>
       </div>
@@ -127,7 +128,7 @@ export default async function AccountsPage({ searchParams }: { searchParams: Fla
                 <td className="adm-num"><b>{money(a.total - a.unallocated)}</b></td>
               </tr>
             ))}
-            {!aged.length && <tr><td colSpan={8} className="adm-muted">{tr('Nothing owed.')}</td></tr>}
+            {!aged.length && <EmptyRows cols={8}>{tr('Nothing owed.')}</EmptyRows>}
           </tbody>
         </table>
       </div>

@@ -10,6 +10,7 @@ import { Flash } from '../../Flash';
 import { NotAllowed } from '../../NotAllowed';
 import { fmtDate, fmtDay, listLocations } from '../../data';
 import { canPurchasing, label, money, PO_PILL } from '../data';
+import { EmptyRows } from '../../EmptyRows';
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await staffTr())('Purchase orders') };
@@ -66,7 +67,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                 <td><span className={`adm-pill ${PO_PILL[p.status] ?? ''}`}>{tr.msg(label(p.status))}</span></td>
               </tr>
             ))}
-            {!rows.length && <tr><td colSpan={8} className="adm-muted">{status ? tr('No purchase orders {status}.', { status: tr.msg(label(status)) }) : tr('No purchase orders.')}</td></tr>}
+            {!rows.length && <EmptyRows cols={8}>{status ? tr('No purchase orders {status}.', { status: tr.msg(label(status)) }) : tr('No purchase orders.')}</EmptyRows>}
           </tbody>
         </table>
       </div>

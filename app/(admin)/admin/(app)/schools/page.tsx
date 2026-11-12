@@ -8,6 +8,7 @@ import { customerAccounts, schoolItems } from '@/modules/portal/schema';
 import { Flash, type FlashParams } from '../Flash';
 import { NotAllowed } from '../NotAllowed';
 import { staffTr } from '@/lib/i18n/server';
+import { EmptyRows } from '../EmptyRows';
 
 export async function generateMetadata(): Promise<Metadata> { return { title: (await staffTr())('Schools') }; }
 
@@ -39,7 +40,7 @@ export default async function SchoolsPage({ searchParams }: { searchParams: Flas
                 <td><span className={`adm-pill ${c.status === 'approved' ? 'ok' : 'warn'}`}>{tr.msg(c.status)}</span></td>
               </tr>
             ))}
-            {!rows.length && <tr><td colSpan={5} className="adm-muted">{tr('No schools yet.')}</td></tr>}
+            {!rows.length && <EmptyRows cols={5}>{tr('No schools yet.')}</EmptyRows>}
           </tbody>
         </table>
       </div>

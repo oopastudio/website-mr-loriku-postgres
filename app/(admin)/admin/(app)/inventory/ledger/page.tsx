@@ -16,6 +16,7 @@ import { Flash } from '../../Flash';
 import { NotAllowed } from '../../NotAllowed';
 import { withParams } from '../../Pager';
 import { fmtDate, listLocations } from '../../data';
+import { EmptyRows } from '../../EmptyRows';
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await staffTr())('Stock history') };
@@ -90,7 +91,7 @@ export default async function LedgerPage({ searchParams }: { searchParams: Promi
                 <td>{who ?? '—'}</td>
               </tr>
             ))}
-            {!rows.length && <tr><td colSpan={9} className="adm-muted">{tr('No stock movements match.')}</td></tr>}
+            {!rows.length && <EmptyRows cols={9}>{tr('No stock movements match.')}</EmptyRows>}
           </tbody>
         </table>
       </div>

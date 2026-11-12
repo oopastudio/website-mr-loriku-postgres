@@ -15,6 +15,7 @@ import { NotAllowed } from '../../NotAllowed';
 import { fmtDate, fmtDay, listLocations } from '../../data';
 import { canPurchasing, findLots, itemNames, label, listCurrencies, listSuppliers } from '../data';
 import { FindMore } from '../../FindMore';
+import { EmptyRows } from '../../EmptyRows';
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await staffTr())('Returns to supplier') };
@@ -83,7 +84,7 @@ export default async function ReturnsPage({ searchParams }: { searchParams: Prom
                 </td>
               </tr>
             ))}
-            {!rows.length && <tr><td colSpan={8} className="adm-muted">{tr('No returns yet.')}</td></tr>}
+            {!rows.length && <EmptyRows cols={8}>{tr('No returns yet.')}</EmptyRows>}
           </tbody>
         </table>
       </div>

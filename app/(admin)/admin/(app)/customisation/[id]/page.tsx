@@ -17,6 +17,7 @@ import { NotAllowed } from '../../NotAllowed';
 import { fmtDate, fmtDay as fmtShared } from '../../data';
 import { staffTr } from '@/lib/i18n/server';
 import { money, plain } from '../../purchasing/data';
+import { EmptyRows } from '../../EmptyRows';
 
 export async function generateMetadata(): Promise<Metadata> { return { title: (await staffTr())('Customisation job') }; }
 const SERVICE: Record<string, string> = { embroidery: 'Embroidery', printing: 'Printing', alterations: 'Alterations' };
@@ -92,7 +93,7 @@ export default async function JobPage({ params, searchParams }: { params: Promis
                     <td>{l.names?.filter((n) => n.trim()).join(', ') || <span className="adm-muted">{tr('None')}</span>}</td>
                   </tr>
                 ))}
-                {!lines.length && <tr><td colSpan={3} className="adm-muted">{tr('No order lines are linked to this job.')}</td></tr>}
+                {!lines.length && <EmptyRows cols={3}>{tr('No order lines are linked to this job.')}</EmptyRows>}
               </tbody>
             </table>
           </div>

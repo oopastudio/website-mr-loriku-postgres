@@ -13,6 +13,7 @@ import { canEditSuppliers, canPurchasing, findItems, itemNames, label, listCurre
 import { SupplierFields } from '../page';
 import { FindMore } from '../../../FindMore';
 import { fmtDay } from '../../../data';
+import { EmptyRows } from '../../../EmptyRows';
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await staffTr())('Supplier') };
@@ -74,7 +75,7 @@ export default async function SupplierPage({ params, searchParams }: { params: P
                 <td>{i.preferred ? tr('Yes') : ''}</td>
               </tr>
             ); })}
-            {!items.length && <tr><td colSpan={6} className="adm-muted">{tr('No items linked yet. Replenishment uses these to suggest orders.')}</td></tr>}
+            {!items.length && <EmptyRows cols={6}>{tr('No items linked yet. Replenishment uses these to suggest orders.')}</EmptyRows>}
           </tbody>
         </table>
       </div>
@@ -115,7 +116,7 @@ export default async function SupplierPage({ params, searchParams }: { params: P
                 <td><span className={`adm-pill ${PO_PILL[p.status] ?? ''}`}>{tr.msg(label(p.status))}</span></td>
               </tr>
             ))}
-            {!pos.length && <tr><td colSpan={4} className="adm-muted">{tr('None yet.')}</td></tr>}
+            {!pos.length && <EmptyRows cols={4}>{tr('None yet.')}</EmptyRows>}
           </tbody>
         </table>
       </div>

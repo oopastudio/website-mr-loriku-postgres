@@ -13,6 +13,7 @@ import { canAccounts } from '../../access';
 import { CompanyFields } from '../page';
 import { fmtDay } from '../../data';
 import { staffTr } from '@/lib/i18n/server';
+import { EmptyRows } from '../../EmptyRows';
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await staffTr())('Account') };
@@ -81,7 +82,7 @@ export default async function AccountPage({ params, searchParams }: { params: Pr
                 )}
               </tr>
             ))}
-            {!invoices.length && <tr><td colSpan={8} className="adm-muted">{tr('No invoices yet.')}</td></tr>}
+            {!invoices.length && <EmptyRows cols={8}>{tr('No invoices yet.')}</EmptyRows>}
           </tbody>
         </table>
       </div>

@@ -9,6 +9,7 @@ import { NotAllowed } from '../NotAllowed';
 import { fmtDate } from '../data';
 import { money } from '../purchasing/data';
 import { daysLeft, isOpen, listIssuers, listStaff, TENDER_LABELS, TENDER_PILL, TYPE_LABELS } from './data';
+import { EmptyRows } from '../EmptyRows';
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await staffTr())('Tenders') };
@@ -69,7 +70,7 @@ export default async function TendersPage({ searchParams }: { searchParams: Prom
                 </tr>
               );
             })}
-            {!rows.length && <tr><td colSpan={8} className="adm-muted">{all.length ? tr('No tenders with this status.') : tr('No tenders yet. Add one when an invitation comes in.')}</td></tr>}
+            {!rows.length && <EmptyRows cols={8}>{all.length ? tr('No tenders with this status.') : tr('No tenders yet. Add one when an invitation comes in.')}</EmptyRows>}
           </tbody>
         </table>
       </div>

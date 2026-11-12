@@ -12,6 +12,7 @@ import { NotAllowed } from '../../NotAllowed';
 import { listLocations } from '../../data';
 import { canReplenishment } from '../../access';
 import { FindMore } from '../../FindMore';
+import { EmptyRows } from '../../EmptyRows';
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await staffTr())('Replenishment') };
@@ -62,7 +63,7 @@ export default async function ReplenishmentPage({ searchParams }: { searchParams
                   <td className="adm-num">{x.quantity}</td>
                 </tr>
               ))}
-              {!sugg.length && <tr><td colSpan={5} className="adm-muted">{tr('Nothing below its minimum.')}</td></tr>}
+              {!sugg.length && <EmptyRows cols={5}>{tr('Nothing below its minimum.')}</EmptyRows>}
             </tbody>
           </table>
         </div>
@@ -77,7 +78,7 @@ export default async function ReplenishmentPage({ searchParams }: { searchParams
             {rules.map((r) => (
               <tr key={`${r.stockItemId}-${r.locationId}`}><td>{item(r.stockItemId)}</td><td>{code(r.locationId)}</td><td className="adm-num">{r.minQty}</td><td className="adm-num">{r.maxQty}</td></tr>
             ))}
-            {!rules.length && <tr><td colSpan={4} className="adm-muted">{tr('No levels set yet.')}</td></tr>}
+            {!rules.length && <EmptyRows cols={4}>{tr('No levels set yet.')}</EmptyRows>}
           </tbody>
         </table>
       </div>

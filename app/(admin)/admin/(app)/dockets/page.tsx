@@ -13,6 +13,7 @@ import { Pager, withParams } from '../Pager';
 import { fmtDate } from '../data';
 import { DOCKET_PILL, DOCKET_STATUS } from './data';
 import { staffTr } from '@/lib/i18n/server';
+import { EmptyRows } from '../EmptyRows';
 
 export async function generateMetadata(): Promise<Metadata> { return { title: (await staffTr())('Delivery dockets') }; }
 const PAGE = 50;
@@ -59,7 +60,7 @@ export default async function DocketsPage({ searchParams }: { searchParams: Prom
                 <td><span className={`adm-pill ${DOCKET_PILL[d.status] ?? ''}`}>{DOCKET_STATUS[d.status] ? tr.msg(DOCKET_STATUS[d.status]) : d.status}</span>{d.receivedByName && <div className="adm-sub">{tr('Signed by {name}', { name: d.receivedByName })}</div>}</td>
               </tr>
             ))}
-            {!list.length && <tr><td colSpan={7} className="adm-muted">{sp.status || sp.q ? tr('No dockets match.') : tr('No dockets yet. Draft one from a delivery order.')}</td></tr>}
+            {!list.length && <EmptyRows cols={7}>{sp.status || sp.q ? tr('No dockets match.') : tr('No dockets yet. Draft one from a delivery order.')}</EmptyRows>}
           </tbody>
         </table>
       </div>

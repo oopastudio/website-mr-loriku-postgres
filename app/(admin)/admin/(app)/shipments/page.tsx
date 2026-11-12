@@ -14,6 +14,7 @@ import { Flash } from '../Flash';
 import { NotAllowed } from '../NotAllowed';
 import { fmtDate } from '../data';
 import { fmtDay, METHOD, SHIP_PILL } from './data';
+import { EmptyRows } from '../EmptyRows';
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await staffTr())('Shipments') };
@@ -77,7 +78,7 @@ export default async function ShipmentsPage({ searchParams }: { searchParams: Pr
                 </tr>
               );
             })}
-            {!rows.length && <tr><td colSpan={6} className="adm-muted">{filter === 'active' ? tr('Nothing on the way.') : tr('No shipments with this status.')}</td></tr>}
+            {!rows.length && <EmptyRows cols={6}>{filter === 'active' ? tr('Nothing on the way.') : tr('No shipments with this status.')}</EmptyRows>}
           </tbody>
         </table>
       </div>

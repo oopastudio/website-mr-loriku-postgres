@@ -15,6 +15,7 @@ import { KIND_LABEL } from '../data';
 import { FIND_LIMIT } from '@/modules/catalogue/search';
 import { FindMore } from '../../../FindMore';
 import { staffTr } from '@/lib/i18n/server';
+import { EmptyRows } from '../../../EmptyRows';
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await staffTr())('Price list') };
@@ -86,7 +87,7 @@ export default async function PriceListPage({ params, searchParams }: { params: 
                     </tr>
                   );
                 })}
-                {!sorted.length && <tr><td colSpan={5} className="adm-muted">{tr('No prices yet. Find an item below to add one.')}</td></tr>}
+                {!sorted.length && <EmptyRows cols={5}>{tr('No prices yet. Find an item below to add one.')}</EmptyRows>}
               </tbody>
             </table>
           </div>
@@ -116,7 +117,7 @@ export default async function PriceListPage({ params, searchParams }: { params: 
                         </td>
                       </tr>
                     ))}
-                    {!found.length && <tr><td colSpan={3} className="adm-muted">{tr('Nothing matches “{find}”.', { find: sp.find })}</td></tr>}
+                    {!found.length && <EmptyRows cols={3}>{tr('Nothing matches “{find}”.', { find: sp.find })}</EmptyRows>}
 {found.length >= FIND_LIMIT && <tr><td colSpan={3}><FindMore count={found.length} find={sp.find} /></td></tr>}
                   </tbody>
                 </table>

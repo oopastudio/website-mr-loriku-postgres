@@ -15,6 +15,7 @@ import { findVariants, shopPrice, variantNames } from '../data';
 import { FIND_LIMIT } from '@/modules/catalogue/search';
 import { FindMore } from '../../FindMore';
 import { staffTr } from '@/lib/i18n/server';
+import { EmptyRows } from '../../EmptyRows';
 
 export async function generateMetadata(): Promise<Metadata> { return { title: (await staffTr())('School') }; }
 
@@ -110,7 +111,7 @@ export default async function SchoolPage({ params, searchParams }: { params: Pro
                 </tr>
               );
             })}
-            {!sorted.length && <tr><td colSpan={7} className="adm-muted">{tr('No items yet. Find one below to add it.')}</td></tr>}
+            {!sorted.length && <EmptyRows cols={7}>{tr('No items yet. Find one below to add it.')}</EmptyRows>}
           </tbody>
         </table>
       </div>
@@ -146,7 +147,7 @@ export default async function SchoolPage({ params, searchParams }: { params: Pro
                     </tr>
                   );
                 })}
-                {!found.length && <tr><td colSpan={7} className="adm-muted">{tr('Nothing matches “{find}”.', { find: sp.find })}</td></tr>}
+                {!found.length && <EmptyRows cols={7}>{tr('Nothing matches “{find}”.', { find: sp.find })}</EmptyRows>}
 {found.length >= FIND_LIMIT && <tr><td colSpan={7}><FindMore count={found.length} find={sp.find} /></td></tr>}
               </tbody>
             </table>

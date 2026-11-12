@@ -11,6 +11,7 @@ import { Flash, type FlashParams } from '../../Flash';
 import { NotAllowed } from '../../NotAllowed';
 import { fmtDate, listLocations } from '../../data';
 import { canCounts } from '../../access';
+import { EmptyRows } from '../../EmptyRows';
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await staffTr())('Stock counts') };
@@ -58,7 +59,7 @@ export default async function CountsPage({ searchParams }: { searchParams: Flash
                 <td><span className={`adm-pill ${STATUS_PILL[c.status]}`}>{tr.msg(c.status)}</span></td>
               </tr>
             ))}
-            {!rows.length && <tr><td colSpan={6} className="adm-muted">{tr('No counts yet.')}</td></tr>}
+            {!rows.length && <EmptyRows cols={6}>{tr('No counts yet.')}</EmptyRows>}
           </tbody>
         </table>
       </div>

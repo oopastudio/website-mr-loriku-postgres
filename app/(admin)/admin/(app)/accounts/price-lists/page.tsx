@@ -10,6 +10,7 @@ import { NotAllowed } from '../../NotAllowed';
 import { createPriceListAction } from './actions';
 import { KIND_LABEL } from './data';
 import { staffTr } from '@/lib/i18n/server';
+import { EmptyRows } from '../../EmptyRows';
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await staffTr())('Price lists') };
@@ -44,7 +45,7 @@ export default async function PriceListsPage({ searchParams }: { searchParams: F
                 <td><span className={`adm-pill ${p.active ? 'ok' : ''}`}>{p.active ? tr('active') : tr('off')}</span></td>
               </tr>
             ))}
-            {!rows.length && <tr><td colSpan={5} className="adm-muted">{tr('No price lists yet.')}</td></tr>}
+            {!rows.length && <EmptyRows cols={5}>{tr('No price lists yet.')}</EmptyRows>}
           </tbody>
         </table>
       </div>

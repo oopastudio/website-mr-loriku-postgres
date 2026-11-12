@@ -10,6 +10,7 @@ import { categoryIndex, PAGE_SIZE, pageOf } from '../inventory/queries';
 import { Flash } from '../Flash';
 import { NotAllowed } from '../NotAllowed';
 import { Pager, withParams } from '../Pager';
+import { EmptyRows } from '../EmptyRows';
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await staffTr())('Products') };
@@ -89,7 +90,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
                   <td><span className={`adm-pill ${p.status === 'active' ? 'ok' : ''}`}>{tr.msg(p.status)}</span></td>
                 </tr>
               ))}
-              {!list.length && <tr><td colSpan={7} className="adm-muted">{tr('No products match.')}</td></tr>}
+              {!list.length && <EmptyRows cols={7}>{tr('No products match.')}</EmptyRows>}
             </tbody>
           </table>
         </div>

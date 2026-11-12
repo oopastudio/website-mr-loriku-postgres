@@ -12,6 +12,7 @@ import { NotAllowed } from '../../NotAllowed';
 import { fmtDate } from '../../data';
 import { phone } from '@/lib/format';
 import { staffTr } from '@/lib/i18n/server';
+import { EmptyRows } from '../../EmptyRows';
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await staffTr())('Bank transfers') };
@@ -75,7 +76,7 @@ export default async function BankPage({ searchParams }: { searchParams: FlashPa
                     </tr>
                   );
                 })}
-                {!lines.length && <tr><td colSpan={4} className="adm-muted">{tr('Nothing unmatched.')}</td></tr>}
+                {!lines.length && <EmptyRows cols={4}>{tr('Nothing unmatched.')}</EmptyRows>}
               </tbody>
             </table>
           </div>
@@ -99,7 +100,7 @@ export default async function BankPage({ searchParams }: { searchParams: FlashPa
                     </td>
                   </tr>
                 ))}
-                {!waiting.length && <tr><td colSpan={3} className="adm-muted">{tr('No transfers waiting.')}</td></tr>}
+                {!waiting.length && <EmptyRows cols={3}>{tr('No transfers waiting.')}</EmptyRows>}
               </tbody>
             </table>
           </div>

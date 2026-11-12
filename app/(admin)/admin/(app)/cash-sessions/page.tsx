@@ -8,6 +8,7 @@ import { cashSessions, tills } from '@/modules/sales/schema';
 import { NotAllowed } from '../NotAllowed';
 import { fmtDate } from '../data';
 import { staffTr } from '@/lib/i18n/server';
+import { EmptyRows } from '../EmptyRows';
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await staffTr())('Cash sessions') };
@@ -37,7 +38,7 @@ export default async function CashSessionsPage() {
                 <td className={`adm-num ${(c.discrepancyCents ?? 0) < 0 ? 'adm-neg' : (c.discrepancyCents ?? 0) > 0 ? 'adm-pos' : ''}`}>{money(c.discrepancyCents)}</td>
               </tr>
             ))}
-            {!rows.length && <tr><td colSpan={8} className="adm-muted">{tr('No sessions yet.')}</td></tr>}
+            {!rows.length && <EmptyRows cols={8}>{tr('No sessions yet.')}</EmptyRows>}
           </tbody>
         </table>
       </div>

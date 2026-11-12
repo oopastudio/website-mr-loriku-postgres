@@ -15,6 +15,7 @@ import { NotAllowed } from '../../../NotAllowed';
 import { fmtDate, fmtDay, listLocations } from '../../../data';
 import { canCounts } from '../../../access';
 import { FindMore } from '../../../FindMore';
+import { EmptyRows } from '../../../EmptyRows';
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await staffTr())('Stock count') };
@@ -100,7 +101,7 @@ export default async function CountPage({ params, searchParams }: { params: Prom
                 </tr>
               );
             })}
-            {!lines.length && <tr><td colSpan={6} className="adm-muted">{tr('Nothing counted yet.')}</td></tr>}
+            {!lines.length && <EmptyRows cols={6}>{tr('Nothing counted yet.')}</EmptyRows>}
           </tbody>
         </table>
       </div>
