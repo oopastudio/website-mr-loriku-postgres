@@ -305,7 +305,7 @@ Back office: http://localhost:3103/admin (sign in with a test account from `scri
 - Checked: dashboard, sales, staff, add staff, products, stock, settings at 1280 and 390, light and dark; account menu open. layout-check.js not run (Playwright not installed here); measured in the browser instead: 3 font sizes and 2 weights on the sales list, controls 44px, no off-grid spacing.
 
 ## Back office empty lists show a skeleton table (2026-11-12)
-- `app/(admin)/admin/(app)/EmptyRows.tsx`: `EmptyRows` puts the empty message in the table, then three faded placeholder rows (hidden from screen readers) under the real headers. `EmptyTable` is the whole table for a page that had only a sentence before (Customisation).
+- `app/(admin)/admin/(app)/EmptyRows.tsx`: `EmptyRows` puts the empty message in one row under the real headers, centred both ways (no placeholder rows, Han 12 Nov). `EmptyTable` is the whole table for a page that had only a sentence before (Customisation).
 - 62 empty rows across 44 pages now use it. On a phone the message stays inside the visible part of a sideways-scrolling table (sticky, sized with a container query).
 - Tetun added for the Customisation headers (Job, Service, Sale, Due, Machine and operator).
 

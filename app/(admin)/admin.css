@@ -463,15 +463,11 @@ a.adm-stat-card:hover { border-color: var(--line-ctl); }
 }
 
 /* Empty lists: message row, then faded placeholder rows (EmptyRows.tsx) */
-.adm-table .adm-empty-msg td { padding: var(--s5) var(--s4) var(--s3); color: var(--ink-2); font-size: var(--t-meta); white-space: normal; }
-.adm-table tbody tr.adm-empty-msg:hover td, .adm-table tbody tr.adm-skel-row:hover td { background: none; }
-.adm-table .adm-skel-row td { padding: var(--s4); }
+.adm-table .adm-empty-msg td { height: 160px; padding: var(--s6) var(--s4); color: var(--ink-2); font-size: var(--t-meta); text-align: center; vertical-align: middle; white-space: normal; }
+.adm-table tbody tr.adm-empty-msg:hover td { background: none; }
 /* A wide table scrolls sideways on a phone; the message stays inside the visible part. */
 .adm-table-wrap { container-type: inline-size; }
-.adm-table .adm-empty-msg td > div { position: sticky; left: var(--s4); max-width: calc(100cqi - 2 * var(--s4)); }
-.adm-skel { display: block; height: 12px; border-radius: 999px; background: var(--surface-2); }
-.adm-table .adm-skel-row:nth-last-child(2) .adm-skel { opacity: .7; }
-.adm-table .adm-skel-row:last-child .adm-skel { opacity: .4; }
+.adm-table .adm-empty-msg td > div { position: sticky; left: var(--s4); width: calc(100cqi - 2 * var(--s4)); max-width: 100%; }
 
 /* Skip link: hidden until focused from the keyboard */
 .adm-skip { position: absolute; min-height: 44px; display: inline-flex; align-items: center; left: var(--s4); top: -100px; z-index: 100; padding: var(--s3) var(--s4); border-radius: var(--r-ctl); background: var(--surface-1); color: var(--ink); font-weight: 700; text-decoration: none; }
