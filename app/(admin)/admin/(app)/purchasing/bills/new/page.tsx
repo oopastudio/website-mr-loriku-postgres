@@ -35,7 +35,7 @@ export default async function NewBillPage({ searchParams }: { searchParams: Prom
 
   return (
     <>
-      <p><a href={d ? `/admin/purchasing/orders/${d.po.id}` : '/admin/purchasing/bills'}>← {d ? d.po.number : tr('Supplier bills')}</a></p>
+      <p><a className="adm-back" href={d ? `/admin/purchasing/orders/${d.po.id}` : '/admin/purchasing/bills'}>{tr('Back')}</a></p>
       <h1>{tr('Bill from {name}', { name: sup.name })}</h1>
       <Flash ok={sp.ok} error={sp.error} />
       <form action={createBillAction}>

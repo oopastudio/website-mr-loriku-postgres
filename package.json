@@ -18,14 +18,18 @@
     "db:down": "tsx scripts/db-down.ts",
     "worker": "tsx --conditions=react-server scripts/worker.ts",
     "db:seed": "tsx scripts/seed.ts",
+    "suppliers:import": "tsx --conditions=react-server scripts/import-shopify-suppliers.ts",
     "db:seed-demo": "tsx --conditions=react-server scripts/seed-demo.ts",
     "dev:totp": "tsx scripts/dev-totp.ts",
     "test": "vitest run",
     "catalogue:review": "tsx scripts/catalogue-review.ts",
-    "catalogue:apply": "tsx scripts/catalogue-apply.ts"
+    "catalogue:apply": "tsx scripts/catalogue-apply.ts",
+    "craft-check": "find 'app/(admin)' -name '*.tsx' -o -name '*.css' | tr '\\n' '\\0' | xargs -0 python3 scripts/slop-check.py",
+    "layout-check": "node scripts/layout-check.js"
   },
   "dependencies": {
     "@node-rs/argon2": "^2.2.2",
+    "@react-pdf/renderer": "^4.9.0",
     "drizzle-orm": "^0.45.4",
     "lucide-react": "^0.468.0",
     "next": "15.5.28",
@@ -47,6 +51,7 @@
     "drizzle-kit": "^0.31.11",
     "eslint": "^9",
     "eslint-config-next": "15.5.28",
+    "playwright": "^1.65.0",
     "tsx": "^4.23.15",
     "typescript": "^5",
     "vitest": "^4.1.12"

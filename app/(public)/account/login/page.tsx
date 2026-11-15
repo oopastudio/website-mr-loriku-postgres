@@ -11,7 +11,7 @@ export default async function LoginPage() {
       <div className="ml-acct__wrap ml-acct__wrap--split">
         <section className="ml-acct__panel" aria-labelledby="code-h">
           <h1 id="code-h" className="ml-acct__title">Sign in with your email</h1>
-          <p className="ml-acct__sub">For your own orders and your school&apos;s uniform shop. No password: we email you a code.</p>
+          <p className="ml-acct__sub">For your own orders. No password: we email you a code.</p>
           <CodeSignInForm />
         </section>
         <section className="ml-acct__panel ml-acct__panel--tint" aria-labelledby="biz-h">

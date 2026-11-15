@@ -2,26 +2,27 @@
 
 import { useEffect, useRef, useState } from 'react';
 import {
-  BarChart3, Bell, Boxes, ChevronsUpDown, Landmark, Lock, ChevronDown, CircleCheckBig, Receipt, Wallet, ClipboardCheck, ExternalLink, FolderTree, History, Languages, Package, LayoutDashboard, LogOut, Menu, MonitorSmartphone,
-  PanelLeft, ScrollText, Settings, ShieldCheck, Users, X, Truck, FileText, Undo2, ArrowLeftRight, RefreshCw, Building2, Coins, FileDown, ShoppingCart, FileSignature, PackageCheck, RotateCcw, Scissors, BadgePercent, Gavel, Ship, School, CalendarClock, TrendingUp, RefreshCcwDot, ChartLine, type LucideIcon,
+  BarChart3, Bell, Boxes, ChevronsUpDown, Landmark, Lock, CircleCheckBig, Receipt, Wallet, ClipboardCheck, ExternalLink, FolderTree, History, Languages, Package, LayoutDashboard, LogOut, Menu, MonitorSmartphone,
+  PanelLeft, ScrollText, Settings, ShieldCheck, Users, X, Truck, FileText, Undo2, ArrowLeftRight, RefreshCw, Building2, Coins, FileDown, ShoppingCart, FileSignature, PackageCheck, RotateCcw, Scissors, BadgePercent, Gavel, Ship, CalendarClock, TrendingUp, RefreshCcwDot, ChartLine, UserRound, type LucideIcon,
 } from 'lucide-react';
 
 // The back-office frame: sidebar (collapsible on desktop, a drawer on phones) and the content panel.
 // The server decides which items this role may see; this component only lays them out.
 
-export const ICONS = { dashboard: LayoutDashboard, staff: Users, roles: ShieldCheck, devices: MonitorSmartphone, settings: Settings, audit: ScrollText, products: Package, categories: FolderTree, stock: Boxes, counts: ClipboardCheck, ledger: History, approvals: CircleCheckBig, notifications: Bell, orders: Receipt, cash: Wallet, reports: BarChart3, bank: Landmark, periods: Lock, suppliers: Truck, purchaseOrders: ShoppingCart, bills: FileText, returns: Undo2, transfers: ArrowLeftRight, replenishment: RefreshCw, accounts: Building2, rates: Coins, export: FileDown, quotes: FileSignature, dockets: PackageCheck, customerReturns: RotateCcw, customisation: Scissors, promotions: BadgePercent, tenders: Gavel, shipments: Ship, schools: School, fulfilment: CalendarClock, reorder: TrendingUp, accounting: RefreshCcwDot, insights: ChartLine } satisfies Record<string, LucideIcon>;
+export const ICONS = { dashboard: LayoutDashboard, staff: Users, roles: ShieldCheck, devices: MonitorSmartphone, settings: Settings, audit: ScrollText, products: Package, categories: FolderTree, stock: Boxes, counts: ClipboardCheck, ledger: History, approvals: CircleCheckBig, notifications: Bell, orders: Receipt, cash: Wallet, reports: BarChart3, bank: Landmark, periods: Lock, suppliers: Truck, purchaseOrders: ShoppingCart, bills: FileText, returns: Undo2, transfers: ArrowLeftRight, replenishment: RefreshCw, accounts: Building2, rates: Coins, export: FileDown, quotes: FileSignature, dockets: PackageCheck, customerReturns: RotateCcw, customisation: Scissors, promotions: BadgePercent, tenders: Gavel, shipments: Ship, fulfilment: CalendarClock, reorder: TrendingUp, accounting: RefreshCcwDot, insights: ChartLine, customers: UserRound } satisfies Record<string, LucideIcon>;
 export type IconName = keyof typeof ICONS;
 export type NavItem = { href: string; label: string; icon: IconName; badge?: number };
-export type NavGroup = { label: string | null; items: NavItem[] };
+/** A top-level menu link (the section's first page) and the section's other pages, shown under it while you are in the section. */
+export type NavSection = NavItem & { items: NavItem[] };
 
 type Props = {
-  groups: NavGroup[];
+  sections: NavSection[];
   bottom: NavItem[];
   path: string;
   initialCollapsed: boolean;
   user: { name: string; initials: string; role: string; unread: number };
   // newCount and unreadCount keep a {n} for the number
-  labels: { notifications: string; website: string; signOut: string; language: string; menu: string; collapse: string; close: string; nav: string; home: string; newCount: string; unreadCount: string };
+  labels: { notifications: string; website: string; signOut: string; language: string; menu: string; collapse: string; close: string; nav: string; home: string; newCount: string; unreadCount: string; skip: string };
   nextLang: string;
   signOut: (f: FormData) => void;
   switchLanguage: (f: FormData) => void;
@@ -34,10 +35,9 @@ const isCurrent = (href: string, path: string, all: string[]) => {
   return match(href) && !all.some((h) => h !== href && h.startsWith(`${href}/`) && match(h));
 };
 
-export function Shell({ groups, bottom, path, initialCollapsed, user, labels, nextLang, signOut, switchLanguage, children }: Props) {
+export function Shell({ sections, bottom, path, initialCollapsed, user, labels, nextLang, signOut, switchLanguage, children }: Props) {
   const [collapsed, setCollapsed] = useState(initialCollapsed);
   const [open, setOpen] = useState(false); // phone drawer
-  const [closedGroups, setClosedGroups] = useState<string[]>([]); // groups folded in the full sidebar
 
   const [menu, setMenu] = useState<{ left: number; bottom: number; width: number; keys: boolean } | null>(null); // account menu
   const userBtn = useRef<HTMLButtonElement>(null);
@@ -76,12 +76,12 @@ export function Shell({ groups, bottom, path, initialCollapsed, user, labels, ne
     });
   };
 
-  const allHrefs = [...groups.flatMap((g) => g.items), ...bottom].map((n) => n.href);
+  const allHrefs = [...sections.flatMap((g) => [g, ...g.items]), ...bottom].map((n) => n.href);
   const link = (n: NavItem, inMenu = false) => {
     const Icon = ICONS[n.icon];
     return (
       <a key={n.href} href={n.href} className="adm-nav-link" aria-current={isCurrent(n.href, path, allHrefs) ? 'page' : undefined} title={collapsed && !inMenu ? n.label : undefined}>
-        <Icon size={19} strokeWidth={1.8} aria-hidden />
+        <Icon size={20} strokeWidth={2} aria-hidden />
         <span>{n.label}</span>
         {!!n.badge && <b className="adm-badge" aria-label={labels.newCount.replace('{n}', String(n.badge))}>{n.badge > 99 ? '99+' : n.badge}</b>}
       </a>
@@ -90,8 +90,9 @@ export function Shell({ groups, bottom, path, initialCollapsed, user, labels, ne
 
   return (
     <div className={`adm-shell${collapsed ? ' is-collapsed' : ''}${open ? ' is-open' : ''}`}>
+      <a className="adm-skip" href="#adm-main">{labels.skip}</a>
       <header className="adm-topbar">
-        <button className="adm-icon-btn" onClick={() => setOpen(true)} aria-label={labels.menu}><Menu size={22} /></button>
+        <button className="adm-icon-btn" onClick={() => setOpen(true)} aria-label={labels.menu}><Menu size={24} /></button>
         <img src="/assets/ml-logo-footer-wide.png" alt="Mr. Loriku" width={1200} height={305} />
       </header>
       <div className="adm-scrim" onClick={() => setOpen(false)} aria-hidden />
@@ -102,23 +103,21 @@ export function Shell({ groups, bottom, path, initialCollapsed, user, labels, ne
             <img className="adm-logo-wide" src="/assets/ml-logo-footer-wide.png" alt="" width={1200} height={305} />
             <img className="adm-logo-mark" src="/shop-images/2025.10.23_Mr._Loriko_Official_logo_redesign_files_LF_v1.png" alt="" width={1000} height={879} />
           </a>
-          <button className="adm-icon-btn adm-collapse" onClick={toggle} aria-label={labels.collapse} aria-pressed={collapsed}><PanelLeft size={19} strokeWidth={1.8} /></button>
+          <button className="adm-icon-btn adm-collapse" onClick={toggle} aria-label={labels.collapse} aria-pressed={collapsed}><PanelLeft size={20} strokeWidth={2} /></button>
           <button className="adm-icon-btn adm-close" onClick={() => setOpen(false)} aria-label={labels.close}><X size={20} /></button>
         </div>
 
         <nav className="adm-nav" aria-label={labels.nav}>
-          {groups.map((g, i) =>
-            g.label ? (
-              // The icon-only sidebar has no group headings to unfold, so it always shows every icon
-              <details key={g.label} className="adm-group" open={collapsed || !closedGroups.includes(g.label)}
-                onToggle={(e) => { if (collapsed) return; const isOpen = e.currentTarget.open; const label = g.label!; setClosedGroups((c) => (isOpen ? c.filter((x) => x !== label) : c.includes(label) ? c : [...c, label])); }}>
-                <summary>{g.label}<ChevronDown size={14} aria-hidden /></summary>
-                {g.items.map((n) => link(n))}
-              </details>
-            ) : (
-              <div key={i} className="adm-group">{g.items.map((n) => link(n))}</div>
-            ),
-          )}
+          {sections.map((g) => {
+            const inSection = [g, ...g.items].some((n) => isCurrent(n.href, path, allHrefs));
+            return (
+              <div key={g.href} className={`adm-nav-sec${inSection ? ' is-in' : ''}`}>
+                {link(g)}
+                {/* Shopify-style: the section's other pages show under it only while you are in the section */}
+                {inSection && g.items.length > 0 && <div className="adm-nav-sub">{g.items.map((n) => link(n))}</div>}
+              </div>
+            );
+          })}
         </nav>
 
         <div className="adm-side-foot">
@@ -130,11 +129,11 @@ export function Shell({ groups, bottom, path, initialCollapsed, user, labels, ne
                 <b>{user.name}</b>
                 <small>{user.role}</small>
               </span>
-              <ChevronsUpDown className="adm-user-chev" size={16} strokeWidth={1.8} aria-hidden />
+              <ChevronsUpDown className="adm-user-chev" size={16} strokeWidth={2} aria-hidden />
             </button>
             {/* Collapsed: the bell stacks above the avatar */}
             <a className="adm-icon-btn adm-bell" href="/admin/notifications" aria-current={path.startsWith('/admin/notifications') ? 'page' : undefined} title={labels.notifications} aria-label={`${labels.notifications}${user.unread ? `, ${labels.unreadCount.replace('{n}', String(user.unread))}` : ''}`}>
-              <Bell size={19} strokeWidth={1.8} aria-hidden />
+              <Bell size={20} strokeWidth={2} aria-hidden />
               {user.unread > 0 && <b className="adm-bell-badge">{user.unread > 9 ? '9+' : user.unread}</b>}
             </a>
           </div>
@@ -142,21 +141,21 @@ export function Shell({ groups, bottom, path, initialCollapsed, user, labels, ne
             <div ref={menuRef} id="adm-account-menu" className="adm-menu" style={{ left: menu.left, bottom: menu.bottom, width: menu.width }}>
               {bottom.map((n) => link(n, true))}
               <a href="/" target="_blank" rel="noopener" className="adm-nav-link">
-                <ExternalLink size={19} strokeWidth={1.8} aria-hidden />
+                <ExternalLink size={20} strokeWidth={2} aria-hidden />
                 <span>{labels.website}</span>
               </a>
               <form action={switchLanguage}>
                 <input type="hidden" name="lang" value={nextLang} />
                 <input type="hidden" name="back" value={path} />
                 <button className="adm-nav-link">
-                  <Languages size={19} strokeWidth={1.8} aria-hidden />
+                  <Languages size={20} strokeWidth={2} aria-hidden />
                   <span>{labels.language}</span>
                 </button>
               </form>
               <hr />
               <form action={signOut}>
                 <button className="adm-nav-link">
-                  <LogOut size={19} strokeWidth={1.8} aria-hidden />
+                  <LogOut size={20} strokeWidth={2} aria-hidden />
                   <span>{labels.signOut}</span>
                 </button>
               </form>
@@ -165,7 +164,7 @@ export function Shell({ groups, bottom, path, initialCollapsed, user, labels, ne
         </div>
       </aside>
 
-      <main className="adm-main">
+      <main className="adm-main" id="adm-main" tabIndex={-1}>
         <div className="adm-panel">{children}</div>
       </main>
     </div>

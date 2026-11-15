@@ -12,6 +12,7 @@ import { Flash } from '../../Flash';
 import { NotAllowed } from '../../NotAllowed';
 import { fmtDay, listLocations } from '../../data';
 import { canReorder, canReplenishment } from '../../access';
+import { EmptyRows } from '../../EmptyRows';
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await staffTr())('Reorder suggestions') };
@@ -98,7 +99,7 @@ export default async function ReorderPage({ searchParams }: { searchParams: Prom
                 </tr>
               );
             })}
-            {!rows.length && <tr><td colSpan={8} className="adm-muted">{status === 'open' ? tr('Nothing to change: every selling item’s levels match its sales.') : status === 'accepted' ? tr('No accepted suggestions.') : tr('No dismissed suggestions.')}</td></tr>}
+            {!rows.length && <EmptyRows cols={8}>{status === 'open' ? tr('Nothing to change: every selling item’s levels match its sales.') : status === 'accepted' ? tr('No accepted suggestions.') : tr('No dismissed suggestions.')}</EmptyRows>}
           </tbody>
         </table>
       </div>

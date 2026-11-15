@@ -62,7 +62,7 @@ export default async function CustomerReturnPage({ params, searchParams }: { par
 
   return (
     <>
-      <p><a href="/admin/customer-returns">{tr('← Customer returns')}</a></p>
+      <p><a className="adm-back" href="/admin/customer-returns">{tr('Back')}</a></p>
       <div className="adm-between">
         <div>
           <h1 style={{ margin: 0 }}>{r.number}</h1>
@@ -88,7 +88,7 @@ export default async function CustomerReturnPage({ params, searchParams }: { par
                 <tr key={rl.id}>
                   <td>{title}<div className="adm-sub">{sku}{lot && ` · ${tr('lot {lots}', { lots: lot })}`}</div></td>
                   <td className="adm-num">{rl.quantity}</td>
-                  <td>{RETURN_REASONS[rl.reason as keyof typeof RETURN_REASONS] ? tr.msg(RETURN_REASONS[rl.reason as keyof typeof RETURN_REASONS]) : rl.reason}</td>
+                  <td className="adm-wrap">{RETURN_REASONS[rl.reason as keyof typeof RETURN_REASONS] ? tr.msg(RETURN_REASONS[rl.reason as keyof typeof RETURN_REASONS]) : rl.reason}</td>
                   <td>{rl.disposition ? (DISPOSITIONS[rl.disposition as keyof typeof DISPOSITIONS] ? tr.msg(DISPOSITIONS[rl.disposition as keyof typeof DISPOSITIONS]) : rl.disposition) : <span className="adm-muted">{tr('Not checked in yet')}</span>}</td>
                   <td className="adm-num">{money(rl.refundCents)}</td>
                 </tr>

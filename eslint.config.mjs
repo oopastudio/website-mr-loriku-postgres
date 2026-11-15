@@ -25,6 +25,7 @@ const eslintConfig = [
       "node_modules/**",
       ".next/**",
       ".next-check/**",
+      ".next-webpack/**",
       "out/**",
       "build/**",
       "next-env.d.ts",

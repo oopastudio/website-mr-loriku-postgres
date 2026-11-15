@@ -12,6 +12,7 @@ import { purchaseOrders, suppliers } from '@/modules/purchasing/schema';
 import { fmtDate } from '../data';
 import { withParams } from '../Pager';
 import { staffTr } from '@/lib/i18n/server';
+import { EmptyRows } from '../EmptyRows';
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await staffTr())('Approvals') };
@@ -46,7 +47,7 @@ export default async function ApprovalsPage({ searchParams }: { searchParams: Pr
     <>
       <h1>{tr('Approvals')}</h1>
       <p className="adm-muted">{approver ? tr('Requests from the till and the back office. Nobody approves their own request; an approval is single-use and expires 30 minutes after the decision.') : tr('Your requests.')}</p>
-      <div className="adm-row" style={{ marginBottom: 14 }}>
+      <div className="adm-row" style={{ marginBottom: 16 }}>
         {[['pending', tr('Waiting')], ['open', tr('Approved, not used yet')], ['all', tr('All')]].map(([k, label]) => (
           <a key={k} className={`adm-btn small ${show === k ? '' : 'ghost'}`} href={withParams('/admin/approvals', { show: k })}>{label}</a>
         ))}
@@ -60,13 +61,13 @@ export default async function ApprovalsPage({ searchParams }: { searchParams: Pr
                 <td><a href={`/admin/approvals/${r.id}`}>{r.number}</a></td>
                 <td>{tr.msg(TYPES[r.type as keyof typeof TYPES]?.label ?? r.type)}</td>
                 <td>{by}</td>
-                <td>{tr.msg(r.reason)}{r.note && <div className="adm-sub">{r.note}</div>}</td>
+                <td className="adm-wrap">{tr.msg(r.reason)}{r.note && <div className="adm-sub">{r.note}</div>}</td>
                 <td className="adm-num">{money(r.amountCents)}</td>
                 <td>{fmtDate(r.createdAt, tr.lang)}</td>
                 <td><span className={`adm-pill ${PILL[r.status] ?? ''}`}>{tr.msg(r.status.replace(/_/g, ' '))}</span></td>
               </tr>
             ))}
-            {!rows.length && <tr><td colSpan={7} className="adm-muted">{tr('Nothing here.')}</td></tr>}
+            {!rows.length && <EmptyRows cols={7}>{tr('Nothing here.')}</EmptyRows>}
           </tbody>
         </table>
       </div>

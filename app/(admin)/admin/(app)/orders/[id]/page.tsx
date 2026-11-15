@@ -82,7 +82,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
 
   return (
     <>
-      <p><a href="/admin/orders">{tr('← Sales')}</a></p>
+      <p><a className="adm-back" href="/admin/orders">{tr('Back')}</a></p>
       <div className="adm-between">
         <div>
           <h1 style={{ margin: 0 }}>{o.number}</h1>
@@ -103,7 +103,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
 
       {x && open && o.approval === 'buyer' && <p className="adm-msg info">{tr('Waiting for the company’s buyer admin to approve this order. No stock is set aside until they do.')}</p>}
       {x && open && o.approval === 'staff' && (
-        <section className="adm-card" style={{ marginBottom: 20 }}>
+        <section className="adm-card" style={{ marginBottom: 24 }}>
           <h2 style={{ marginTop: 0 }}>{tr('Waiting for approval')}</h2>
           <p className="adm-muted">{tr('The account is on credit hold, so the Owner or Accountant decides whether this order goes ahead. No stock is set aside until it is approved.')}</p>
           {can(s.actor, 'credit.release') ? (
@@ -147,13 +147,13 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
           <h2 style={{ marginTop: 0 }}>{tr('Payments')}</h2>
           {x && (
             <>
-              <div className="adm-between" style={{ marginBottom: 6 }}><span>{tr('Method')}</span><b>{o.paymentMethod ? tr.msg(METHOD[o.paymentMethod] ?? label(o.paymentMethod)) : '—'}</b></div>
-              <div className="adm-between" style={{ marginBottom: 6 }}><span>{tr('Deposit due')}</span><b>{o.depositDueCents ? money(o.depositDueCents) : tr('None')}</b></div>
-              <div className="adm-between" style={{ marginBottom: 6 }}><span>{tr('Paid')}</span><b>{money(o.paidCents)}</b></div>
+              <div className="adm-between" style={{ marginBottom: 8 }}><span>{tr('Method')}</span><b>{o.paymentMethod ? tr.msg(METHOD[o.paymentMethod] ?? label(o.paymentMethod)) : '—'}</b></div>
+              <div className="adm-between" style={{ marginBottom: 8 }}><span>{tr('Deposit due')}</span><b>{o.depositDueCents ? money(o.depositDueCents) : tr('None')}</b></div>
+              <div className="adm-between" style={{ marginBottom: 8 }}><span>{tr('Paid')}</span><b>{money(o.paidCents)}</b></div>
               <div className="adm-between" style={{ marginBottom: 12 }}><span>{tr('Still owed')}</span><b>{o.paymentMethod === 'terms' ? tr('Invoiced') : money(owed)}</b></div>
             </>
           )}
-          {data.pays.map((p) => <div key={p.id} className="adm-between" style={{ marginBottom: 6 }}><span>{TENDER[p.method] ? tr.msg(TENDER[p.method]) : p.method}{p.kind === 'deposit' && <span className="adm-sub"> · {tr('deposit')}</span>}{p.reference && <span className="adm-sub"> · {p.reference}</span>}{p.status !== 'captured' && <span className="adm-sub"> · {tr.msg(p.status)}</span>}</span><b>{money(p.amountCents)}</b></div>)}
+          {data.pays.map((p) => <div key={p.id} className="adm-between" style={{ marginBottom: 8 }}><span>{TENDER[p.method] ? tr.msg(TENDER[p.method]) : p.method}{p.kind === 'deposit' && <span className="adm-sub"> · {tr('deposit')}</span>}{p.reference && <span className="adm-sub"> · {p.reference}</span>}{p.status !== 'captured' && <span className="adm-sub"> · {tr.msg(p.status)}</span>}</span><b>{money(p.amountCents)}</b></div>)}
           {!data.pays.length && <p className="adm-muted">{tr('Not paid yet.')}</p>}
           <p><span className={`adm-pill ${o.paymentStatus === 'paid' ? 'ok' : 'warn'}`}>{tr.msg(o.paymentStatus.replace(/_/g, ' '))}</span></p>
 
@@ -201,10 +201,10 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
       </div>
 
       {x && (
-        <div className="adm-two" style={{ marginTop: 20 }}>
+        <div className="adm-two" style={{ marginTop: 24 }}>
           <div>
             {backordered.length > 0 && (
-              <section className="adm-card" style={{ marginBottom: 20 }}>
+              <section className="adm-card" style={{ marginBottom: 24 }}>
                 <h2 style={{ marginTop: 0 }}>{tr('Back orders')}</h2>
                 <p className="adm-muted">{tr('These units are filled oldest order first as stock arrives. Order from the supplier to add them to a draft purchase order.')}</p>
                 <div className="adm-table-wrap">
@@ -233,7 +233,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
             )}
 
             {(o.fulfilment === 'delivery' || x.view.dockets.length > 0) && (
-              <section className="adm-card" style={{ marginBottom: 20 }}>
+              <section className="adm-card" style={{ marginBottom: 24 }}>
                 <h2 style={{ marginTop: 0 }}>{tr('Delivery dockets')}</h2>
                 {x.view.dockets.length > 0 ? (
                   <div className="adm-table-wrap">
@@ -284,7 +284,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
             )}
 
             {x.view.jobs.length > 0 && (
-              <section className="adm-card" style={{ marginBottom: 20 }}>
+              <section className="adm-card" style={{ marginBottom: 24 }}>
                 <div className="adm-between"><h2 style={{ margin: 0 }}>{tr('Customisation')}</h2>{can(s.actor, 'customisation.view') && <a href="/admin/customisation">{tr('All jobs')}</a>}</div>
                 {x.view.jobs.map((j) => (
                   <div key={j.id} className="adm-between" style={{ marginTop: 8 }}>
@@ -296,7 +296,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
             )}
 
             {x.view.returns.length > 0 && (
-              <section className="adm-card" style={{ marginBottom: 20 }}>
+              <section className="adm-card" style={{ marginBottom: 24 }}>
                 <h2 style={{ marginTop: 0 }}>{tr('Returns')}</h2>
                 {x.view.returns.map((r) => (
                   <div key={r.id} className="adm-between" style={{ marginTop: 8 }}>
@@ -310,7 +310,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
 
           <div>
             {o.fulfilment === 'pickup' && open && approved && (
-              <section className="adm-card" style={{ marginBottom: 20 }}>
+              <section className="adm-card" style={{ marginBottom: 24 }}>
                 <h2 style={{ marginTop: 0 }}>{tr('Pickup')}</h2>
                 {x.view.slot && <p>{tr('Booked for {when}', { when: fmtDate(x.view.slot.startsAt, tr.lang) })}</p>}
                 {o.fulfilmentStatus !== 'ready' ? (

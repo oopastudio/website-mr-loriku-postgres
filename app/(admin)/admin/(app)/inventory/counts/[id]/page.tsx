@@ -15,6 +15,7 @@ import { NotAllowed } from '../../../NotAllowed';
 import { fmtDate, fmtDay, listLocations } from '../../../data';
 import { canCounts } from '../../../access';
 import { FindMore } from '../../../FindMore';
+import { EmptyRows } from '../../../EmptyRows';
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await staffTr())('Stock count') };
@@ -62,7 +63,7 @@ export default async function CountPage({ params, searchParams }: { params: Prom
 
   return (
     <>
-      <p><a href="/admin/inventory/counts">{tr('← Stock counts')}</a></p>
+      <p><a className="adm-back" href="/admin/inventory/counts">{tr('Back')}</a></p>
       <div className="adm-between">
         <div>
           <h1 style={{ margin: 0 }}>{c.number}</h1>
@@ -100,13 +101,13 @@ export default async function CountPage({ params, searchParams }: { params: Prom
                 </tr>
               );
             })}
-            {!lines.length && <tr><td colSpan={6} className="adm-muted">{tr('Nothing counted yet.')}</td></tr>}
+            {!lines.length && <EmptyRows cols={6}>{tr('Nothing counted yet.')}</EmptyRows>}
           </tbody>
         </table>
       </div>
 
       {c.status === 'open' && canCount && (
-        <section className="adm-card" style={{ marginTop: 20 }}>
+        <section className="adm-card" style={{ marginTop: 24 }}>
           <h2 style={{ marginTop: 0 }}>{tr('Add a counted item')}</h2>
           <form className="adm-filters" style={{ marginBottom: 12 }}>
             <input className="grow" name="find" placeholder={tr('Scan a barcode, or type a SKU or name')} defaultValue={sp.find} autoFocus />
@@ -132,7 +133,7 @@ export default async function CountPage({ params, searchParams }: { params: Prom
         </section>
       )}
 
-      <div className="adm-row" style={{ marginTop: 20 }}>
+      <div className="adm-row" style={{ marginTop: 24 }}>
         {c.status === 'open' && canCount && lines.length > 0 && (
           <form action={submitCountAction}><input type="hidden" name="countId" value={id} /><button className="adm-btn">{tr('Submit for approval')}</button></form>
         )}

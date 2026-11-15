@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, type MouseEvent, type ReactNode } from 'react';
-import { anotherModalOpen } from './ml-promo-popup.client';
+import { anotherModalOpen, cornerIsDark } from './ml-promo-popup.client';
 import { mlSignup, SUBSCRIBED_EVENT } from './ml-newsletter.client';
 
 // Port of the <ml-newsletter-popup> custom element in sections/ml-newsletter-popup.liquid.
@@ -69,6 +69,21 @@ export function MlNewsletterPopupClient({ days, delay, scroll, repeat, sectionId
     rememberClose();
     dialogRef.current?.close();
   }, [rememberClose]);
+
+  // The close × has no background: black over a light image corner (or the white body), white over a dark one.
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    const img = dialog?.querySelector<HTMLImageElement>('.ml-nlp__media img');
+    const button = dialog?.querySelector<HTMLElement>('.ml-nlp__close');
+    if (!img || !button) return;
+    let live = true;
+    cornerIsDark(img.currentSrc || img.src).then((dark) => {
+      if (live) button.dataset.tone = dark ? 'light' : 'dark';
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
 
   useEffect(() => {
     // The sale popup goes first: wait until it has shown this visit (or it is switched off)

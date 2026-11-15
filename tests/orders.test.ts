@@ -9,15 +9,14 @@ import { stockItems, stockLevels } from '@/modules/inventory/schema';
 import { applyMovement, createLot } from '@/modules/inventory/service';
 import { allocateBackorders, buyerDecision, cancelOrder, handOver, markReady, placeOrder, type CheckoutInput } from '@/modules/orders/checkout';
 import { createDocket, dispatchDocket, recordDelivery } from '@/modules/orders/fulfilment';
-import { decideProof, jobByProofToken, sendProof, updateJob } from '@/modules/orders/jobs';
 import { discountFor, savePromotion } from '@/modules/orders/promotions';
 import { acceptQuote, convertQuote, createQuote, quoteByToken, reviseQuote, sendQuote } from '@/modules/orders/quotes';
 import { decideRequest, requestApproval } from '@/modules/approvals/service';
 import { completeReturn, createReturn } from '@/modules/orders/returns';
-import { customisationJobs, deliveryZones, docketLines, quotes, returnLines, returns } from '@/modules/orders/schema';
+import { deliveryZones, docketLines, quotes, returnLines, returns } from '@/modules/orders/schema';
 import { locations, settings } from '@/modules/platform/schema';
-import { applyForAccount, decideApplication, joinSchool, normalisePhone, requestCode, resolveCustomerSession, setCompanyUser, signInWithPassword, verifyCode, type CustomerSession } from '@/modules/portal/auth';
-import { companyUsers, customerAccounts, schoolItems } from '@/modules/portal/schema';
+import { applyForAccount, decideApplication, normalisePhone, requestCode, resolveCustomerSession, setCompanyUser, signInWithPassword, verifyCode, type CustomerSession } from '@/modules/portal/auth';
+import { companyUsers, customerAccounts } from '@/modules/portal/schema';
 import { orderLines, orders, payments } from '@/modules/sales/schema';
 import { createTender, runTenderAlerts, setTenderDocument, updateTender } from '@/modules/tenders/service';
 import { ORG, seededActor, uid } from './helpers';
@@ -215,53 +214,10 @@ describe('quote discounts', () => {
   });
 });
 
-describe('school order with names (acceptance)', () => {
-  it('a parent joins with the school code, pays the school price, and the names make a customisation job', async () => {
-    const joinCode = `SC${uid().toUpperCase()}`;
-    const [school] = await withOrg((tx) => tx.insert(companies).values({ organisationId: ORG, code: `SCH-${uid()}`, name: 'Escola Test', type: 'school', status: 'approved', joinCode }).returning(), ORG);
-    await withOrg((tx) => tx.insert(schoolItems).values({ organisationId: ORG, companyId: school.id, variantId: variantA, priceCents: 1200, nameMaxChars: 12, service: 'embroidery' }), ORG);
-    const parent = await signedInIndividual();
-    await joinSchool(parent.account.id, joinCode.toLowerCase());
-    const session = (await withOrg(async (tx) => (await tx.select().from(customerAccounts).where(eq(customerAccounts.id, parent.account.id)))[0], ORG));
-    const s: CustomerSession = { ...parent, account: session };
-    await expect(placeOrder(s, checkout({ lines: [{ variantId: variantA, quantity: 2, names: ['Maria', 'A name far too long'] }] }))).rejects.toThrow(/up to 12/);
-    await expect(placeOrder(s, checkout({ lines: [{ variantId: variantA, quantity: 1, names: ['Maria', 'João'] }] }))).rejects.toThrow(/one name per item/);
-    const { order } = await placeOrder(s, checkout({ lines: [{ variantId: variantA, quantity: 2, names: ['Maria', 'João'] }] }));
-    expect(order.totalCents).toBe(2400);
-    expect(order.companyId).toBe(school.id);
-    const [l] = await linesOf(order.id);
-    expect(l.names).toEqual(['Maria', 'João']);
-    expect(l.committed).toBe(2);
-    const [job] = await withOrg((tx) => tx.select().from(customisationJobs).where(eq(customisationJobs.orderId, order.id)), ORG);
-    expect(job).toMatchObject({ service: 'embroidery', status: 'approved' });
-    expect(l.jobId).toBe(job.id);
-    // Not ready until the job is done
-    await expect(markReady(logistics, order.id)).rejects.toThrow(/customisation/);
-    await updateJob(logistics, job.id, { status: 'scheduled', scheduledOn: '2026-11-03', machine: 'Tajima 1' });
-    await expect(updateJob(logistics, job.id, { status: 'done' })).rejects.toThrow(/can’t go to/);
-    await updateJob(logistics, job.id, { status: 'in_production', machineMinutes: 30 });
-    await updateJob(logistics, job.id, { status: 'quality_check' });
-    await updateJob(logistics, job.id, { status: 'done' });
-    await markReady(logistics, order.id);
-    // A personalised item comes back only if faulty
-    await handOver(cashier, order.id, { code: (await orderRow(order.id)).pickupCode!, payment: { method: 'cash', amountCents: 2400 - (await orderRow(order.id)).paidCents } });
-    await expect(createReturn({ staff: manager, source: 'back_office' }, { orderId: order.id, lines: [{ orderLineId: l.id, quantity: 1, reason: 'change_of_mind' }], refundTo: 'original' })).rejects.toThrow(/personalised/);
-  });
-
-  it('a logo job needs the customer to approve the proof', async () => {
-    const { order } = await placeOrder(null, checkout());
-    const [job] = await withOrg((tx) => tx.insert(customisationJobs).values({ organisationId: ORG, number: `JOB-T-${uid()}`, orderId: order.id, service: 'printing' }).returning(), ORG);
-    const { path } = await sendProof(logistics, job.id, { proof: 'proofs/logo-v1.png', placement: 'Left chest' });
-    const token = path.split('/').pop()!;
-    expect((await jobByProofToken(token))?.open).toBe(true);
-    await expect(decideProof(token, 'rejected')).rejects.toThrow(/what to change/);
-    await decideProof(token, 'rejected', 'Make the logo bigger');
-    const [j1] = await withOrg((tx) => tx.select().from(customisationJobs).where(eq(customisationJobs.id, job.id)), ORG);
-    expect(j1.status).toBe('awaiting_artwork');
-    const { path: p2 } = await sendProof(logistics, job.id, { proof: 'proofs/logo-v2.png' });
-    await decideProof(p2.split('/').pop()!, 'approved');
-    const [j2] = await withOrg((tx) => tx.select().from(customisationJobs).where(eq(customisationJobs.id, job.id)), ORG);
-    expect(j2).toMatchObject({ status: 'approved', proofDecision: 'approved' });
+describe('names on items', () => {
+  it('are refused: no item is set up for personalisation at checkout', async () => {
+    const buyer = await signedInIndividual();
+    await expect(placeOrder(buyer, checkout({ lines: [{ variantId: variantA, quantity: 1, names: ['Maria'] }] }))).rejects.toThrow(/can’t be personalised/);
   });
 });
 

@@ -17,6 +17,7 @@ import { NotAllowed } from '../../NotAllowed';
 import { fmtDate } from '../../data';
 import { itemNames } from '../../purchasing/data';
 import { fmtDay, METHOD, SHIP_PILL } from '../data';
+import { EmptyRows } from '../../EmptyRows';
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await staffTr())('Shipment') };
@@ -61,7 +62,7 @@ export default async function ShipmentPage({ params, searchParams }: { params: P
 
   return (
     <>
-      <p><a href="/admin/shipments">{tr('← Shipments')}</a></p>
+      <p><a className="adm-back" href="/admin/shipments">{tr('Back')}</a></p>
       <div className="adm-between">
         <div>
           <h1 style={{ margin: 0 }}>{x.number}</h1>
@@ -76,20 +77,20 @@ export default async function ShipmentPage({ params, searchParams }: { params: P
       {x.delayNote && <p className="adm-msg info">{tr('Delay: {note}', { note: x.delayNote })}</p>}
 
       <div className="adm-two">
-        <div style={{ display: 'grid', gap: 20, gridTemplateColumns: 'minmax(0, 1fr)' }}>
+        <div style={{ display: 'grid', gap: 24, gridTemplateColumns: 'minmax(0, 1fr)' }}>
           <div className="adm-table-wrap">
             <table className="adm-table">
               <thead><tr><th>{tr('Item')}</th><th className="adm-num">{tr('Quantity')}</th></tr></thead>
               <tbody>
                 {lines.map((l) => { const n = lineName(l); return <tr key={l.id}><td>{n.title}{n.sub && <div className="adm-sub">{n.sub}</div>}{l.description && n.title !== l.description && <div className="adm-sub">{l.description}</div>}</td><td className="adm-num">{l.quantity}</td></tr>; })}
-                {!lines.length && <tr><td colSpan={2} className="adm-muted">{tr('No lines recorded.')}</td></tr>}
+                {!lines.length && <EmptyRows cols={2}>{tr('No lines recorded.')}</EmptyRows>}
               </tbody>
             </table>
           </div>
 
           <section className="adm-card">
             <h2 style={{ marginTop: 0 }}>{tr('Progress')}</h2>
-            <ol style={{ margin: 0, paddingLeft: 20, display: 'grid', gap: 4 }}>
+            <ol style={{ margin: 0, paddingLeft: 24, display: 'grid', gap: 4 }}>
               {SHIPMENT_STATUSES.map((st, i) => (
                 <li key={st} className={i > at ? 'adm-muted' : undefined}>
                   {i === at ? <b>{tr.msg(SHIPMENT_LABELS[st])}</b> : tr.msg(SHIPMENT_LABELS[st])}
@@ -107,7 +108,7 @@ export default async function ShipmentPage({ params, searchParams }: { params: P
           )}
         </div>
 
-        <aside style={{ display: 'grid', gap: 20, gridTemplateColumns: 'minmax(0, 1fr)' }}>
+        <aside style={{ display: 'grid', gap: 24, gridTemplateColumns: 'minmax(0, 1fr)' }}>
           <section className="adm-card">
             <h2 style={{ marginTop: 0 }}>{tr('Details')}</h2>
             <p style={{ margin: '0 0 4px' }}>{tr('Expected arrival:')} <b>{fmtDay(x.eta, tr.lang)}</b></p>

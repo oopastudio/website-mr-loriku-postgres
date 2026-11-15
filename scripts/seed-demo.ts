@@ -39,6 +39,8 @@ import { syncOps, type TillContext, type TillOp } from '@/modules/sales/service'
 import { cashSessions, tills } from '@/modules/sales/schema';
 import { createShipment, createTender, setTenderDocument } from '@/modules/tenders/service';
 
+/** A drawn line, so the docket shows a signature (the real app stores the PNG the receiver draws). */
+const DEMO_SIGNATURE = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzNjAgMTIwIj48cGF0aCBkPSJNMjAgODBjMjAtNDAgNDAtNTAgNTAtMjBzMTAgMzAgMzAtMTAgMzAtNDAgNDAgMCAyMCAzMCA0MC0xMCAzMC0zMCA1MCAxMCAzMCAyMCA2MC0zMCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMWEyYjVmIiBzdHJva2Utd2lkdGg9IjMiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjwvc3ZnPg==';
 const ORG = Number(process.env.ORGANISATION_ID ?? 1);
 const DAYS = 60;
 
@@ -232,10 +234,10 @@ async function main() {
     }
   }
 
-  // ---- Business, reseller and school accounts with invoices on terms ----
+  // ---- Business and reseller accounts with invoices on terms (the two schools buy on a business account) ----
   const COMPANIES = [
-    { name: 'Escola Secundária Nicolau Lobato', type: 'school', paymentTermsDays: 30, creditLimitCents: 500000, address: 'Rua de Becora, Dili' },
-    { name: 'Colégio Santo Inácio de Loiola', type: 'school', paymentTermsDays: 30, creditLimitCents: 400000, address: 'Kasait, Liquiçá' },
+    { name: 'Escola Secundária Nicolau Lobato', type: 'business', paymentTermsDays: 30, creditLimitCents: 500000, address: 'Rua de Becora, Dili' },
+    { name: 'Colégio Santo Inácio de Loiola', type: 'business', paymentTermsDays: 30, creditLimitCents: 400000, address: 'Kasait, Liquiçá' },
     { name: 'Timor Plaza Offices Lda', type: 'business', paymentTermsDays: 14, creditLimitCents: 250000, address: 'Timor Plaza, Comoro' },
     { name: 'Ministério da Saúde: Logística', type: 'business', paymentTermsDays: 45, creditLimitCents: 1500000, address: 'Rua de Caicoli, Dili' },
     { name: 'Hotel Esplanada', type: 'business', paymentTermsDays: 30, creditLimitCents: 300000, address: 'Avenida de Portugal, Dili' },
@@ -302,7 +304,7 @@ async function main() {
         const d = await createDocket(logistics, { orderId: o.id, lines: lines.map((l) => ({ orderLineId: Number(l.id), quantity: l.quantity })), packages: 1 });
         if (ago <= 6) return;
         await dispatchDocket(logistics, d.id, { vehicle: 'Hilux 12-345' });
-        await recordDelivery(logistics, d.id, { clientId: randomUUID(), receivedByName: o.customerName ?? 'Customer', signature: 'data:image/png;base64,iVBORw0KGgo=', deliveredAt: diliAt(Math.max(0, ago - 1), 14).toISOString() });
+        await recordDelivery(logistics, d.id, { clientId: randomUUID(), receivedByName: o.customerName ?? 'Customer', signature: DEMO_SIGNATURE, deliveredAt: diliAt(Math.max(0, ago - 1), 14).toISOString() });
       }
     });
     // Move the order back to when it was placed

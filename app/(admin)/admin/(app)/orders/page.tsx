@@ -10,8 +10,9 @@ import { NotAllowed } from '../NotAllowed';
 import { Pager, withParams } from '../Pager';
 import { fmtDate } from '../data';
 import { staffTr } from '@/lib/i18n/server';
+import { EmptyRows } from '../EmptyRows';
 
-export async function generateMetadata(): Promise<Metadata> { return { title: (await staffTr())('Sales') }; }
+export async function generateMetadata(): Promise<Metadata> { return { title: (await staffTr())('Orders') }; }
 const money = (c: number) => `$${(c / 100).toFixed(2)}`;
 const PAGE = 50;
 const CHANNELS: Record<string, string> = { till: 'Till', portal: 'Portal', staff: 'Staff', exchange: 'Exchange' };
@@ -39,7 +40,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
   const list = rows.slice(0, PAGE);
   return (
     <>
-      <h1>{tr('Sales')}</h1>
+      <h1>{tr('Orders')}</h1>
       <form className="adm-filters">
         <input className="grow" name="q" placeholder={tr('Sale number (with or without prefix), customer name or phone')} defaultValue={sp.q} />
         <select name="training" defaultValue={sp.training ?? ''} aria-label={tr('Kind')}><option value="">{tr('Real sales')}</option><option value="1">{tr('Training sales')}</option></select>
@@ -61,7 +62,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                 <td>{o.status === 'cancelled' ? <span className="adm-pill bad">{tr('voided')}</span> : tr.msg(o.status)}</td>
               </tr>
             ))}
-            {!list.length && <tr><td colSpan={9} className="adm-muted">{tr('No sales yet. They appear here as tills sync.')}</td></tr>}
+            {!list.length && <EmptyRows cols={9}>{tr('No sales yet. They appear here as tills sync.')}</EmptyRows>}
           </tbody>
         </table>
       </div>

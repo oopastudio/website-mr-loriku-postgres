@@ -198,10 +198,3 @@ button.ml-acct__forgot { padding: 0; border: 0; background: none; font: inherit;
   .ml-portal__card { padding: 20px 16px; }
 }
 
-/* ---------- School shop ---------- */
-.ml-school { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 24px; }
-.ml-school__item { display: flex; flex-direction: column; gap: 12px; padding: 16px; border: 1px solid #e6e6e6; border-radius: var(--ml-radius, 12px); }
-.ml-school__img { aspect-ratio: 1; border-radius: 8px; background: var(--ml-beige, #efebe6); overflow: hidden; }
-.ml-school__img img { width: 100%; height: 100%; object-fit: contain; padding: 8%; mix-blend-mode: multiply; }
-.ml-school__title { margin: 0; font-size: 1rem; font-weight: 600; }
-.ml-school__meta { display: flex; justify-content: space-between; gap: 8px; color: #555; font-size: 0.875rem; }

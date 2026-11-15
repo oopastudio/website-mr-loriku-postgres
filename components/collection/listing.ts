@@ -1,10 +1,12 @@
 import 'server-only';
+import { bySize, facetParam, productFacets, type FacetName } from '@/lib/product-options';
+import { productTypeParam } from '@/lib/product-types';
 import type { Product } from '@/lib/types';
 
 // Storefront filtering, sorting and pagination for collection and search pages, shaped like the
 // Liquid objects the theme reads (collection.filters, paginate, sort_options). lib/catalog.ts has a
 // simpler listProducts(); this one reproduces the store's configured filters (Availability with
-// In stock / Out of stock, Price, Product type, Brand, Color, Style), Shopify's facet counts and URLs,
+// In stock / Out of stock, Price, Product type, Brand, Color, Size, Waist, Shoe size), Shopify's facet counts and URLs,
 // and paginate.parts.
 
 export type SearchParams = Record<string, string | string[] | undefined>;
@@ -79,12 +81,16 @@ const all = (sp: SearchParams, k: string): string[] => {
 };
 const one = (sp: SearchParams, k: string) => all(sp, k)[0];
 
-const prices = (p: Product) => p.variants.map((v) => parseFloat(v.price));
-export const priceMin = (p: Product) => Math.min(...prices(p));
+// $0 = price not set ("Price on request"): left out of price filters, and sorted last either way.
+const prices = (p: Product) => p.variants.map((v) => parseFloat(v.price)).filter((n) => n > 0);
+export const priceMin = (p: Product) => Math.min(...prices(p)); // Infinity when no price is set
 export const priceMax = (p: Product) => Math.max(...prices(p));
+const priceSortDown = (p: Product) => (prices(p).length ? priceMin(p) : -1);
 
+const FACETS: string[] = ['color', 'size', 'waist', 'shoe_size'] satisfies FacetName[];
+// Colour and size filter by colour family and cleaned size (lib/product-options.ts); other options as they are.
 const optionValues = (p: Product, name: string) =>
-  p.options.find((o) => o.name.trim().toLowerCase() === name)?.values ?? [];
+  FACETS.includes(name) ? productFacets(p)[name as FacetName] : (p.options.find((o) => o.name.trim().toLowerCase() === name)?.values ?? []);
 
 type Query = {
   availability: string[];
@@ -105,13 +111,13 @@ function parseQuery(sp: SearchParams): Query {
   const options: Record<string, string[]> = {};
   for (const key of Object.keys(sp)) {
     const m = key.match(/^filter\.v\.option\.(.+)$/);
-    if (m) options[m[1].toLowerCase()] = all(sp, key);
+    if (m && OPTION_FILTERS.some((f) => f.name === m[1].toLowerCase())) options[m[1].toLowerCase()] = all(sp, key).map((v) => facetParam(m[1].toLowerCase(), v)); // old links (Dark Navy, XXL) still work
   }
   return {
     availability: all(sp, 'filter.v.availability'),
     gte: num('filter.v.price.gte'),
     lte: num('filter.v.price.lte'),
-    types: all(sp, 'filter.p.product_type'),
+    types: all(sp, 'filter.p.product_type').map(productTypeParam), // old links (?filter.p.product_type=Tees) still work
     vendors: all(sp, 'filter.p.vendor'),
     options,
   };
@@ -143,8 +149,8 @@ function sortProducts(list: Product[], sort: string): Product[] {
   switch (sort) {
     case 'title-ascending': return out.sort(byTitle);
     case 'title-descending': return out.sort((a, b) => byTitle(b, a));
-    case 'price-ascending': return out.sort((a, b) => priceMin(a) - priceMin(b));
-    case 'price-descending': return out.sort((a, b) => priceMin(b) - priceMin(a));
+    case 'price-ascending': return out.sort((a, b) => (priceMin(a) === priceMin(b) ? 0 : priceMin(a) - priceMin(b)));
+    case 'price-descending': return out.sort((a, b) => priceSortDown(b) - priceSortDown(a));
     case 'created-ascending': return out.sort((a, b) => a.created_at.localeCompare(b.created_at));
     case 'created-descending': return out.sort((a, b) => b.created_at.localeCompare(a.created_at));
     default: return out; // manual, best-selling, most-relevant, relevance: source order
@@ -224,9 +230,12 @@ export type ListingOptions = {
   baseParams?: SearchParams;
 };
 
-const OPTION_FILTERS: { name: string; label: string }[] = [
-  { name: 'color', label: 'Color' },
-  { name: 'style', label: 'Style' },
+// No Style filter: its values (Slim, Regular, Long Sleeve…) overlapped Product type and Size.
+const OPTION_FILTERS: { name: string; label: string; order: 'use' | 'size' }[] = [
+  { name: 'color', label: 'Color', order: 'use' },
+  { name: 'size', label: 'Size', order: 'size' },
+  { name: 'waist', label: 'Waist', order: 'size' },
+  { name: 'shoe_size', label: 'Shoe size', order: 'size' },
 ];
 
 export function buildListing(source: Product[], sp: SearchParams, o: ListingOptions): Listing {
@@ -271,10 +280,17 @@ export function buildListing(source: Product[], sp: SearchParams, o: ListingOpti
   });
 
   const sortedSet = (xs: string[]) => [...new Set(xs.filter(Boolean))].sort((a, b) => a.localeCompare(b, 'en', { sensitivity: 'base' }));
-  listFilter('filter.p.product_type', 'Product type', 'type', sortedSet(source.map((p) => p.product_type)), q.types, (p, v) => p.product_type === v);
+  // Product types most-used first (the long tail sits behind "Show more"); brands and options A–Z.
+  const byUse = (xs: string[]) => {
+    const n = new Map<string, number>();
+    for (const x of xs) if (x) n.set(x, (n.get(x) ?? 0) + 1);
+    return [...n.keys()].sort((a, b) => n.get(b)! - n.get(a)! || a.localeCompare(b, 'en', { sensitivity: 'base' }));
+  };
+  listFilter('filter.p.product_type', 'Product type', 'type', byUse(source.map((p) => p.product_type)), q.types, (p, v) => p.product_type === v);
   listFilter('filter.p.vendor', 'Brand', 'vendor', sortedSet(source.map((p) => p.vendor)), q.vendors, (p, v) => p.vendor === v);
-  for (const { name, label } of OPTION_FILTERS) {
-    const values = sortedSet(source.flatMap((p) => optionValues(p, name)));
+  for (const { name, label, order } of OPTION_FILTERS) {
+    const seen = source.flatMap((p) => optionValues(p, name));
+    const values = order === 'use' ? byUse(seen) : [...new Set(seen)].sort(bySize);
     listFilter(`filter.v.option.${name}`, label, `option:${name}`, values, q.options[name] ?? [], (p, v) => optionValues(p, name).includes(v));
   }
 

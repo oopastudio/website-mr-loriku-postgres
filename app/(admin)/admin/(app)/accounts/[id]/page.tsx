@@ -13,6 +13,7 @@ import { canAccounts } from '../../access';
 import { CompanyFields } from '../page';
 import { fmtDay } from '../../data';
 import { staffTr } from '@/lib/i18n/server';
+import { EmptyRows } from '../../EmptyRows';
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await staffTr())('Account') };
@@ -41,7 +42,7 @@ export default async function AccountPage({ params, searchParams }: { params: Pr
 
   return (
     <>
-      <p><a href="/admin/accounts">{tr('← Accounts')}</a></p>
+      <p><a className="adm-back" href="/admin/accounts">{tr('Back')}</a></p>
       <div className="adm-between">
         <div><h1 style={{ margin: 0 }}>{c.name}</h1><div className="adm-sub">{c.code} · {tr.msg(c.type)} · {tr('{n} days', { n: c.paymentTermsDays })} · {c.creditLimitCents ? tr('limit {amount}', { amount: money(c.creditLimitCents) }) : tr('no credit limit')}</div></div>
         <div style={{ textAlign: 'right' }}><div className="adm-sub">{tr('Balance')}</div><b style={{ fontSize: 25 }}>{money(balance)}</b></div>
@@ -64,7 +65,7 @@ export default async function AccountPage({ params, searchParams }: { params: Pr
           <tbody>
             {invoices.map((i) => (
               <tr key={i.id}>
-                <td>{i.number}</td><td>{fmtDay(i.issuedOn, tr.lang)}</td>
+                <td>{i.number} <a href={`/admin/invoices/${i.id}/pdf`} target="_blank" rel="noopener" className="adm-sub">PDF</a></td><td>{fmtDay(i.issuedOn, tr.lang)}</td>
                 <td className={i.dueOn < today && ['open', 'part_paid'].includes(i.status) ? 'adm-neg' : ''}>{fmtDay(i.dueOn, tr.lang)}</td>
                 <td>{i.customerPo}</td>
                 <td className="adm-num">{money(i.totalCents)}</td>
@@ -81,7 +82,7 @@ export default async function AccountPage({ params, searchParams }: { params: Pr
                 )}
               </tr>
             ))}
-            {!invoices.length && <tr><td colSpan={8} className="adm-muted">{tr('No invoices yet.')}</td></tr>}
+            {!invoices.length && <EmptyRows cols={8}>{tr('No invoices yet.')}</EmptyRows>}
           </tbody>
         </table>
       </div>

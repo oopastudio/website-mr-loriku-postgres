@@ -1,13 +1,11 @@
-// Back-office setup for the portal: delivery zones, pickup slots, deposit rules, price lists, school
-// items and join codes. Each change checks its permission and writes an audit row.
+// Back-office setup for the portal: delivery zones, pickup slots, deposit rules and price lists. Each change checks its permission and writes an audit row.
 
-import { randomBytes } from 'node:crypto';
-import { and, asc, eq, gte, sql } from 'drizzle-orm';
+import { and, asc, eq, gte } from 'drizzle-orm';
 import { writeAudit } from '@/lib/audit';
 import { withOrg } from '@/lib/db/client';
 import { requirePermission, type Actor } from '@/lib/permissions';
 import { companies } from '@/modules/customers/schema';
-import { priceListItems, priceLists, schoolItems } from '@/modules/portal/schema';
+import { priceListItems, priceLists } from '@/modules/portal/schema';
 import { depositRules, deliveryZones, pickupSlots } from './schema';
 
 export class SetupError extends Error {
@@ -90,7 +88,7 @@ export const upcomingSlots = (orgId: number, locationId: number) =>
 
 // ---- Deposit rules ----
 
-export type DepositRuleInput = { accountType: 'any' | 'individual' | 'business' | 'reseller' | 'school'; minCents: number; maxCents: number | null; kind: 'none' | 'percent' | 'fixed'; value: number };
+export type DepositRuleInput = { accountType: 'any' | 'individual' | 'business' | 'reseller'; minCents: number; maxCents: number | null; kind: 'none' | 'percent' | 'fixed'; value: number };
 
 /** Replaces the whole rule list in order; the first matching rule applies at checkout. An order keeps its
  *  own deposit amount; the rule it came from stays readable in this audit row's "before" list. */
@@ -111,7 +109,7 @@ export async function saveDepositRules(actor: Actor, rules: DepositRuleInput[]) 
 
 // ---- Price lists ----
 
-export async function savePriceList(actor: Actor, input: { name: string; kind: 'company' | 'reseller' | 'school'; active: boolean }, id?: number) {
+export async function savePriceList(actor: Actor, input: { name: string; kind: 'company' | 'reseller'; active: boolean }, id?: number) {
   requirePermission(actor, 'pricelist.manage');
   if (!input.name.trim()) fail('Name the price list.');
   return withOrg(async (tx) => {
@@ -145,38 +143,3 @@ export async function setCompanyPriceList(actor: Actor, companyId: number, price
   }, actor.organisationId);
 }
 
-// ---- Schools ----
-
-const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const newJoinCode = () => Array.from(randomBytes(8), (b) => CODE_CHARS[b % CODE_CHARS.length]).join('');
-
-/** Gives a school a new join code; the old one stops working. */
-export async function resetJoinCode(actor: Actor, schoolId: number) {
-  requirePermission(actor, 'school_storefront.manage');
-  return withOrg(async (tx) => {
-    const [c] = await tx.select().from(companies).where(and(eq(companies.id, schoolId), eq(companies.type, 'school')));
-    if (!c) return fail('Only a school has a join code.');
-    const code = newJoinCode();
-    await tx.update(companies).set({ joinCode: code }).where(eq(companies.id, schoolId));
-    await writeAudit(tx, { organisationId: actor.organisationId, action: 'school.join_code', actorStaffId: actor.staffId, entityType: 'company', entityId: schoolId, after: { reset: true } });
-    return code;
-  }, actor.organisationId);
-}
-
-export async function setSchoolItem(actor: Actor, schoolId: number, input: { variantId: number; priceCents: number; nameMaxChars: number | null; service: 'embroidery' | 'printing' | null; active: boolean }) {
-  requirePermission(actor, 'school_storefront.manage');
-  if (!(input.priceCents >= 0)) fail('Enter the school price.');
-  if (input.nameMaxChars != null && !(input.nameMaxChars >= 1 && input.nameMaxChars <= 40)) fail('A name limit is between 1 and 40 characters.');
-  if (input.nameMaxChars != null && !input.service) fail('Choose how names are added.');
-  return withOrg(async (tx) => {
-    const [c] = await tx.select({ id: companies.id }).from(companies).where(and(eq(companies.id, schoolId), eq(companies.type, 'school')));
-    if (!c) fail('School not found.');
-    const values = { priceCents: Math.round(input.priceCents), nameMaxChars: input.nameMaxChars, service: input.nameMaxChars == null ? null : input.service, active: input.active };
-    await tx.insert(schoolItems).values({ organisationId: actor.organisationId, companyId: schoolId, variantId: input.variantId, ...values })
-      .onConflictDoUpdate({ target: [schoolItems.organisationId, schoolItems.companyId, schoolItems.variantId], set: values });
-    await writeAudit(tx, { organisationId: actor.organisationId, action: 'school.item', actorStaffId: actor.staffId, entityType: 'company', entityId: schoolId, after: { variantId: input.variantId, ...values } });
-  }, actor.organisationId);
-}
-
-export const countSchoolItems = (orgId: number, schoolId: number) =>
-  withOrg(async (tx) => (await tx.select({ n: sql<number>`count(*)::int` }).from(schoolItems).where(and(eq(schoolItems.companyId, schoolId), eq(schoolItems.active, true))))[0].n, orgId);

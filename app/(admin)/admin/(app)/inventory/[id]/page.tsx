@@ -16,6 +16,7 @@ import { adjustStockAction, requestStockAdjustAction } from '../actions';
 import { Flash } from '../../Flash';
 import { NotAllowed } from '../../NotAllowed';
 import { fmtDate, fmtDay, listLocations } from '../../data';
+import { EmptyRows } from '../../EmptyRows';
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await staffTr())('Stock item') };
@@ -55,7 +56,7 @@ export default async function StockItemPage({ params, searchParams }: { params: 
 
   return (
     <>
-      <p><a href={`/admin/inventory?location=${locationId}`}>{tr('← Stock')}</a></p>
+      <p><a className="adm-back" href={`/admin/inventory?location=${locationId}`}>{tr('Back')}</a></p>
       <div className="adm-between">
         <div>
           <h1 style={{ margin: 0 }}>{item.p.title}</h1>
@@ -94,7 +95,7 @@ export default async function StockItemPage({ params, searchParams }: { params: 
                     <td><a href={`/admin/labels?item=${id}&lot=${lot.id}&qty=${Math.max(1, ll?.available ?? 1)}`} target="_blank" rel="noopener">{tr('Labels')}</a></td>
                   </tr>
                 ))}
-                {!lotRows.length && <tr><td colSpan={7} className="adm-muted">{tr('No lots yet. Stock arrives by receiving, a stock count or a correction, each with its lot.')}</td></tr>}
+                {!lotRows.length && <EmptyRows cols={7}>{tr('No lots yet. Stock arrives by receiving, a stock count or a correction, each with its lot.')}</EmptyRows>}
               </tbody>
             </table>
           </div>
@@ -115,11 +116,11 @@ export default async function StockItemPage({ params, searchParams }: { params: 
                     <td>{who ?? '—'}</td>
                   </tr>
                 ))}
-                {!history.length && <tr><td colSpan={7} className="adm-muted">{tr('No movements yet.')}</td></tr>}
+                {!history.length && <EmptyRows cols={7}>{tr('No movements yet.')}</EmptyRows>}
               </tbody>
             </table>
           </div>
-          <p><a href={`/admin/inventory/ledger?item=${id}`}>{tr('Full history →')}</a></p>
+          <p><a href={`/admin/inventory/ledger?item=${id}`}>{tr('Full history')}</a></p>
         </section>
 
         <aside className="adm-card">
@@ -166,7 +167,7 @@ export default async function StockItemPage({ params, searchParams }: { params: 
               </label>
               <details>
                 <summary className="adm-sub" style={{ cursor: 'pointer' }}>{tr('New lot details')}</summary>
-                <div className="adm-form" style={{ marginTop: 10 }}>
+                <div className="adm-form" style={{ marginTop: 12 }}>
                   <label>{tr('Lot code')} <small>{tr('Leave blank to number it automatically (L-YYMMDD-nn).')}</small><input name="lotCode" /></label>
                   <label>{tr('Supplier batch')}<input name="supplierLot" /></label>
                   <label>{tr('Expiry date')} {item.expiryRequired && <small>{tr('Required for this category.')}</small>}<input name="expiresOn" type="date" /></label>

@@ -15,6 +15,7 @@ import { Flash } from '../../Flash';
 import { NotAllowed } from '../../NotAllowed';
 import { listLocations } from '../../data';
 import { generateSlotsAction, saveDepositRulesAction, saveZoneAction, setSlotCapacityAction } from './actions';
+import { EmptyRows } from '../../EmptyRows';
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await staffTr())('Pickup and delivery') };
@@ -24,7 +25,7 @@ const WEEKDAYS = [[1, 'Mon'], [2, 'Tue'], [3, 'Wed'], [4, 'Thu'], [5, 'Fri'], [6
 // Weekday and month names for the Tetun day label; English uses the browser-style format
 const LONG_DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-const ACCOUNT_TYPES = { any: 'Any customer', individual: 'Individual', business: 'Business', reseller: 'Reseller', school: 'School parent' } as const;
+const ACCOUNT_TYPES = { any: 'Any customer', individual: 'Individual', business: 'Business', reseller: 'Reseller' } as const;
 const RELATED = ['pickup_hold_days', 'bank_transfer_details', 'return_window_days'] as const;
 const EMPTY_RULE_ROWS = 3;
 const dayLabel = (d: Date, tr: Tr) => {
@@ -91,7 +92,7 @@ export default async function FulfilmentPage({ searchParams }: { searchParams: P
 
   return (
     <>
-      <p><a href="/admin/settings">{tr('← Settings')}</a></p>
+      <p><a className="adm-back" href="/admin/settings">{tr('Back')}</a></p>
       <h1>{tr('Pickup and delivery')}</h1>
       <p className="adm-muted">{tr('Where we deliver and for how much, when customers can collect, and what deposit an order needs at checkout.')}</p>
       <Flash ok={sp.ok} error={sp.error} />
@@ -113,7 +114,7 @@ export default async function FulfilmentPage({ searchParams }: { searchParams: P
                   <td><a className="adm-btn ghost small" href={`/admin/settings/fulfilment?zone=${z.id}`}>{tr('Edit')}</a></td>
                 </tr>
               ))}
-              {!zones.length && <tr><td colSpan={7} className="adm-muted">{tr('No zones yet.')}</td></tr>}
+              {!zones.length && <EmptyRows cols={7}>{tr('No zones yet.')}</EmptyRows>}
             </tbody>
           </table>
         </div>
@@ -149,7 +150,7 @@ export default async function FulfilmentPage({ searchParams }: { searchParams: P
                   </td>
                 </tr>
               )))}
-              {!slots.length && <tr><td colSpan={4} className="adm-muted">{tr('No upcoming slots here. Make some with the form.')}</td></tr>}
+              {!slots.length && <EmptyRows cols={4}>{tr('No upcoming slots here. Make some with the form.')}</EmptyRows>}
             </tbody>
           </table>
         </div>

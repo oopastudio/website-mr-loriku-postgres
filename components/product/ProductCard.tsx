@@ -1,8 +1,9 @@
 import { Fragment, type CSSProperties, type ReactNode } from 'react';
 import type { Block, Product, ProductImage, Settings, Variant } from '@/lib/types';
-import { imageUrl, money } from '@/lib/format';
+import { hasPrice, imageUrl, money, PRICE_ON_REQUEST, priceText } from '@/lib/format';
 import { iconHtml } from '@/components/collection/icons';
 import { CardGallery, QuickAddAddButton, QuickAddChooseButton } from './ProductCard.client';
+import { sizeLabel } from '@/lib/product-options';
 
 // Shared product card: Horizon blocks/_product-card.liquid -> snippets/product-card.liquid with its
 // child blocks (_product-card-gallery -> snippets/card-gallery.liquid, product-title, price, and the
@@ -110,11 +111,11 @@ function typography(s: Settings): Style {
 const ratioText = (r: number) => (Number.isInteger(r) ? r.toFixed(1) : String(Math.round(r * 1e4) / 1e4));
 
 function selectedVariant(p: Product): Variant {
-  return p.variants.find((v) => v.available) ?? p.variants[0];
+  return p.variants.find((v) => v.available && hasPrice(v.price)) ?? p.variants.find((v) => v.available) ?? p.variants[0];
 }
 
 const isAvailable = (p: Product) => p.variants.some((v) => v.available);
-const priceMin = (p: Product) => Math.min(...p.variants.map((v) => parseFloat(v.price)));
+const priceMin = (p: Product) => Math.min(...p.variants.map((v) => parseFloat(v.price)).filter((n) => n > 0));
 const compareMin = (p: Product) => {
   const c = p.variants.map((v) => parseFloat(v.compare_at_price ?? '')).filter((x) => x > 0);
   return c.length ? Math.min(...c) : 0;
@@ -145,6 +146,13 @@ function CardPrice({ p }: { p: Product }) {
   const v = selectedVariant(p);
   const price = parseFloat(v.price);
   const compare = parseFloat(v.compare_at_price ?? '0') || 0;
+  if (!hasPrice(price)) {
+    return (
+      <div className="ml-price ml-price--request">
+        <span className="ml-price__now">{PRICE_ON_REQUEST}</span>
+      </div>
+    );
+  }
   if (compare > price) {
     const pct = Math.round(((compare - price) * 100) / compare);
     return (
@@ -198,13 +206,24 @@ function CardMeta({ p }: { p: Product }) {
 
   const cTotal = colourOpt?.values.length ?? 0;
   const cLim = cTotal > 6 ? 5 : 6;
-  const sTotal = sizeOpt?.values.length ?? 0;
-  const sLim = sTotal > 5 ? 4 : 5;
+  // Sizes fit on one line: up to 5 chips, fewer when they're long ("5×5 cm"), the rest as "+N".
+  // Cleaned labels (XXL → 2XL, OSFA → One size, 97R and 97S → 97), each once; values that aren't sizes stay as they are.
+  const sizes = [...new Set((sizeOpt?.values ?? []).map((v) => sizeLabel(v) ?? v))];
+  const sTotal = sizes.length;
+  let sLim = 0;
+  for (let chars = 0; sLim < Math.min(sTotal, 5); sLim++) {
+    chars += Math.max(2, sizes[sLim].length) + 2;
+    if (chars > 30) break;
+  }
+  if (sLim < sTotal && sLim === 5) sLim = 4;
+  sLim = Math.max(1, sLim);
 
   return (
     <>
-      {vendor && vendor.toLowerCase() !== SHOP_NAME && <p className="ml-vendor">{vendor}</p>}
-      {sku && <p className="ml-sku">SKU: {sku}</p>}
+      {/* Vendor and SKU lines are always there (empty when the product has none), so price, sizes and stock
+          sit at the same height on every card in a row. */}
+      {vendor && vendor.toLowerCase() !== SHOP_NAME ? <p className="ml-vendor">{vendor}</p> : <p className="ml-vendor ml-line--empty" aria-hidden="true">&nbsp;</p>}
+      {sku ? <p className="ml-sku">SKU: {sku}</p> : <p className="ml-sku ml-line--empty" aria-hidden="true">&nbsp;</p>}
       <CardPrice p={p} />
       <p className={`ml-stock ml-stock--${stock.toLowerCase().replace(/\s+/g, '-')}`}>{stock}</p>
       <button
@@ -215,7 +234,7 @@ function CardMeta({ p }: { p: Product }) {
         data-title={p.title}
         data-url={`/products/${p.handle}`}
         data-image={featured ? imageUrl(featured.src, 600) : ''}
-        data-price={money(priceMin(p))}
+        data-price={priceText(priceMin(p))}
         aria-pressed="false"
         aria-label="Add to favorites"
         dangerouslySetInnerHTML={iconHtml('heart')}
@@ -240,8 +259,8 @@ function CardMeta({ p }: { p: Product }) {
           <div className="ml-dots" aria-hidden="true" />
         )}
         {sizeOpt ? (
-          <div className="ml-chips" aria-label={`Sizes: ${sizeOpt.values.join(', ')}`}>
-            {sizeOpt.values.slice(0, sLim).map((val) => (
+          <div className="ml-chips" aria-label={`Sizes: ${sizes.join(', ')}`}>
+            {sizes.slice(0, sLim).map((val) => (
               <span key={val} className="ml-chip" aria-hidden="true">
                 {val}
               </span>
@@ -501,7 +520,7 @@ function Price({ p, block, cardId }: { p: Product; block: Block & { id: string }
       style={style}
     >
       <div>
-        {compare > price ? (
+        {price > 0 && compare > price ? (
           s.show_sale_price_first !== false ? (
             <>
               <span className="price-item__group price">
@@ -526,7 +545,7 @@ function Price({ p, block, cardId }: { p: Product; block: Block & { id: string }
             </>
           )
         ) : (
-          <span className="price">{money(price)}</span>
+          <span className="price">{priceText(price)}</span>
         )}
       </div>
     </product-price>

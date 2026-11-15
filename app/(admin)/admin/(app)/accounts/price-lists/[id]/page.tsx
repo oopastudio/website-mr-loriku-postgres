@@ -7,7 +7,7 @@ import { can } from '@/lib/permissions';
 import { companies } from '@/modules/customers/schema';
 import { priceListItems, priceLists } from '@/modules/portal/schema';
 import { money, plain } from '../../../purchasing/data';
-import { findVariants, shopPrice, variantNames } from '../../../schools/data';
+import { findVariants, shopPrice, variantNames } from '../variants';
 import { Flash } from '../../../Flash';
 import { NotAllowed } from '../../../NotAllowed';
 import { assignCompanyAction, removePriceListItemAction, setPriceListItemAction, updatePriceListAction } from '../actions';
@@ -15,6 +15,7 @@ import { KIND_LABEL } from '../data';
 import { FIND_LIMIT } from '@/modules/catalogue/search';
 import { FindMore } from '../../../FindMore';
 import { staffTr } from '@/lib/i18n/server';
+import { EmptyRows } from '../../../EmptyRows';
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await staffTr())('Price list') };
@@ -48,7 +49,7 @@ export default async function PriceListPage({ params, searchParams }: { params: 
 
   return (
     <>
-      <p><a href="/admin/accounts/price-lists">{tr('← Price lists')}</a></p>
+      <p><a className="adm-back" href="/admin/accounts/price-lists">{tr('Back')}</a></p>
       <div className="adm-between">
         <div><h1 style={{ margin: 0 }}>{p.name}</h1><div className="adm-sub">{tr.msg(KIND_LABEL[p.kind] ?? p.kind)} · {items.length === 1 ? tr('{n} price', { n: items.length }) : tr('{n} prices', { n: items.length })} · {onList.length === 1 ? tr('{n} account', { n: onList.length }) : tr('{n} accounts', { n: onList.length })}</div></div>
         {!p.active && <span className="adm-pill">{tr('off')}</span>}
@@ -86,7 +87,7 @@ export default async function PriceListPage({ params, searchParams }: { params: 
                     </tr>
                   );
                 })}
-                {!sorted.length && <tr><td colSpan={5} className="adm-muted">{tr('No prices yet. Find an item below to add one.')}</td></tr>}
+                {!sorted.length && <EmptyRows cols={5}>{tr('No prices yet. Find an item below to add one.')}</EmptyRows>}
               </tbody>
             </table>
           </div>
@@ -116,7 +117,7 @@ export default async function PriceListPage({ params, searchParams }: { params: 
                         </td>
                       </tr>
                     ))}
-                    {!found.length && <tr><td colSpan={3} className="adm-muted">{tr('Nothing matches “{find}”.', { find: sp.find })}</td></tr>}
+                    {!found.length && <EmptyRows cols={3}>{tr('Nothing matches “{find}”.', { find: sp.find })}</EmptyRows>}
 {found.length >= FIND_LIMIT && <tr><td colSpan={3}><FindMore count={found.length} find={sp.find} /></td></tr>}
                   </tbody>
                 </table>
@@ -137,7 +138,7 @@ export default async function PriceListPage({ params, searchParams }: { params: 
             </form>
           </section>
 
-          <section className="adm-card" style={{ marginTop: 20 }}>
+          <section className="adm-card" style={{ marginTop: 24 }}>
             <h2 style={{ marginTop: 0 }}>{tr('Accounts on this list')}</h2>
             {onList.length ? (
               <table className="adm-table">

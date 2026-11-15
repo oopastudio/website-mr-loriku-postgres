@@ -1,6 +1,7 @@
 import 'server-only';
 import fs from 'node:fs';
 import path from 'node:path';
+import { productType, productTypeParam } from './product-types';
 import type { Collection, Menu, Page, Product } from './types';
 
 // Catalogue data access. Products and collections come from the database (MySQL / MariaDB): the server
@@ -26,7 +27,23 @@ type Store = {
   pages: Page[];
 };
 
+/** Shop-facing names that differ from the catalogue's own title (the handle stays, so links keep working). */
+const TITLES: Record<string, string> = {
+  'fast-sale': 'On sale',
+  'newest-products': 'New arrivals',
+  'best-selling-products': 'Bestsellers',
+  'safety-equipments': 'PPE',
+  'workwear-shirt': 'Workwear shirts',
+  'workwear-pants-mens': 'Work pants',
+  'jacket-hoodies': 'Jackets and hoodies',
+  'hi-vis': 'Hi-vis clothing',
+  mask: 'Respiratory protection',
+  'business-corporate': 'Corporate uniforms',
+};
+
 let store: Store | null = null;
+/** Products whose product_type has already been turned into the shop-facing type (the loaded list is reused). */
+const typed = new WeakSet<Product>();
 
 /** Set by instrumentation.ts when the catalogue was loaded from the database. */
 type Loaded = { products: Product[]; collections: Collection[] };
@@ -39,9 +56,16 @@ function db(): Store {
   if (store && store.source === catalogSource()) return store;
   const loaded = fromDb();
   const products = loaded?.products ?? readJson<Product[]>('products.json');
-  for (const p of products) p.body_html ??= ''; // some products have no description (null in the export)
+  for (const p of products) {
+    p.body_html ??= ''; // some products have no description (null in the export)
+    if (!typed.has(p)) p.product_type = productType(p.title, p.product_type ?? ''); // shop-facing type, see lib/product-types.ts
+    typed.add(p);
+  }
   const collections = loaded?.collections ?? readJson<Collection[]>('collections.json');
-  for (const c of collections) c.description ??= ''; // 7 collections have no description (null in the export)
+  for (const c of collections) {
+    c.description ??= ''; // 7 collections have no description (null in the export)
+    c.title = TITLES[c.handle] ?? c.title;
+  }
   store = {
     source: catalogSource(),
     products,
@@ -54,8 +78,13 @@ function db(): Store {
   return store;
 }
 
+/** Route params arrive percent-encoded when a handle has ® or ™ in it ("5-11%C2%AE-…"); the store keys are not. */
+function plain(handle: string): string {
+  try { return decodeURIComponent(handle); } catch { return handle; }
+}
+
 export function getProduct(handle: string): Product | undefined {
-  return db().byHandle.get(handle);
+  return db().byHandle.get(handle) ?? db().byHandle.get(plain(handle));
 }
 
 export function getProducts(handles: string[]): Product[] {
@@ -79,7 +108,7 @@ export function getCollection(handle: string): Collection | undefined {
       product_handles: db().products.map((p) => p.handle),
     };
   }
-  return db().collectionByHandle.get(handle);
+  return db().collectionByHandle.get(handle) ?? db().collectionByHandle.get(plain(handle));
 }
 
 export function allCollections(): Collection[] {
@@ -247,7 +276,7 @@ export function parseListingQuery(sp: Record<string, string | string[] | undefin
     priceMin: num('filter.v.price.gte'),
     priceMax: num('filter.v.price.lte'),
     vendors: all('filter.p.vendor'),
-    types: all('filter.p.product_type'),
+    types: all('filter.p.product_type').map(productTypeParam), // old links (?filter.p.product_type=Tees) still work
     options,
   };
 }

@@ -23,7 +23,7 @@ export const customerAccounts = pgTable(
     totpSecret: text('totp_secret'), // encrypted; optional two-factor for business users
     language: varchar('language', { length: 3 }).notNull().default('tet'),
     status: varchar('status', { length: 12 }).notNull().default('active'), // active | pending | suspended | deleted
-    schoolId: bigint('school_id', { mode: 'number' }), // a parent who joined a school storefront
+    schoolId: bigint('school_id', { mode: 'number' }), // unused since the school storefront was removed; dropped by a later migration
     emailOptIn: boolean('email_opt_in').notNull().default(false),
     storeCreditCents: integer('store_credit_cents').notNull().default(0), // balance; the ledger is store_credit_entries
     createdAt: ts('created_at').notNull().defaultNow(),
@@ -122,7 +122,7 @@ export const priceListItems = pgTable(
   (t) => [unique('price_list_items_unique').on(t.organisationId, t.priceListId, t.variantId, t.minQty)],
 );
 
-/** What a school storefront sells: only these variants, at these prices, with an optional name limit. */
+/** Left from the school storefront (removed 12 Nov 2026); unused, kept until a reviewed migration drops it. */
 export const schoolItems = pgTable(
   'school_items',
   {

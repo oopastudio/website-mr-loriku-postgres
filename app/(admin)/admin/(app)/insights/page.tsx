@@ -9,6 +9,7 @@ import { fmtDay, listLocations } from '../data';
 import { canInsights } from '../access';
 import { SalesChart } from './SalesChart';
 import type { Tr } from '@/lib/i18n/tr-core';
+import { EmptyRows } from '../EmptyRows';
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await staffTr())('Insights') };
@@ -95,7 +96,7 @@ export default async function InsightsPage({ searchParams }: { searchParams: Pro
               <thead><tr><th>{tr('Product')}</th><th className="adm-num">{tr('Units')}</th><th className="adm-num">{tr('Net sales')}</th><th className="adm-num">{tr('Margin')}</th><th className="adm-num">{tr('On hand')}</th></tr></thead>
               <tbody>
                 {data.top.map((p) => <tr key={p.product_id}><td>{p.title}</td><td className="adm-num">{p.units}</td><td className="adm-num">{money(p.net)}</td><td className="adm-num">{pct(p.margin)}</td><td className="adm-num">{p.on_hand}</td></tr>)}
-                {!data.top.length && <tr><td colSpan={5} className="adm-muted">{tr('No sales in this period.')}</td></tr>}
+                {!data.top.length && <EmptyRows cols={5}>{tr('No sales in this period.')}</EmptyRows>}
               </tbody>
             </table>
           </div>
@@ -115,7 +116,7 @@ export default async function InsightsPage({ searchParams }: { searchParams: Pro
                     </tr>
                   );
                 })}
-                {!data.channels.length && <tr><td colSpan={4} className="adm-muted">{tr('No sales in this period.')}</td></tr>}
+                {!data.channels.length && <EmptyRows cols={4}>{tr('No sales in this period.')}</EmptyRows>}
               </tbody>
             </table>
           </div>
@@ -151,7 +152,7 @@ export default async function InsightsPage({ searchParams }: { searchParams: Pro
               {data.slow.map((x, i) => (
                 <tr key={i}><td>{x.title}<div className="adm-sub">{x.variant}{x.sku ? ` · ${x.sku}` : ''}</div></td><td className="adm-num">{x.on_hand}</td><td className="adm-num">{money(x.value)}</td><td>{x.last_sold ? fmtDay(x.last_sold, tr.lang) : <span className="adm-muted">{tr('Never')}</span>}</td></tr>
               ))}
-              {!data.slow.length && <tr><td colSpan={4} className="adm-muted">{tr('Everything in stock has sold recently.')}</td></tr>}
+              {!data.slow.length && <EmptyRows cols={4}>{tr('Everything in stock has sold recently.')}</EmptyRows>}
             </tbody>
           </table>
         </div>

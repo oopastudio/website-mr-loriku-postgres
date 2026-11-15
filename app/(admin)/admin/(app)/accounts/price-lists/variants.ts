@@ -7,7 +7,7 @@ export type VariantName = { id: number; product: string; variant: string; sku: s
 
 const cols = { id: variants.id, product: products.title, variant: variants.title, sku: variants.sku, priceCents: variants.priceCents, price: variants.price };
 
-/** Variants matching a barcode, SKU or title, for the "add an item" finders on school and price list pages. */
+/** Variants matching a barcode, SKU or title, for the "add an item" finder on price list pages. */
 export function findVariants(orgId: number, q: string | undefined) {
   if (!q?.trim()) return Promise.resolve([] as VariantName[]);
   const t = q.trim();

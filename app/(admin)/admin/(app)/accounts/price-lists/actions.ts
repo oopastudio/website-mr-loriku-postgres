@@ -13,7 +13,7 @@ const int = (f: FormData, k: string) => Math.round(Number(str(f, k) || 0));
 /** "12.50" → 1250 (minor units); blank → null. */
 const centsOrNull = (f: FormData, k: string) => { const t = str(f, k).replace(/[,\s$]/g, ''); if (t === '') return null; const v = Number(t); return Number.isFinite(v) ? Math.round(v * 100) : NaN; };
 const back = (path: string, p: Record<string, string>) => `${path}${path.includes('?') ? '&' : '?'}${new URLSearchParams(p)}`;
-const KINDS = ['company', 'reseller', 'school'] as const;
+const KINDS = ['company', 'reseller'] as const;
 const kind = (f: FormData) => (KINDS as readonly string[]).includes(str(f, 'kind')) ? str(f, 'kind') as (typeof KINDS)[number] : 'company';
 
 async function run(path: string, ok: string | ((r: unknown) => string), fn: () => Promise<unknown>, next?: (r: unknown) => string): Promise<never> {

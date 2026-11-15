@@ -39,7 +39,7 @@ export default async function PromotionPage({ params, searchParams }: { params: 
   const tr = await staffTr();
   return (
     <>
-      <p><a href="/admin/promotions">{tr('← Promotions')}</a></p>
+      <p><a className="adm-back" href="/admin/promotions">{tr('Back')}</a></p>
       <h1>{p.name}</h1>
       <p className="adm-sub">{n === 1 ? tr('Used {n} time', { n }) : tr('Used {n} times', { n })} · {tr('{amount} given', { amount: money(off) })} · {tr('added {date}', { date: fmtDate(p.createdAt, tr.lang) })}</p>
       <Flash {...await searchParams} />
@@ -48,7 +48,7 @@ export default async function PromotionPage({ params, searchParams }: { params: 
         <aside className="adm-card">
           <h2 style={{ marginTop: 0 }}>{tr('Recent uses')}</h2>
           {recent.map(({ r, order }) => (
-            <div key={r.id} className="adm-between" style={{ marginBottom: 6 }}>
+            <div key={r.id} className="adm-between" style={{ marginBottom: 8 }}>
               <span><a href={`/admin/orders/${r.orderId}`}>{order}</a><span className="adm-sub"> · {fmtDate(r.createdAt, tr.lang)}</span></span>
               <b>{money(r.discountCents)}</b>
             </div>

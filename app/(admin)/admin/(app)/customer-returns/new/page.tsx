@@ -43,7 +43,7 @@ export default async function NewReturnPage({ searchParams }: { searchParams: Pr
 
   const head = (
     <>
-      <p><a href="/admin/customer-returns">{tr('← Customer returns')}</a></p>
+      <p><a className="adm-back" href="/admin/customer-returns">{tr('Back')}</a></p>
       <h1>{tr('Start a return')}</h1>
       <Flash ok={sp.ok} error={sp.error} />
     </>

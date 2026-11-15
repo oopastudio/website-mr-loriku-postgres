@@ -9,6 +9,7 @@ config({ path: '.env.local', quiet: true });
 const root = path.dirname(fileURLToPath(import.meta.url));
 
 export default defineConfig({
+  oxc: { jsx: { runtime: 'automatic' } }, // tsconfig keeps JSX for Next; the PDF templates are .tsx
   resolve: {
     alias: {
       '@': root,

@@ -10,6 +10,7 @@ import { NotAllowed } from '../../NotAllowed';
 import { createPriceListAction } from './actions';
 import { KIND_LABEL } from './data';
 import { staffTr } from '@/lib/i18n/server';
+import { EmptyRows } from '../../EmptyRows';
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await staffTr())('Price lists') };
@@ -27,9 +28,9 @@ export default async function PriceListsPage({ searchParams }: { searchParams: F
 
   return (
     <>
-      <p><a href="/admin/accounts">{tr('← Accounts')}</a></p>
+      <p><a className="adm-back" href="/admin/accounts">{tr('Back')}</a></p>
       <h1>{tr('Price lists')}</h1>
-      <p className="adm-muted">{tr('Special prices for businesses, resellers and schools. An account on a list pays the list price for an item, with lower prices from a minimum quantity if you set them; items not on the list are at the normal price.')}</p>
+      <p className="adm-muted">{tr('Special prices for businesses and resellers. An account on a list pays the list price for an item, with lower prices from a minimum quantity if you set them; items not on the list are at the normal price.')}</p>
       <Flash {...await searchParams} />
       <div className="adm-table-wrap">
         <table className="adm-table">
@@ -44,7 +45,7 @@ export default async function PriceListsPage({ searchParams }: { searchParams: F
                 <td><span className={`adm-pill ${p.active ? 'ok' : ''}`}>{p.active ? tr('active') : tr('off')}</span></td>
               </tr>
             ))}
-            {!rows.length && <tr><td colSpan={5} className="adm-muted">{tr('No price lists yet.')}</td></tr>}
+            {!rows.length && <EmptyRows cols={5}>{tr('No price lists yet.')}</EmptyRows>}
           </tbody>
         </table>
       </div>

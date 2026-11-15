@@ -95,7 +95,7 @@ export const CATALOGUE_TEXT = `
 2|Alterations||/pages/contact
 M|New arrivals||/collections/newest-products
 M|Bestsellers||/collections/best-selling-products
-M|Clearance||/collections/fast-sale
+M|On sale||/collections/fast-sale
 `;
 
 export type CatalogueNode = { level: '1' | '2' | '3' | 'M'; title: string; code: string; url: string; image: string };

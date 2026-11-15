@@ -10,6 +10,7 @@ import { categoryIndex, PAGE_SIZE, pageOf } from '../inventory/queries';
 import { Flash } from '../Flash';
 import { NotAllowed } from '../NotAllowed';
 import { Pager, withParams } from '../Pager';
+import { EmptyRows } from '../EmptyRows';
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await staffTr())('Products') };
@@ -82,19 +83,19 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
                 <tr key={p.id}>
                   {canEdit && <td><input type="checkbox" name="productId" value={p.id} aria-label={tr('Select {name}', { name: p.title })} style={{ width: 'auto' }} /></td>}
                   <td>{p.image ? <img className="adm-thumb" src={p.image} alt="" loading="lazy" /> : <span className="adm-thumb" />}</td>
-                  <td><a href={`/admin/products/${p.id}`}>{p.title}</a><div className="adm-sub">{p.vendor}</div></td>
-                  <td>{p.categoryId ? cats.label(p.categoryId) : <span className="adm-pill warn">{tr('Needs a category')}</span>}</td>
+                  <td className="adm-wrap"><a href={`/admin/products/${p.id}`}>{p.title}</a><div className="adm-sub">{p.vendor}</div></td>
+                  <td className="adm-nowrap">{p.categoryId ? cats.label(p.categoryId) : <span className="adm-pill warn">{tr('Needs a category')}</span>}</td>
                   <td className="adm-num">{p.variants}</td>
                   <td className="adm-num">{p.onHand.toLocaleString()}</td>
                   <td><span className={`adm-pill ${p.status === 'active' ? 'ok' : ''}`}>{tr.msg(p.status)}</span></td>
                 </tr>
               ))}
-              {!list.length && <tr><td colSpan={7} className="adm-muted">{tr('No products match.')}</td></tr>}
+              {!list.length && <EmptyRows cols={7}>{tr('No products match.')}</EmptyRows>}
             </tbody>
           </table>
         </div>
         {canEdit && list.length > 0 && (
-          <div className="adm-row" style={{ marginTop: 14 }}>
+          <div className="adm-row" style={{ marginTop: 16 }}>
             <select name="categoryId" defaultValue="" style={{ maxWidth: 420 }} aria-label={tr('Move selected products to')}>
               <option value="" disabled>{tr('Move selected to…')}</option>
               {cats.leaves.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}

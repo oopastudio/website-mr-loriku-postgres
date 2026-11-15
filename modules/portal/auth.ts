@@ -1,5 +1,5 @@
 // Customer identity (spec section 5): individuals sign in with their email address and a one-time code sent
-// to it; business, reseller and school users sign in with email and password. Business
+// to it; business and reseller users sign in with email and password. Business
 // and reseller applications wait for staff approval. Sessions are a separate realm from staff sessions:
 // their own table and cookie, and nothing in the back office reads them.
 
@@ -96,7 +96,7 @@ export async function verifyCode(emailInput: string, code: string, opts: { name?
   });
 }
 
-// ---- Email and password (business, reseller, school users) ----
+// ---- Email and password (business and reseller users) ----
 
 async function tooManyFailures(tx: Tx, email: string, ip?: string | null) {
   const [{ a }] = await tx.select({ a: sql<number>`count(*)::int` }).from(loginAttempts).where(and(eq(loginAttempts.kind, 'customer'), eq(loginAttempts.identifier, email), eq(loginAttempts.success, false), sql`${loginAttempts.createdAt} > now() - ${LOCKOUT.window}::interval`));
@@ -182,7 +182,7 @@ export async function resolveCustomerSession(token: string | undefined): Promise
     if (!account || account.status !== 'active') return null;
     if (Date.now() - s.lastSeenAt.getTime() > 5 * 60 * 1000) await tx.update(customerSessions).set({ lastSeenAt: new Date() }).where(eq(customerSessions.id, s.id));
     const [cu] = await tx.select().from(companyUsers).where(and(eq(companyUsers.accountId, account.id), eq(companyUsers.active, true))).limit(1);
-    const companyId = cu?.companyId ?? account.schoolId;
+    const companyId = cu?.companyId;
     const [company] = companyId ? await tx.select().from(companies).where(eq(companies.id, companyId)) : [];
     return { sessionId: s.id, account, companyUser: cu ?? null, company: company ?? null };
   });
@@ -191,16 +191,6 @@ export async function resolveCustomerSession(token: string | undefined): Promise
 export async function signOutCustomer(token: string | undefined) {
   if (!token) return;
   await withOrg((tx) => tx.update(customerSessions).set({ revokedAt: new Date() }).where(eq(customerSessions.tokenHash, sha256(token))));
-}
-
-/** A parent joins their school's storefront with the school's code. */
-export async function joinSchool(accountId: number, code: string) {
-  return withOrg(async (tx) => {
-    const [school] = await tx.select().from(companies).where(and(eq(companies.type, 'school'), sql`upper(${companies.joinCode}) = ${code.trim().toUpperCase()}`, eq(companies.status, 'approved')));
-    if (!school) return fail('No school has that code. Check it with the school.', 'code');
-    await tx.update(customerAccounts).set({ schoolId: school.id }).where(eq(customerAccounts.id, accountId));
-    return school;
-  });
 }
 
 /** Company users (buyer admin only): add a buyer or viewer with an approval limit and optional branches. */
@@ -251,7 +241,7 @@ export async function deleteCustomerAccount(accountId: number, ctx: Ctx = {}) {
   });
 }
 
-// ---- Password reset (business, reseller, school users) ----
+// ---- Password reset (business and reseller users) ----
 // A signed link, valid for an hour, that stops working once the password changes (the signature covers
 // the current password hash). Nothing to store; the response is the same whether or not the email exists.
 

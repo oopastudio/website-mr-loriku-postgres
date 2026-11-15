@@ -16,6 +16,7 @@ import { NotAllowed } from '../../NotAllowed';
 import { fmtDate } from '../../data';
 import { money, plain } from '../../purchasing/data';
 import { daysLeft, diliInput, DOC_LABELS, DOC_PILL, fmtDay, isOpen, listLibrary, listStaff, TENDER_LABELS, TENDER_PILL, TYPE_LABELS } from '../data';
+import { EmptyRows } from '../../EmptyRows';
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await staffTr())('Tender') };
@@ -64,7 +65,7 @@ export default async function TenderPage({ params, searchParams }: { params: Pro
 
   return (
     <>
-      <p><a href="/admin/tenders">{tr('← Tenders')}</a></p>
+      <p><a className="adm-back" href="/admin/tenders">{tr('Back')}</a></p>
       <div className="adm-between">
         <div>
           <h1 style={{ margin: 0 }}>{t.number}: {t.title}</h1>
@@ -80,7 +81,7 @@ export default async function TenderPage({ params, searchParams }: { params: Pro
       {t.resultNotes && <p className="adm-msg info">{tr('Result: {note}', { note: t.resultNotes })}</p>}
 
       <div className="adm-two">
-        <div style={{ display: 'grid', gap: 20, gridTemplateColumns: 'minmax(0, 1fr)' }}>
+        <div style={{ display: 'grid', gap: 24, gridTemplateColumns: 'minmax(0, 1fr)' }}>
           <section>
             <h2 style={{ marginTop: 0 }}>{tr('Documents')}</h2>
             {open && missing.length > 0 && <p className="adm-msg info">{missing.length === 1 ? tr('{n} required document not ready yet: {names}.', { n: 1, names: missing.map((d) => d.name).join(', ') }) : tr('{n} required documents not ready yet: {names}.', { n: missing.length, names: missing.map((d) => d.name).join(', ') })}</p>}
@@ -133,7 +134,7 @@ export default async function TenderPage({ params, searchParams }: { params: Pro
                       </tr>
                     );
                   })}
-                  {!docs.length && <tr><td colSpan={5} className="adm-muted">{tr('No documents listed yet.')}</td></tr>}
+                  {!docs.length && <EmptyRows cols={5}>{tr('No documents listed yet.')}</EmptyRows>}
                 </tbody>
               </table>
             </div>
@@ -163,7 +164,7 @@ export default async function TenderPage({ params, searchParams }: { params: Pro
                     const late = !m.doneOn && m.dueOn < today;
                     return (
                       <tr key={m.id}>
-                        <td>{m.description}<div className="adm-sub">{m.kind === 'invoice' ? tr('Invoice') : tr('Delivery')}</div></td>
+                        <td className="adm-wrap">{m.description}<div className="adm-sub">{m.kind === 'invoice' ? tr('Invoice') : tr('Delivery')}</div></td>
                         <td style={{ whiteSpace: 'nowrap' }}>{fmtDay(m.dueOn, tr.lang)}{late && <div><span className="adm-pill bad">{tr('Overdue')}</span></div>}</td>
                         <td className="adm-num">{m.amountCents != null ? money(m.amountCents) : ''}</td>
                         <td>
@@ -186,7 +187,7 @@ export default async function TenderPage({ params, searchParams }: { params: Pro
                       </tr>
                     );
                   })}
-                  {!milestones.length && <tr><td colSpan={4} className="adm-muted">{canMilestones ? tr('No milestones yet. Add the delivery and invoice dates from the contract.') : tr('Milestones can be added once the tender is won.')}</td></tr>}
+                  {!milestones.length && <EmptyRows cols={4}>{canMilestones ? tr('No milestones yet. Add the delivery and invoice dates from the contract.') : tr('Milestones can be added once the tender is won.')}</EmptyRows>}
                 </tbody>
               </table>
             </div>
@@ -222,14 +223,14 @@ export default async function TenderPage({ params, searchParams }: { params: Pro
                       </tr>
                     );
                   })}
-                  {!ships.length && <tr><td colSpan={4} className="adm-muted">{tr('No shipments linked to this tender.')}</td></tr>}
+                  {!ships.length && <EmptyRows cols={4}>{tr('No shipments linked to this tender.')}</EmptyRows>}
                 </tbody>
               </table>
             </div>
           </section>
         </div>
 
-        <aside style={{ display: 'grid', gap: 20, gridTemplateColumns: 'minmax(0, 1fr)' }}>
+        <aside style={{ display: 'grid', gap: 24, gridTemplateColumns: 'minmax(0, 1fr)' }}>
           <section className="adm-card">
             <h2 style={{ marginTop: 0 }}>{tr('Facts')}</h2>
             <p style={{ margin: '0 0 4px' }}>{tr('Deadline:')} <b>{fmtDate(t.deadline, tr.lang)}</b></p>

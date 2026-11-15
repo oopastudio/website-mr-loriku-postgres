@@ -40,9 +40,9 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
 
   return (
     <>
-      <p><a href="/admin/products">{tr('← Products')}</a></p>
+      <p><a className="adm-back" href="/admin/products">{tr('Back')}</a></p>
       <div className="adm-between">
-        <div className="adm-row" style={{ gap: 14 }}>
+        <div className="adm-row" style={{ gap: 16 }}>
           {p.image && <img className="adm-thumb" src={p.image} alt="" style={{ width: 56, height: 56 }} />}
           <div>
             <h1 style={{ margin: 0 }}>{product.title}</h1>
@@ -53,7 +53,7 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
       </div>
       <Flash {...await searchParams} />
 
-      <div className="adm-card" style={{ marginBottom: 20 }}>
+      <div className="adm-card" style={{ marginBottom: 24 }}>
         <h2 style={{ marginTop: 0 }}>{tr('Category')}</h2>
         <p style={{ marginTop: 0 }}>{product.categoryId ? cats.label(product.categoryId) : <span className="adm-pill warn">{tr('Needs a category')}</span>}</p>
         {canEdit && (
@@ -81,10 +81,10 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
                 <td><code>{v.sku || '—'}</code></td>
                 <td>
                   {canEdit ? (
-                    <form action={setBarcodeAction} className="adm-row" style={{ gap: 6, flexWrap: 'nowrap' }}>
+                    <form action={setBarcodeAction} className="adm-row" style={{ gap: 8, flexWrap: 'nowrap' }}>
                       <input type="hidden" name="productId" value={product.id} />
                       <input type="hidden" name="variantId" value={v.id} />
-                      <input name="barcode" defaultValue={v.barcode ?? ''} placeholder={tr('Scan or type')} style={{ width: 160, padding: '5px 8px' }} aria-label={tr('Barcode for {name}', { name: v.title })} />
+                      <input name="barcode" defaultValue={v.barcode ?? ''} placeholder={tr('Scan or type')} style={{ width: 160, padding: '4px 8px' }} aria-label={tr('Barcode for {name}', { name: v.title })} />
                       <button className="adm-btn ghost small">{tr('Save')}</button>
                     </form>
                   ) : (v.barcode ?? '—')}
@@ -93,7 +93,7 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
                 <td className="adm-num">{tracked === false ? tr('Service') : available.toLocaleString()}</td>
                 <td className="adm-num">{tracked === false ? '' : onHand.toLocaleString()}</td>
                 <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
-                  {canStock && stockItemId && tracked !== false && <a href={`/admin/inventory/${stockItemId}`}>{tr('Stock →')}</a>}
+                  {canStock && stockItemId && tracked !== false && <a href={`/admin/inventory/${stockItemId}`}>{tr('Stock')}</a>}
                 </td>
               </tr>
             ))}

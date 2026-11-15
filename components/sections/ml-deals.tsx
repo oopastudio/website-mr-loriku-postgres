@@ -1,5 +1,5 @@
 import { getCollection } from '@/lib/catalog';
-import { money } from '@/lib/format';
+import { money, priceText } from '@/lib/format';
 import type { Product } from '@/lib/types';
 import type { SectionProps } from './registry';
 import {
@@ -40,7 +40,7 @@ export function DealItem({ product: p, pct }: { product: Product; pct: number | 
         <span className="ml-deals__price">
           <span className={onSale ? 'ml-deals__now' : 'ml-deals__now ml-deals__now--regular'}>
             {priceVaries(p) ? 'From ' : ''}
-            {money(price)}
+            {priceText(price)}
           </span>
           {onSale ? <s>{money(compare)}</s> : null}
         </span>

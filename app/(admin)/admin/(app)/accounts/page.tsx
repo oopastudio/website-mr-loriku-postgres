@@ -16,9 +16,10 @@ import { NotAllowed } from '../NotAllowed';
 import { decideApplicationAction } from './portal-actions';
 import { canAccounts } from '../access';
 import { staffTr } from '@/lib/i18n/server';
+import { EmptyRows } from '../EmptyRows';
 
 export async function generateMetadata(): Promise<Metadata> {
-  return { title: (await staffTr())('Accounts') };
+  return { title: (await staffTr())('Customers') };
 }
 const BUCKET_LABEL = { current: 'Not due', d1_30: '1–30 days', d31_60: '31–60', d61_90: '61–90', d90_plus: 'Over 90' };
 
@@ -27,7 +28,7 @@ export async function CompanyFields({ c }: { c?: { name: string; type: string; p
   return (
     <>
       <label className="grow">{tr('Name')} <input name="name" required defaultValue={c?.name} /></label>
-      <label>{tr('Type')} <select name="type" defaultValue={c?.type ?? 'business'}><option value="business">{tr('Business')}</option><option value="reseller">{tr('Reseller')}</option><option value="school">{tr('School')}</option></select></label>
+      <label>{tr('Type')} <select name="type" defaultValue={c?.type ?? 'business'}><option value="business">{tr('Business')}</option><option value="reseller">{tr('Reseller')}</option></select></label>
       <label>{tr('Terms (days)')} <input name="termsDays" type="number" min={0} defaultValue={c?.paymentTermsDays ?? 30} style={{ width: 96 }} /></label>
       <label>{tr('Credit limit ($)')} <small>{tr('Blank for no limit')}</small><input name="creditLimit" inputMode="decimal" defaultValue={c?.creditLimitCents ? (c.creditLimitCents / 100).toFixed(2) : ''} style={{ width: 130 }} /></label>
       <label>{tr('Phone')} <input name="phone" defaultValue={c?.phone ?? ''} /></label>
@@ -57,7 +58,7 @@ export default async function AccountsPage({ searchParams }: { searchParams: Fla
   return (
     <>
       <div className="adm-between">
-        <h1>{tr('Accounts')}</h1>
+        <h1>{tr('Customers')}</h1>
         {can(s.actor, 'pricelist.manage') && <a className="adm-btn ghost" href="/admin/accounts/price-lists">{tr('Price lists')}</a>}
       </div>
       <p className="adm-muted">{tr('Businesses and resellers who buy on terms. An account goes on hold when an invoice is too far overdue or the balance passes its credit limit; new invoices are refused until it’s paid or the Owner or Accountant releases it.')}</p>
@@ -109,7 +110,7 @@ export default async function AccountsPage({ searchParams }: { searchParams: Fla
                 <td>{c.onHold ? <span className="adm-pill bad" title={tr.msg(c.holdReason ?? '')}>{tr('on hold')}</span> : <span className={`adm-pill ${c.status === 'approved' ? 'ok' : ''}`}>{tr.msg(c.status)}</span>}</td>
               </tr>
             ))}
-            {!rows.length && <tr><td colSpan={6} className="adm-muted">{tr('No accounts yet.')}</td></tr>}
+            {!rows.length && <EmptyRows cols={6}>{tr('No accounts yet.')}</EmptyRows>}
           </tbody>
         </table>
       </div>
@@ -127,7 +128,7 @@ export default async function AccountsPage({ searchParams }: { searchParams: Fla
                 <td className="adm-num"><b>{money(a.total - a.unallocated)}</b></td>
               </tr>
             ))}
-            {!aged.length && <tr><td colSpan={8} className="adm-muted">{tr('Nothing owed.')}</td></tr>}
+            {!aged.length && <EmptyRows cols={8}>{tr('Nothing owed.')}</EmptyRows>}
           </tbody>
         </table>
       </div>

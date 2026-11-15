@@ -49,7 +49,6 @@ export const finance: Record<string, string> = {
   'Balance ${balance} is over the ${limit} credit limit': 'Saldu ${balance} liu limite kréditu ${limit}',
 
   // Account page
-  '← Accounts': '← Konta sira',
   'limit {amount}': 'limite {amount}',
   'no credit limit': 'la iha limite kréditu',
   'On hold: {reason}. New invoices on terms are refused.': 'Suspensu: {reason}. Fatura foun ho prazu la simu.',
@@ -101,14 +100,13 @@ export const finance: Record<string, string> = {
   payment: 'pagamentu',
 
   // Price lists
-  'Special prices for businesses, resellers and schools. An account on a list pays the list price for an item, with lower prices from a minimum quantity if you set them; items not on the list are at the normal price.': 'Presu espesiál ba negósiu, revendedór no eskola. Konta ida iha lista selu presu lista nian ba artigu ida, ho presu ki’ik liu husi kuantidade mínima se ita define; artigu ne’ebé la iha lista selu presu normál.',
+  'Special prices for businesses and resellers. An account on a list pays the list price for an item, with lower prices from a minimum quantity if you set them; items not on the list are at the normal price.': 'Presu espesiál ba negósiu no revendedór. Konta ida iha lista selu presu lista nian ba artigu ida, ho presu ki’ik liu husi kuantidade mínima se ita define; artigu ne’ebé la iha lista selu presu normál.',
   For: 'Ba',
   Prices: 'Presu sira',
   off: 'la ativu',
   'No price lists yet.': 'Seidauk iha lista presu.',
   'Add a price list': 'Aumenta lista presu ida',
   'Add price list': 'Aumenta lista presu',
-  '← Price lists': '← Lista presu sira',
   '{n} price': 'presu {n}',
   '{n} prices': 'presu {n}',
   '{n} account': 'konta {n}',
@@ -327,7 +325,6 @@ export const finance: Record<string, string> = {
   Counted: 'Konta ona',
   Difference: 'Diferensa',
   'No sessions yet.': 'Seidauk iha sesaun.',
-  '← Cash sessions': '← Sesaun osan sira',
   'Note at close: {note}': 'Nota bainhira taka: {note}',
   'Takings by tender': 'Osan simu tuir tipu pagamentu',
   '{n} sale': 'venda {n}',
@@ -358,7 +355,6 @@ export const finance: Record<string, string> = {
   'Submitted on': 'Haruka iha',
   'Stock count': 'Konta stok',
   'Purchase order': 'Orden sosa',
-  '← Approvals': '← Aprovasaun sira',
   'Asked by {name}': 'Husu husi {name}',
   'on {till}': 'iha {till}',
   Request: 'Pedidu',
@@ -463,7 +459,6 @@ export const finance: Record<string, string> = {
   '{n} per customer': '{n} kada kliente',
   'No promotions yet.': 'Seidauk iha promosaun.',
   'New promotion': 'Promosaun foun',
-  '← Promotions': '← Promosaun sira',
   'Used {n} time': 'Uza dala {n}',
   'Used {n} times': 'Uza dala {n}',
   '{amount} given': '{amount} fó ona',

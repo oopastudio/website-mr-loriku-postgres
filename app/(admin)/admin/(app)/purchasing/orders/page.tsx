@@ -10,6 +10,7 @@ import { Flash } from '../../Flash';
 import { NotAllowed } from '../../NotAllowed';
 import { fmtDate, fmtDay, listLocations } from '../../data';
 import { canPurchasing, label, money, PO_PILL } from '../data';
+import { EmptyRows } from '../../EmptyRows';
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await staffTr())('Purchase orders') };
@@ -58,15 +59,15 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
               <tr key={p.id}>
                 <td><a href={`/admin/purchasing/orders/${p.id}`}>{p.number}</a></td>
                 <td>{supplier}</td>
-                <td>{loc.get(p.destinationId)}</td>
+                <td className="adm-nowrap">{loc.get(p.destinationId)}</td>
                 <td>{fmtDay(p.expectedOn, tr.lang)}</td>
                 {cost && <td className="adm-num">{money(p.goodsTotal, p.currency)}</td>}
                 {cost && <td className="adm-num">{p.estUsdCents == null ? '—' : money(p.estUsdCents)}</td>}
-                <td>{fmtDate(p.createdAt, tr.lang)}</td>
+                <td className="adm-nowrap">{fmtDate(p.createdAt, tr.lang)}</td>
                 <td><span className={`adm-pill ${PO_PILL[p.status] ?? ''}`}>{tr.msg(label(p.status))}</span></td>
               </tr>
             ))}
-            {!rows.length && <tr><td colSpan={8} className="adm-muted">{status ? tr('No purchase orders {status}.', { status: tr.msg(label(status)) }) : tr('No purchase orders.')}</td></tr>}
+            {!rows.length && <EmptyRows cols={8}>{status ? tr('No purchase orders {status}.', { status: tr.msg(label(status)) }) : tr('No purchase orders.')}</EmptyRows>}
           </tbody>
         </table>
       </div>

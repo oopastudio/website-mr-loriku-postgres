@@ -11,6 +11,7 @@ import { NotAllowed } from '../../NotAllowed';
 import { label, listSuppliers, money } from '../data';
 import { canBills } from '../../access';
 import { fmtDay } from '../../data';
+import { EmptyRows } from '../../EmptyRows';
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await staffTr())('Supplier bills') };
@@ -50,7 +51,7 @@ export default async function BillsPage({ searchParams }: { searchParams: FlashP
                 <td className="adm-num">{money(a.usd)}</td>
               </tr>
             ))}
-            {!aged.length && <tr><td colSpan={9} className="adm-muted">{tr('Nothing owed.')}</td></tr>}
+            {!aged.length && <EmptyRows cols={9}>{tr('Nothing owed.')}</EmptyRows>}
           </tbody>
         </table>
       </div>
@@ -82,7 +83,7 @@ export default async function BillsPage({ searchParams }: { searchParams: FlashP
                 <td><span className={`adm-pill ${BILL_PILL[b.status] ?? ''}`}>{tr.msg(label(b.status))}</span></td>
               </tr>
             ))}
-            {!rows.length && <tr><td colSpan={9} className="adm-muted">{tr('No bills yet.')}</td></tr>}
+            {!rows.length && <EmptyRows cols={9}>{tr('No bills yet.')}</EmptyRows>}
           </tbody>
         </table>
       </div>

@@ -10,7 +10,7 @@ export function AuthCard({ lang, back, children }: { lang: Lang; back: string; c
   const t = translator(lang);
   const tr = trFor(lang);
   return (
-    <div className="adm-auth">
+    <main className="adm-auth">
       <div className="adm-auth-card">
         <div className="adm-auth-logo">
           <img src="/assets/ml-logo-wide-dark.png" alt="Mr. Loriku" width={1200} height={305} />
@@ -29,6 +29,6 @@ export function AuthCard({ lang, back, children }: { lang: Lang; back: string; c
         </form>
       </div>
       <p className="adm-auth-note">{t('auth.staff_only')}</p>
-    </div>
+    </main>
   );
 }

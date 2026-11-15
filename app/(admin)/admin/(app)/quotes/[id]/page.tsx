@@ -69,13 +69,17 @@ export default async function QuotePage({ params, searchParams }: { params: Prom
 
   return (
     <>
-      <p><a href="/admin/quotes">{tr('← Quotes')}</a></p>
+      <p><a className="adm-back" href="/admin/quotes">{tr('Back')}</a></p>
       <div className="adm-between">
         <div>
           <h1 style={{ margin: 0 }}>{q.number} <span className="adm-muted">{tr('version {n}', { n: q.version })}</span></h1>
           <div className="adm-sub">{tr('Created {when} by {name}', { when: fmtDate(q.createdAt, tr.lang), name: data.by ?? '' })}{q.sentAt && ` · ${tr('sent {when}', { when: fmtDate(q.sentAt, tr.lang) })}`}{q.decidedAt && ` · ${tr('decided {when}', { when: fmtDate(q.decidedAt, tr.lang) })}`}</div>
         </div>
-        <span className={`adm-pill ${QUOTE_PILL[q.status] ?? ''}`}>{tr.msg(label(q.status))}</span>
+        <div className="adm-row">
+          <a className="adm-btn ghost small" href={`/admin/quotes/${q.id}/pdf`} target="_blank" rel="noopener">{tr('Quote PDF')}</a>
+          <a className="adm-btn ghost small" href={`/admin/quotes/${q.id}/pdf?as=proforma`} target="_blank" rel="noopener">{tr('Pro forma invoice PDF')}</a>
+          <span className={`adm-pill ${QUOTE_PILL[q.status] ?? ''}`}>{tr.msg(label(q.status))}</span>
+        </div>
       </div>
       <Flash ok={sp.ok} error={sp.error} />
       {fullLink && (

@@ -96,7 +96,7 @@ const CATALOGUE = `
 2|Alterations||/pages/contact
 M|New arrivals||/collections/newest-products
 M|Bestsellers||/collections/best-selling-products
-M|Clearance||/collections/fast-sale
+M|On sale||/collections/fast-sale
 `;
 
 const INDUSTRIES = `

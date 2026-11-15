@@ -13,6 +13,7 @@ import { fmtDate, fmtDay } from '../data';
 import { label, money, QUOTE_PILL } from './data';
 import { phone } from '@/lib/format';
 import { staffTr } from '@/lib/i18n/server';
+import { EmptyRows } from '../EmptyRows';
 
 export async function generateMetadata(): Promise<Metadata> { return { title: (await staffTr())('Quotes') }; }
 const PAGE = 50;
@@ -64,7 +65,7 @@ export default async function QuotesPage({ searchParams }: { searchParams: Promi
                 <td><span className={`adm-pill ${QUOTE_PILL[q.status] ?? ''}`}>{tr.msg(label(q.status))}</span></td>
               </tr>
             ))}
-            {!list.length && <tr><td colSpan={6} className="adm-muted">{sp.q || sp.status ? tr('No quotes match.') : tr('No quotes yet.')}</td></tr>}
+            {!list.length && <EmptyRows cols={6}>{sp.q || sp.status ? tr('No quotes match.') : tr('No quotes yet.')}</EmptyRows>}
           </tbody>
         </table>
       </div>

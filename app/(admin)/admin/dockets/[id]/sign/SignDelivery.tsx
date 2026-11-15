@@ -334,7 +334,7 @@ export function SignDelivery({ docket, lines, lang }: { docket: Docket; lines: L
         .sg-status p { font-weight: 400; margin: 6px 0 0; }
       `}</style>
 
-      <a href={`/admin/dockets/${docket.id}`} style={{ display: 'inline-block', minHeight: 44, lineHeight: '44px' }}>← {docket.number}</a>
+      <a className="adm-back" href={`/admin/dockets/${docket.id}`}>{tr('Back')}</a>
       <h1>{tr('Sign for delivery')}</h1>
       <div className="adm-muted">{docket.number} · {tr('order {number}', { number: docket.orderNumber })} · {docket.packages === 1 ? tr('{n} package', { n: docket.packages }) : tr('{n} packages', { n: docket.packages })}</div>
       <div className="sg-card">
@@ -351,7 +351,7 @@ export function SignDelivery({ docket, lines, lang }: { docket: Docket; lines: L
           <p>{tr('Received by {name}', { name: mine.record.receivedByName })}{mine.record.exceptions.length ? ` · ${mine.record.exceptions.length === 1 ? tr('{n} item with a problem', { n: 1 }) : tr('{n} items with a problem', { n: mine.record.exceptions.length })}` : ''}. {tr('Keep this page or come back to it later; it sends by itself.')}</p>
           {!stored && <p><b>{tr('This phone couldn’t store it.')}</b> {tr('Keep this page open until it says Sent.')}</p>}
           {problem && <p>{tr.msg(problem)}</p>}
-          {!sending && online && <button type="button" className="sg-btn ghost" style={{ marginTop: 10 }} onClick={() => void flush()}>{tr('Try sending now')}</button>}
+          {!sending && online && <button type="button" className="sg-btn ghost" style={{ marginTop: 12 }} onClick={() => void flush()}>{tr('Try sending now')}</button>}
         </div>
       )}
       {sentHere && !mine && <div className="sg-status ok">{tr('Sent.')}<p>{tr('The delivery is recorded and the customer is told.')}</p></div>}

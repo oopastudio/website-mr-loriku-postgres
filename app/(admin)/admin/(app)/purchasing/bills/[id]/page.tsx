@@ -52,7 +52,7 @@ export default async function BillPage({ params, searchParams }: { params: Promi
 
   return (
     <>
-      <p><a href="/admin/purchasing/bills">{tr('← Supplier bills')}</a></p>
+      <p><a className="adm-back" href="/admin/purchasing/bills">{tr('Back')}</a></p>
       <div className="adm-between">
         <div>
           <h1 style={{ margin: 0 }}>{b.number}{b.kind === 'credit' && ` ${tr('(credit note)')}`}</h1>
@@ -71,7 +71,7 @@ export default async function BillPage({ params, searchParams }: { params: Promi
       {variances.length > 0 && (
         <div className={`adm-msg ${b.match === 'variance' ? 'bad' : 'info'}`}>
           <b>{b.match === 'variance' ? tr('This bill doesn’t match the order:') : b.varianceNote ? tr('Differences accepted: {note}.', { note: b.varianceNote }) : tr('Differences accepted.')}</b>
-          <ul style={{ margin: '8px 0 0', paddingLeft: 20 }}>{variances.map((v, i) => <li key={i}>{tr.msg(v.message)}</li>)}</ul>
+          <ul style={{ margin: '8px 0 0', paddingLeft: 24 }}>{variances.map((v, i) => <li key={i}>{tr.msg(v.message)}</li>)}</ul>
         </div>
       )}
       {b.match === 'variance' && pay && (

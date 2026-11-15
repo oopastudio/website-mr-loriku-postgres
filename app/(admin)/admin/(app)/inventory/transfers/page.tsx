@@ -12,6 +12,7 @@ import { NotAllowed } from '../../NotAllowed';
 import { fmtDate, listLocations } from '../../data';
 import { canTransfers } from '../../access';
 import { FindMore } from '../../FindMore';
+import { EmptyRows } from '../../EmptyRows';
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await staffTr())('Transfers') };
@@ -47,12 +48,12 @@ export default async function TransfersPage({ searchParams }: { searchParams: Pr
                 <td><a href={`/admin/inventory/transfers/${t.id}`}>{t.number}</a></td>
                 <td>{loc.get(t.originId ?? 0)}</td>
                 <td>{loc.get(t.destinationId ?? 0)}</td>
-                <td>{t.note}</td>
+                <td className="adm-wrap">{t.note}</td>
                 <td>{fmtDate(t.createdAt, tr.lang)}</td>
                 <td><span className={`adm-pill ${TR_PILL[t.status] ?? ''}`}>{tr.msg(label(t.status))}</span></td>
               </tr>
             ))}
-            {!rows.length && <tr><td colSpan={6} className="adm-muted">{tr('No transfers yet.')}</td></tr>}
+            {!rows.length && <EmptyRows cols={6}>{tr('No transfers yet.')}</EmptyRows>}
           </tbody>
         </table>
       </div>

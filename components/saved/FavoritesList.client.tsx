@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useCart } from '@/lib/cart';
-import { money } from '@/lib/format';
+import { priceText } from '@/lib/format';
 import { installSavedButtons, removeSaved, useSavedItems, type SavedItem } from './saved-store';
 
 // The favorites list: products saved with the heart buttons (kept in this browser, see saved-store.ts),
@@ -141,10 +141,10 @@ export function FavoritesList({ waNumber }: { waNumber: string }) {
                 {p ? (
                   <>
                     <span className={p.compareAt ? 'ml-fav__now' : undefined}>
-                      {p.priceVaries ? 'From ' : ''}
-                      {money(p.price)}
+                      {p.priceVaries && p.price > 0 ? 'From ' : ''}
+                      {priceText(p.price)}
                     </span>
-                    {p.compareAt ? <s>{money(p.compareAt)}</s> : null}
+                    {p.compareAt && p.price > 0 ? <s>{priceText(p.compareAt)}</s> : null}
                   </>
                 ) : (
                   <span>{i.price}</span>

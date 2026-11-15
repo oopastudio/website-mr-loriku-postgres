@@ -12,6 +12,7 @@ export type Confidence = 'unchanged' | 'high' | 'medium' | 'low';
 const BRAND_FIX: Record<string, string> = {
   "jb's wear": "JB's Wear", 'syzmik': 'Syzmik', 'kinggee': 'KingGee', 'biz corporate': 'Biz Corporate', 'mr.loriku': 'Mr. Loriku',
   'original s.w.at': 'Original S.W.A.T.', '5.11': '5.11 Tactical', 'benchmark': 'Benchmark', 'winning sprint': 'Winning Spirit',
+  'portwest': 'Portwest', 'ausie ties': 'Aussie Ties', 'narcisio rodriguez': 'Narciso Rodriguez',
 };
 /** Shops the stock was bought from, not the brand that made it. */
 const RETAILERS = ['bunnings warehouse', 'ikea', 'anaconda', 'shopee indonesia', 'golden valu'];

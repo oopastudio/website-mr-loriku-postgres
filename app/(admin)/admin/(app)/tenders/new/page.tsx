@@ -23,7 +23,7 @@ export default async function NewTenderPage({ searchParams }: { searchParams: Fl
 
   return (
     <>
-      <p><a href="/admin/tenders">{tr('← Tenders')}</a></p>
+      <p><a className="adm-back" href="/admin/tenders">{tr('Back')}</a></p>
       <h1>{tr('New tender')}</h1>
       <Flash {...await searchParams} />
       <form action={createTenderAction} className="adm-form">

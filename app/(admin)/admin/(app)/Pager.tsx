@@ -6,9 +6,9 @@ export async function Pager({ page, hasMore, href }: { page: number; hasMore: bo
   const tr = await staffTr();
   return (
     <nav className="adm-pager" aria-label={tr('Pages')}>
-      {page > 1 ? <a className="adm-btn ghost small" href={href(page - 1)}>{tr('← Previous')}</a> : <span />}
+      {page > 1 ? <a className="adm-btn ghost" href={href(page - 1)}>{tr('Previous')}</a> : <span />}
       <span className="adm-muted">{tr('Page {n}', { n: page })}</span>
-      {hasMore ? <a className="adm-btn ghost small" href={href(page + 1)}>{tr('Next →')}</a> : <span />}
+      {hasMore ? <a className="adm-btn ghost" href={href(page + 1)}>{tr('Next')}</a> : <span />}
     </nav>
   );
 }

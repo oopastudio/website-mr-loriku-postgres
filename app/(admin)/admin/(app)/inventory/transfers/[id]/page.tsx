@@ -46,7 +46,7 @@ export default async function TransferPage({ params, searchParams }: { params: P
 
   return (
     <>
-      <p><a href="/admin/inventory/transfers">{tr('← Transfers')}</a></p>
+      <p><a className="adm-back" href="/admin/inventory/transfers">{tr('Back')}</a></p>
       <div className="adm-between">
         <div><h1 style={{ margin: 0 }}>{t.number}</h1><div className="adm-sub">{tr('{from} to {to}', { from: code(t.originId) ?? '', to: code(t.destinationId) ?? '' })}{t.note && ` · ${t.note}`} · {tr('created {date}', { date: fmtDate(t.createdAt, tr.lang) })}</div></div>
         <span className={`adm-pill ${TR_PILL[t.status] ?? ''}`}>{tr.msg(label(t.status))}</span>

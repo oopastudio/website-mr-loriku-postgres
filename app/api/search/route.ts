@@ -22,13 +22,13 @@ const LIMIT = 10;
 const searchUrl = (q: string) => `/search?q=${encodeURIComponent(q).replace(/%20/g, '+')}&type=product`;
 
 function productJson(p: Product) {
-  const prices = p.variants.map((v) => parseFloat(v.price));
-  const compares = p.variants.map((v) => parseFloat(v.compare_at_price ?? '0') || 0);
+  const prices = p.variants.map((v) => parseFloat(v.price)).filter((n) => n > 0); // $0 = price not set: "0.00"
+  const compares = prices.length ? p.variants.map((v) => parseFloat(v.compare_at_price ?? '0') || 0) : [];
   return {
     title: p.title,
     url: `/products/${p.handle}`,
     vendor: p.vendor,
-    price: Math.min(...prices).toFixed(2),
+    price: (prices.length ? Math.min(...prices) : 0).toFixed(2),
     compare_at_price_max: Math.max(0, ...compares).toFixed(2),
     image: p.images[0]?.src ?? null,
   };

@@ -7,6 +7,7 @@ import { createSupplierAction } from '../actions';
 import { Flash, type FlashParams } from '../../Flash';
 import { NotAllowed } from '../../NotAllowed';
 import { canEditSuppliers, canPurchasing, listCurrencies, listSuppliers } from '../data';
+import { EmptyRows } from '../../EmptyRows';
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await staffTr())('Suppliers') };
@@ -55,7 +56,7 @@ export default async function SuppliersPage({ searchParams }: { searchParams: Fl
                 <td><span className={`adm-pill ${r.active ? 'ok' : ''}`}>{r.active ? tr('active') : tr('inactive')}</span></td>
               </tr>
             ))}
-            {!rows.length && <tr><td colSpan={6} className="adm-muted">{tr('No suppliers yet.')}</td></tr>}
+            {!rows.length && <EmptyRows cols={6}>{tr('No suppliers yet.')}</EmptyRows>}
           </tbody>
         </table>
       </div>

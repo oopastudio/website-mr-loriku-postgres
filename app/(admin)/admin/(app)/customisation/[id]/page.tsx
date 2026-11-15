@@ -17,6 +17,7 @@ import { NotAllowed } from '../../NotAllowed';
 import { fmtDate, fmtDay as fmtShared } from '../../data';
 import { staffTr } from '@/lib/i18n/server';
 import { money, plain } from '../../purchasing/data';
+import { EmptyRows } from '../../EmptyRows';
 
 export async function generateMetadata(): Promise<Metadata> { return { title: (await staffTr())('Customisation job') }; }
 const SERVICE: Record<string, string> = { embroidery: 'Embroidery', printing: 'Printing', alterations: 'Alterations' };
@@ -60,7 +61,7 @@ export default async function JobPage({ params, searchParams }: { params: Promis
 
   return (
     <>
-      <p><a href="/admin/customisation">{tr('← Customisation')}</a></p>
+      <p><a className="adm-back" href="/admin/customisation">{tr('Back')}</a></p>
       <div className="adm-between">
         <div>
           <h1 style={{ margin: 0 }}>{j.number}</h1>
@@ -80,7 +81,7 @@ export default async function JobPage({ params, searchParams }: { params: Promis
       )}
 
       <div className="adm-two">
-        <div style={{ display: 'grid', gap: 20, gridTemplateColumns: 'minmax(0, 1fr)' }}>
+        <div style={{ display: 'grid', gap: 24, gridTemplateColumns: 'minmax(0, 1fr)' }}>
           <div className="adm-table-wrap">
             <table className="adm-table">
               <thead><tr><th>{tr('Item')}</th><th className="adm-num">{tr('Qty')}</th><th>{tr('Names to add')}</th></tr></thead>
@@ -92,7 +93,7 @@ export default async function JobPage({ params, searchParams }: { params: Promis
                     <td>{l.names?.filter((n) => n.trim()).join(', ') || <span className="adm-muted">{tr('None')}</span>}</td>
                   </tr>
                 ))}
-                {!lines.length && <tr><td colSpan={3} className="adm-muted">{tr('No order lines are linked to this job.')}</td></tr>}
+                {!lines.length && <EmptyRows cols={3}>{tr('No order lines are linked to this job.')}</EmptyRows>}
               </tbody>
             </table>
           </div>
@@ -123,7 +124,7 @@ export default async function JobPage({ params, searchParams }: { params: Promis
           </section>
         </div>
 
-        <aside style={{ display: 'grid', gap: 20, gridTemplateColumns: 'minmax(0, 1fr)' }}>
+        <aside style={{ display: 'grid', gap: 24, gridTemplateColumns: 'minmax(0, 1fr)' }}>
           <section className="adm-card">
             <h2 style={{ marginTop: 0 }}>{tr('Production')}</h2>
             <p style={{ margin: '0 0 4px' }}>{tr('Due: {date}', { date: fmtDay(j.dueOn, tr.lang) })}</p>

@@ -1188,6 +1188,23 @@
   .ml-save[aria-pressed='true'] { color: #e8501f; }
   .ml-save[aria-pressed='true'] path { fill: currentColor; }
   .ml-save:focus-visible { outline: 2px solid #111; outline-offset: 2px; }
+  /* Every product card has the same lines in the same places (vendor, SKU, price, sizes, stock), filled or not. */
+  .product-card__content .ml-line--empty { visibility: hidden; }
+  .product-card__content .ml-dots { height: 14px; flex-wrap: nowrap; overflow: hidden; }
+  .product-card__content .ml-chips { height: 22px; flex-wrap: nowrap; overflow: hidden; }
+  .product-card__content .ml-price { height: 20px; flex-wrap: nowrap; overflow: hidden; align-items: center; }
+  /* On a narrow card the "Save %" pill would be cut off; the struck-through price still shows the sale. */
+  .product-card__content { container-type: inline-size; }
+  @container (max-width: 220px) { .product-card__content .ml-price__save { display: none; } }
+  /* The filter drawer opens from the left (the side the filters sit on at desktop); the cart drawer stays on the right. */
+  #filters-drawer .theme-drawer__dialog { right: auto; left: calc(-1 * var(--theme-drawer-width, var(--sidebar-width))); border-left: none; border-right: var(--style-border-drawer); padding-left: var(--safe-area-inset-left, 0); padding-right: 0; }
+  #filters-drawer .theme-drawer__dialog[open] { left: 0; right: auto; }
+  #filters-drawer .theme-drawer__dialog--opening { animation-name: ml-filters-in; }
+  #filters-drawer .theme-drawer__dialog--closing { animation-name: ml-filters-out; }
+  @keyframes ml-filters-in { 0% { left: calc(-1 * var(--theme-drawer-width, var(--sidebar-width))); } }
+  @keyframes ml-filters-out { to { left: calc(-1 * var(--theme-drawer-width, var(--sidebar-width))); } }
+  /* A product without a photo: the grey box with its name centred, clear of the heart and the badge. */
+  .product-card .product-card-gallery__title-placeholder { display: grid; place-items: center; padding: 56px 24px !important; text-align: center; font-size: 1rem !important; line-height: 1.4; color: #86868b; }
 
 /* ---- ml-whatsapp ---- */
 
@@ -1282,3 +1299,42 @@
     [data-sugg] > li:nth-child(n+6) { display: none; }
     .ml-srch__foot { margin-top: 0; }
   }
+
+/* "Request a quote" link in place of Add to cart ($0 = price not set): same box as the button */
+a.add-to-cart-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  white-space: nowrap;
+  text-decoration: none;
+  width: 100%;
+}
+
+/* Popup close × (sale and newsletter popups): no background, black or white against the image under it
+   (data-tone, set from the image) */
+.ml-promo__close,
+.ml-promo__close:hover,
+.ml-nlp__close,
+.ml-nlp__close:hover {
+  top: 6px;
+  right: 6px;
+  width: 44px;
+  height: 44px;
+  background: none;
+  color: #111;
+}
+.ml-promo__close[data-tone='light'],
+.ml-nlp__close[data-tone='light'] {
+  color: #fff;
+}
+.ml-promo__close:hover,
+.ml-nlp__close:hover {
+  opacity: 0.7;
+}
+.ml-promo__close svg,
+.ml-nlp__close svg {
+  width: 20px;
+  height: 20px;
+  stroke-width: 2;
+}

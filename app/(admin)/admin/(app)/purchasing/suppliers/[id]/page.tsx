@@ -13,6 +13,7 @@ import { canEditSuppliers, canPurchasing, findItems, itemNames, label, listCurre
 import { SupplierFields } from '../page';
 import { FindMore } from '../../../FindMore';
 import { fmtDay } from '../../../data';
+import { EmptyRows } from '../../../EmptyRows';
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await staffTr())('Supplier') };
@@ -41,7 +42,7 @@ export default async function SupplierPage({ params, searchParams }: { params: P
 
   return (
     <>
-      <p><a href="/admin/purchasing/suppliers">{tr('← Suppliers')}</a></p>
+      <p><a className="adm-back" href="/admin/purchasing/suppliers">{tr('Back')}</a></p>
       <div className="adm-between">
         <div><h1 style={{ margin: 0 }}>{sup.name}</h1><div className="adm-sub">{sup.code} · {sup.defaultCurrency} · {sup.termsDays === 1 ? tr('{n} day to pay', { n: 1 }) : tr('{n} days to pay', { n: sup.termsDays })}</div></div>
         <span className={`adm-pill ${sup.active ? 'ok' : ''}`}>{sup.active ? tr('active') : tr('inactive')}</span>
@@ -74,7 +75,7 @@ export default async function SupplierPage({ params, searchParams }: { params: P
                 <td>{i.preferred ? tr('Yes') : ''}</td>
               </tr>
             ); })}
-            {!items.length && <tr><td colSpan={6} className="adm-muted">{tr('No items linked yet. Replenishment uses these to suggest orders.')}</td></tr>}
+            {!items.length && <EmptyRows cols={6}>{tr('No items linked yet. Replenishment uses these to suggest orders.')}</EmptyRows>}
           </tbody>
         </table>
       </div>
@@ -115,7 +116,7 @@ export default async function SupplierPage({ params, searchParams }: { params: P
                 <td><span className={`adm-pill ${PO_PILL[p.status] ?? ''}`}>{tr.msg(label(p.status))}</span></td>
               </tr>
             ))}
-            {!pos.length && <tr><td colSpan={4} className="adm-muted">{tr('None yet.')}</td></tr>}
+            {!pos.length && <EmptyRows cols={4}>{tr('None yet.')}</EmptyRows>}
           </tbody>
         </table>
       </div>
