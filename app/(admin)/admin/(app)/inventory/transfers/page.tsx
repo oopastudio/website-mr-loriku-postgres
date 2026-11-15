@@ -13,11 +13,11 @@ import { fmtDate, listLocations } from '../../data';
 import { canTransfers } from '../../access';
 import { FindMore } from '../../FindMore';
 import { EmptyRows } from '../../EmptyRows';
+import { TR_PILL } from './pills';
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await staffTr())('Transfers') };
 }
-export const TR_PILL: Record<string, string> = { draft: '', ready: 'lim', in_transit: 'warn', partially_received: 'warn', received: 'ok', cancelled: '' };
 
 export default async function TransfersPage({ searchParams }: { searchParams: Promise<{ from?: string; find?: string; ok?: string; error?: string }> }) {
   const s = await requireStaff();

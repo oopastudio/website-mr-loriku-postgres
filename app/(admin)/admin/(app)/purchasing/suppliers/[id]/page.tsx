@@ -10,7 +10,7 @@ import { setSupplierItemAction, updateSupplierAction } from '../../actions';
 import { Flash } from '../../../Flash';
 import { NotAllowed } from '../../../NotAllowed';
 import { canEditSuppliers, canPurchasing, findItems, itemNames, label, listCurrencies, money, PO_PILL, plain } from '../../data';
-import { SupplierFields } from '../page';
+import { SupplierFields } from '../SupplierFields';
 import { FindMore } from '../../../FindMore';
 import { fmtDay } from '../../../data';
 import { EmptyRows } from '../../../EmptyRows';

@@ -10,7 +10,7 @@ import { label, money } from '../../purchasing/data';
 import { Flash } from '../../Flash';
 import { NotAllowed } from '../../NotAllowed';
 import { canAccounts } from '../../access';
-import { CompanyFields } from '../page';
+import { CompanyFields } from '../CompanyFields';
 import { fmtDay } from '../../data';
 import { staffTr } from '@/lib/i18n/server';
 import { EmptyRows } from '../../EmptyRows';

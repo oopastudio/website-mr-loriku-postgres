@@ -51,3 +51,6 @@ next-env.d.ts
 
 # generated review sheets (scripts/catalogue-review.ts)
 /exports/
+
+# logs
+*.log

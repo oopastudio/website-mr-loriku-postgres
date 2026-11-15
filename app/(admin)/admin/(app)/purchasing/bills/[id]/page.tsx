@@ -12,7 +12,7 @@ import { acceptVarianceAction, applyCreditAction, payBillAction, voidBillAction 
 import { Flash } from '../../../Flash';
 import { NotAllowed } from '../../../NotAllowed';
 import { itemNames, label, money, plain } from '../../data';
-import { BILL_PILL, MATCH_PILL } from '../page';
+import { BILL_PILL, MATCH_PILL } from '../pills';
 import { canBills } from '../../../access';
 import { fmtDay } from '../../../data';
 

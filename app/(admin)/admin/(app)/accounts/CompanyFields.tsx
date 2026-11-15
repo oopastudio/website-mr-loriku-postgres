@@ -1,0 +1,17 @@
+import { staffTr } from '@/lib/i18n/server';
+
+export async function CompanyFields({ c }: { c?: { name: string; type: string; phone: string | null; email: string | null; address: string | null; taxNumber: string | null; paymentTermsDays: number; creditLimitCents: number } }) {
+  const tr = await staffTr();
+  return (
+    <>
+      <label className="grow">{tr('Name')} <input name="name" required defaultValue={c?.name} /></label>
+      <label>{tr('Type')} <select name="type" defaultValue={c?.type ?? 'business'}><option value="business">{tr('Business')}</option><option value="reseller">{tr('Reseller')}</option></select></label>
+      <label>{tr('Terms (days)')} <input name="termsDays" type="number" min={0} defaultValue={c?.paymentTermsDays ?? 30} style={{ width: 96 }} /></label>
+      <label>{tr('Credit limit ($)')} <small>{tr('Blank for no limit')}</small><input name="creditLimit" inputMode="decimal" defaultValue={c?.creditLimitCents ? (c.creditLimitCents / 100).toFixed(2) : ''} style={{ width: 130 }} /></label>
+      <label>{tr('Phone')} <input name="phone" defaultValue={c?.phone ?? ''} /></label>
+      <label>{tr('Email')} <input name="email" type="email" defaultValue={c?.email ?? ''} /></label>
+      <label>{tr('Tax number')} <input name="taxNumber" defaultValue={c?.taxNumber ?? ''} /></label>
+      <label className="grow">{tr('Address')} <input name="address" defaultValue={c?.address ?? ''} /></label>
+    </>
+  );
+}

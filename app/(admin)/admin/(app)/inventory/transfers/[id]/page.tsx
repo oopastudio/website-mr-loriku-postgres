@@ -12,7 +12,7 @@ import { itemNames, label } from '../../../purchasing/data';
 import { Flash } from '../../../Flash';
 import { NotAllowed } from '../../../NotAllowed';
 import { fmtDate, listLocations } from '../../../data';
-import { TR_PILL } from '../page';
+import { TR_PILL } from '../pills';
 import { canTransfers } from '../../../access';
 
 export async function generateMetadata(): Promise<Metadata> {

@@ -17,27 +17,13 @@ import { decideApplicationAction } from './portal-actions';
 import { canAccounts } from '../access';
 import { staffTr } from '@/lib/i18n/server';
 import { EmptyRows } from '../EmptyRows';
+import { CompanyFields } from './CompanyFields';
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await staffTr())('Customers') };
 }
 const BUCKET_LABEL = { current: 'Not due', d1_30: '1–30 days', d31_60: '31–60', d61_90: '61–90', d90_plus: 'Over 90' };
 
-export async function CompanyFields({ c }: { c?: { name: string; type: string; phone: string | null; email: string | null; address: string | null; taxNumber: string | null; paymentTermsDays: number; creditLimitCents: number } }) {
-  const tr = await staffTr();
-  return (
-    <>
-      <label className="grow">{tr('Name')} <input name="name" required defaultValue={c?.name} /></label>
-      <label>{tr('Type')} <select name="type" defaultValue={c?.type ?? 'business'}><option value="business">{tr('Business')}</option><option value="reseller">{tr('Reseller')}</option></select></label>
-      <label>{tr('Terms (days)')} <input name="termsDays" type="number" min={0} defaultValue={c?.paymentTermsDays ?? 30} style={{ width: 96 }} /></label>
-      <label>{tr('Credit limit ($)')} <small>{tr('Blank for no limit')}</small><input name="creditLimit" inputMode="decimal" defaultValue={c?.creditLimitCents ? (c.creditLimitCents / 100).toFixed(2) : ''} style={{ width: 130 }} /></label>
-      <label>{tr('Phone')} <input name="phone" defaultValue={c?.phone ?? ''} /></label>
-      <label>{tr('Email')} <input name="email" type="email" defaultValue={c?.email ?? ''} /></label>
-      <label>{tr('Tax number')} <input name="taxNumber" defaultValue={c?.taxNumber ?? ''} /></label>
-      <label className="grow">{tr('Address')} <input name="address" defaultValue={c?.address ?? ''} /></label>
-    </>
-  );
-}
 
 export default async function AccountsPage({ searchParams }: { searchParams: FlashParams }) {
   const s = await requireStaff();

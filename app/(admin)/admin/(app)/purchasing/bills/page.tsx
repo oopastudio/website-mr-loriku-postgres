@@ -12,12 +12,11 @@ import { label, listSuppliers, money } from '../data';
 import { canBills } from '../../access';
 import { fmtDay } from '../../data';
 import { EmptyRows } from '../../EmptyRows';
+import { BILL_PILL, MATCH_PILL } from './pills';
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await staffTr())('Supplier bills') };
 }
-export const BILL_PILL: Record<string, string> = { open: 'warn', part_paid: 'warn', paid: 'ok', void: '' };
-export const MATCH_PILL: Record<string, string> = { matched: 'ok', variance: 'bad', accepted: 'lim' };
 const BUCKET_LABEL = { current: 'Not due', d1_30: '1–30 days', d31_60: '31–60', d61_90: '61–90', d90_plus: 'Over 90' };
 
 export default async function BillsPage({ searchParams }: { searchParams: FlashParams }) {
