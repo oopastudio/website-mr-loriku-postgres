@@ -9,13 +9,12 @@
 import { config } from 'dotenv';
 import fs from 'node:fs';
 import path from 'node:path';
-import postgres from 'postgres';
+import { sql } from 'drizzle-orm';
+import { connect, rowsOf } from './db';
 import { cleanBrand, cleanTitle, NEW_CATEGORIES, CATEGORY_CHANGES, suggestCategory, type Confidence } from '../modules/catalogue/naming';
 
 config({ path: '.env.local', quiet: true });
 const staging = process.argv.includes('staging');
-const url = staging ? process.env.STAGING_MIGRATION_DATABASE_URL : process.env.MIGRATION_DATABASE_URL;
-if (!url) throw new Error(`${staging ? 'STAGING_' : ''}MIGRATION_DATABASE_URL is not set`);
 
 type Row = { id: string; handle: string; title: string; vendor: string; product_type: string; status: string; path: string | null; category: string | null; variants: number };
 const RANK: Record<Confidence, number> = { low: 0, medium: 1, high: 2, unchanged: 3 };
@@ -25,13 +24,14 @@ const csv = (rows: (string | number | null | undefined)[][]) =>
   '﻿' + rows.map((r) => r.map((c) => { const s = c == null ? '' : String(c); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; }).join(',')).join('\r\n') + '\r\n';
 
 async function main() {
-  const sql = postgres(url!, { max: 1 });
+  const { pool, db } = connect(staging);
+  const q = async <T>(query: ReturnType<typeof sql>) => rowsOf<T>(await db.execute(query));
   try {
-    const products = await sql<Row[]>`
-      select p.id::text, p.handle, p.title, p.vendor, p.product_type, p.status, c.path, c.name_en as category, (select count(*)::int from variants v where v.product_id = p.id) as variants
-      from products p left join categories c on c.id = p.category_id order by p.title`;
-    const colours = new Set((await sql<{ c: string }[]>`select distinct lower(trim(split_part(title, ' / ', 1))) as c from variants where title like '% / %'`).map((r) => r.c));
-    const names = new Map((await sql<{ path: string; name: string }[]>`select path, name_en as name from categories`).map((r) => [r.path, r.name]));
+    const products = await q<Row>(sql`
+      select cast(p.id as char) as id, p.handle, p.title, p.vendor, p.product_type, p.status, c.path, c.name_en as category, (select count(*) from variants v where v.product_id = p.id) as variants
+      from products p left join categories c on c.id = p.category_id order by p.title`);
+    const colours = new Set((await q<{ c: string }>(sql`select distinct lower(trim(substring_index(title, ' / ', 1))) as c from variants where title like '% / %'`)).map((r) => r.c));
+    const names = new Map((await q<{ path: string; name: string }>(sql`select path, name_en as name from categories`)).map((r) => [r.path, r.name]));
     for (const c of NEW_CATEGORIES) names.set(c.path, c.name);
     for (const c of CATEGORY_CHANGES) names.set(c.to, c.name);
     const isNew = new Set(NEW_CATEGORIES.map((c) => c.path));
@@ -85,7 +85,7 @@ async function main() {
     console.log(STATUS.map((s, i) => `${s}: ${count(i)}`).join(' · '));
     console.log(`Titles changed: ${out.filter((o) => o.title.title !== o.p.title).length} · brands changed: ${out.filter((o) => o.brand.brand !== o.p.vendor).length} · categories suggested: ${out.filter((o) => !o.p.path && o.cat.path).length} of ${out.filter((o) => !o.p.path).length} without one`);
   } finally {
-    await sql.end();
+    await pool.end();
   }
 }
 

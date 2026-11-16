@@ -90,7 +90,7 @@ export async function depositFor(tx: Tx, accountType: string, totalCents: number
 export async function takeLots(tx: Tx, stockItemId: number, locationId: number, qty: number) {
   const rows = await tx.select({ lotId: lotLevels.lotId, available: lotLevels.available }).from(lotLevels).innerJoin(lots, eq(lots.id, lotLevels.lotId))
     .where(and(eq(lotLevels.stockItemId, stockItemId), eq(lotLevels.locationId, locationId), gt(lotLevels.available, 0)))
-    .orderBy(sql`${lots.expiresOn} asc nulls last`, asc(lots.id));
+    .orderBy(sql`${lots.expiresOn} is null`, asc(lots.expiresOn), asc(lots.id));
   const used: { lotId: number; quantity: number }[] = [];
   let left = qty;
   for (const r of rows) {
@@ -150,7 +150,7 @@ export async function allocateBackorders(tx: Tx, organisationId: number, stockIt
     if (!got) break;
     await applyMovement(tx, { organisationId, reason: 'order_placed', refType: 'order', refId: o.number, note: 'Back order filled' }, used.map((u) => ({ stockItemId, locationId, lotId: u.lotId, deltas: { available: -u.quantity, committed: u.quantity } })));
     await tx.update(orderLines).set({ committed: l.committed + got, backordered: l.backordered - got, lots: mergeLots(l.lots, used) }).where(eq(orderLines.id, l.id));
-    const [{ n }] = await tx.select({ n: sql<number>`count(*)::int` }).from(orderLines).where(and(eq(orderLines.orderId, o.id), gt(orderLines.backordered, 0)));
+    const [{ n }] = await tx.select({ n: sql<number>`count(*)`.mapWith(Number) }).from(orderLines).where(and(eq(orderLines.orderId, o.id), gt(orderLines.backordered, 0)));
     if (!n) {
       if (o.customerEmail) await enqueue(tx, organisationId, 'email.send', { to: o.customerEmail, template: 'backorder_arrived', params: { number: o.number } });
       await notify(tx, organisationId, await staffWithRoles(tx, ['manager', 'sales_staff'], o.locationId), { type: 'order.stock_arrived', title: `${o.number}: everything is in stock now`, href: `/admin/orders/${o.id}`, refType: 'order', refId: o.id });
@@ -228,18 +228,19 @@ export async function placeOrder(session: CustomerSession | null, input: Checkou
 
     const { number } = await allocate(tx, orgId, 'order');
     const pickupCode = String(randomInt(0, 1_000_000)).padStart(6, '0');
-    const [order] = await tx.insert(orders).values({
+    const [{ id: orderId }] = await tx.insert(orders).values({
       organisationId: orgId, clientId: input.clientId, number, channel: opts.staff ? 'staff' : 'portal', locationId, staffId: opts.staff?.staffId ?? null,
       customerName: input.name.trim(), customerPhone: phone, customerEmail: input.email!.trim().toLowerCase(), accountId: session?.account.id ?? null, companyId: buyer.companyId,
       addressId: input.addressId ?? null, clientPo: input.clientPo?.trim() || null, quoteId: input.quoteId ?? null, tenderId: input.tenderId ?? null, approval, paymentMethod: input.paymentMethod,
       fulfilment: input.fulfilment, pickupSlotId: input.fulfilment === 'pickup' ? input.pickupSlotId ?? null : null, pickupCode, deliveryZoneId: zoneId, deliveryAddress, deliveryFeeCents: feeCents,
       depositDueCents: deposit.cents, depositRuleId: deposit.ruleId, promotionCodes: promo.applied.filter((a) => a.code).map((a) => a.code!), language: input.language === 'en' ? 'en' : 'tet',
       subtotalCents: subtotal, discountCents: promo.discountCents, taxCents: tax, totalCents: total, note: input.note?.trim() || null, createdAt: new Date(),
-    }).returning();
+    }).$returningId();
+    const [order] = await tx.select().from(orders).where(eq(orders.id, orderId));
 
     // Lines, with the promotion discount spread over them in proportion to their value
     let leftOff = promo.discountCents;
-    const inserted = await tx.insert(orderLines).values(priced.map((p, i) => {
+    const lineIds = await tx.insert(orderLines).values(priced.map((p, i) => {
       const value = p.quantity * p.unitPriceCents;
       const off = i === priced.length - 1 ? leftOff : Math.min(leftOff, Math.round((promo.discountCents * value) / Math.max(1, subtotal)));
       leftOff -= off;
@@ -248,7 +249,8 @@ export async function placeOrder(session: CustomerSession | null, input: Checkou
         unitPriceCents: p.unitPriceCents, listPriceCents: p.listPriceCents, discountCents: off, totalCents: value - off, costCents: p.avgCostCents,
         names: lines[i].names?.length ? lines[i].names : null, service: lines[i].names?.length ? p.service ?? 'embroidery' : null,
       };
-    })).returning();
+    })).$returningId();
+    const inserted = await tx.select().from(orderLines).where(inArray(orderLines.id, lineIds.map((r) => r.id))).orderBy(asc(orderLines.id));
     // A personalised line is still a stock line: the garment is committed, the names make a job
 
     if (approval === 'none') await commitOrder(tx, order, opts.staff?.staffId ?? null);
@@ -258,7 +260,7 @@ export async function placeOrder(session: CustomerSession | null, input: Checkou
     if (named.length) {
       const { number: jobNo } = await allocate(tx, orgId, 'job');
       const service = priced[inserted.indexOf(named[0])].service ?? 'embroidery';
-      const [job] = await tx.insert(customisationJobs).values({ organisationId: orgId, number: jobNo, orderId: order.id, service, status: 'approved', placement: 'Name', colours: null }).returning();
+      const [job] = await tx.insert(customisationJobs).values({ organisationId: orgId, number: jobNo, orderId: order.id, service, status: 'approved', placement: 'Name', colours: null }).$returningId();
       await tx.update(orderLines).set({ jobId: job.id }).where(inArray(orderLines.id, named.map((l) => l.id)));
       await notify(tx, orgId, await staffWithRoles(tx, ['manager', 'logistics'], locationId), { type: 'job.new', title: `${jobNo}: names to ${service === 'printing' ? 'print' : 'embroider'} for ${number}`, href: `/admin/customisation`, refType: 'job', refId: job.id });
     }
@@ -353,7 +355,7 @@ export async function cancelOrder(who: { staff: Actor } | { customer: CustomerSe
     if (o.status !== 'open') fail(`This order is already ${o.status}.`);
     if (o.channel === 'till') fail('Till sales are voided at the till.');
     if ('customer' in who && ['ready', 'partially_fulfilled', 'fulfilled'].includes(o.fulfilmentStatus)) fail('This order is already packed. WhatsApp us to change it.');
-    const [{ n }] = await tx.select({ n: sql<number>`coalesce(sum(${orderLines.fulfilled}), 0)::int` }).from(orderLines).where(eq(orderLines.orderId, o.id));
+    const [{ n }] = await tx.select({ n: sql<number>`coalesce(sum(${orderLines.fulfilled}), 0)`.mapWith(Number) }).from(orderLines).where(eq(orderLines.orderId, o.id));
     if (n > 0) fail('Part of this order has been handed over. Use a return instead.');
     await tx.update(orders).set({ status: 'cancelled', cancelledAt: new Date(), note: `${o.note ? `${o.note}\n` : ''}Cancelled: ${reason}` }).where(eq(orders.id, o.id));
     const staffId = 'staff' in who ? who.staff.staffId : null;
@@ -461,10 +463,11 @@ export async function markSpecialOrder(actor: Actor, orderLineId: number) {
     let [po] = await tx.select().from(purchaseOrders).where(and(eq(purchaseOrders.supplierId, si.sup.id), eq(purchaseOrders.destinationId, o.locationId), eq(purchaseOrders.status, 'draft'))).orderBy(asc(purchaseOrders.id)).limit(1);
     if (!po) {
       const { number } = await allocate(tx, actor.organisationId, 'purchase_order');
-      [po] = await tx.insert(purchaseOrders).values({ organisationId: actor.organisationId, number, supplierId: si.sup.id, destinationId: o.locationId, currency: si.s.currency ?? si.sup.defaultCurrency, termsDays: si.sup.termsDays, note: `Special orders`, createdBy: actor.staffId }).returning();
+      const [{ id: poId }] = await tx.insert(purchaseOrders).values({ organisationId: actor.organisationId, number, supplierId: si.sup.id, destinationId: o.locationId, currency: si.s.currency ?? si.sup.defaultCurrency, termsDays: si.sup.termsDays, note: `Special orders`, createdBy: actor.staffId }).$returningId();
+      [po] = await tx.select().from(purchaseOrders).where(eq(purchaseOrders.id, poId));
     }
     const qty = Math.max(l.backordered, si.s.minOrder);
-    const [pl] = await tx.insert(poLines).values({ organisationId: actor.organisationId, poId: po.id, stockItemId: l.stockItemId, quantity: qty, unitCost: si.s.lastCost ?? 0 }).returning();
+    const [pl] = await tx.insert(poLines).values({ organisationId: actor.organisationId, poId: po.id, stockItemId: l.stockItemId, quantity: qty, unitCost: si.s.lastCost ?? 0 }).$returningId();
     await tx.update(purchaseOrders).set({ goodsTotal: sql`${purchaseOrders.goodsTotal} + ${qty * (si.s.lastCost ?? 0)}` }).where(eq(purchaseOrders.id, po.id));
     await tx.update(orderLines).set({ special: true, poLineId: pl.id }).where(eq(orderLines.id, l.id));
     await writeAudit(tx, { organisationId: actor.organisationId, action: 'order.special', actorStaffId: actor.staffId, entityType: 'order', entityId: o.id, after: { line: l.id, po: po.number, quantity: qty } });

@@ -10,7 +10,7 @@ import { switchLanguageAction } from './actions';
 import { canAccounts, canBills, canCounts, canDockets, canInsights, canReorder, canReplenishment, canRoles, canTransfers } from './access';
 import { canPurchasing } from './purchasing/data';
 import { Shell, type IconName, type NavItem, type NavSection } from './Shell';
-import { withOrg } from '@/lib/db/client';
+import { rowsOf, withOrg } from '@/lib/db/client';
 import { decidable, poApprovalLimit, unreadCount } from '@/modules/approvals/service';
 import { sql } from 'drizzle-orm';
 
@@ -115,9 +115,9 @@ export default async function AdminAppLayout({ children }: { children: React.Rea
     // The badge counts what the Approvals page lists: requests, plus stock counts and purchase orders waiting
     approver ? withOrg(async (tx) => {
       const limit = await poApprovalLimit(tx, s.actor);
-      return tx.execute(sql`select (select count(*) from approval_requests where status = 'pending' and ${decidable(s.actor)})
+      return rowsOf<{ pending: number }>(await tx.execute(sql`select (select count(*) from approval_requests where status = 'pending' and ${decidable(s.actor)})
         + ${can(s.actor, 'stock.count.approve') ? sql`(select count(*) from stock_counts where status = 'submitted' and submitted_by <> ${s.staff.id})` : sql`0`}
-        + ${limit != null ? sql`(select count(*) from purchase_orders where status = 'submitted' and created_by <> ${s.staff.id} and coalesce(est_usd_cents, 0) <= ${limit})` : sql`0`} as pending`) as unknown as Promise<{ pending: number }[]>;
+        + ${limit != null ? sql`(select count(*) from purchase_orders where status = 'submitted' and created_by <> ${s.staff.id} and coalesce(est_usd_cents, 0) <= ${limit})` : sql`0`} as pending`));
     }, s.actor.organisationId) : Promise.resolve([{ pending: 0 }]),
   ]);
   const badges = { approvals: Number(pending), notifications: unread };

@@ -9,7 +9,7 @@
 // allocation, never pushed back into stock cost (spec section 7).
 
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
-import { withOrg, type Tx } from '@/lib/db/client';
+import { rowsOf, withOrg, type Tx } from '@/lib/db/client';
 import { writeAudit } from '@/lib/audit';
 import { allocate } from '@/lib/numbering';
 import { requirePermission, type Actor } from '@/lib/permissions';
@@ -86,7 +86,7 @@ export async function createBill(actor: Actor, input: BillInput, ctx: { ip?: str
       termsDays = po.termsDays;
       const pls = await tx.select().from(poLines).where(eq(poLines.poId, po.id));
       const prev = new Map<number, number>();
-      const earlier = await tx.select({ poLineId: supplierBillLines.poLineId, q: sql<number>`sum(${supplierBillLines.quantity})::int` }).from(supplierBillLines)
+      const earlier = await tx.select({ poLineId: supplierBillLines.poLineId, q: sql<number>`sum(${supplierBillLines.quantity})`.mapWith(Number) }).from(supplierBillLines)
         .innerJoin(supplierBills, eq(supplierBills.id, supplierBillLines.billId)).where(and(eq(supplierBills.poId, po.id), eq(supplierBills.kind, 'bill'), sql`${supplierBills.status} <> 'void'`)).groupBy(supplierBillLines.poLineId);
       for (const e of earlier) if (e.poLineId) prev.set(e.poLineId, Number(e.q));
       variances = threeWayMatch({ lines: pls }, lines.map((l) => ({ ...l, poLineId: l.poLineId ?? null })), prev, await settingNumber(tx, 'three_way_price_tolerance_percent', 1));
@@ -99,11 +99,12 @@ export async function createBill(actor: Actor, input: BillInput, ctx: { ip?: str
     }
     const total = lines.reduce((n, l) => n + l.quantity * l.unitCost, 0) + extras.reduce((n, x) => n + x.amount, 0);
     const { number } = await allocate(tx, actor.organisationId, 'supplier_bill');
-    const [bill] = await tx.insert(supplierBills).values({
+    const billId = await insertBillOnce(tx, {
       organisationId: actor.organisationId, number, kind: 'bill', supplierId: s.id, poId: input.poId ?? null, supplierRef: input.supplierRef.trim(), billDate: input.billDate,
       dueDate: addDays(input.billDate, termsDays), currency, total, costedUsdCents: toUsd(total, costRate), costRate, match: variances.length ? 'variance' : 'matched', variances, createdBy: actor.staffId,
-    }).onConflictDoNothing({ target: [supplierBills.organisationId, supplierBills.supplierId, supplierBills.kind, supplierBills.supplierRef] }).returning();
-    if (!bill) fail(`Bill ${input.supplierRef.trim()} from this supplier is already recorded.`);
+    });
+    if (!billId) fail(`Bill ${input.supplierRef.trim()} from this supplier is already recorded.`);
+    const [bill] = await tx.select().from(supplierBills).where(eq(supplierBills.id, billId!));
     const rows = [
       ...lines.map((l) => ({ organisationId: actor.organisationId, billId: bill.id, poLineId: l.poLineId ?? null, description: l.description?.trim() || null, quantity: l.quantity, unitCost: l.unitCost })),
       ...extras.map((x) => ({ organisationId: actor.organisationId, billId: bill.id, poLineId: null, description: x.description.trim() || 'Extra cost', quantity: 1, unitCost: x.amount })),
@@ -153,7 +154,7 @@ async function payable(tx: Tx, billId: number, supplierId: number, currency: str
 /** Costed share of an allocation, with the rounding remainder on the last allocation that settles the bill. */
 async function costedShare(tx: Tx, b: SupplierBill, amount: number) {
   if (b.paid + amount >= b.total) {
-    const [r] = await tx.select({ c: sql<number>`coalesce(sum(${supplierAllocations.costedUsdCents}), 0)::bigint` }).from(supplierAllocations).where(eq(supplierAllocations.billId, b.id));
+    const [r] = await tx.select({ c: sql<number>`coalesce(sum(${supplierAllocations.costedUsdCents}), 0)`.mapWith(Number) }).from(supplierAllocations).where(eq(supplierAllocations.billId, b.id));
     return b.costedUsdCents - Number(r.c);
   }
   return Math.round((b.costedUsdCents * amount) / b.total);
@@ -174,7 +175,8 @@ export async function recordSupplierPayment(actor: Actor, input: { supplierId: n
   if (currency === 'USD' && input.usdCents !== input.amount) fail('A USD payment’s two amounts are the same.');
   return withOrg(async (tx) => {
     const { number } = await allocate(tx, actor.organisationId, 'supplier_payment');
-    const [pay] = await tx.insert(supplierPayments).values({ organisationId: actor.organisationId, number, supplierId: input.supplierId, paidOn: input.paidOn, currency, amount: input.amount, usdCents: input.usdCents, method: input.method || 'bank_transfer', reference: input.reference?.trim() || null, createdBy: actor.staffId }).returning();
+    const [{ id: payId }] = await tx.insert(supplierPayments).values({ organisationId: actor.organisationId, number, supplierId: input.supplierId, paidOn: input.paidOn, currency, amount: input.amount, usdCents: input.usdCents, method: input.method || 'bank_transfer', reference: input.reference?.trim() || null, createdBy: actor.staffId }).$returningId();
+    const [pay] = await tx.select().from(supplierPayments).where(eq(supplierPayments.id, payId));
     const usdParts = allocs.map((a, i) => (i === allocs.length - 1 ? 0 : Math.round((input.usdCents * a.amount) / input.amount)));
     usdParts[usdParts.length - 1] = input.usdCents - usdParts.reduce((n, x) => n + x, 0);
     let fx = 0;
@@ -193,15 +195,32 @@ export async function recordSupplierPayment(actor: Actor, input: { supplierId: n
   }, actor.organisationId);
 }
 
+/** Inserts a bill or credit note; null when the supplier's reference is already recorded (unique key). */
+async function insertBillOnce(tx: Tx, values: typeof supplierBills.$inferInsert): Promise<number | null> {
+  try {
+    const [{ id }] = await tx.insert(supplierBills).values(values).$returningId();
+    return id;
+  } catch (e) {
+    if (isDuplicateRef(e)) return null;
+    throw e;
+  }
+}
+const isDuplicateRef = (e: unknown): boolean => {
+  const err = e as { code?: string; message?: string; cause?: unknown };
+  if (err?.code === 'ER_DUP_ENTRY') return /supplier_bills_ref_unique/.test(err.message ?? '') || !/supplier_bills_org_number_unique/.test(err.message ?? '');
+  return err?.cause ? isDuplicateRef(err.cause) : false;
+};
+
 /** A supplier's credit note (for example from a return to supplier), in their currency. */
 export async function createSupplierCredit(tx: Tx, actor: Actor, input: { supplierId: number; supplierRef: string; billDate: string; currency: string; amount: number; rtsId?: number | null; poId?: number | null; costRate?: string }) {
   const rate = input.costRate ?? (await rateOn(tx, input.currency, input.billDate));
   const { number } = await allocate(tx, actor.organisationId, 'supplier_bill');
-  const [c] = await tx.insert(supplierBills).values({
+  const creditId = await insertBillOnce(tx, {
     organisationId: actor.organisationId, number, kind: 'credit', supplierId: input.supplierId, poId: input.poId ?? null, rtsId: input.rtsId ?? null, supplierRef: input.supplierRef.trim(),
     billDate: input.billDate, dueDate: input.billDate, currency: input.currency, total: input.amount, costedUsdCents: toUsd(input.amount, rate), costRate: rate, createdBy: actor.staffId,
-  }).onConflictDoNothing({ target: [supplierBills.organisationId, supplierBills.supplierId, supplierBills.kind, supplierBills.supplierRef] }).returning();
-  if (!c) fail(`Credit note ${input.supplierRef.trim()} from this supplier is already recorded.`);
+  });
+  if (!creditId) fail(`Credit note ${input.supplierRef.trim()} from this supplier is already recorded.`);
+  const [c] = await tx.select().from(supplierBills).where(eq(supplierBills.id, creditId!));
   return c;
 }
 
@@ -240,7 +259,8 @@ export async function createRts(actor: Actor, input: { supplierId: number; poId?
     if (!s) fail('Supplier not found.');
     const lotRows = await tx.select().from(lots).where(inArray(lots.id, lines.map((l) => l.lotId)));
     const { number } = await allocate(tx, actor.organisationId, 'return_to_supplier');
-    const [rts] = await tx.insert(returnsToSupplier).values({ organisationId: actor.organisationId, number, supplierId: s.id, poId: input.poId ?? null, locationId: input.locationId, status: 'on_hold', reason: input.reason, note: input.note?.trim() || null, createdBy: actor.staffId }).returning();
+    const [{ id: rtsId }] = await tx.insert(returnsToSupplier).values({ organisationId: actor.organisationId, number, supplierId: s.id, poId: input.poId ?? null, locationId: input.locationId, status: 'on_hold', reason: input.reason, note: input.note?.trim() || null, createdBy: actor.staffId }).$returningId();
+    const [rts] = await tx.select().from(returnsToSupplier).where(eq(returnsToSupplier.id, rtsId));
     const move = lines.map((l) => {
       const lot = lotRows.find((x) => x.id === l.lotId) ?? fail('Lot not found.');
       return { stockItemId: lot.stockItemId, locationId: input.locationId, lotId: lot.id, deltas: { available: -l.quantity, on_hold: l.quantity } };
@@ -303,7 +323,7 @@ export async function creditRts(actor: Actor, id: number, input: { supplierRef: 
     const [sup] = await tx.select({ currency: suppliers.defaultCurrency }).from(suppliers).where(eq(suppliers.id, r.supplierId));
     const expected = po?.currency ?? sup?.currency;
     if (expected && currency !== expected) fail(`This supplier bills in ${expected}; enter the credit in ${expected}.`);
-    const [{ value }] = await tx.select({ value: sql<number>`coalesce(sum(${rtsLines.quantity} * ${rtsLines.unitCostUsdCents}), 0)::bigint` }).from(rtsLines).where(eq(rtsLines.rtsId, r.id));
+    const [{ value }] = await tx.select({ value: sql<number>`coalesce(sum(${rtsLines.quantity} * ${rtsLines.unitCostUsdCents}), 0)`.mapWith(Number) }).from(rtsLines).where(eq(rtsLines.rtsId, r.id));
     const usd = toUsd(input.amount, await rateOn(tx, currency, input.billDate));
     if (Number(value) > 0 && usd > Math.round(Number(value) * 1.25)) fail(`The credit is about $${(usd / 100).toFixed(2)}, well above the $${(Number(value) / 100).toFixed(2)} the returned goods cost. Check the amount and currency.`);
     const credit = await createSupplierCredit(tx, actor, { supplierId: r.supplierId, supplierRef: input.supplierRef, billDate: input.billDate, currency, amount: input.amount, rtsId: r.id, poId: r.poId });
@@ -343,12 +363,12 @@ export async function agedPayables(tx: Tx, asOf = diliDay()) {
 
 /** Purchases received per supplier in a range, in the PO currency and USD at the receipt rate. */
 export async function purchasesBySupplier(tx: Tx, from: string, to: string) {
-  return (await tx.execute(sql`
-    select s.code, s.name, po.currency, count(distinct po.id)::int as orders,
-      coalesce(sum(rl.accepted * pl.unit_cost), 0)::bigint as amount,
-      coalesce(sum(rl.accepted * rl.landed_unit_usd_cents), 0)::bigint as landed_usd
+  return rowsOf<{ code: string; name: string; currency: string; orders: number; amount: number; landed_usd: number }>(await tx.execute(sql`
+    select s.code, s.name, po.currency, count(distinct po.id) as orders,
+      coalesce(sum(rl.accepted * pl.unit_cost), 0) as amount,
+      coalesce(sum(rl.accepted * rl.landed_unit_usd_cents), 0) as landed_usd
     from receipt_lines rl join receipts r on r.id = rl.receipt_id join po_lines pl on pl.id = rl.po_line_id
     join purchase_orders po on po.id = r.po_id join suppliers s on s.id = po.supplier_id
-    where r.received_on between ${from}::date and ${to}::date
-    group by s.code, s.name, po.currency order by s.name`)) as unknown as { code: string; name: string; currency: string; orders: number; amount: number; landed_usd: number }[];
+    where r.received_on between ${from} and ${to}
+    group by s.code, s.name, po.currency order by s.name`)).map((r) => ({ ...r, orders: Number(r.orders), amount: Number(r.amount), landed_usd: Number(r.landed_usd) }));
 }

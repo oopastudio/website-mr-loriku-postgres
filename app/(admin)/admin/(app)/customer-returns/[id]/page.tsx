@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { alias } from 'drizzle-orm/pg-core';
+import { alias } from 'drizzle-orm/mysql-core';
 import { and, asc, eq, gt } from 'drizzle-orm';
 import { requireStaff } from '@/lib/auth/staff';
 import { withOrg } from '@/lib/db/client';

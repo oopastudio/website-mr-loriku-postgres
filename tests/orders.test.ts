@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { and, eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { withOrg } from '@/lib/db/client';
+import { rowsOf, withOrg } from '@/lib/db/client';
 import { PermissionDenied, type Actor } from '@/lib/permissions';
 import { products, variants } from '@/modules/catalogue/schema';
 import { companies, invoices } from '@/modules/customers/schema';
@@ -55,8 +55,8 @@ async function signedInIndividual(): Promise<CustomerSession> {
 beforeAll(async () => {
   [owner, manager, sales, logistics, cashier] = await Promise.all((['owner', 'manager', 'sales_staff', 'logistics', 'cashier'] as const).map(seededActor));
   shopCode = `O${uid().slice(0, 4).toUpperCase()}-01`;
-  [{ id: shop }] = await withOrg((tx) => tx.insert(locations).values({ organisationId: ORG, code: shopCode, name: 'Orders test shop', type: 'shop' }).returning({ id: locations.id }), ORG);
-  await withOrg((tx) => tx.insert(settings).values({ organisationId: ORG, key: 'portal_location_code', value: shopCode }).onConflictDoUpdate({ target: [settings.organisationId, settings.key], set: { value: shopCode } }), ORG);
+  [{ id: shop }] = await withOrg((tx) => tx.insert(locations).values({ organisationId: ORG, code: shopCode, name: 'Orders test shop', type: 'shop' }).$returningId(), ORG);
+  await withOrg((tx) => tx.insert(settings).values({ organisationId: ORG, key: 'portal_location_code', value: shopCode }).onDuplicateKeyUpdate({ set: { value: shopCode } }), ORG);
   const rows = await withOrg((tx) => tx.select({ v: variants.id, si: stockItems.id, price: variants.priceCents, dollars: variants.price }).from(variants).innerJoin(products, eq(products.id, variants.productId)).innerJoin(stockItems, eq(stockItems.variantId, variants.id))
     .where(and(eq(products.status, 'active'), eq(variants.available, true), eq(stockItems.tracked, true), sql`coalesce(${variants.priceCents}, 0) > 500`)).limit(2).offset(60), ORG);
   [{ v: variantA, si: itemA }, { v: variantB, si: itemB }] = rows;
@@ -176,7 +176,7 @@ describe('quote to order (acceptance)', () => {
     expect((await quoteByToken(link1.split('/').pop()!))?.superseded).toBe(true);
     const { path } = await sendQuote(sales, q2.id);
     const token = path.split('/').pop()!;
-    const sent = await withOrg(async (tx) => tx.execute(sql`select topic from outbox where payload->>'to' = ${to}`) as unknown as { topic: string }[], ORG);
+    const sent = await withOrg(async (tx) => rowsOf<{ topic: string }>(await tx.execute(sql`select topic from outbox where JSON_UNQUOTE(JSON_EXTRACT(payload, '$.to')) = ${to}`)), ORG);
     expect(sent.map((m) => m.topic)).toEqual(['email.send']);
     const view = await quoteByToken(token);
     expect(view?.acceptable).toBe(true);
@@ -233,7 +233,10 @@ describe('business accounts and delivery dockets (acceptance)', () => {
     expect(await signInWithPassword(email, 'correct-horse-battery')).toMatchObject({ reason: 'pending' });
     await expect(decideApplication(sales, app.company.id, 'approve')).rejects.toThrow(PermissionDenied);
     await decideApplication(manager, app.company.id, 'approve');
-    [company] = await withOrg((tx) => tx.update(companies).set({ creditLimitCents: 10_000_00, paymentTermsDays: 30 }).where(eq(companies.id, app.company.id)).returning(), ORG);
+    [company] = await withOrg(async (tx) => {
+      await tx.update(companies).set({ creditLimitCents: 10_000_00, paymentTermsDays: 30 }).where(eq(companies.id, app.company.id));
+      return tx.select().from(companies).where(eq(companies.id, app.company.id));
+    }, ORG);
     const r = await signInWithPassword(email, 'correct-horse-battery');
     if (!r.ok) throw new Error('admin sign-in failed');
     admin = (await resolveCustomerSession(r.token))!;
@@ -374,7 +377,7 @@ describe('tenders', () => {
     expect(sent).toBeGreaterThanOrEqual(2); // the 3-day reminder and the missing documents warning
     expect(await withOrg((tx) => runTenderAlerts(tx, ORG), ORG)).toBe(0); // each reminder once
     await expect(createTender(logistics, { reference: 'x', title: 'x', salesOfficerId: sales.staffId, deadline: new Date() })).rejects.toThrow(PermissionDenied);
-    const docs = await withOrg(async (tx) => tx.execute(sql`select id, name from tender_documents where tender_id = ${t.id} order by position`) as unknown as { id: string; name: string }[], ORG);
+    const docs = await withOrg(async (tx) => rowsOf<{ id: string; name: string }>(await tx.execute(sql`select id, name from tender_documents where tender_id = ${t.id} order by position`)), ORG);
     for (const d of docs) await setTenderDocument(sales, t.id, { id: Number(d.id), name: d.name, file: 'docs/x.pdf' });
     const sub = await updateTender(sales, t.id, { status: 'submitted' });
     expect(sub.status).toBe('submitted');

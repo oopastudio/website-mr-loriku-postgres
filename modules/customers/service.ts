@@ -8,7 +8,7 @@
 // A credit limit of 0 means no limit has been set.
 
 import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
-import { withOrg, type Tx } from '@/lib/db/client';
+import { rowsOf, withOrg, type Tx } from '@/lib/db/client';
 import { writeAudit } from '@/lib/audit';
 import { allocate } from '@/lib/numbering';
 import { requirePermission, type Actor } from '@/lib/permissions';
@@ -33,10 +33,11 @@ export async function createCompany(actor: Actor, input: CompanyInput, ctx: { ip
   if (input.paymentTermsDays !== 0 || input.creditLimitCents !== 0) requirePermission(actor, 'credit.manage');
   return withOrg(async (tx) => {
     const { number: code } = await allocate(tx, actor.organisationId, input.type === 'reseller' ? 'reseller_account' : 'business_account');
-    const [c] = await tx.insert(companies).values({
+    const [{ id }] = await tx.insert(companies).values({
       organisationId: actor.organisationId, code, name: input.name.trim(), type: input.type, phone: input.phone?.trim() || null, email: input.email?.trim() || null,
       address: input.address?.trim() || null, taxNumber: input.taxNumber?.trim() || null, paymentTermsDays: Math.max(0, Math.round(input.paymentTermsDays)), creditLimitCents: Math.max(0, Math.round(input.creditLimitCents)),
-    }).returning();
+    }).$returningId();
+    const [c] = await tx.select().from(companies).where(eq(companies.id, id));
     await writeAudit(tx, { organisationId: actor.organisationId, action: 'company.create', actorStaffId: actor.staffId, entityType: 'company', entityId: c.id, after: c, ip: ctx.ip });
     return c;
   }, actor.organisationId);
@@ -49,10 +50,11 @@ export async function updateCompany(actor: Actor, id: number, input: CompanyInpu
     const [before] = await tx.select().from(companies).where(eq(companies.id, id));
     if (!before) fail('Account not found.');
     if (input.paymentTermsDays !== before.paymentTermsDays || input.creditLimitCents !== before.creditLimitCents) requirePermission(actor, 'credit.manage');
-    const [c] = await tx.update(companies).set({
+    await tx.update(companies).set({
       name: input.name.trim() || before.name, phone: input.phone?.trim() || null, email: input.email?.trim() || null, address: input.address?.trim() || null, taxNumber: input.taxNumber?.trim() || null,
       paymentTermsDays: Math.max(0, Math.round(input.paymentTermsDays)), creditLimitCents: Math.max(0, Math.round(input.creditLimitCents)), status: input.status ?? before.status,
-    }).where(eq(companies.id, id)).returning();
+    }).where(eq(companies.id, id));
+    const [c] = await tx.select().from(companies).where(eq(companies.id, id));
     await writeAudit(tx, { organisationId: actor.organisationId, action: 'company.update', actorStaffId: actor.staffId, entityType: 'company', entityId: id, before, after: c, ip: ctx.ip });
     return c;
   }, actor.organisationId);
@@ -60,10 +62,10 @@ export async function updateCompany(actor: Actor, id: number, input: CompanyInpu
 
 /** What the company owes now: open invoice balances less unallocated credit notes and payments. */
 export async function balanceOf(tx: Tx, companyId: number) {
-  const [r] = await tx.execute(sql`
+  const [r] = rowsOf<{ balance: string }>(await tx.execute(sql`
     select (select coalesce(sum(total_cents - paid_cents), 0) from invoices where company_id = ${companyId} and status in ('open','part_paid'))
          - (select coalesce(sum(amount_cents - allocated_cents), 0) from credit_notes where company_id = ${companyId})
-         - (select coalesce(sum(amount_cents - allocated_cents), 0) from customer_payments where company_id = ${companyId}) as balance`) as unknown as { balance: string }[];
+         - (select coalesce(sum(amount_cents - allocated_cents), 0) from customer_payments where company_id = ${companyId}) as balance`));
   return Number(r?.balance ?? 0);
 }
 
@@ -71,8 +73,8 @@ export async function balanceOf(tx: Tx, companyId: number) {
 export async function holdState(tx: Tx, c: Company, today = diliDay()) {
   if (c.holdOverrideUntil && c.holdOverrideUntil >= today) return { held: false, reason: null as string | null };
   const days = await settingNumber(tx, 'credit_hold_days_overdue', 30);
-  const [od] = await tx.select({ n: sql<number>`count(*)::int`, oldest: sql<string>`min(${invoices.dueOn})::text` }).from(invoices)
-    .where(and(eq(invoices.companyId, c.id), inArray(invoices.status, ['open', 'part_paid']), sql`${invoices.dueOn} < ${addDays(today, -days)}::date`));
+  const [od] = await tx.select({ n: sql<number>`count(*)`.mapWith(Number), oldest: sql<string>`DATE_FORMAT(min(${invoices.dueOn}), '%Y-%m-%d')` }).from(invoices)
+    .where(and(eq(invoices.companyId, c.id), inArray(invoices.status, ['open', 'part_paid']), sql`${invoices.dueOn} < ${addDays(today, -days)}`));
   if (Number(od.n)) return { held: true, reason: `${od.n} invoice${Number(od.n) === 1 ? '' : 's'} more than ${days} days overdue (oldest due ${od.oldest})` };
   if (c.creditLimitCents > 0) {
     const bal = await balanceOf(tx, c.id);
@@ -102,10 +104,11 @@ export async function createInvoice(actor: Actor, input: InvoiceInput, ctx: { ip
     const tax = Math.round((subtotal * taxRate) / 100);
     if (c.creditLimitCents > 0 && (await balanceOf(tx, c.id)) + subtotal + tax > c.creditLimitCents) fail(`This invoice would take ${c.name} over its credit limit of $${(c.creditLimitCents / 100).toFixed(2)}.`);
     const { number } = await allocate(tx, actor.organisationId, 'invoice', { at: new Date(`${issuedOn}T12:00:00+09:00`) });
-    const [inv] = await tx.insert(invoices).values({
+    const [{ id: invId }] = await tx.insert(invoices).values({
       organisationId: actor.organisationId, number, companyId: c.id, orderId: input.orderId ?? null, customerPo: input.customerPo?.trim() || null, issuedOn, dueOn: addDays(issuedOn, c.paymentTermsDays),
       subtotalCents: subtotal, taxCents: tax, totalCents: subtotal + tax, note: input.note?.trim() || null, createdBy: actor.staffId,
-    }).returning();
+    }).$returningId();
+    const [inv] = await tx.select().from(invoices).where(eq(invoices.id, invId));
     await tx.insert(invoiceLines).values(lines.map((l) => ({ organisationId: actor.organisationId, invoiceId: inv.id, description: l.description.trim(), variantId: l.variantId ?? null, lotCode: l.lotCode?.trim() || null, quantity: l.quantity, unitPriceCents: l.unitPriceCents, totalCents: l.quantity * l.unitPriceCents })));
     await writeAudit(tx, { organisationId: actor.organisationId, action: 'invoice.create', actorStaffId: actor.staffId, entityType: 'invoice', entityId: inv.id, after: { number, company: c.code, total: inv.totalCents }, ip: ctx.ip });
     return inv;
@@ -155,7 +158,8 @@ export async function createCreditNote(actor: Actor, input: { companyId: number;
     const [c] = await tx.select().from(companies).where(eq(companies.id, input.companyId));
     if (!c) fail('Account not found.');
     const { number } = await allocate(tx, actor.organisationId, 'credit_note', { at: new Date(`${issuedOn}T12:00:00+09:00`) });
-    const [cn] = await tx.insert(creditNotes).values({ organisationId: actor.organisationId, number, companyId: c.id, invoiceId: input.invoiceId ?? null, issuedOn, amountCents: input.amountCents, reason: input.reason.trim(), createdBy: actor.staffId }).returning();
+    const [{ id: cnId }] = await tx.insert(creditNotes).values({ organisationId: actor.organisationId, number, companyId: c.id, invoiceId: input.invoiceId ?? null, issuedOn, amountCents: input.amountCents, reason: input.reason.trim(), createdBy: actor.staffId }).$returningId();
+    const [cn] = await tx.select().from(creditNotes).where(eq(creditNotes.id, cnId));
     const used = input.invoiceId ? await allocateTo(tx, actor.organisationId, c.id, input.amountCents, { creditNoteId: cn.id }, [input.invoiceId]) : 0;
     if (used) await tx.update(creditNotes).set({ allocatedCents: used }).where(eq(creditNotes.id, cn.id));
     await writeAudit(tx, { organisationId: actor.organisationId, action: 'credit_note.create', actorStaffId: actor.staffId, entityType: 'credit_note', entityId: cn.id, after: { number, amount: input.amountCents, invoiceId: input.invoiceId, reason: input.reason }, ip: ctx.ip });
@@ -173,7 +177,8 @@ export async function recordCustomerPayment(actor: Actor, input: { companyId: nu
     const [c] = await tx.select().from(companies).where(eq(companies.id, input.companyId)).for('update');
     if (!c) fail('Account not found.');
     const { number } = await allocate(tx, actor.organisationId, 'receipt', { at: new Date(`${receivedOn}T12:00:00+09:00`) });
-    const [p] = await tx.insert(customerPayments).values({ organisationId: actor.organisationId, number, companyId: c.id, receivedOn, method: input.method || 'bank_transfer', reference: input.reference?.trim() || null, amountCents: input.amountCents, createdBy: actor.staffId }).returning();
+    const [{ id: payId }] = await tx.insert(customerPayments).values({ organisationId: actor.organisationId, number, companyId: c.id, receivedOn, method: input.method || 'bank_transfer', reference: input.reference?.trim() || null, amountCents: input.amountCents, createdBy: actor.staffId }).$returningId();
+    const [p] = await tx.select().from(customerPayments).where(eq(customerPayments.id, payId));
     const used = await allocateTo(tx, actor.organisationId, c.id, input.amountCents, { paymentId: p.id }, input.invoiceIds);
     await tx.update(customerPayments).set({ allocatedCents: used }).where(eq(customerPayments.id, p.id));
     // Paying down may lift an automatic hold at once
@@ -216,11 +221,11 @@ export type StatementRow = { date: string; type: 'invoice' | 'credit_note' | 'pa
 
 /** A customer statement: opening balance, every document in the range, running balance. */
 export async function statement(tx: Tx, companyId: number, from: string, to: string) {
-  const docs = (await tx.execute(sql`
-    select issued_on::text as date, 'invoice' as type, number, coalesce(customer_po, '') as detail, total_cents as debit, 0 as credit from invoices where company_id = ${companyId} and status <> 'void'
-    union all select issued_on::text, 'credit_note', number, reason, 0, amount_cents from credit_notes where company_id = ${companyId}
-    union all select received_on::text, 'payment', number, concat_ws(' ', method, reference), 0, amount_cents from customer_payments where company_id = ${companyId}
-    order by 1, 3`)) as unknown as Omit<StatementRow, 'balance'>[];
+  const docs = rowsOf<Omit<StatementRow, 'balance'>>(await tx.execute(sql`
+    select DATE_FORMAT(issued_on, '%Y-%m-%d') as date, 'invoice' as type, number, coalesce(customer_po, '') as detail, total_cents as debit, 0 as credit from invoices where company_id = ${companyId} and status <> 'void'
+    union all select DATE_FORMAT(issued_on, '%Y-%m-%d'), 'credit_note', number, reason, 0, amount_cents from credit_notes where company_id = ${companyId}
+    union all select DATE_FORMAT(received_on, '%Y-%m-%d'), 'payment', number, concat_ws(' ', method, reference), 0, amount_cents from customer_payments where company_id = ${companyId}
+    order by 1, 3`));
   let opening = 0;
   const rows: StatementRow[] = [];
   let bal = 0;

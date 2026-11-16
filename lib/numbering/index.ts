@@ -7,6 +7,7 @@
 // on the till itself (each till owns its sequence, so it works offline); formatTillSale() formats them.
 
 import { sql } from 'drizzle-orm';
+import { rowsOf } from '../db/mysql-result';
 
 type Ctx = { yyyy: string; yy: string; yymmdd: string; till?: string; country?: string };
 type Series = { scope: (c: Ctx) => string; format: (n: number, c: Ctx) => string; gapFree?: boolean };
@@ -76,12 +77,14 @@ export async function allocate(
   const def: Series = SERIES[series];
   const ctx: Ctx = { ...dateParts(opts.at), till: opts.till, country: opts.country };
   const scope = def.scope(ctx);
-  const res = (await tx.execute(sql`
+  // MySQL has no RETURNING: the upsert locks the row until the transaction ends, then we read it back
+  await tx.execute(sql`
     insert into number_sequences (organisation_id, series, scope, next_value)
     values (${organisationId}, ${series}, ${scope}, 2)
-    on conflict (organisation_id, series, scope)
-    do update set next_value = number_sequences.next_value + 1, updated_at = now()
-    returning next_value - 1 as value`)) as unknown as { value: string | number }[];
+    on duplicate key update next_value = next_value + 1, updated_at = UTC_TIMESTAMP(3)`);
+  const res = rowsOf<{ value: string | number }>(await tx.execute(sql`
+    select next_value - 1 as value from number_sequences
+    where organisation_id = ${organisationId} and series = ${series} and scope = ${scope}`));
   const value = Number(res[0].value);
   return { number: def.format(value, ctx), value };
 }

@@ -8,7 +8,7 @@
 // Training sales and voided sales are left out. Dates are Dili days.
 
 import { and, eq, sql, type SQL } from 'drizzle-orm';
-import { withOrg, type Tx } from '@/lib/db/client';
+import { affectedRows, rowsOf, withOrg, type Tx } from '@/lib/db/client';
 import { enqueue } from '@/lib/outbox';
 import { notify, staffWithRoles } from '@/modules/approvals/service';
 import { approvalRequests } from '@/modules/approvals/schema';
@@ -23,12 +23,12 @@ import { cashSessions, orders } from '@/modules/sales/schema';
 
 export type Range = { from: string; to: string; locationId?: number | null; staffId?: number | null; shiftId?: number | null };
 
-const DAY = sql`(o.created_at at time zone 'Asia/Dili')::date`;
+const DAY = sql`DATE(o.created_at + INTERVAL 9 HOUR)`;
 const isDay = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s);
 
 function orderFilter(r: Range): SQL {
   if (!isDay(r.from) || !isDay(r.to)) throw new Error('Dates must be YYYY-MM-DD');
-  const parts = [sql`o.training = false`, sql`o.status <> 'cancelled'`, sql`${DAY} between ${r.from}::date and ${r.to}::date`];
+  const parts = [sql`o.training = false`, sql`o.status <> 'cancelled'`, sql`${DAY} between ${r.from} and ${r.to}`];
   if (r.locationId) parts.push(sql`o.location_id = ${r.locationId}`);
   if (r.staffId) parts.push(sql`o.staff_id = ${r.staffId}`);
   if (r.shiftId != null) parts.push(sql`o.cash_session_id = ${r.shiftId}`);
@@ -37,7 +37,7 @@ function orderFilter(r: Range): SQL {
 
 /** A Cashier's "own shift": the cash session of their latest till sale (0 when they have none). */
 export async function ownShift(tx: Tx, staffId: number) {
-  const [r] = (await tx.execute(sql`select cash_session_id as id from orders where staff_id = ${staffId} and training = false and cash_session_id is not null order by created_at desc limit 1`)) as unknown as { id: number }[];
+  const [r] = rowsOf<{ id: number }>(await tx.execute(sql`select cash_session_id as id from orders where staff_id = ${staffId} and training = false and cash_session_id is not null order by created_at desc limit 1`));
   return r ? Number(r.id) : 0;
 }
 
@@ -45,55 +45,55 @@ export type SalesRow = { day: string; orders: number; gross: number; discounts: 
 
 /** Daily sales summary with gross profit, one row per day. */
 export async function salesByDay(tx: Tx, r: Range): Promise<SalesRow[]> {
-  const rows = (await tx.execute(sql`
+  const rows = rowsOf<SalesRow>(await tx.execute(sql`
     with l as (
       select ${DAY} as day, o.id as order_id, ol.unit_price_cents * ol.quantity as gross, ol.discount_cents as disc, ol.tax_cents as tax, ol.cost_cents as cost
       from orders o join order_lines ol on ol.order_id = o.id where ${orderFilter(r)}
     )
-    select day::text, count(distinct order_id)::int as orders, sum(gross)::int as gross, sum(disc)::int as discounts, sum(gross - disc)::int as net, sum(tax)::int as tax,
-           sum(gross - disc + tax)::int as total, sum(cost)::int as cost, sum(case when cost > 0 then gross - disc - cost else 0 end)::int as profit,
-           sum(case when cost > 0 then 0 else gross - disc end)::int as uncovered
-    from l group by day order by day`)) as unknown as SalesRow[];
+    select day, count(distinct order_id) as orders, sum(gross) as gross, sum(disc) as discounts, sum(gross - disc) as net, sum(tax) as tax,
+           sum(gross - disc + tax) as total, sum(cost) as cost, sum(case when cost > 0 then gross - disc - cost else 0 end) as profit,
+           sum(case when cost > 0 then 0 else gross - disc end) as uncovered
+    from l group by day order by day`));
   return rows.map((x) => ({ ...x, orders: Number(x.orders) }));
 }
 
 /** Payments by tender in the range (refunds are negative), by the day the money moved. */
 export async function paymentsByTender(tx: Tx, r: Range & { sessionId?: number | null }) {
   if (!isDay(r.from) || !isDay(r.to)) throw new Error('Dates must be YYYY-MM-DD');
-  return (await tx.execute(sql`
-    select p.method, p.status, count(*)::int as count, sum(p.amount_cents)::int as amount
+  return rowsOf<{ method: string; status: string; count: number; amount: number }>(await tx.execute(sql`
+    select p.method, p.status, count(*) as count, sum(p.amount_cents) as amount
     from payments p join orders o on o.id = p.order_id
-    where o.training = false and (p.created_at at time zone 'Asia/Dili')::date between ${r.from}::date and ${r.to}::date
+    where o.training = false and DATE(p.created_at + INTERVAL 9 HOUR) between ${r.from} and ${r.to}
       ${r.locationId ? sql`and o.location_id = ${r.locationId}` : sql``} ${r.sessionId ? sql`and p.cash_session_id = ${r.sessionId}` : sql``}
-    group by p.method, p.status order by p.method`)) as unknown as { method: string; status: string; count: number; amount: number }[];
+    group by p.method, p.status order by p.method`));
 }
 
 export async function salesByProduct(tx: Tx, r: Range, limit = 200) {
-  return (await tx.execute(sql`
-    select coalesce(ol.sku, '') as sku, ol.title, sum(ol.quantity)::int as qty, sum(ol.unit_price_cents * ol.quantity - ol.discount_cents)::int as net,
-           sum(ol.cost_cents)::int as cost
+  return rowsOf<{ sku: string; title: string; qty: number; net: number; cost: number }>(await tx.execute(sql`
+    select coalesce(ol.sku, '') as sku, ol.title, sum(ol.quantity) as qty, sum(ol.unit_price_cents * ol.quantity - ol.discount_cents) as net,
+           sum(ol.cost_cents) as cost
     from orders o join order_lines ol on ol.order_id = o.id where ${orderFilter(r)}
-    group by ol.sku, ol.title order by net desc limit ${limit}`)) as unknown as { sku: string; title: string; qty: number; net: number; cost: number }[];
+    group by ol.sku, ol.title order by net desc limit ${limit}`));
 }
 
 /** Stock on hand and value at average cost, rolled up by top-level category (spec section 2, rule 3). */
 export async function stockValue(tx: Tx, locationId?: number | null) {
-  return (await tx.execute(sql`
+  return rowsOf<{ category: string; path: string; units: number; value: string; uncosted: number }>(await tx.execute(sql`
     select coalesce(top.name_en, 'Needs a category') as category, coalesce(top.path, '') as path,
-           sum(sl.available + sl.committed + sl.damaged + sl.on_hold)::int as units,
-           sum((sl.available + sl.committed + sl.damaged + sl.on_hold) * si.avg_cost_cents)::bigint as value,
-           count(*) filter (where si.avg_cost_cents = 0 and (sl.available + sl.committed + sl.damaged + sl.on_hold) <> 0)::int as uncosted
+           sum(sl.available + sl.committed + sl.damaged + sl.on_hold) as units,
+           sum((sl.available + sl.committed + sl.damaged + sl.on_hold) * si.avg_cost_cents) as value,
+           sum(case when si.avg_cost_cents = 0 and (sl.available + sl.committed + sl.damaged + sl.on_hold) <> 0 then 1 else 0 end) as uncosted
     from stock_levels sl join stock_items si on si.id = sl.stock_item_id join variants v on v.id = si.variant_id join products p on p.id = v.product_id
-    left join categories c on c.id = p.category_id left join categories top on top.path = split_part(c.path, '-', 1) and top.depth = 1
+    left join categories c on c.id = p.category_id left join categories top on top.path = SUBSTRING_INDEX(c.path, '-', 1) and top.depth = 1
     where ${locationId ? sql`sl.location_id = ${locationId}` : sql`true`}
-    group by top.name_en, top.path order by top.path nulls last`)) as unknown as { category: string; path: string; units: number; value: string; uncosted: number }[];
+    group by top.name_en, top.path order by top.path is null, top.path`));
 }
 
 /** Units on hand straight from the ledger, for checking that reports match it. */
 export async function ledgerUnits(tx: Tx, locationId?: number | null): Promise<number> {
-  const [r] = (await tx.execute(sql`
-    select coalesce(sum(delta), 0)::int as n from ledger_entries where state in ('available', 'committed', 'damaged', 'on_hold')
-      ${locationId ? sql`and location_id = ${locationId}` : sql``}`)) as unknown as { n: number }[];
+  const [r] = rowsOf<{ n: number }>(await tx.execute(sql`
+    select coalesce(sum(delta), 0) as n from ledger_entries where state in ('available', 'committed', 'damaged', 'on_hold')
+      ${locationId ? sql`and location_id = ${locationId}` : sql``}`));
   return Number(r.n);
 }
 
@@ -103,14 +103,14 @@ export async function daySummary(tx: Tx, day: string, locationId?: number | null
   const r = { from: day, to: day, locationId };
   const [sales] = await salesByDay(tx, r);
   const tenders = await paymentsByTender(tx, r);
-  const sessions = await tx.select().from(cashSessions).where(and(eq(cashSessions.training, false), sql`(${cashSessions.openedAt} at time zone 'Asia/Dili')::date = ${day}::date`, locationId ? eq(cashSessions.locationId, locationId) : undefined));
-  const voids = (await tx.select({ n: sql<number>`count(*)::int`, amount: sql<number>`coalesce(sum(${orders.totalCents}), 0)::int` }).from(orders)
-    .where(and(eq(orders.status, 'cancelled'), eq(orders.training, false), sql`(${orders.cancelledAt} at time zone 'Asia/Dili')::date = ${day}::date`)))[0];
-  const approvals = await tx.select({ type: approvalRequests.type, status: approvalRequests.status, n: sql<number>`count(*)::int` }).from(approvalRequests)
-    .where(sql`(${approvalRequests.createdAt} at time zone 'Asia/Dili')::date = ${day}::date`).groupBy(approvalRequests.type, approvalRequests.status);
-  const negative = (await tx.select({ n: sql<number>`count(*)::int` }).from(stockLevels).where(and(sql`${stockLevels.available} < 0`, locationId ? eq(stockLevels.locationId, locationId) : undefined)))[0].n;
-  const expiring = (await tx.select({ n: sql<number>`count(distinct ${lots.id})::int` }).from(lots)
-    .where(sql`${lots.expiresOn} between ${day}::date and ${day}::date + 30 and exists (select 1 from lot_levels ll where ll.lot_id = ${lots.id} and ll.available + ll.on_hold > 0)`))[0].n;
+  const sessions = await tx.select().from(cashSessions).where(and(eq(cashSessions.training, false), sql`DATE(${cashSessions.openedAt} + INTERVAL 9 HOUR) = ${day}`, locationId ? eq(cashSessions.locationId, locationId) : undefined));
+  const voids = (await tx.select({ n: sql<number>`count(*)`, amount: sql<number>`coalesce(sum(${orders.totalCents}), 0)` }).from(orders)
+    .where(and(eq(orders.status, 'cancelled'), eq(orders.training, false), sql`DATE(${orders.cancelledAt} + INTERVAL 9 HOUR) = ${day}`)))[0];
+  const approvals = await tx.select({ type: approvalRequests.type, status: approvalRequests.status, n: sql<number>`count(*)` }).from(approvalRequests)
+    .where(sql`DATE(${approvalRequests.createdAt} + INTERVAL 9 HOUR) = ${day}`).groupBy(approvalRequests.type, approvalRequests.status);
+  const negative = (await tx.select({ n: sql<number>`count(*)` }).from(stockLevels).where(and(sql`${stockLevels.available} < 0`, locationId ? eq(stockLevels.locationId, locationId) : undefined)))[0].n;
+  const expiring = (await tx.select({ n: sql<number>`count(distinct ${lots.id})` }).from(lots)
+    .where(sql`${lots.expiresOn} between ${day} and DATE_ADD(${day}, INTERVAL 30 DAY) and exists (select 1 from lot_levels ll where ll.lot_id = ${lots.id} and ll.available + ll.on_hold > 0)`))[0].n;
   return {
     day,
     sales: sales ?? { day, orders: 0, gross: 0, discounts: 0, net: 0, tax: 0, total: 0, cost: 0, profit: 0, uncovered: 0 },
@@ -131,8 +131,7 @@ const dili = (d = new Date()) => {
 
 /** Claims today's run of a job; false if it already ran. */
 async function claim(tx: Tx, organisationId: number, job: string, day: string) {
-  const r = await tx.insert(dailyRuns).values({ organisationId, job, day }).onConflictDoNothing().returning();
-  return r.length > 0;
+  return affectedRows(await tx.insert(dailyRuns).ignore().values({ organisationId, job, day })) > 0;
 }
 
 /**
@@ -160,10 +159,10 @@ export async function runDailyJobs(organisationId: number, now = new Date()) {
     }
     if (await claim(tx, organisationId, 'alerts', day)) {
       // Lots expiring in exactly 90 or 30 days, still in stock (spec section 12)
-      const expiring = (await tx.execute(sql`
-        select l.code, l.expires_on::text as expires, (l.expires_on - ${day}::date) as days, p.title
+      const expiring = rowsOf<{ code: string; expires: string; days: number; title: string }>(await tx.execute(sql`
+        select l.code, l.expires_on as expires, DATEDIFF(l.expires_on, ${day}) as days, p.title
         from lots l join stock_items si on si.id = l.stock_item_id join variants v on v.id = si.variant_id join products p on p.id = v.product_id
-        where (l.expires_on - ${day}::date) in (90, 30) and exists (select 1 from lot_levels ll where ll.lot_id = l.id and ll.available + ll.on_hold > 0)`)) as unknown as { code: string; expires: string; days: number; title: string }[];
+        where DATEDIFF(l.expires_on, ${day}) in (90, 30) and exists (select 1 from lot_levels ll where ll.lot_id = l.id and ll.available + ll.on_hold > 0)`));
       if (expiring.length) {
         await notify(tx, organisationId, await staffWithRoles(tx, ['logistics', 'manager']), {
           type: 'lot.expiring', title: `${expiring.length} lot${expiring.length === 1 ? '' : 's'} expiring in 30 or 90 days`, body: expiring.slice(0, 5).map((e) => `${e.title} (${e.code}, ${e.expires})`).join('; '), href: '/admin/reports/stock',

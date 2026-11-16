@@ -57,8 +57,9 @@ export async function setRate(actor: Actor, input: { currency: string; rateDate:
     await requireEnabled(tx, input.currency);
     const [before] = await tx.select().from(exchangeRates).where(and(eq(exchangeRates.currency, input.currency), eq(exchangeRates.rateDate, input.rateDate)));
     const rate = input.rate.toFixed(8);
-    const [row] = await tx.insert(exchangeRates).values({ organisationId: actor.organisationId, currency: input.currency, rateDate: input.rateDate, rateToUsd: rate, enteredBy: actor.staffId })
-      .onConflictDoUpdate({ target: [exchangeRates.organisationId, exchangeRates.currency, exchangeRates.rateDate], set: { rateToUsd: rate, enteredBy: actor.staffId, createdAt: new Date() } }).returning();
+    await tx.insert(exchangeRates).values({ organisationId: actor.organisationId, currency: input.currency, rateDate: input.rateDate, rateToUsd: rate, enteredBy: actor.staffId })
+      .onDuplicateKeyUpdate({ set: { rateToUsd: rate, enteredBy: actor.staffId, createdAt: new Date() } });
+    const [row] = await tx.select().from(exchangeRates).where(and(eq(exchangeRates.organisationId, actor.organisationId), eq(exchangeRates.currency, input.currency), eq(exchangeRates.rateDate, input.rateDate)));
     await writeAudit(tx, { organisationId: actor.organisationId, action: 'fx.rate_set', actorStaffId: actor.staffId, entityType: 'exchange_rate', entityId: `${input.currency}:${input.rateDate}`, before: before ? { rate: before.rateToUsd } : null, after: { rate }, ip: ctx.ip });
     return row;
   }, actor.organisationId);
@@ -72,7 +73,7 @@ export async function setCurrencyEnabled(actor: Actor, input: { code: string; na
   if (code === BASE && !input.enabled) throw new FxError('USD can’t be disabled.');
   return withOrg(async (tx) => {
     await tx.insert(currencies).values({ organisationId: actor.organisationId, code, name: input.name?.trim() || code, enabled: input.enabled })
-      .onConflictDoUpdate({ target: [currencies.organisationId, currencies.code], set: { enabled: input.enabled } });
+      .onDuplicateKeyUpdate({ set: { enabled: input.enabled } });
     await writeAudit(tx, { organisationId: actor.organisationId, action: 'fx.currency', actorStaffId: actor.staffId, entityType: 'currency', entityId: code, after: { enabled: input.enabled }, ip: ctx.ip });
   }, actor.organisationId);
 }

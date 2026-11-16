@@ -6,7 +6,7 @@ import { and, eq, inArray, isNull } from 'drizzle-orm';
 import { approvalRequests } from '@/modules/approvals/schema';
 import { notify, staffWithRoles } from '@/modules/approvals/service';
 import { cashSessions } from '@/modules/sales/schema';
-import { withOrg, type Tx } from '@/lib/db/client';
+import { affectedRows, withOrg, type Tx } from '@/lib/db/client';
 import { randomToken, sha256 } from '@/lib/crypto';
 import { writeAudit } from '@/lib/audit';
 import { allocate } from '@/lib/numbering';
@@ -64,7 +64,8 @@ export async function createStaff(actor: Actor, input: NewStaff, ctx: { ip?: str
     if (dupe) throw new InputError('A staff member already uses that email.');
     if (pin.pinLookup) await assertPinFree(tx, pin.pinLookup);
     const { number: code } = await allocate(tx, actor.organisationId, 'staff');
-    const [s] = await tx.insert(staff).values({ organisationId: actor.organisationId, code, name: input.name.trim(), email, passwordHash, ...pin, language: input.language ?? 'tet' }).returning();
+    const [{ id: newId }] = await tx.insert(staff).values({ organisationId: actor.organisationId, code, name: input.name.trim(), email, passwordHash, ...pin, language: input.language ?? 'tet' }).$returningId();
+    const [s] = await tx.select().from(staff).where(eq(staff.id, newId));
     await tx.insert(staffRoles).values({ organisationId: actor.organisationId, staffId: s.id, roleId: await roleId(tx, input.role), locationId: input.locationId });
     await writeAudit(tx, { organisationId: actor.organisationId, action: 'staff.create', actorStaffId: actor.staffId, entityType: 'staff', entityId: s.id, after: { code, name: s.name, email, role: input.role, locationId: input.locationId }, ip: ctx.ip });
     return s;
@@ -76,8 +77,8 @@ export async function assignRole(actor: Actor, staffId: number, role: RoleKey, l
   return withOrg(async (tx) => {
     assertRolesAllowed(d, [...(await rolesOf(tx, staffId)), role]);
     const id = await roleId(tx, role);
-    const inserted = await tx.insert(staffRoles).values({ organisationId: actor.organisationId, staffId, roleId: id, locationId }).onConflictDoNothing().returning({ id: staffRoles.id });
-    if (inserted.length) await writeAudit(tx, { organisationId: actor.organisationId, action: 'role.assign', actorStaffId: actor.staffId, entityType: 'staff', entityId: staffId, after: { role, locationId }, ip: ctx.ip });
+    const inserted = affectedRows(await tx.insert(staffRoles).ignore().values({ organisationId: actor.organisationId, staffId, roleId: id, locationId }));
+    if (inserted) await writeAudit(tx, { organisationId: actor.organisationId, action: 'role.assign', actorStaffId: actor.staffId, entityType: 'staff', entityId: staffId, after: { role, locationId }, ip: ctx.ip });
   }, actor.organisationId);
 }
 
@@ -139,7 +140,8 @@ export async function registerDevice(actor: Actor, input: { name: string; type: 
   const token = randomToken();
   return withOrg(async (tx) => {
     const { number: code } = await allocate(tx, actor.organisationId, 'device');
-    const [dev] = await tx.insert(devices).values({ organisationId: actor.organisationId, code, name: input.name.trim(), type: input.type, locationId: input.locationId, tokenHash: sha256(token), registeredBy: actor.staffId }).returning();
+    const [{ id: devId }] = await tx.insert(devices).values({ organisationId: actor.organisationId, code, name: input.name.trim(), type: input.type, locationId: input.locationId, tokenHash: sha256(token), registeredBy: actor.staffId }).$returningId();
+    const [dev] = await tx.select().from(devices).where(eq(devices.id, devId));
     if (input.type === 'till') {
       if (!input.locationId) throw new InputError('A till belongs to one location.');
       await createTillForDevice(tx, actor.organisationId, dev.id, input.locationId, dev.name);
@@ -180,7 +182,7 @@ export async function updateSetting(actor: Actor, key: SettingKey, raw: string, 
     const [before] = await tx.select({ value: settings.value }).from(settings).where(eq(settings.key, key));
     if (JSON.stringify(before?.value) === JSON.stringify(value)) return;
     await tx.insert(settings).values({ organisationId: actor.organisationId, key, value: value as object, updatedBy: actor.staffId })
-      .onConflictDoUpdate({ target: [settings.organisationId, settings.key], set: { value: value as object, updatedBy: actor.staffId, updatedAt: new Date() } });
+      .onDuplicateKeyUpdate({ set: { value: value as object, updatedBy: actor.staffId, updatedAt: new Date() } });
     await writeAudit(tx, { organisationId: actor.organisationId, action: 'settings.update', actorStaffId: actor.staffId, entityType: 'setting', entityId: key, before: before?.value ?? null, after: value, ip: ctx.ip });
   }, actor.organisationId);
 }

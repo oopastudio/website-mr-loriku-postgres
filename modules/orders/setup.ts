@@ -2,7 +2,7 @@
 
 import { and, asc, eq, gte } from 'drizzle-orm';
 import { writeAudit } from '@/lib/audit';
-import { withOrg } from '@/lib/db/client';
+import { affectedRows, withOrg } from '@/lib/db/client';
 import { requirePermission, type Actor } from '@/lib/permissions';
 import { companies } from '@/modules/customers/schema';
 import { priceListItems, priceLists } from '@/modules/portal/schema';
@@ -30,9 +30,10 @@ export async function saveZone(actor: Actor, input: ZoneInput, id?: number) {
     const others = await tx.select().from(deliveryZones).where(eq(deliveryZones.active, true));
     const clash = others.find((z) => z.id !== id && z.areas.some((a) => areas.some((b) => a.toLowerCase() === b.toLowerCase())));
     if (clash && values.active) fail(`An area is already in ${clash.name}.`);
-    const [z] = id
-      ? await tx.update(deliveryZones).set(values).where(eq(deliveryZones.id, id)).returning()
-      : await tx.insert(deliveryZones).values({ organisationId: actor.organisationId, ...values }).returning();
+    let zid = id;
+    if (zid) await tx.update(deliveryZones).set(values).where(eq(deliveryZones.id, zid));
+    else [{ id: zid }] = await tx.insert(deliveryZones).values({ organisationId: actor.organisationId, ...values }).$returningId();
+    const [z] = await tx.select().from(deliveryZones).where(eq(deliveryZones.id, zid!));
     if (!z) fail('Zone not found.');
     await writeAudit(tx, { organisationId: actor.organisationId, action: id ? 'zone.update' : 'zone.create', actorStaffId: actor.staffId, entityType: 'delivery_zone', entityId: z.id, after: values });
     return z;
@@ -66,9 +67,10 @@ export async function generateSlots(actor: Actor, p: SlotPlan) {
   });
   if (!rows.length) fail('Those dates and times make no slots.');
   return withOrg(async (tx) => {
-    const made = await tx.insert(pickupSlots).values(rows.map((r) => ({ organisationId: actor.organisationId, locationId: p.locationId, capacity: p.capacity, ...r }))).onConflictDoNothing().returning({ id: pickupSlots.id });
-    await writeAudit(tx, { organisationId: actor.organisationId, action: 'slots.generate', actorStaffId: actor.staffId, entityType: 'location', entityId: p.locationId, after: { ...p, created: made.length } });
-    return made.length;
+    // INSERT IGNORE skips slots that already exist; affectedRows counts only the new ones
+    const made = affectedRows(await tx.insert(pickupSlots).ignore().values(rows.map((r) => ({ organisationId: actor.organisationId, locationId: p.locationId, capacity: p.capacity, ...r }))));
+    await writeAudit(tx, { organisationId: actor.organisationId, action: 'slots.generate', actorStaffId: actor.staffId, entityType: 'location', entityId: p.locationId, after: { ...p, created: made } });
+    return made;
   }, actor.organisationId);
 }
 
@@ -114,7 +116,10 @@ export async function savePriceList(actor: Actor, input: { name: string; kind: '
   if (!input.name.trim()) fail('Name the price list.');
   return withOrg(async (tx) => {
     const values = { name: input.name.trim(), kind: input.kind, active: input.active };
-    const [p] = id ? await tx.update(priceLists).set(values).where(eq(priceLists.id, id)).returning() : await tx.insert(priceLists).values({ organisationId: actor.organisationId, ...values }).returning();
+    let pid = id;
+    if (pid) await tx.update(priceLists).set(values).where(eq(priceLists.id, pid));
+    else [{ id: pid }] = await tx.insert(priceLists).values({ organisationId: actor.organisationId, ...values }).$returningId();
+    const [p] = await tx.select().from(priceLists).where(eq(priceLists.id, pid!));
     if (!p) fail('Price list not found.');
     await writeAudit(tx, { organisationId: actor.organisationId, action: id ? 'pricelist.update' : 'pricelist.create', actorStaffId: actor.staffId, entityType: 'price_list', entityId: p.id, after: values });
     return p;
@@ -130,7 +135,7 @@ export async function setPriceListItem(actor: Actor, priceListId: number, input:
     const where = and(eq(priceListItems.priceListId, priceListId), eq(priceListItems.variantId, input.variantId), eq(priceListItems.minQty, input.minQty));
     if (input.priceCents == null) await tx.delete(priceListItems).where(where);
     else await tx.insert(priceListItems).values({ organisationId: actor.organisationId, priceListId, variantId: input.variantId, minQty: input.minQty, priceCents: input.priceCents })
-      .onConflictDoUpdate({ target: [priceListItems.organisationId, priceListItems.priceListId, priceListItems.variantId, priceListItems.minQty], set: { priceCents: input.priceCents } });
+      .onDuplicateKeyUpdate({ set: { priceCents: input.priceCents } });
     await writeAudit(tx, { organisationId: actor.organisationId, action: 'pricelist.item', actorStaffId: actor.staffId, entityType: 'price_list', entityId: priceListId, after: input });
   }, actor.organisationId);
 }

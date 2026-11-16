@@ -20,7 +20,7 @@ export default async function CategoriesPage() {
   const orgId = s.actor.organisationId;
   const [cats, counts, attrs, links] = await Promise.all([
     categoryIndex(orgId),
-    withOrg((tx) => tx.select({ id: products.categoryId, n: sql<number>`count(*)::int` }).from(products).groupBy(products.categoryId), orgId),
+    withOrg((tx) => tx.select({ id: products.categoryId, n: sql<number>`count(*)`.mapWith(Number) }).from(products).groupBy(products.categoryId), orgId),
     withOrg((tx) => tx.select().from(attributeDefinitions).orderBy(asc(attributeDefinitions.id)), orgId),
     withOrg((tx) => tx.select().from(categoryAttributes), orgId),
   ]);

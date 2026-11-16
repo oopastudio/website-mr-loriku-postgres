@@ -75,7 +75,7 @@ export async function evaluatePromotions(tx: Tx, ctx: PromoContext) {
     if (p.usageLimit != null && p.used >= p.usageLimit) { why('has been used up.'); continue; }
     if (subtotal < p.minSpendCents) { why(`needs a spend of at least $${(p.minSpendCents / 100).toFixed(2)}.`); continue; }
     if (p.perCustomerLimit != null && (ctx.accountId || ctx.phone)) {
-      const [{ n }] = await tx.select({ n: sql<number>`count(*)::int` }).from(promotionRedemptions)
+      const [{ n }] = await tx.select({ n: sql<number>`count(*)`.mapWith(Number) }).from(promotionRedemptions)
         .where(and(eq(promotionRedemptions.promotionId, p.id), ctx.accountId ? eq(promotionRedemptions.accountId, ctx.accountId) : eq(promotionRedemptions.phone, ctx.phone!)));
       if (n >= p.perCustomerLimit) { why('has already been used the most times allowed.'); continue; }
     }
@@ -130,9 +130,10 @@ export async function savePromotion(actor: Actor, input: PromotionInput, id?: nu
       const [dup] = await tx.select({ id: promotions.id }).from(promotions).where(sql`upper(${promotions.code}) = ${values.code}`);
       if (dup && dup.id !== id) throw new PromotionError(`The code ${values.code} is already used by another promotion.`);
     }
-    const [p] = id
-      ? await tx.update(promotions).set(values).where(eq(promotions.id, id)).returning()
-      : await tx.insert(promotions).values({ organisationId: actor.organisationId, ...values, createdBy: actor.staffId }).returning();
+    let pid = id;
+    if (pid) await tx.update(promotions).set(values).where(eq(promotions.id, pid));
+    else [{ id: pid }] = await tx.insert(promotions).values({ organisationId: actor.organisationId, ...values, createdBy: actor.staffId }).$returningId();
+    const [p] = await tx.select().from(promotions).where(eq(promotions.id, pid!));
     await writeAudit(tx, { organisationId: actor.organisationId, action: id ? 'promotion.update' : 'promotion.create', actorStaffId: actor.staffId, entityType: 'promotion', entityId: p.id, after: values });
     return p;
   }, actor.organisationId);

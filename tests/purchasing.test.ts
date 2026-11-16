@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { and, eq, sql } from 'drizzle-orm';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { withOrg } from '@/lib/db/client';
+import { rowsOf, withOrg } from '@/lib/db/client';
 import { PermissionDenied, type Actor } from '@/lib/permissions';
 import { variants } from '@/modules/catalogue/schema';
 import { companies } from '@/modules/customers/schema';
@@ -51,7 +51,7 @@ beforeAll(async () => {
   [shopA, shopB] = await withOrg(async (tx) => (await tx.insert(locations).values([
     { organisationId: ORG, code: `P${code}-01`, name: 'Purchasing test shop', type: 'shop' },
     { organisationId: ORG, code: `P${code}-02`, name: 'Purchasing test warehouse', type: 'warehouse' },
-  ]).returning({ id: locations.id })).map((r) => r.id), ORG);
+  ]).$returningId()).map((r) => r.id), ORG);
   const [row] = await withOrg((tx) => tx.select({ id: stockItems.id }).from(stockItems).innerJoin(variants, eq(variants.id, stockItems.variantId)).where(eq(stockItems.tracked, true)).limit(1).offset(40), ORG);
   item = row.id;
   await setRate(accountant, { currency: 'AUD', rateDate: today, rate: AUD });
@@ -217,7 +217,7 @@ describe('transfers, returns to supplier and replenishment', () => {
     await shipTransfer(logistics, tr.id);
     expect((await level(item, shopB)).committed).toBe(0);
     expect((await level(item, shopA)).incoming).toBe(aBefore.incoming + 8);
-    const [line] = await withOrg((tx) => tx.execute(sql`select id from transfer_lines where transfer_id = ${tr.id}`), ORG) as unknown as { id: number }[];
+    const [line] = rowsOf<{ id: number }>(await withOrg((tx) => tx.execute(sql`select id from transfer_lines where transfer_id = ${tr.id}`), ORG));
     const r = await receiveTransfer(logistics, tr.id, { lines: [{ lineId: Number(line.id), accept: 6, reject: 1, cancel: 1 }] });
     expect(r.done).toBe(true);
     const a = await level(item, shopA), b = await level(item, shopB);

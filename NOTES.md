@@ -336,3 +336,13 @@ Back office: http://localhost:3103/admin (sign in with a test account from `scri
 - Top level: Home, Approvals, Orders, Products, Customers, Discounts, Analytics, Finance, Staff. Each section is one link (its first page the role may open); its other pages list under it, without icons, only while you are in that section. Icons-only sidebar: the open section's pages show their own icons between hairlines.
 - Same pages and permissions as before; none added or removed. Moves: purchasing (purchase orders, suppliers, bills, returns to supplier) and shipments go under Products with the stock pages; accounts and tenders under Customers; devices and audit log under Staff. Renamed: Dashboard → Home, Sales → Orders, Stock → Inventory, Promotions → Discounts (section), Reports → Analytics (section). Shopify's Growth, Content and Markets have no pages here, so they are not in the menu.
 - Page titles follow the menu: Home, Orders, Inventory, Discounts, Customers (tab title and heading). Finance and Analytics open Bank transfers and Reports, which keep their own titles.
+
+## 16 Nov 2026 — m8: MySQL/MariaDB showcase build (branch feature/m8-mysql-showcase)
+- Why: a showcase on Hostinger's Node.js hosting, whose databases are MySQL/MariaDB. Not for production; main stays on Postgres.
+- Schema: every schema.ts on drizzle mysql-core; one generated migration in lib/db/mysql-migrations (100 tables).
+- Client: mysql2 pool, UTC session time zone, decimals as numbers, DATE as strings. withOrg() is a plain transaction (no row-level security; single organisation).
+- Queries: .returning() → $returningId()/select-back/affectedRows; upserts → onDuplicateKeyUpdate/ignore; Postgres SQL (casts, ilike, intervals, generate_series, distinct on, time zones, full join, advisory lock) rewritten. Dili day = UTC + 9 hours.
+- Ledger qty_after/lot_qty_after now computed in modules/inventory/service.ts (was a Postgres trigger).
+- Dropped Postgres-only guards (5 tests skipped): append-only ledger and audit triggers, deferred stock-level check, period-lock trigger. The till's own closed-period check remains.
+- Data: scripts/pg-to-mysql.ts copies a Postgres database into MySQL. Local: MYSQL_DATABASE_URL / MYSQL_TEST_DATABASE_URL in .env.local.
+- Checks: tsc clean, 482 tests pass (5 skipped), next build passes, storefront and all 26 back-office pages load from MariaDB 12.

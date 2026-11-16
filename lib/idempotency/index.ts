@@ -6,6 +6,7 @@
 import { createHash } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
 import type { Tx } from '../db/client';
+import { affectedRows } from '../db/mysql-result';
 import { idempotencyKeys } from './schema';
 
 export class IdempotencyConflict extends Error {
@@ -37,13 +38,12 @@ export async function idempotent<T>(
   if (!key || key.length > 128) throw new Error('A valid idempotency key (1-128 characters) is required');
   const hash = requestHash(request);
   // Claim the key. If another transaction holds it, this waits for that one to finish, then conflicts.
-  const claimed = await tx
-    .insert(idempotencyKeys)
-    .values({ organisationId, scope, key, requestHash: hash, response: PENDING })
-    .onConflictDoNothing()
-    .returning({ key: idempotencyKeys.key });
+  // INSERT IGNORE: 0 rows affected when the key already exists (MySQL has no ON CONFLICT ... RETURNING)
+  const claimed = affectedRows(
+    await tx.insert(idempotencyKeys).ignore().values({ organisationId, scope, key, requestHash: hash, response: PENDING }),
+  );
 
-  if (claimed.length === 0) {
+  if (claimed === 0) {
     const [existing] = await tx
       .select()
       .from(idempotencyKeys)

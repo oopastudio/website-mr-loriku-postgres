@@ -35,9 +35,9 @@
     "@react-pdf/renderer": "^4.9.0",
     "drizzle-orm": "^0.45.4",
     "lucide-react": "^0.468.0",
+    "mysql2": "^3.24.6",
     "next": "15.5.28",
     "otpauth": "^9.5.2",
-    "postgres": "^4.0.0",
     "qrcode": "^1.5.4",
     "react": "19.1.0",
     "react-dom": "19.1.0",
@@ -55,6 +55,7 @@
     "eslint": "^9",
     "eslint-config-next": "15.5.28",
     "playwright": "^1.65.0",
+    "postgres": "^4.1.1",
     "tsx": "^4.23.15",
     "typescript": "^5",
     "vitest": "^4.1.12"

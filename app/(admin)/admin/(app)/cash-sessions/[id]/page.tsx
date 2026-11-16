@@ -26,8 +26,8 @@ export default async function CashSessionPage({ params }: { params: Promise<{ id
     if (!row) return null;
     return {
       ...row,
-      byTender: await tx.select({ method: payments.method, n: sql<number>`sum(${payments.amountCents})::int` }).from(payments).where(eq(payments.cashSessionId, id)).groupBy(payments.method),
-      sales: (await tx.select({ n: sql<number>`count(*)::int` }).from(orders).where(eq(orders.cashSessionId, id)))[0].n,
+      byTender: await tx.select({ method: payments.method, n: sql<number>`sum(${payments.amountCents})`.mapWith(Number) }).from(payments).where(eq(payments.cashSessionId, id)).groupBy(payments.method),
+      sales: (await tx.select({ n: sql<number>`count(*)`.mapWith(Number) }).from(orders).where(eq(orders.cashSessionId, id)))[0].n,
       moves: await tx.select({ m: cashMovements, by: staff.name }).from(cashMovements).leftJoin(staff, eq(staff.id, cashMovements.staffId)).where(eq(cashMovements.cashSessionId, id)).orderBy(asc(cashMovements.createdAt)),
       expectedNow: row.c.status === 'open' ? await expectedCash(tx, id) : null,
     };

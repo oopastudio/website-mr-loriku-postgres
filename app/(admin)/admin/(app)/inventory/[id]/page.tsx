@@ -41,7 +41,7 @@ export default async function StockItemPage({ params, searchParams }: { params: 
       .leftJoin(categories, eq(categories.id, products.categoryId)).where(eq(stockItems.id, id)), orgId),
     withOrg((tx) => tx.select().from(stockLevels).where(eq(stockLevels.stockItemId, id)), orgId),
     withOrg((tx) => tx.select({ lot: lots, ll: lotLevels }).from(lots).leftJoin(lotLevels, and(eq(lotLevels.lotId, lots.id), eq(lotLevels.locationId, locationId)))
-      .where(eq(lots.stockItemId, id)).orderBy(sql`${lots.expiresOn} asc nulls last`, asc(lots.id)), orgId),
+      .where(eq(lots.stockItemId, id)).orderBy(sql`${lots.expiresOn} is null, ${lots.expiresOn} asc`, asc(lots.id)), orgId),
     withOrg((tx) => tx.select({ e: ledgerEntries, who: staff.name, lot: lots.code }).from(ledgerEntries).leftJoin(staff, eq(staff.id, ledgerEntries.staffId)).leftJoin(lots, eq(lots.id, ledgerEntries.lotId))
       .where(eq(ledgerEntries.stockItemId, id)).orderBy(desc(ledgerEntries.id)).limit(25), orgId),
   ]);

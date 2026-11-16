@@ -5,7 +5,7 @@
 
 import { and, asc, eq, gt, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
-import { currentOrgId, withOrg, type Tx } from '@/lib/db/client';
+import { currentOrgId, rowsOf, withOrg, type Tx } from '@/lib/db/client';
 import { sha256 } from '@/lib/crypto';
 import { writeAudit } from '@/lib/audit';
 import { idempotent } from '@/lib/idempotency';
@@ -20,7 +20,7 @@ import { pinLookup, verifySecret } from '@/modules/identity/passwords';
 import { applyMovement } from '@/modules/inventory/service';
 import { isClosed } from '@/modules/finance/service';
 import { lotLevels, lots, stockItems, stockLevels } from '@/modules/inventory/schema';
-import { locations, settings } from '@/modules/platform/schema';
+import { locations, organisations, settings } from '@/modules/platform/schema';
 import { returns } from '@/modules/orders/schema';
 import { cashMovements, cashSessions, orderLines, orders, payments, tills, type Till } from './schema';
 
@@ -37,9 +37,11 @@ export class SaleError extends Error {
 export async function createTillForDevice(tx: Tx, organisationId: number, deviceId: number, locationId: number, name: string) {
   const [loc] = await tx.select().from(locations).where(eq(locations.id, locationId));
   if (!loc) throw new SaleError('A till needs a location.');
-  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended('tills:' || ${organisationId}, 0))`);
-  const [{ n }] = await tx.select({ n: sql<number>`count(*)::int` }).from(tills);
-  const [till] = await tx.insert(tills).values({ organisationId, locationId, deviceId, code: `${loc.code}-T${n + 1}`, name }).returning();
+  // Serialises till numbering (was a Postgres advisory lock): lock the organisation row
+  await tx.select({ id: organisations.id }).from(organisations).where(eq(organisations.id, organisationId)).for('update');
+  const [{ n }] = await tx.select({ n: sql<number>`count(*)`.mapWith(Number) }).from(tills);
+  const [{ id }] = await tx.insert(tills).values({ organisationId, locationId, deviceId, code: `${loc.code}-T${n + 1}`, name }).$returningId();
+  const [till] = await tx.select().from(tills).where(eq(tills.id, id));
   return till;
 }
 
@@ -83,8 +85,8 @@ function tillPermissions(actor: Actor, locationId: number) {
 export async function unlockWithPin(ctx: TillContext, pin: string, ip?: string | null) {
   return withOrg(async (tx) => {
     const ident = `device:${ctx.deviceId}`;
-    const [{ n }] = await tx.select({ n: sql<number>`count(*)::int` }).from(loginAttempts)
-      .where(and(eq(loginAttempts.kind, 'pin'), eq(loginAttempts.identifier, ident), eq(loginAttempts.success, false), gt(loginAttempts.createdAt, sql`now() - ${LOCKOUT.window}::interval`)));
+    const [{ n }] = await tx.select({ n: sql<number>`count(*)`.mapWith(Number) }).from(loginAttempts)
+      .where(and(eq(loginAttempts.kind, 'pin'), eq(loginAttempts.identifier, ident), eq(loginAttempts.success, false), gt(loginAttempts.createdAt, new Date(Date.now() - LOCKOUT.windowMs))));
     if (n >= LOCKOUT.perAccount * 2) return { ok: false as const, reason: 'locked' as const };
     const [s] = /^\d{4}$/.test(pin) ? await tx.select().from(staff).where(eq(staff.pinLookup, pinLookup(pin, ctx.organisationId))) : [];
     const good = !!s && s.status === 'active' && (await verifySecret(s.pinHash, pin));
@@ -102,7 +104,7 @@ export async function bootstrap(ctx: TillContext) {
       getSettings(tx),
       tx.select({
         v: variants.id, p: products.title, t: variants.title, sku: variants.sku, bc: variants.barcode, price: variants.priceCents, tracked: stockItems.tracked,
-        avail: sql<number>`coalesce(${stockLevels.available}, 0)::int`,
+        avail: sql<number>`coalesce(${stockLevels.available}, 0)`.mapWith(Number),
       }).from(variants).innerJoin(products, eq(products.id, variants.productId)).leftJoin(stockItems, eq(stockItems.variantId, variants.id))
         .leftJoin(stockLevels, and(eq(stockLevels.stockItemId, stockItems.id), eq(stockLevels.locationId, ctx.till.locationId)))
         .where(eq(products.status, 'active')).orderBy(asc(products.title), asc(variants.position)),
@@ -213,7 +215,7 @@ async function openSession(tx: Tx, ctx: TillContext, op: z.infer<typeof OpenSess
   const short = ctx.till.code.split('-').pop()!;
   const { value } = await allocate(tx, ctx.organisationId, 'cash_session', { at, till: ctx.till.code });
   const number = `${op.training ? 'TRN-' : ''}CS-${short}-${dateParts(at).yymmdd}-${value}`;
-  const [s] = await tx.insert(cashSessions).values({ organisationId: ctx.organisationId, clientId: op.id, number, tillId: ctx.till.id, locationId: ctx.till.locationId, training: op.training, openedBy: op.staffId, openedAt: at, openingFloatCents: op.floatCents }).returning();
+  const [s] = await tx.insert(cashSessions).values({ organisationId: ctx.organisationId, clientId: op.id, number, tillId: ctx.till.id, locationId: ctx.till.locationId, training: op.training, openedBy: op.staffId, openedAt: at, openingFloatCents: op.floatCents }).$returningId();
   await writeAudit(tx, { organisationId: ctx.organisationId, action: 'cash_session.open', actorStaffId: op.staffId, locationId: ctx.till.locationId, deviceId: ctx.deviceId, entityType: 'cash_session', entityId: s.id, after: { number, floatCents: op.floatCents, training: op.training } });
   return { number };
 }
@@ -241,17 +243,17 @@ async function cashMove(tx: Tx, ctx: TillContext, op: z.infer<typeof CashMove>) 
   if (outcome === 'approval' && !s.training) {
     approvalId = (await settleApproval(tx, ctx, actor, { type: 'cash_movement', refType: 'cash_movement', refId: op.id, amountCents: op.amountCents, details: { direction: op.direction, note: op.note }, cashSessionId: s.id }, op.approvalId, op.offlineApproval)).id;
   }
-  const [m] = await tx.insert(cashMovements).values({ organisationId: ctx.organisationId, clientId: op.id, cashSessionId: s.id, kind: op.direction, amountCents: op.amountCents, note: op.note, staffId: op.staffId, approvalId, createdAt: new Date(op.at) }).returning();
+  const [m] = await tx.insert(cashMovements).values({ organisationId: ctx.organisationId, clientId: op.id, cashSessionId: s.id, kind: op.direction, amountCents: op.amountCents, note: op.note, staffId: op.staffId, approvalId, createdAt: new Date(op.at) }).$returningId();
   await writeAudit(tx, { organisationId: ctx.organisationId, action: `cash.${op.direction}`, actorStaffId: op.staffId, locationId: ctx.till.locationId, deviceId: ctx.deviceId, entityType: 'cash_session', entityId: s.id, after: { amountCents: op.amountCents, note: op.note, approvalId } });
   return { movementId: m.id };
 }
 
 /** Expected cash in the drawer: float + cash taken − cash refunded + cash in − cash out. */
 export async function expectedCash(tx: Tx, sessionId: number) {
-  const [r] = await tx.execute(sql`
+  const [r] = rowsOf<{ expected: string }>(await tx.execute(sql`
     select (select opening_float_cents from cash_sessions where id = ${sessionId})
       + coalesce((select sum(amount_cents) from payments where cash_session_id = ${sessionId} and method = 'cash'), 0)
-      + coalesce((select sum(case when kind = 'in' then amount_cents else -amount_cents end) from cash_movements where cash_session_id = ${sessionId}), 0) as expected`) as unknown as { expected: string }[];
+      + coalesce((select sum(case when kind = 'in' then amount_cents else -amount_cents end) from cash_movements where cash_session_id = ${sessionId}), 0) as expected`));
   return Number(r.expected);
 }
 
@@ -340,12 +342,13 @@ async function recordSale(tx: Tx, ctx: TillContext, op: z.infer<typeof Sale>) {
   for (const p of op.payments) if (p.method === 'cash' && p.tenderedCents != null && p.tenderedCents < p.amountCents) throw new SaleError('Cash handed over is less than the amount.');
   const at = new Date(op.at);
   const flags: string[] = (op as { postedLate?: boolean }).postedLate ? ['posted_after_close'] : [];
-  const [order] = await tx.insert(orders).values({
+  const [{ id: orderId }] = await tx.insert(orders).values({
     organisationId: ctx.organisationId, clientId: op.id, number: op.number, channel: 'till', locationId: loc, tillId: ctx.till.id, cashSessionId: s.id, staffId: op.staffId,
     customerName: op.customer?.name?.trim() || null, customerPhone: op.customer?.phone?.trim() || null, status: paid >= total ? 'completed' : 'open',
     paymentStatus: captured >= total ? 'paid' : captured > 0 ? 'partially_paid' : 'unpaid', fulfilmentStatus: 'fulfilled', subtotalCents: subtotal, discountCents: discount, taxCents: tax, totalCents: total, paidCents: captured,
     training: op.training, offline: op.offline, createdAt: at, completedAt: paid >= total ? at : null,
-  }).returning();
+  }).$returningId();
+  const order = { id: orderId, number: op.number };
 
   // Stock: earliest-expiry lot first; a sale already made offline is recorded even if stock runs short, and flagged
   const moves = [];
@@ -386,16 +389,16 @@ async function recordSale(tx: Tx, ctx: TillContext, op: z.infer<typeof Sale>) {
   }
   if (flags.length) await tx.update(orders).set({ flags }).where(eq(orders.id, order.id));
   const seq = Number(op.number.split('-').pop());
-  if (!op.training) await tx.update(tills).set({ lastSaleSeq: sql`greatest(${tills.lastSaleSeq}, ${seq})` }).where(eq(tills.id, ctx.till.id));
+  if (!op.training) await tx.update(tills).set({ lastSaleSeq: sql`greatest(coalesce(${tills.lastSaleSeq}, 0), ${seq})` }).where(eq(tills.id, ctx.till.id));
   if (discount > 0 || needs.length) await writeAudit(tx, { organisationId: ctx.organisationId, action: 'sale.discount', actorStaffId: op.staffId, locationId: loc, deviceId: ctx.deviceId, entityType: 'order', entityId: order.id, after: { number: op.number, discountCents: discount, overrides: needs.map((n) => n.type) } });
   return { orderId: order.id, number: order.number, totalCents: total, flags };
 }
 
 /** Earliest-expiry lot first; anything short comes from the last lot (going negative, flagged on the order). */
 async function pickLots(tx: Tx, ctx: TillContext, stockItemId: number, quantity: number, at: Date) {
-  const rows = await tx.select({ id: lots.id, available: sql<number>`coalesce(${lotLevels.available}, 0)::int` }).from(lots)
+  const rows = await tx.select({ id: lots.id, available: sql<number>`coalesce(${lotLevels.available}, 0)`.mapWith(Number) }).from(lots)
     .leftJoin(lotLevels, and(eq(lotLevels.lotId, lots.id), eq(lotLevels.locationId, ctx.till.locationId)))
-    .where(eq(lots.stockItemId, stockItemId)).orderBy(sql`${lots.expiresOn} asc nulls last`, asc(lots.id));
+    .where(eq(lots.stockItemId, stockItemId)).orderBy(sql`${lots.expiresOn} is null`, asc(lots.expiresOn), asc(lots.id));
   const used: { lotId: number; quantity: number }[] = [];
   let left = quantity;
   for (const r of rows) {
@@ -408,7 +411,7 @@ async function pickLots(tx: Tx, ctx: TillContext, stockItemId: number, quantity:
     if (!lotId) {
       // No lot yet (no opening stock): a placeholder lot, so the shortage is visible and countable
       const code = `UNCOUNTED-${dateParts(at).yymmdd}`;
-      await tx.insert(lots).values({ organisationId: ctx.organisationId, stockItemId, code, note: 'Created by a sale with no stock on record' }).onConflictDoNothing();
+      await tx.insert(lots).ignore().values({ organisationId: ctx.organisationId, stockItemId, code, note: 'Created by a sale with no stock on record' });
       [{ id: lotId }] = await tx.select({ id: lots.id }).from(lots).where(and(eq(lots.stockItemId, stockItemId), eq(lots.code, code)));
     }
     const existing = used.find((u) => u.lotId === lotId);

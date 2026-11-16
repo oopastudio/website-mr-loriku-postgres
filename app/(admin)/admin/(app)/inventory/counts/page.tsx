@@ -26,7 +26,7 @@ export default async function CountsPage({ searchParams }: { searchParams: Flash
   const orgId = s.actor.organisationId;
   const [locations, rows] = await Promise.all([
     listLocations(orgId),
-    withOrg((tx) => tx.select({ c: stockCounts, by: staff.name, lines: sql<number>`(select count(*)::int from stock_count_lines l where l.count_id = stock_counts.id)` })
+    withOrg((tx) => tx.select({ c: stockCounts, by: staff.name, lines: sql<number>`(select count(*) from stock_count_lines l where l.count_id = stock_counts.id)`.mapWith(Number) })
       .from(stockCounts).leftJoin(staff, eq(staff.id, stockCounts.createdBy)).orderBy(desc(stockCounts.id)).limit(100), orgId),
   ]);
   const locCode = new Map(locations.map((l) => [l.id, l.code]));

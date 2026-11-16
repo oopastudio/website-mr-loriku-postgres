@@ -27,7 +27,7 @@ export default async function PromotionPage({ params, searchParams }: { params: 
     withOrg(async (tx) => {
       const [p] = await tx.select().from(promotions).where(eq(promotions.id, id));
       if (!p) return null;
-      const [{ n, off }] = await tx.select({ n: sql<number>`count(*)::int`, off: sql<number>`coalesce(sum(${promotionRedemptions.discountCents}), 0)::int` }).from(promotionRedemptions).where(eq(promotionRedemptions.promotionId, id));
+      const [{ n, off }] = await tx.select({ n: sql<number>`count(*)`.mapWith(Number), off: sql<number>`coalesce(sum(${promotionRedemptions.discountCents}), 0)`.mapWith(Number) }).from(promotionRedemptions).where(eq(promotionRedemptions.promotionId, id));
       const recent = await tx.select({ r: promotionRedemptions, order: orders.number }).from(promotionRedemptions).innerJoin(orders, eq(orders.id, promotionRedemptions.orderId))
         .where(eq(promotionRedemptions.promotionId, id)).orderBy(desc(promotionRedemptions.createdAt)).limit(20);
       return { p, n, off, recent };

@@ -13,7 +13,7 @@ config({ path: '.env.local', quiet: true });
 
 import { randomUUID } from 'node:crypto';
 import { and, eq, gt, inArray, isNotNull, sql, type SQL } from 'drizzle-orm';
-import { withOrg, type Tx } from '@/lib/db/client';
+import { rowsOf, withOrg, type Tx } from '@/lib/db/client';
 import { formatTillSale } from '@/lib/numbering';
 import { products, variants } from '@/modules/catalogue/schema';
 import { companies as companyRows } from '@/modules/customers/schema';
@@ -74,11 +74,11 @@ type Item = { variantId: number; stockItemId: number; title: string; price: numb
 
 async function main() {
   if (process.env.NODE_ENV === 'production') throw new Error('Demo data is never seeded in production.');
-  const host = new URL(process.env.DATABASE_URL ?? 'postgres://x').hostname;
-  if (!['127.0.0.1', 'localhost', '::1'].includes(host)) throw new Error(`Demo data goes only into a database on this machine (DATABASE_URL points at ${host}).`);
+  const host = new URL(process.env.MYSQL_DATABASE_URL || process.env.DATABASE_URL || 'mysql://x').hostname;
+  if (!['127.0.0.1', 'localhost', '::1', '[::1]'].includes(host)) throw new Error(`Demo data goes only into a database on this machine (the database URL points at ${host}).`);
 
   /** True when the query returns a row: each section checks for its own data first, so a re-run fills only what is missing. */
-  const has = async (q: SQL) => ((await withOrg((tx) => tx.execute(q), ORG)) as unknown as unknown[]).length > 0;
+  const has = async (q: SQL) => rowsOf(await withOrg((tx) => tx.execute(q), ORG)).length > 0;
 
   // ---- People ----
   const actor = async (email: string) => withOrg(async (tx) => {
@@ -91,13 +91,13 @@ async function main() {
   const [shop] = await withOrg((tx) => tx.select().from(locations).where(eq(locations.code, 'DIL-01')), ORG);
   if (!shop) throw new Error('Run npm run db:seed first (no DIL-01 location).');
   await withOrg((tx) => tx.insert(settings).values({ organisationId: ORG, key: 'portal_location_code', value: shop.code })
-    .onConflictDoUpdate({ target: [settings.organisationId, settings.key], set: { value: shop.code }, where: sql`${settings.value} = '""'::jsonb` }), ORG);
+    .onDuplicateKeyUpdate({ set: { value: sql`if(json_unquote(${settings.value}) = '', values(${settings.value}), ${settings.value})` } }), ORG); // only fills an empty setting
 
   // ---- The items we trade: 160 priced, tracked variants spread over the catalogue ----
   const pool: Item[] = await withOrg((tx) => tx.select({ variantId: variants.id, stockItemId: stockItems.id, title: products.title, price: variants.priceCents })
     .from(variants).innerJoin(products, eq(products.id, variants.productId)).innerJoin(stockItems, eq(stockItems.variantId, variants.id))
     .where(and(eq(products.status, 'active'), eq(stockItems.tracked, true), gt(variants.priceCents, 50), isNotNull(products.categoryId)))
-    .orderBy(sql`md5(${variants.id}::text)`).limit(160), ORG) as Item[];
+    .orderBy(sql`md5(${variants.id})`).limit(160), ORG) as Item[];
   if (pool.length < 40) throw new Error('Not enough priced products in the catalogue; import it first (npm run db:import).');
   const fast = pool.slice(0, 40); // sell most days
   const steady = pool.slice(40, 120);
@@ -182,7 +182,7 @@ async function main() {
 
   // ---- 60 days of till sales on T1, a session a day ----
   const [till] = await withOrg((tx) => tx.select().from(tills).where(eq(tills.code, `${shop.code}-T1`)), ORG);
-  if (till && !(await has(sql`select 1 from orders where till_id = ${till.id} offset 50 limit 1`))) {
+  if (till && !(await has(sql`select 1 from orders where till_id = ${till.id} limit 1 offset 50`))) {
     await withOrg((tx) => tx.update(cashSessions).set({ status: 'closed', closedAt: new Date() }).where(and(eq(cashSessions.tillId, till.id), eq(cashSessions.status, 'open'))), ORG);
     const ctx: TillContext = { till, deviceId: till.deviceId!, organisationId: ORG, locationCode: shop.code };
     let seq = till.lastSaleSeq;
@@ -221,13 +221,13 @@ async function main() {
   // ---- Two returns on older till sales: one refunded from today's drawer, one waiting ----
   const [drawer] = till ? await withOrg((tx) => tx.select().from(cashSessions).where(and(eq(cashSessions.tillId, till.id), eq(cashSessions.status, 'open'))), ORG) : [];
   if (drawer && !(await has(sql`select 1 from returns limit 1`))) {
-    const back = (await withOrg((tx) => tx.execute(sql`select id from orders where till_id = ${till.id} and status = 'completed' and created_at < now() - interval '20 days' order by created_at limit 2`), ORG)) as unknown as { id: number }[];
+    const back = rowsOf<{ id: number }>(await withOrg((tx) => tx.execute(sql`select id from orders where till_id = ${till.id} and status = 'completed' and created_at < now() - interval 20 day order by created_at limit 2`), ORG));
     for (const [i, o] of back.entries()) {
       await step('return', async () => {
-        const r = await withOrg((tx) => tx.execute(sql`select id from order_lines where order_id = ${o.id} order by position limit 1`), ORG) as unknown as { id: number }[];
+        const r = rowsOf<{ id: number }>(await withOrg((tx) => tx.execute(sql`select id from order_lines where order_id = ${o.id} order by position limit 1`), ORG));
         const ret = await createReturn({ staff: manager, source: 'back_office' }, { orderId: Number(o.id), lines: [{ orderLineId: Number(r[0].id), quantity: 1, reason: i === 0 ? 'faulty' : 'wrong_size' }], refundTo: 'original', note: i === 0 ? 'Zip broken after two days.' : 'Wrong size for the child.' });
         if (i === 0) {
-          const rl = await withOrg((tx) => tx.execute(sql`select id from return_lines where return_id = ${ret.id}`), ORG) as unknown as { id: number }[];
+          const rl = rowsOf<{ id: number }>(await withOrg((tx) => tx.execute(sql`select id from return_lines where return_id = ${ret.id}`), ORG));
           await completeReturn(manager, ret.id, { dispositions: rl.map((x) => ({ returnLineId: Number(x.id), disposition: 'damaged' as const })), cashSessionId: drawer.id });
         }
       });
@@ -275,7 +275,7 @@ async function main() {
   const onSale = new Set((await withOrg((tx) => tx.select({ id: variants.id }).from(variants).where(and(inArray(variants.id, pool.map((p) => p.variantId)), eq(variants.available, true))), ORG)).map((r) => r.id));
   const webFast = fast.filter((i) => onSale.has(i.variantId));
   const webSteady = steady.filter((i) => onSale.has(i.variantId));
-  const [{ n: webDone }] = (await withOrg((tx) => tx.execute(sql`select count(*)::int as n from orders where customer_email like '%@example.tl'`), ORG)) as unknown as { n: number }[];
+  const [{ n: webDone }] = rowsOf<{ n: number }>(await withOrg((tx) => tx.execute(sql`select count(*) as n from orders where customer_email like '%@example.tl'`), ORG));
   const webOrders: { id: number; ago: number; k: number }[] = [];
   for (let k = webDone; k < 24 && webFast.length && webSteady.length; k++) {
     const name = person();
@@ -300,7 +300,7 @@ async function main() {
         const owed = o.totalCents - o.paidCents; // a bank transfer not yet matched is paid at the counter instead
         await handOver(cashier, o.id, { code: o.pickupCode!, payment: owed > 0 ? { method: 'cash', amountCents: owed } : null });
       } else {
-        const lines = await withOrg((tx) => tx.execute(sql`select id, quantity from order_lines where order_id = ${o.id}`), ORG) as unknown as { id: number; quantity: number }[];
+        const lines = rowsOf<{ id: number; quantity: number }>(await withOrg((tx) => tx.execute(sql`select id, quantity from order_lines where order_id = ${o.id}`), ORG));
         const d = await createDocket(logistics, { orderId: o.id, lines: lines.map((l) => ({ orderLineId: Number(l.id), quantity: l.quantity })), packages: 1 });
         if (ago <= 6) return;
         await dispatchDocket(logistics, d.id, { vehicle: 'Hilux 12-345' });
@@ -367,7 +367,7 @@ async function main() {
     await refreshSalesDaily(tx, ORG, dayOffset(DAYS + 2));
     await refreshSuggestions(tx, ORG);
     await tx.insert(settings).values({ organisationId: ORG, key: 'demo_seeded_at', value: new Date().toISOString() })
-      .onConflictDoUpdate({ target: [settings.organisationId, settings.key], set: { value: new Date().toISOString() } });
+      .onDuplicateKeyUpdate({ set: { value: new Date().toISOString() } });
   }, ORG);
 
   console.log(failures ? `Done, with ${failures} step(s) skipped (see the warnings above).` : 'Done.');

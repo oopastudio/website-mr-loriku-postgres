@@ -3,7 +3,7 @@ import { AlertCircle, Boxes, CalendarDays, CircleCheck, Clock, Gavel, Landmark, 
 import type { Metadata } from 'next';
 import { and, desc, eq, gt, inArray, isNull, sql } from 'drizzle-orm';
 import { requireStaff } from '@/lib/auth/staff';
-import { withOrg } from '@/lib/db/client';
+import { rowsOf, withOrg } from '@/lib/db/client';
 import { can } from '@/lib/permissions';
 import { isLang, translator } from '@/lib/i18n';
 import { staffTr } from '@/lib/i18n/server';
@@ -32,9 +32,11 @@ export async function generateMetadata(): Promise<Metadata> {
 // `alert` is how a red card reads in the Needs attention list, where it stands without its section's context
 type Stat = { label: string; value: string; note?: string; href?: string; bad?: boolean; alert?: string; alertValue?: string };
 const money = (c: number) => `$${(c / 100).toLocaleString('en-AU', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-const n = sql<number>`count(*)::int`;
-const DILI_TODAY = sql`(now() at time zone 'Asia/Dili')::date`;
-const isToday = (col: unknown) => sql`(${col} at time zone 'Asia/Dili')::date = ${DILI_TODAY}`;
+const n = sql<number>`count(*)`.mapWith(Number);
+// Asia/Dili is UTC+9 with no daylight saving; datetimes are stored in UTC. A fixed offset avoids needing MySQL's time zone tables.
+const diliDate = (col: unknown) => sql`date(${col} + interval 9 hour)`;
+const DILI_TODAY = diliDate(sql`utc_timestamp()`);
+const isToday = (col: unknown) => sql`${diliDate(col)} = ${DILI_TODAY}`;
 const SECTION_ICONS: Record<string, LucideIcon> = { Today: CalendarDays, 'My shift': Clock, Stock: Boxes, Finance: Landmark, Tenders: Gavel, System: Settings };
 type TenderRow = { id: number; number: string; title: string; status: string; deadline: Date; docs: number; ready: number; missing: number; milestones: number; done: number; nextDue: string | null; overdue: number; shipping: number; late: number };
 
@@ -53,12 +55,12 @@ export default async function Dashboard() {
     const realToday = and(eq(orders.training, false), sql`${orders.status} <> 'cancelled'`, isToday(orders.createdAt));
 
     if (lead) {
-      const [today] = await tx.select({ count: n, total: sql<number>`coalesce(sum(${orders.totalCents}), 0)::int`, disc: sql<number>`coalesce(sum(${orders.discountCents}), 0)::int` }).from(orders).where(realToday);
+      const [today] = await tx.select({ count: n, total: sql<number>`coalesce(sum(${orders.totalCents}), 0)`.mapWith(Number), disc: sql<number>`coalesce(sum(${orders.discountCents}), 0)`.mapWith(Number) }).from(orders).where(realToday);
       const pending = await one(tx.select({ v: n }).from(approvalRequests).where(and(eq(approvalRequests.status, 'pending'), decidable(s.actor))));
-      const [disc] = await tx.select({ count: n, sum: sql<number>`coalesce(sum(${cashSessions.discrepancyCents}), 0)::int` }).from(cashSessions)
-        .where(and(eq(cashSessions.training, false), sql`${cashSessions.discrepancyCents} <> 0`, gt(cashSessions.closedAt, sql`now() - interval '7 days'`)));
-      const stale = await one(tx.select({ v: n }).from(cashSessions).where(and(eq(cashSessions.status, 'open'), eq(cashSessions.training, false), sql`(${cashSessions.openedAt} at time zone 'Asia/Dili')::date < ${DILI_TODAY}`)));
-      const flagged = await one(tx.select({ v: n }).from(orders).where(and(sql`jsonb_array_length(${orders.flags}) > 0`, gt(orders.createdAt, sql`now() - interval '7 days'`))));
+      const [disc] = await tx.select({ count: n, sum: sql<number>`coalesce(sum(${cashSessions.discrepancyCents}), 0)`.mapWith(Number) }).from(cashSessions)
+        .where(and(eq(cashSessions.training, false), sql`${cashSessions.discrepancyCents} <> 0`, gt(cashSessions.closedAt, sql`utc_timestamp() - interval 7 day`)));
+      const stale = await one(tx.select({ v: n }).from(cashSessions).where(and(eq(cashSessions.status, 'open'), eq(cashSessions.training, false), sql`${diliDate(cashSessions.openedAt)} < ${DILI_TODAY}`)));
+      const flagged = await one(tx.select({ v: n }).from(orders).where(and(sql`json_length(${orders.flags}) > 0`, gt(orders.createdAt, sql`utc_timestamp() - interval 7 day`))));
       out.push({
         label: 'Today',
         title: tr('Today'),
@@ -73,10 +75,10 @@ export default async function Dashboard() {
     }
 
     if (has('cashier', 'sales_staff') && !lead) {
-      const [mine] = await tx.select({ count: n, total: sql<number>`coalesce(sum(${orders.totalCents}), 0)::int` }).from(orders).where(and(realToday, eq(orders.staffId, me)));
+      const [mine] = await tx.select({ count: n, total: sql<number>`coalesce(sum(${orders.totalCents}), 0)`.mapWith(Number) }).from(orders).where(and(realToday, eq(orders.staffId, me)));
       const waiting = await one(tx.select({ v: n }).from(approvalRequests).where(and(eq(approvalRequests.requestedBy, me), eq(approvalRequests.status, 'pending'))));
       const ready = await one(tx.select({ v: n }).from(approvalRequests).where(and(eq(approvalRequests.requestedBy, me), inArray(approvalRequests.status, ['approved', 'approved_with_changes']))));
-      const session = has('cashier') ? (await tx.select({ number: cashSessions.number, old: sql<boolean>`(${cashSessions.openedAt} at time zone 'Asia/Dili')::date < ${DILI_TODAY}` }).from(cashSessions).where(and(eq(cashSessions.openedBy, me), eq(cashSessions.status, 'open'), eq(cashSessions.training, false))).limit(1))[0] : undefined;
+      const session = has('cashier') ? (await tx.select({ number: cashSessions.number, old: sql<boolean>`${diliDate(cashSessions.openedAt)} < ${DILI_TODAY}`.mapWith(Boolean) }).from(cashSessions).where(and(eq(cashSessions.openedBy, me), eq(cashSessions.status, 'open'), eq(cashSessions.training, false))).limit(1))[0] : undefined;
       out.push({
         label: 'My shift',
         title: tr('My shift'),
@@ -92,8 +94,8 @@ export default async function Dashboard() {
     if (has('logistics', 'manager', 'owner')) {
       const counts = await one(tx.select({ v: n }).from(stockCounts).where(eq(stockCounts.status, 'submitted')));
       const negative = await one(tx.select({ v: n }).from(stockLevels).where(sql`${stockLevels.available} < 0`));
-      const expiring = (days: number) => one(tx.select({ v: sql<number>`count(distinct ${lots.id})::int` }).from(lots).innerJoin(lotLevels, eq(lotLevels.lotId, lots.id))
-        .where(and(sql`${lots.expiresOn} <= ${DILI_TODAY} + ${days}::int`, sql`${lotLevels.available} + ${lotLevels.onHold} > 0`)));
+      const expiring = (days: number) => one(tx.select({ v: sql<number>`count(distinct ${lots.id})`.mapWith(Number) }).from(lots).innerJoin(lotLevels, eq(lotLevels.lotId, lots.id))
+        .where(and(sql`${lots.expiresOn} <= ${DILI_TODAY} + interval ${days} day`, sql`${lotLevels.available} + ${lotLevels.onHold} > 0`)));
       const unplaced = await one(tx.select({ v: n }).from(products).where(and(isNull(products.categoryId), sql`${products.status} <> 'archived'`)));
       const due = await toReceive(tx);
       const late = due.po.filter((p) => p.expectedOn && p.expectedOn < new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dili' }).format(new Date())).length;
@@ -112,13 +114,13 @@ export default async function Dashboard() {
 
     if (has('accountant', 'owner')) {
       const unmatched = await one(tx.select({ v: n }).from(bankLines).where(eq(bankLines.status, 'unmatched')));
-      const [awaiting] = await tx.select({ count: n, sum: sql<number>`coalesce(sum(${payments.amountCents}), 0)::int` }).from(payments).where(eq(payments.status, 'awaiting'));
+      const [awaiting] = await tx.select({ count: n, sum: sql<number>`coalesce(sum(${payments.amountCents}), 0)`.mapWith(Number) }).from(payments).where(eq(payments.status, 'awaiting'));
       const [lastClosed] = await tx.select({ p: periodLocks.period }).from(periodLocks).where(eq(periodLocks.status, 'closed')).orderBy(desc(periodLocks.period)).limit(1);
       const failed = await one(tx.select({ v: n }).from(outbox).where(eq(outbox.status, 'dead')));
-      const [overdue] = await tx.select({ count: n, sum: sql<number>`coalesce(sum(${invoices.totalCents} - ${invoices.paidCents}), 0)::int` }).from(invoices)
+      const [overdue] = await tx.select({ count: n, sum: sql<number>`coalesce(sum(${invoices.totalCents} - ${invoices.paidCents}), 0)`.mapWith(Number) }).from(invoices)
         .where(and(inArray(invoices.status, ['open', 'part_paid']), sql`${invoices.dueOn} < ${DILI_TODAY}`));
       const held = await one(tx.select({ v: n }).from(companies).where(eq(companies.onHold, true)));
-      const billsDue = await one(tx.select({ v: n }).from(supplierBills).where(and(eq(supplierBills.kind, 'bill'), inArray(supplierBills.status, ['open', 'part_paid']), sql`${supplierBills.dueDate} <= ${DILI_TODAY} + 7`)));
+      const billsDue = await one(tx.select({ v: n }).from(supplierBills).where(and(eq(supplierBills.kind, 'bill'), inArray(supplierBills.status, ['open', 'part_paid']), sql`${supplierBills.dueDate} <= ${DILI_TODAY} + interval 7 day`)));
       const variances = await one(tx.select({ v: n }).from(supplierBills).where(and(eq(supplierBills.match, 'variance'), sql`${supplierBills.status} <> 'void'`)));
       const poLimit = await poApprovalLimit(tx, s.actor);
       const toApprove = poLimit != null ? await one(tx.select({ v: n }).from(purchaseOrders).where(and(eq(purchaseOrders.status, 'submitted'), sql`${purchaseOrders.createdBy} <> ${s.staff.id}`, sql`coalesce(${purchaseOrders.estUsdCents}, 0) <= ${poLimit}`))) : 0;
@@ -139,12 +141,12 @@ export default async function Dashboard() {
 
     if (can(s.actor, 'tender.manage')) {
       const live = await one(tx.select({ v: n }).from(tenders).where(inArray(tenders.status, ['open', 'preparing'])));
-      const soon = await one(tx.select({ v: n }).from(tenders).where(and(inArray(tenders.status, ['open', 'preparing']), sql`${tenders.deadline} <= now() + interval '7 days'`)));
+      const soon = await one(tx.select({ v: n }).from(tenders).where(and(inArray(tenders.status, ['open', 'preparing']), sql`${tenders.deadline} <= utc_timestamp() + interval 7 day`)));
       const awaiting = await one(tx.select({ v: n }).from(tenders).where(eq(tenders.status, 'submitted')));
-      const [contracts] = await tx.select({ count: n, value: sql<number>`coalesce(sum(${tenders.valueCents}), 0)::bigint` }).from(tenders).where(inArray(tenders.status, ['won', 'delivering']));
+      const [contracts] = await tx.select({ count: n, value: sql<number>`coalesce(sum(${tenders.valueCents}), 0)`.mapWith(Number) }).from(tenders).where(inArray(tenders.status, ['won', 'delivering']));
       const overdue = await one(tx.select({ v: n }).from(contractMilestones).innerJoin(tenders, eq(tenders.id, contractMilestones.tenderId)).where(and(isNull(contractMilestones.doneOn), sql`${contractMilestones.dueOn} < ${DILI_TODAY}`, inArray(tenders.status, ['won', 'delivering']))));
       const lateShips = await one(tx.select({ v: n }).from(shipments).where(and(sql`${shipments.status} not in ('received', 'delivered_to_client')`, sql`${shipments.eta} < ${DILI_TODAY}`)));
-      const expiring = await one(tx.select({ v: n }).from(companyDocuments).where(sql`${companyDocuments.expiresOn} <= ${DILI_TODAY} + 30`));
+      const expiring = await one(tx.select({ v: n }).from(companyDocuments).where(sql`${companyDocuments.expiresOn} <= ${DILI_TODAY} + interval 30 day`));
       out.push({
         label: 'Tenders',
         title: tr('Tenders'),
@@ -165,7 +167,7 @@ export default async function Dashboard() {
         title: tr('System'),
         stats: [
           { label: tr('Active staff'), value: String(await one(tx.select({ v: n }).from(staff).where(eq(staff.status, 'active')))), href: can(s.actor, 'staff.manage') ? '/admin/staff' : undefined },
-          { label: tr('Signed in now'), value: String(await one(tx.select({ v: n }).from(staffSessions).where(and(isNull(staffSessions.revokedAt), eq(staffSessions.twoFactorPassed, true), gt(staffSessions.lastSeenAt, sql`now() - interval '12 hours'`))))) },
+          { label: tr('Signed in now'), value: String(await one(tx.select({ v: n }).from(staffSessions).where(and(isNull(staffSessions.revokedAt), eq(staffSessions.twoFactorPassed, true), gt(staffSessions.lastSeenAt, sql`utc_timestamp() - interval 12 hour`))))) },
           { label: tr('Registered devices'), value: String(await one(tx.select({ v: n }).from(devices).where(eq(devices.status, 'active')))), href: '/admin/devices' },
           { label: tr('Messages waiting to send'), value: String(await one(tx.select({ v: n }).from(outbox).where(sql`${outbox.status} in ('pending','processing')`))), note: tr('Email and push') },
         ],
@@ -177,16 +179,16 @@ export default async function Dashboard() {
   // Sales today against the same day last week, and the last 14 days, for the Owner and Manager
   const trend = lead
     ? await withOrg(async (tx) => {
-      const days = (await tx.execute(sql`
-        with d as (select generate_series(${DILI_TODAY} - 13, ${DILI_TODAY}, interval '1 day')::date as day),
-        s as (select (o.created_at at time zone 'Asia/Dili')::date as day, sum(o.total_cents)::bigint as total, count(*)::int as n
-              from orders o where o.training = false and o.status <> 'cancelled' and o.created_at > now() - interval '15 days' group by 1)
-        select d.day::text, coalesce(s.total, 0)::bigint as total, coalesce(s.n, 0)::int as n from d left join s on s.day = d.day order by 1`)) as unknown as { day: string; total: number; n: number }[];
-      const [weekAgo] = (await tx.execute(sql`
-        select coalesce(sum(o.total_cents), 0)::bigint as total from orders o
-        where o.training = false and o.status <> 'cancelled' and (o.created_at at time zone 'Asia/Dili')::date = ${DILI_TODAY} - 7
-          and (o.created_at at time zone 'Asia/Dili')::time <= (now() at time zone 'Asia/Dili')::time`)) as unknown as { total: number }[];
-      return { days: days.map((d) => ({ ...d, total: Number(d.total) })), weekAgo: Number(weekAgo.total) };
+      const days = rowsOf<{ day: string; total: number; n: number }>(await tx.execute(sql`
+        with recursive d as (select ${DILI_TODAY} - interval 13 day as day union all select day + interval 1 day from d where day < ${DILI_TODAY}),
+        s as (select date(o.created_at + interval 9 hour) as day, sum(o.total_cents) as total, count(*) as n
+              from orders o where o.training = false and o.status <> 'cancelled' and o.created_at > utc_timestamp() - interval 15 day group by 1)
+        select cast(d.day as char) as day, coalesce(s.total, 0) as total, coalesce(s.n, 0) as n from d left join s on s.day = d.day order by 1`));
+      const [weekAgo] = rowsOf<{ total: number }>(await tx.execute(sql`
+        select coalesce(sum(o.total_cents), 0) as total from orders o
+        where o.training = false and o.status <> 'cancelled' and date(o.created_at + interval 9 hour) = ${DILI_TODAY} - interval 7 day
+          and time(o.created_at + interval 9 hour) <= time(utc_timestamp() + interval 9 hour)`));
+      return { days: days.map((d) => ({ ...d, total: Number(d.total), n: Number(d.n) })), weekAgo: Number(weekAgo.total) };
     }, s.actor.organisationId)
     : null;
   const now = new Date();
@@ -200,15 +202,15 @@ export default async function Dashboard() {
     ? await withOrg(async (tx) => {
       const rows = await tx.select({
         t: tenders,
-        docs: sql<number>`(select count(*) from tender_documents d where d.tender_id = "tenders"."id" and d.required)::int`,
-        ready: sql<number>`(select count(*) from tender_documents d where d.tender_id = "tenders"."id" and d.required and d.status in ('ready', 'submitted'))::int`,
-        missing: sql<number>`(select count(*) from tender_documents d where d.tender_id = "tenders"."id" and d.required and d.status = 'missing')::int`,
-        milestones: sql<number>`(select count(*) from contract_milestones m where m.tender_id = "tenders"."id")::int`,
-        done: sql<number>`(select count(*) from contract_milestones m where m.tender_id = "tenders"."id" and m.done_on is not null)::int`,
-        nextDue: sql<string | null>`(select min(m.due_on)::text from contract_milestones m where m.tender_id = "tenders"."id" and m.done_on is null)`,
-        overdue: sql<number>`(select count(*) from contract_milestones m where m.tender_id = "tenders"."id" and m.done_on is null and m.due_on < ${DILI_TODAY})::int`,
-        shipping: sql<number>`(select count(*) from shipments x where x.tender_id = "tenders"."id" and x.status not in ('received', 'delivered_to_client'))::int`,
-        late: sql<number>`(select count(*) from shipments x where x.tender_id = "tenders"."id" and x.status not in ('received', 'delivered_to_client') and x.eta < ${DILI_TODAY})::int`,
+        docs: sql<number>`(select count(*) from tender_documents d where d.tender_id = ${tenders.id} and d.required)`,
+        ready: sql<number>`(select count(*) from tender_documents d where d.tender_id = ${tenders.id} and d.required and d.status in ('ready', 'submitted'))`,
+        missing: sql<number>`(select count(*) from tender_documents d where d.tender_id = ${tenders.id} and d.required and d.status = 'missing')`,
+        milestones: sql<number>`(select count(*) from contract_milestones m where m.tender_id = ${tenders.id})`,
+        done: sql<number>`(select count(*) from contract_milestones m where m.tender_id = ${tenders.id} and m.done_on is not null)`,
+        nextDue: sql<string | null>`(select cast(min(m.due_on) as char) from contract_milestones m where m.tender_id = ${tenders.id} and m.done_on is null)`,
+        overdue: sql<number>`(select count(*) from contract_milestones m where m.tender_id = ${tenders.id} and m.done_on is null and m.due_on < ${DILI_TODAY})`,
+        shipping: sql<number>`(select count(*) from shipments x where x.tender_id = ${tenders.id} and x.status not in ('received', 'delivered_to_client'))`,
+        late: sql<number>`(select count(*) from shipments x where x.tender_id = ${tenders.id} and x.status not in ('received', 'delivered_to_client') and x.eta < ${DILI_TODAY})`,
       }).from(tenders).where(inArray(tenders.status, ['open', 'preparing', 'submitted', 'won', 'delivering'])).orderBy(tenders.deadline).limit(12);
       return rows.map(({ t, ...r }) => ({ id: t.id, number: t.number, title: t.title, status: t.status, deadline: t.deadline, ...r }));
     }, s.actor.organisationId)

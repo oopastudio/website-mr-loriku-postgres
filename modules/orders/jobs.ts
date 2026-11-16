@@ -90,7 +90,8 @@ export async function updateJob(actor: Actor, jobId: number, input: JobUpdate) {
     const set: Partial<CustomisationJob> = {};
     for (const k of ['status', 'machine', 'operatorId', 'scheduledOn', 'dueOn', 'machineMinutes', 'materialsCents'] as const) if (input[k] !== undefined) (set as Record<string, unknown>)[k] = input[k];
     if (input.status === 'done') set.doneAt = new Date();
-    const [u] = await tx.update(customisationJobs).set(set).where(eq(customisationJobs.id, j.id)).returning();
+    if (Object.keys(set).length) await tx.update(customisationJobs).set(set).where(eq(customisationJobs.id, j.id));
+    const [u] = await tx.select().from(customisationJobs).where(eq(customisationJobs.id, j.id));
     if (input.status === 'done') {
       const [o] = await tx.select().from(orders).where(eq(orders.id, j.orderId));
       const open = await tx.select({ id: customisationJobs.id }).from(customisationJobs).where(and(eq(customisationJobs.orderId, o.id), inArray(customisationJobs.status, JOB_STATUSES.filter((s) => s !== 'done' && s !== 'cancelled'))));

@@ -26,7 +26,7 @@ export async function setProductCategory(actor: Actor, productIds: number[], cat
     if (!moving.length) return 0;
     await tx.update(products).set({ categoryId, updatedAt: new Date() }).where(inArray(products.id, moving.map((p) => p.id)));
     // Services are never stock-tracked; everything else is
-    await tx.execute(sql`update stock_items si set tracked = ${cat.stockTracked} from variants v where v.id = si.variant_id and v.product_id in ${moving.map((p) => p.id)}`);
+    await tx.execute(sql`update stock_items si join variants v on v.id = si.variant_id set si.tracked = ${cat.stockTracked} where v.product_id in ${moving.map((p) => p.id)}`);
     for (const p of moving) {
       await writeAudit(tx, { organisationId: actor.organisationId, action: 'product.category_change', actorStaffId: actor.staffId, entityType: 'product', entityId: p.id, before: { categoryId: p.categoryId }, after: { categoryId, path: cat.path }, ip: ctx.ip });
     }

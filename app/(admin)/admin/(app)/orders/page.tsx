@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { and, desc, eq, ilike, or, sql, type SQL } from 'drizzle-orm';
+import { and, desc, eq, like as likeOp, or, sql, type SQL } from 'drizzle-orm';
 import { requireStaff } from '@/lib/auth/staff';
 import { withOrg } from '@/lib/db/client';
 import { can, contactFields } from '@/lib/permissions';
@@ -33,7 +33,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
   if (sp.channel && CHANNELS[sp.channel]) where.push(eq(orders.channel, sp.channel));
   if (sp.q) {
     const n = normaliseNumber(sp.q);
-    where.push(or(sql`regexp_replace(upper(${orders.number}), '[^A-Z0-9]', '', 'g') like ${`%${n}%`}`, ilike(orders.customerPhone, `%${sp.q.replace(/[%_]/g, '')}%`), ilike(orders.customerName, `%${sp.q.replace(/[%_]/g, '')}%`))!);
+    where.push(or(sql`regexp_replace(upper(${orders.number}), '[^A-Z0-9]', '') like ${`%${n}%`}`, likeOp(orders.customerPhone, `%${sp.q.replace(/[%_]/g, '')}%`), likeOp(orders.customerName, `%${sp.q.replace(/[%_]/g, '')}%`))!);
   }
   const rows = await withOrg((tx) => tx.select({ o: orders, by: staff.name, till: tills.code }).from(orders).leftJoin(staff, eq(staff.id, orders.staffId)).leftJoin(tills, eq(tills.id, orders.tillId))
     .where(and(...where)).orderBy(desc(orders.createdAt)).limit(PAGE + 1).offset((page - 1) * PAGE), s.actor.organisationId);

@@ -1,4 +1,4 @@
-import { eq, inArray, sql } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { withOrg } from '@/lib/db/client';
 import { backoffSeconds, enqueue, processBatch, type Handler } from '@/lib/outbox';
@@ -7,12 +7,12 @@ import { ORG, uid } from './helpers';
 
 // Each test uses its own topic and only handles that topic; other rows stay pending for their own handlers.
 const read = (id: number) => withOrg(async (tx) => (await tx.select().from(outbox).where(eq(outbox.id, id)))[0]);
-const makeDue = (id: number) => withOrg((tx) => tx.update(outbox).set({ runAfter: sql`now() - interval '1 second'` }).where(eq(outbox.id, id)));
+const makeDue = (id: number) => withOrg((tx) => tx.update(outbox).set({ runAfter: new Date(Date.now() - 1000) }).where(eq(outbox.id, id)));
 
 describe('outbox', () => {
   beforeEach(async () => {
     // Park rows left by other runs so batches only see this test's messages
-    await withOrg((tx) => tx.update(outbox).set({ runAfter: sql`now() + interval '1 day'` }).where(inArray(outbox.status, ['pending'])));
+    await withOrg((tx) => tx.update(outbox).set({ runAfter: new Date(Date.now() + 86_400_000) }).where(inArray(outbox.status, ['pending'])));
   });
 
   it('a message enqueued in a rolled-back transaction is never sent', async () => {

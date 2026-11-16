@@ -7,7 +7,7 @@
 
 import { createHash } from 'node:crypto';
 import { and, asc, eq, sql } from 'drizzle-orm';
-import { withOrg, type Tx } from '@/lib/db/client';
+import { affectedRows, withOrg, type Tx } from '@/lib/db/client';
 import { writeAudit } from '@/lib/audit';
 import { enqueue } from '@/lib/outbox';
 import { normaliseNumber } from '@/lib/numbering';
@@ -38,8 +38,9 @@ export async function closePeriod(actor: Actor, period: string, ctx: { ip?: stri
   return withOrg(async (tx) => {
     const [existing] = await tx.select().from(periodLocks).where(eq(periodLocks.period, period));
     if (existing?.status === 'closed') return existing;
-    const [row] = await tx.insert(periodLocks).values({ organisationId: actor.organisationId, period, closedBy: actor.staffId })
-      .onConflictDoUpdate({ target: [periodLocks.organisationId, periodLocks.period], set: { status: 'closed', closedBy: actor.staffId, closedAt: new Date(), reopenedBy: null, reopenedAt: null, reopenReason: null } }).returning();
+    await tx.insert(periodLocks).values({ organisationId: actor.organisationId, period, closedBy: actor.staffId })
+      .onDuplicateKeyUpdate({ set: { status: 'closed', closedBy: actor.staffId, closedAt: new Date(), reopenedBy: null, reopenedAt: null, reopenReason: null } });
+    const [row] = await tx.select().from(periodLocks).where(and(eq(periodLocks.organisationId, actor.organisationId), eq(periodLocks.period, period)));
     await writeAudit(tx, { organisationId: actor.organisationId, action: 'period.close', actorStaffId: actor.staffId, entityType: 'period', entityId: period, ip: ctx.ip });
     return row;
   }, actor.organisationId);
@@ -112,12 +113,12 @@ export async function importStatement(actor: Actor, input: { account: string; fi
   const account = input.account.trim() || 'Bank';
   const lines = parseStatement(input.csv);
   return withOrg(async (tx) => {
-    const [imp] = await tx.insert(bankImports).values({ organisationId: actor.organisationId, account, fileName: input.fileName.slice(0, 255), lines: lines.length, newLines: 0, importedBy: actor.staffId }).returning();
+    const [imp] = await tx.insert(bankImports).values({ organisationId: actor.organisationId, account, fileName: input.fileName.slice(0, 255), lines: lines.length, newLines: 0, importedBy: actor.staffId }).$returningId();
     let fresh = 0;
     for (const l of lines) {
       const hash = createHash('sha256').update([account, l.postedOn, l.amountCents, l.description, l.reference ?? ''].join('|')).digest('hex');
-      const r = await tx.insert(bankLines).values({ organisationId: actor.organisationId, importId: imp.id, account, lineHash: hash, ...l }).onConflictDoNothing().returning({ id: bankLines.id });
-      fresh += r.length;
+      // INSERT IGNORE: a line already imported (same hash) adds nothing
+      fresh += affectedRows(await tx.insert(bankLines).ignore().values({ organisationId: actor.organisationId, importId: imp.id, account, lineHash: hash, ...l }));
     }
     const matched = await autoMatch(tx, actor.organisationId);
     await tx.update(bankImports).set({ newLines: fresh, matched }).where(eq(bankImports.id, imp.id));
@@ -157,7 +158,7 @@ async function settle(tx: Tx, organisationId: number, lineId: number | null, pay
   }
   await tx.update(payments).set({ status: 'captured', reference: reference ?? p.reference }).where(eq(payments.id, paymentId));
   const [o] = await tx.select().from(orders).where(eq(orders.id, p.orderId)).for('update');
-  const [{ paid }] = await tx.select({ paid: sql<number>`coalesce(sum(${payments.amountCents}) filter (where ${payments.status} <> 'awaiting'), 0)::int` }).from(payments).where(eq(payments.orderId, o.id));
+  const [{ paid }] = await tx.select({ paid: sql<number>`coalesce(sum(case when ${payments.status} <> 'awaiting' then ${payments.amountCents} else 0 end), 0)`.mapWith(Number) }).from(payments).where(eq(payments.orderId, o.id));
   const status = paid >= o.totalCents ? 'paid' : paid > 0 ? 'partially_paid' : 'unpaid';
   // A till sale completes when paid; a portal order completes when it is handed over (M6)
   const complete = o.channel === 'till' && o.status === 'open' && status === 'paid';
@@ -191,7 +192,7 @@ export async function ignoreLine(actor: Actor, lineId: number, note: string) {
 
 /** Daily: tell the Accountant about lines unmatched for more than 2 days (spec section 12 notifications). */
 export async function alertUnmatched(tx: Tx, organisationId: number) {
-  const old = await tx.select({ n: sql<number>`count(*)::int` }).from(bankLines).where(and(eq(bankLines.status, 'unmatched'), sql`${bankLines.postedOn} < (now() at time zone 'Asia/Dili')::date - 2`));
+  const old = await tx.select({ n: sql<number>`count(*)`.mapWith(Number) }).from(bankLines).where(and(eq(bankLines.status, 'unmatched'), sql`${bankLines.postedOn} < DATE(UTC_TIMESTAMP() + INTERVAL 9 HOUR) - INTERVAL 2 DAY`));
   if (!old[0].n) return 0;
   await notify(tx, organisationId, await staffWithRoles(tx, ['accountant', 'owner']), { type: 'bank.unmatched', title: `${old[0].n} bank transfers unmatched for over 2 days`, href: '/admin/finance/bank' });
   return old[0].n;

@@ -1,5 +1,5 @@
 import 'server-only';
-import { and, asc, eq, ilike, inArray, ne, or } from 'drizzle-orm';
+import { and, asc, eq, inArray, like as likeOp, ne, or } from 'drizzle-orm';
 import { withOrg, type Tx } from '@/lib/db/client';
 import { products, variants } from '@/modules/catalogue/schema';
 
@@ -13,7 +13,7 @@ export function findVariants(orgId: number, q: string | undefined) {
   const t = q.trim();
   const like = `%${t.replace(/[%_]/g, '')}%`;
   return withOrg((tx) => tx.select(cols).from(variants).innerJoin(products, eq(products.id, variants.productId))
-    .where(and(ne(products.status, 'archived'), or(eq(variants.barcode, t), ilike(variants.sku, like), ilike(products.title, like), ilike(variants.title, like))))
+    .where(and(ne(products.status, 'archived'), or(eq(variants.barcode, t), likeOp(variants.sku, like), likeOp(products.title, like), likeOp(variants.title, like))))
     .orderBy(asc(products.title), asc(variants.position)).limit(20), orgId);
 }
 

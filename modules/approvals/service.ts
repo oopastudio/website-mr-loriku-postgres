@@ -3,7 +3,7 @@
 // and expires 30 minutes after the decision or when the shift ends. Nobody approves their own request.
 
 import { and, desc, eq, inArray, isNull, lt, ne, sql } from 'drizzle-orm';
-import { withOrg, type Tx } from '@/lib/db/client';
+import { affectedRows, withOrg, type Tx } from '@/lib/db/client';
 import { writeAudit } from '@/lib/audit';
 import { allocate } from '@/lib/numbering';
 import { enqueue } from '@/lib/outbox';
@@ -62,7 +62,7 @@ export async function staffWithRoles(tx: Tx, roleKeys: string[], locationId?: nu
 }
 
 export async function unreadCount(staffId: number, organisationId: number) {
-  const [r] = await withOrg((tx) => tx.select({ n: sql<number>`count(*)::int` }).from(notifications).where(and(eq(notifications.recipientStaffId, staffId), isNull(notifications.readAt))), organisationId);
+  const [r] = await withOrg((tx) => tx.select({ n: sql<number>`count(*)`.mapWith(Number) }).from(notifications).where(and(eq(notifications.recipientStaffId, staffId), isNull(notifications.readAt))), organisationId);
   return r.n;
 }
 
@@ -98,11 +98,12 @@ export async function requestApproval(tx: Tx, actor: Actor, input: RequestInput)
     if (existing) return existing;
   }
   const { number } = await allocate(tx, actor.organisationId, 'approval');
-  const [req] = await tx.insert(approvalRequests).values({
+  const [{ id: newId }] = await tx.insert(approvalRequests).values({
     organisationId: actor.organisationId, number, clientId: input.clientId ?? null, type: input.type, permission, requestedBy: actor.staffId,
     locationId: input.locationId ?? null, tillId: input.tillId ?? null, cashSessionId: input.cashSessionId ?? null, refType: input.refType, refId: input.refId,
     amountCents: input.amountCents ?? null, details: input.details, reason: input.reason, note: input.note?.trim() || null,
-  }).returning();
+  }).$returningId();
+  const [req] = await tx.select().from(approvalRequests).where(eq(approvalRequests.id, newId));
   const approvers = (await staffWithRoles(tx, approverRoles(permission), input.locationId)).filter((id) => id !== actor.staffId);
   await notify(tx, actor.organisationId, approvers, {
     type: 'approval.requested', title: `${TYPES[input.type].label} request ${number}`,
@@ -151,10 +152,11 @@ export async function decideRequest(tx: Tx, approver: Actor, id: number, d: Deci
     approved = d.approvedAmountCents;
   }
   const now = new Date();
-  const [updated] = await tx.update(approvalRequests).set({
+  await tx.update(approvalRequests).set({
     status, decidedBy: approver.staffId, decisionNote: d.note?.trim() || null, decidedAt: now, decidedOnTill: !!opts.onTill,
     approvedAmountCents: d.decision === 'approve' ? approved : null, expiresAt: d.decision === 'approve' ? new Date(now.getTime() + APPROVAL_TTL_MS) : null,
-  }).where(eq(approvalRequests.id, id)).returning();
+  }).where(eq(approvalRequests.id, id));
+  const [updated] = await tx.select().from(approvalRequests).where(eq(approvalRequests.id, id));
   await notify(tx, approver.organisationId, [req.requestedBy], {
     type: `approval.${d.decision === 'approve' ? 'approved' : 'rejected'}`, title: `${req.number} ${status.replace(/_/g, ' ')}`,
     body: d.note?.trim() || (status === 'approved_with_changes' ? `Approved for $${((approved ?? 0) / 100).toFixed(2)}` : undefined), refType: 'approval', refId: req.id,
@@ -167,7 +169,8 @@ export async function cancelRequest(tx: Tx, actor: Actor, id: number) {
   const [req] = await tx.select().from(approvalRequests).where(eq(approvalRequests.id, id)).for('update');
   if (!req || req.requestedBy !== actor.staffId) throw new ApprovalError('Request not found.');
   if (!['pending', 'approved', 'approved_with_changes'].includes(req.status)) return req;
-  const [u] = await tx.update(approvalRequests).set({ status: 'cancelled' }).where(eq(approvalRequests.id, id)).returning();
+  await tx.update(approvalRequests).set({ status: 'cancelled' }).where(eq(approvalRequests.id, id));
+  const [u] = await tx.select().from(approvalRequests).where(eq(approvalRequests.id, id));
   await writeAudit(tx, { organisationId: actor.organisationId, action: 'approval.cancel', actorStaffId: actor.staffId, entityType: 'approval', entityId: id });
   return u;
 }
@@ -190,7 +193,8 @@ export async function consumeApproval(tx: Tx, organisationId: number, id: number
     fail('That approval expired. Ask again.');
   }
   if (use.amountCents != null && req.approvedAmountCents != null && use.amountCents > req.approvedAmountCents) fail(`Only $${(req.approvedAmountCents / 100).toFixed(2)} was approved.`);
-  const [u] = await tx.update(approvalRequests).set({ status: 'completed', completedAt: new Date() }).where(eq(approvalRequests.id, id)).returning();
+  await tx.update(approvalRequests).set({ status: 'completed', completedAt: new Date() }).where(eq(approvalRequests.id, id));
+  const [u] = await tx.select().from(approvalRequests).where(eq(approvalRequests.id, id));
   await writeAudit(tx, { organisationId, action: 'approval.complete', actorStaffId: use.staffId, approverStaffId: req.decidedBy, locationId: req.locationId, entityType: 'approval', entityId: id, after: { refType: use.refType, refId: use.refId, amountCents: use.amountCents } });
   return u;
 }
@@ -215,8 +219,8 @@ export async function expireForSession(tx: Tx, cashSessionId: number) {
 /** Worker job: expire unused approvals; escalate requests nobody answered to the Owner (in-app and by email). */
 export async function sweepApprovals(organisationId: number) {
   return withOrg(async (tx) => {
-    const expired = await tx.update(approvalRequests).set({ status: 'expired' })
-      .where(and(inArray(approvalRequests.status, ['approved', 'approved_with_changes']), lt(approvalRequests.expiresAt, new Date()))).returning({ id: approvalRequests.id });
+    const expired = affectedRows(await tx.update(approvalRequests).set({ status: 'expired' })
+      .where(and(inArray(approvalRequests.status, ['approved', 'approved_with_changes']), lt(approvalRequests.expiresAt, new Date()))));
     const staleBefore = new Date(Date.now() - 12 * 3600_000);
     await tx.update(approvalRequests).set({ status: 'expired' }).where(and(eq(approvalRequests.status, 'pending'), lt(approvalRequests.createdAt, staleBefore)));
 
@@ -230,7 +234,7 @@ export async function sweepApprovals(organisationId: number) {
       await notify(tx, organisationId, owners.filter((o) => o !== r.requestedBy), { type: 'approval.escalated', title: `${r.number} waiting over ${minutes} minutes`, href: `/admin/approvals/${r.id}`, refType: 'approval', refId: r.id });
       await enqueue(tx, organisationId, 'email.send', { to: 'owner', template: 'approval_waiting', params: { number: r.number, minutes } });
     }
-    return { expired: expired.length, escalated: due.length };
+    return { expired, escalated: due.length };
   }, organisationId);
 }
 

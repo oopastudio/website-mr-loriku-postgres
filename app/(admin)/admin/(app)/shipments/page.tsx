@@ -29,10 +29,10 @@ export default async function ShipmentsPage({ searchParams }: { searchParams: Pr
   const sp = await searchParams;
   const filter = sp.status ?? 'active';
   const data = await withOrg(async (tx) => {
-    const q = tx.select({ x: shipments, tender: tenders.number, po: purchaseOrders.number, supplier: suppliers.name, lines: sql<number>`(select count(*) from shipment_lines l where l.shipment_id = ${shipments.id})::int` })
+    const q = tx.select({ x: shipments, tender: tenders.number, po: purchaseOrders.number, supplier: suppliers.name, lines: sql<number>`(select count(*) from shipment_lines l where l.shipment_id = ${shipments.id})`.mapWith(Number) })
       .from(shipments).leftJoin(tenders, eq(tenders.id, shipments.tenderId)).leftJoin(purchaseOrders, eq(purchaseOrders.id, shipments.poId)).leftJoin(suppliers, eq(suppliers.id, shipments.supplierId));
     const rows = await (filter === 'all' ? q : filter === 'active' ? q.where(notInArray(shipments.status, DONE)) : q.where(eq(shipments.status, filter)))
-      .orderBy(sql`${shipments.eta} asc nulls last`, desc(shipments.id)).limit(200);
+      .orderBy(sql`${shipments.eta} is null, ${shipments.eta} asc`, desc(shipments.id)).limit(200);
     return {
       rows,
       tenderOpts: await tx.select({ id: tenders.id, number: tenders.number, title: tenders.title }).from(tenders).where(notInArray(tenders.status, ['lost', 'cancelled', 'completed'])).orderBy(desc(tenders.id)).limit(100),

@@ -14,7 +14,7 @@ import { loginAttempts, rolePermissions, roles, staff, staffRoles, staffSessions
 export const SESSION_IDLE_MS = 12 * 60 * 60 * 1000; // spec section 4
 export const TWO_FACTOR_WINDOW_MS = 10 * 60 * 1000; // a password-only session must finish two-factor within this
 // Lockout (spec section 10). Defaults recorded in NOTES.md.
-export const LOCKOUT = { window: '15 minutes', perAccount: 5, perIp: 30 };
+export const LOCKOUT = { windowMs: 15 * 60_000, perAccount: 5, perIp: 30 };
 
 type Ctx = { ip?: string | null; userAgent?: string | null; orgId?: number };
 export type SignInResult =
@@ -23,10 +23,10 @@ export type SignInResult =
 
 async function recentFailures(tx: Tx, orgId: number, kind: string, by: { identifier?: string; ip?: string | null }) {
   const where = [eq(loginAttempts.organisationId, orgId), eq(loginAttempts.kind, kind), eq(loginAttempts.success, false),
-    gt(loginAttempts.createdAt, sql`now() - ${LOCKOUT.window}::interval`)];
+    gt(loginAttempts.createdAt, new Date(Date.now() - LOCKOUT.windowMs))];
   if (by.identifier) where.push(eq(loginAttempts.identifier, by.identifier));
   if (by.ip) where.push(eq(loginAttempts.ip, by.ip));
-  const [r] = await tx.select({ n: sql<number>`count(*)::int` }).from(loginAttempts).where(and(...where));
+  const [r] = await tx.select({ n: sql<number>`count(*)`.mapWith(Number) }).from(loginAttempts).where(and(...where));
   return r.n;
 }
 
@@ -153,9 +153,9 @@ export async function verifyTwoFactor(info: SessionInfo, code: string, ctx: Ctx 
 export async function signOut(token: string | undefined, ctx: Ctx = {}) {
   if (!token) return;
   await withOrg(async (tx) => {
-    const [row] = await tx.update(staffSessions).set({ revokedAt: new Date() })
-      .where(and(eq(staffSessions.tokenHash, sha256(token)), isNull(staffSessions.revokedAt)))
-      .returning({ staffId: staffSessions.staffId, organisationId: staffSessions.organisationId });
+    const [row] = await tx.select({ id: staffSessions.id, staffId: staffSessions.staffId, organisationId: staffSessions.organisationId }).from(staffSessions)
+      .where(and(eq(staffSessions.tokenHash, sha256(token)), isNull(staffSessions.revokedAt))).for('update');
+    if (row) await tx.update(staffSessions).set({ revokedAt: new Date() }).where(eq(staffSessions.id, row.id));
     if (row) await writeAudit(tx, { organisationId: row.organisationId, action: 'auth.sign_out', actorStaffId: row.staffId, entityType: 'staff', entityId: row.staffId, ip: ctx.ip });
   }, ctx.orgId);
 }

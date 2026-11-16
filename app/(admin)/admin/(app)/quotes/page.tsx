@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { and, desc, eq, ilike, or, sql, type SQL } from 'drizzle-orm';
+import { and, desc, eq, like as likeOp, or, sql, type SQL } from 'drizzle-orm';
 import { requireStaff } from '@/lib/auth/staff';
 import { withOrg } from '@/lib/db/client';
 import { can } from '@/lib/permissions';
@@ -30,7 +30,7 @@ export default async function QuotesPage({ searchParams }: { searchParams: Promi
   if (sp.status && STATUSES.includes(sp.status)) where.push(eq(quotes.status, sp.status));
   if (sp.q) {
     const like = `%${sp.q.replace(/[%_]/g, '')}%`;
-    where.push(or(ilike(quotes.number, like), ilike(quotes.customerName, like), ilike(quotes.customerPhone, like), ilike(quotes.customerEmail, like), ilike(companies.name, like))!);
+    where.push(or(likeOp(quotes.number, like), likeOp(quotes.customerName, like), likeOp(quotes.customerPhone, like), likeOp(quotes.customerEmail, like), likeOp(companies.name, like))!);
   }
   const rows = await withOrg((tx) => tx.select({ q: quotes, company: companies.name }).from(quotes).leftJoin(companies, eq(companies.id, quotes.companyId))
     .where(and(...where)).orderBy(desc(quotes.createdAt)).limit(PAGE + 1).offset((page - 1) * PAGE), s.actor.organisationId);

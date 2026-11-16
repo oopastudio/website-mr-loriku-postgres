@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { phone as fmtPhone } from '@/lib/format';
-import { and, desc, eq, ilike, or, type SQL } from 'drizzle-orm';
+import { and, desc, eq, like as likeOp, or, type SQL } from 'drizzle-orm';
 import { requireStaff } from '@/lib/auth/staff';
 import { withOrg } from '@/lib/db/client';
 import { can } from '@/lib/permissions';
@@ -29,7 +29,7 @@ export default async function CustomerReturnsPage({ searchParams }: { searchPara
   if (sp.status && STATUSES.includes(sp.status)) where.push(eq(returns.status, sp.status));
   if (sp.q) {
     const like = `%${sp.q.replace(/[%_]/g, '')}%`;
-    where.push(or(ilike(returns.number, like), ilike(orders.number, like), ilike(orders.customerName, like), ilike(orders.customerPhone, like))!);
+    where.push(or(likeOp(returns.number, like), likeOp(orders.number, like), likeOp(orders.customerName, like), likeOp(orders.customerPhone, like))!);
   }
   const rows = await withOrg((tx) => tx.select({ r: returns, order: orders.number, customer: orders.customerName, phone: orders.customerPhone }).from(returns).innerJoin(orders, eq(orders.id, returns.orderId))
     .where(where.length ? and(...where) : undefined).orderBy(desc(returns.createdAt)).limit(PAGE + 1).offset((page - 1) * PAGE), s.actor.organisationId);

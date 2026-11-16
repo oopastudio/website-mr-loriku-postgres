@@ -6,7 +6,7 @@
 import { and, asc, desc, eq, lt, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { writeAudit } from '@/lib/audit';
-import { withOrg, type Tx } from '@/lib/db/client';
+import { affectedRows, withOrg, type Tx } from '@/lib/db/client';
 import { allocate } from '@/lib/numbering';
 import { enqueue } from '@/lib/outbox';
 import { randomToken, sha256 } from '@/lib/crypto';
@@ -57,11 +57,12 @@ async function writeVersion(tx: Tx, actor: Actor, number: string, version: numbe
     if (!c || c.creditLimitCents <= 0) fail('This account has no payment terms; quote it as pay on order.');
   }
   const validUntil = input.validUntil ?? addDays(diliDay(), await settingNumber(tx, 'quote_valid_days', 14));
-  const [q] = await tx.insert(quotes).values({
+  const [{ id: quoteId }] = await tx.insert(quotes).values({
     organisationId: actor.organisationId, number, version, companyId: input.companyId ?? null, accountId: input.accountId ?? null, customerName: input.customerName?.trim() || null,
     customerPhone: input.customerPhone ? normalisePhone(input.customerPhone) : null, customerEmail: input.customerEmail?.trim().toLowerCase() || null, validUntil, termsDays: input.termsDays ?? null, subtotalCents: subtotal, discountCents: discount, totalCents: subtotal - discount,
     depositDueCents: Math.max(0, input.depositDueCents ?? 0), note: input.note?.trim() || null, accessToken: sha256(randomToken()), createdBy: actor.staffId,
-  }).returning();
+  }).$returningId();
+  const [q] = await tx.select().from(quotes).where(eq(quotes.id, quoteId));
   await tx.insert(quoteLines).values(lines.map((l, i) => ({ organisationId: actor.organisationId, quoteId: q.id, position: i + 1, variantId: l.variantId ?? null, title: l.title.trim(), sku: l.sku ?? null, quantity: l.quantity, unitPriceCents: l.unitPriceCents, service: l.service ?? null, note: l.note?.trim() || null })));
   return q;
 }
@@ -99,7 +100,7 @@ export async function reviseQuote(actor: Actor, quoteId: number, input: QuoteInp
 
 /** What a version gives away: its discount, and any catalogue line priced under its list price. */
 export async function concession(tx: Tx, q: Quote) {
-  const lines = await tx.select({ quantity: quoteLines.quantity, unit: quoteLines.unitPriceCents, list: sql<number | null>`coalesce(${variants.priceCents}, round(${variants.price} * 100))::int` })
+  const lines = await tx.select({ quantity: quoteLines.quantity, unit: quoteLines.unitPriceCents, list: sql<number | null>`coalesce(${variants.priceCents}, round(${variants.price} * 100))`.mapWith(Number) })
     .from(quoteLines).leftJoin(variants, eq(variants.id, quoteLines.variantId)).where(eq(quoteLines.quoteId, q.id));
   const below = lines.reduce((n, l) => n + (l.list != null ? Math.max(0, l.list - l.unit) * l.quantity : 0), 0);
   return { discount: q.discountCents, below, total: q.discountCents + below };
@@ -207,11 +208,12 @@ async function convert(tx: Tx, q: Quote, who: { name: string; phone: string | nu
   const locationId = await portalLocationId(tx);
   const { number } = await allocate(tx, q.organisationId, 'order');
   const terms = !!q.termsDays && !!c;
-  const [order] = await tx.insert(orders).values({
+  const [{ id: orderId }] = await tx.insert(orders).values({
     organisationId: q.organisationId, clientId: randomUUID(), number, channel: 'staff', locationId, staffId, customerName: who.name || c?.name || null, customerPhone: who.phone ?? c?.phone ?? null, customerEmail: who.email ?? q.customerEmail ?? c?.email ?? null,
     accountId: q.accountId, companyId: q.companyId, quoteId: q.id, clientPo: who.clientPo, paymentMethod: terms ? 'terms' : 'bank_transfer', fulfilment: who.fulfilment, deliveryAddress: who.deliveryAddress,
     depositDueCents: q.depositDueCents, subtotalCents: q.subtotalCents, discountCents: q.discountCents, totalCents: q.totalCents, createdAt: new Date(),
-  }).returning();
+  }).$returningId();
+  const [order] = await tx.select().from(orders).where(eq(orders.id, orderId));
   const variantIds = lines.map((l) => l.variantId).filter((x): x is number => x != null);
   const sis = variantIds.length ? await tx.select().from(stockItems).where(sql`${stockItems.variantId} in (${sql.join(variantIds.map((v) => sql`${v}`), sql`, `)})`) : [];
   // The quote's discount is spread over the lines by value, the last line taking the rounding, so the lines add up
@@ -232,6 +234,5 @@ async function convert(tx: Tx, q: Quote, who: { name: string; phone: string | nu
 
 /** Daily: sent quotes past their date become expired. */
 export async function expireQuotes(tx: Tx, today = diliDay()) {
-  const r = await tx.update(quotes).set({ status: 'expired' }).where(and(eq(quotes.status, 'sent'), lt(quotes.validUntil, today))).returning({ id: quotes.id });
-  return r.length;
+  return affectedRows(await tx.update(quotes).set({ status: 'expired' }).where(and(eq(quotes.status, 'sent'), lt(quotes.validUntil, today))));
 }

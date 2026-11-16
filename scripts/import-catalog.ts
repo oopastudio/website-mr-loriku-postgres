@@ -7,9 +7,8 @@
 import { config } from 'dotenv';
 import fs from 'node:fs';
 import path from 'node:path';
-import { drizzle } from 'drizzle-orm/postgres-js';
-import postgres from 'postgres';
 import * as schema from '../lib/db/schema';
+import { connect } from './db';
 import type { Collection, Product } from '../lib/types';
 
 config({ path: '.env.local' });
@@ -24,15 +23,12 @@ async function insertChunked<T>(rows: T[], insert: (chunk: T[]) => Promise<unkno
 }
 
 async function main() {
-  // Runs as the table owner (not subject to row-level security); every row gets the site's organisation.
-  const url = process.env.MIGRATION_DATABASE_URL ?? process.env.DATABASE_URL;
-  if (!url) throw new Error('MIGRATION_DATABASE_URL is not set (see .env.local)');
+  // Every row gets the site's organisation (MySQL showcase build: one database user, no row-level security).
   const organisationId = Number(process.env.ORGANISATION_ID ?? 1);
   const products = read<Product[]>('products.json');
   const collections = read<Collection[]>('collections.json');
 
-  const sql = postgres(url, { max: 1 });
-  const db = drizzle(sql, { schema });
+  const { pool, db } = connect();
 
   const productIds = new Map(products.map((p) => [p.handle, p.id]));
   const now = new Date();
@@ -130,7 +126,7 @@ async function main() {
       `${optionRows.length} options, ${collectionRows.length} collections, ${membershipRows.length} collection links` +
       (missing ? ` (${missing} links skipped: product not in the export)` : ''),
   );
-  await sql.end();
+  await pool.end();
 }
 
 main().catch((e) => {

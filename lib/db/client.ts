@@ -1,23 +1,38 @@
 import 'server-only';
-import { sql } from 'drizzle-orm';
-import { drizzle, type PostgresJsDatabase } from 'drizzle-orm/postgres-js';
-import postgres from 'postgres';
+import { drizzle, type MySql2Database } from 'drizzle-orm/mysql2';
+import mysql from 'mysql2/promise';
 import * as schema from './schema';
+export { rowsOf, affectedRows, insertId } from './mysql-result';
 
-// Database access. The site connects as the restricted app role (DATABASE_URL), so row-level security
-// applies: every query must run inside withOrg(), which sets the organisation for that transaction.
-// Outside withOrg() the tables look empty (the policies fail closed).
+// Database access (MySQL / MariaDB showcase build, m8). There is no row-level security in MySQL; the site
+// serves one organisation (ORGANISATION_ID), and every table that has organisation_id is filtered by the
+// queries themselves. withOrg() is kept as the single entry point: it runs `fn` in one transaction.
 
-const g = globalThis as typeof globalThis & { __mlSql?: ReturnType<typeof postgres> };
+const g = globalThis as typeof globalThis & { __mlPool?: mysql.Pool };
 
-export type Db = PostgresJsDatabase<typeof schema>;
+export type Db = MySql2Database<typeof schema>;
 export type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
 
-export function getDb(): Db {
-  const url = process.env.DATABASE_URL;
+// Locally MYSQL_DATABASE_URL lets this branch sit beside the Postgres DATABASE_URL in .env.local; on the host only DATABASE_URL is set.
+export function pool(url = process.env.MYSQL_DATABASE_URL || process.env.DATABASE_URL): mysql.Pool {
   if (!url) throw new Error('DATABASE_URL is not set');
-  g.__mlSql ??= postgres(url, { max: 10 });
-  return drizzle(g.__mlSql, { schema });
+  const p = mysql.createPool({
+    uri: url,
+    connectionLimit: 10,
+    timezone: 'Z', // dates are stored and read as UTC
+    decimalNumbers: true, // SUM()/AVG() come back as numbers, as they did from Postgres casts
+    supportBigNumbers: true,
+    dateStrings: ['DATE'], // DATE columns stay 'YYYY-MM-DD' strings
+    multipleStatements: false,
+  });
+  // NOW() and CURRENT_TIMESTAMP defaults in UTC too, whatever the server's own time zone is
+  p.pool.on('connection', (c) => c.query("SET time_zone = '+00:00'"));
+  return p;
+}
+
+export function getDb(): Db {
+  g.__mlPool ??= pool();
+  return drizzle(g.__mlPool, { schema, mode: 'default' });
 }
 
 /** The organisation this site serves (single organisation at launch; brief A4.7). */
@@ -27,10 +42,8 @@ export function currentOrgId(): number {
   return id;
 }
 
-/** Runs `fn` in one transaction scoped to an organisation (row-level security). */
+/** Runs `fn` in one transaction for the organisation this site serves. */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 export async function withOrg<T>(fn: (tx: Tx) => Promise<T>, orgId = currentOrgId()): Promise<T> {
-  return getDb().transaction(async (tx) => {
-    await tx.execute(sql`select set_config('app.org_id', ${String(orgId)}, true)`);
-    return fn(tx);
-  });
+  return getDb().transaction(async (tx) => fn(tx));
 }

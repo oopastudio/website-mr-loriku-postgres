@@ -7,7 +7,7 @@ import { and, eq, gt, isNull, sql } from 'drizzle-orm';
 import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
 import { writeAudit } from '@/lib/audit';
 import { randomToken, sha256 } from '@/lib/crypto';
-import { currentOrgId, withOrg, type Tx } from '@/lib/db/client';
+import { currentOrgId, rowsOf, withOrg, type Tx } from '@/lib/db/client';
 import { allocate } from '@/lib/numbering';
 import { enqueue } from '@/lib/outbox';
 import { requirePermission, type Actor } from '@/lib/permissions';
@@ -24,8 +24,8 @@ const fail = (m: string, code?: string): never => { throw new PortalError(m, cod
 
 export const CUSTOMER_SESSION_MS = 30 * 24 * 60 * 60 * 1000;
 export const OTP_TTL_MS = 10 * 60 * 1000;
-const OTP_LIMITS = { perEmail: 3, perIp: 10, window: '10 minutes', maxAttempts: 5 };
-const LOCKOUT = { window: '15 minutes', perAccount: 5, perIp: 30 };
+const OTP_LIMITS = { perEmail: 3, perIp: 10, windowMs: 10 * 60_000, maxAttempts: 5 };
+const LOCKOUT = { windowMs: 15 * 60_000, perAccount: 5, perIp: 30 };
 type Ctx = { ip?: string | null; userAgent?: string | null };
 
 /** Timor-Leste numbers: 8 digits starting with 7 (mobile) or 3 (fixed), stored as +670XXXXXXXX. Other countries need the + form. */
@@ -56,10 +56,10 @@ async function newSession(tx: Tx, organisationId: number, accountId: number, ctx
 export async function requestCode(emailInput: string, ctx: Ctx = {}) {
   const email = emailOrFail(emailInput);
   return withOrg(async (tx) => {
-    const [{ n }] = await tx.select({ n: sql<number>`count(*)::int` }).from(otpCodes).where(and(eq(otpCodes.email, email), sql`${otpCodes.createdAt} > now() - ${OTP_LIMITS.window}::interval`));
+    const [{ n }] = await tx.select({ n: sql<number>`count(*)`.mapWith(Number) }).from(otpCodes).where(and(eq(otpCodes.email, email), gt(otpCodes.createdAt, new Date(Date.now() - OTP_LIMITS.windowMs))));
     if (n >= OTP_LIMITS.perEmail) fail('Too many codes for this address. Wait 10 minutes and try again.', 'rate_limited');
     if (ctx.ip) {
-      const [{ m }] = await tx.select({ m: sql<number>`count(*)::int` }).from(otpCodes).where(and(eq(otpCodes.ip, ctx.ip), sql`${otpCodes.createdAt} > now() - ${OTP_LIMITS.window}::interval`));
+      const [{ m }] = await tx.select({ m: sql<number>`count(*)`.mapWith(Number) }).from(otpCodes).where(and(eq(otpCodes.ip, ctx.ip), gt(otpCodes.createdAt, new Date(Date.now() - OTP_LIMITS.windowMs))));
       if (m >= OTP_LIMITS.perIp) fail('Too many codes from this connection. Wait 10 minutes and try again.', 'rate_limited');
     }
     const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
@@ -86,7 +86,8 @@ export async function verifyCode(emailInput: string, code: string, opts: { name?
     let created = false;
     if (!acc) {
       const { number } = await allocate(tx, otp.organisationId, 'customer');
-      [acc] = await tx.insert(customerAccounts).values({ organisationId: otp.organisationId, code: number, type: 'individual', name: opts.name?.trim() || email, email, language: opts.language === 'en' ? 'en' : 'tet', emailOptIn: !!opts.emailOptIn }).returning();
+      const [{ id }] = await tx.insert(customerAccounts).values({ organisationId: otp.organisationId, code: number, type: 'individual', name: opts.name?.trim() || email, email, language: opts.language === 'en' ? 'en' : 'tet', emailOptIn: !!opts.emailOptIn }).$returningId();
+      [acc] = await tx.select().from(customerAccounts).where(eq(customerAccounts.id, id));
       if (opts.emailOptIn) await tx.insert(consents).values({ organisationId: otp.organisationId, accountId: acc.id, kind: 'email', granted: true, source: 'portal' });
       created = true;
     }
@@ -99,10 +100,10 @@ export async function verifyCode(emailInput: string, code: string, opts: { name?
 // ---- Email and password (business and reseller users) ----
 
 async function tooManyFailures(tx: Tx, email: string, ip?: string | null) {
-  const [{ a }] = await tx.select({ a: sql<number>`count(*)::int` }).from(loginAttempts).where(and(eq(loginAttempts.kind, 'customer'), eq(loginAttempts.identifier, email), eq(loginAttempts.success, false), sql`${loginAttempts.createdAt} > now() - ${LOCKOUT.window}::interval`));
+  const [{ a }] = await tx.select({ a: sql<number>`count(*)`.mapWith(Number) }).from(loginAttempts).where(and(eq(loginAttempts.kind, 'customer'), eq(loginAttempts.identifier, email), eq(loginAttempts.success, false), gt(loginAttempts.createdAt, new Date(Date.now() - LOCKOUT.windowMs))));
   if (a >= LOCKOUT.perAccount) return true;
   if (!ip) return false;
-  const [{ b }] = await tx.select({ b: sql<number>`count(*)::int` }).from(loginAttempts).where(and(eq(loginAttempts.kind, 'customer'), eq(loginAttempts.ip, ip), eq(loginAttempts.success, false), sql`${loginAttempts.createdAt} > now() - ${LOCKOUT.window}::interval`));
+  const [{ b }] = await tx.select({ b: sql<number>`count(*)`.mapWith(Number) }).from(loginAttempts).where(and(eq(loginAttempts.kind, 'customer'), eq(loginAttempts.ip, ip), eq(loginAttempts.success, false), gt(loginAttempts.createdAt, new Date(Date.now() - LOCKOUT.windowMs))));
   return b >= LOCKOUT.perIp;
 }
 
@@ -139,9 +140,11 @@ export async function applyForAccount(input: Application, ctx: Ctx = {}) {
     if (taken) fail('An account with this email already exists. Sign in instead.', 'email');
     const series = input.type === 'reseller' ? 'reseller_account' : 'business_account';
     const { number: companyCode } = await allocate(tx, organisationId, series);
-    const [company] = await tx.insert(companies).values({ organisationId, code: companyCode, name: input.companyName.trim(), type: input.type, status: 'applied', phone, email, address: input.address?.trim() || null, taxNumber: input.taxNumber?.trim() || null, expectedVolume: input.expectedVolume?.trim() || null, language: input.language === 'en' ? 'en' : 'tet' }).returning();
+    const [{ id: companyId }] = await tx.insert(companies).values({ organisationId, code: companyCode, name: input.companyName.trim(), type: input.type, status: 'applied', phone, email, address: input.address?.trim() || null, taxNumber: input.taxNumber?.trim() || null, expectedVolume: input.expectedVolume?.trim() || null, language: input.language === 'en' ? 'en' : 'tet' }).$returningId();
+    const [company] = await tx.select().from(companies).where(eq(companies.id, companyId));
     const { number } = await allocate(tx, organisationId, 'customer');
-    const [acc] = await tx.insert(customerAccounts).values({ organisationId, code: number, type: input.type, name: input.contactName.trim(), email, phone: null, passwordHash, status: 'pending', language: company.language }).returning();
+    const [{ id: accountId }] = await tx.insert(customerAccounts).values({ organisationId, code: number, type: input.type, name: input.contactName.trim(), email, phone: null, passwordHash, status: 'pending', language: company.language }).$returningId();
+    const [acc] = await tx.select().from(customerAccounts).where(eq(customerAccounts.id, accountId));
     await tx.insert(companyUsers).values({ organisationId, companyId: company.id, accountId: acc.id, role: 'buyer_admin', approvalLimitCents: null });
     if (input.address?.trim()) await tx.insert(companyAddresses).values({ organisationId, companyId: company.id, label: 'Main address', address: input.address.trim(), contactName: input.contactName.trim(), contactPhone: phone });
     await notify(tx, organisationId, await staffWithRoles(tx, ['owner', 'manager']), { type: 'account.applied', title: `${input.type === 'reseller' ? 'Reseller' : 'Business'} application: ${company.name}`, href: `/admin/accounts/${company.id}`, refType: 'company', refId: company.id });
@@ -206,11 +209,12 @@ export async function setCompanyUser(admin: CustomerSession, input: { email: str
       const weak = passwordProblem(input.password);
       if (weak) fail(weak, 'password');
       const { number } = await allocate(tx, company.organisationId, 'customer');
-      [acc] = await tx.insert(customerAccounts).values({ organisationId: company.organisationId, code: number, type: company.type, name: input.name.trim() || email, email, passwordHash: await hashSecret(input.password), language: company.language }).returning();
+      const [{ id }] = await tx.insert(customerAccounts).values({ organisationId: company.organisationId, code: number, type: company.type, name: input.name.trim() || email, email, passwordHash: await hashSecret(input.password), language: company.language }).$returningId();
+      [acc] = await tx.select().from(customerAccounts).where(eq(customerAccounts.id, id));
     }
     const values = { role: input.role, approvalLimitCents: input.role === 'buyer' ? input.approvalLimitCents : null, addressIds: input.addressIds?.length ? input.addressIds : null, active: input.active ?? true };
     await tx.insert(companyUsers).values({ organisationId: company.organisationId, companyId: company.id, accountId: acc.id, ...values })
-      .onConflictDoUpdate({ target: [companyUsers.organisationId, companyUsers.companyId, companyUsers.accountId], set: values });
+      .onDuplicateKeyUpdate({ set: values });
     await writeAudit(tx, { organisationId: company.organisationId, action: 'company_user.set', entityType: 'company', entityId: company.id, after: { accountId: acc.id, ...values, by: admin.account.id } });
     return acc;
   });
@@ -223,7 +227,7 @@ export async function exportCustomerData(accountId: number) {
     const data: Record<string, unknown> = { account: { ...account, passwordHash: undefined, totpSecret: undefined } };
     data.addresses = await tx.select().from(companyAddresses).where(eq(companyAddresses.accountId, accountId));
     data.consents = await tx.select().from(consents).where(eq(consents.accountId, accountId));
-    data.orders = await tx.execute(sql`select number, created_at, status, payment_status, fulfilment_status, total_cents from orders where account_id = ${accountId} order by id`);
+    data.orders = rowsOf(await tx.execute(sql`select number, created_at, status, payment_status, fulfilment_status, total_cents from orders where account_id = ${accountId} order by id`));
     return data;
   });
 }

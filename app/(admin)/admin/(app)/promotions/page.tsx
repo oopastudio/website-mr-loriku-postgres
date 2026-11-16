@@ -36,7 +36,7 @@ export default async function PromotionsPage({ searchParams }: { searchParams: F
   const orgId = s.actor.organisationId;
   const [rows, counts, { cats, cols }] = await Promise.all([
     withOrg((tx) => tx.select().from(promotions).orderBy(desc(promotions.active), desc(promotions.createdAt)), orgId),
-    withOrg((tx) => tx.select({ id: promotionRedemptions.promotionId, n: sql<number>`count(*)::int`, off: sql<number>`coalesce(sum(${promotionRedemptions.discountCents}), 0)::int` }).from(promotionRedemptions).groupBy(promotionRedemptions.promotionId), orgId),
+    withOrg((tx) => tx.select({ id: promotionRedemptions.promotionId, n: sql<number>`count(*)`.mapWith(Number), off: sql<number>`coalesce(sum(${promotionRedemptions.discountCents}), 0)`.mapWith(Number) }).from(promotionRedemptions).groupBy(promotionRedemptions.promotionId), orgId),
     scopeOptions(orgId),
   ]);
   const now = new Date();

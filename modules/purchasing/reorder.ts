@@ -11,7 +11,7 @@
 // Accepting one writes the stock rule through setStockRule, with its permission check.
 
 import { and, eq, sql } from 'drizzle-orm';
-import { withOrg, type Tx } from '@/lib/db/client';
+import { rowsOf, withOrg, type Tx } from '@/lib/db/client';
 import { writeAudit } from '@/lib/audit';
 import { requirePermission, type Actor } from '@/lib/permissions';
 import { notify, staffWithRoles } from '@/modules/approvals/service';
@@ -38,12 +38,12 @@ export async function calculate(tx: Tx, now = new Date()): Promise<Calculated[]>
   const lookback = await settingNumber(tx, 'reorder_lookback_days', 90);
   const safetyDays = await settingNumber(tx, 'reorder_safety_days', 7);
   const coverDays = await settingNumber(tx, 'reorder_cover_days', 30);
-  const since = new Date(now.getTime() - lookback * 86_400_000).toISOString();
-  const rows = (await tx.execute(sql`
+  const since = new Date(now.getTime() - lookback * 86_400_000);
+  const rows = rowsOf<{ stock_item_id: number; location_id: number; units: number; first_at: Date | string; lead: number | null; case_pack: number; available: number; min_qty: number | null; max_qty: number | null }>(await tx.execute(sql`
     with sold as (
-      select ol.stock_item_id, o.location_id, sum(ol.quantity - ol.returned)::int as units
+      select ol.stock_item_id, o.location_id, sum(ol.quantity - ol.returned) as units
       from order_lines ol join orders o on o.id = ol.order_id join stock_items si on si.id = ol.stock_item_id
-      where o.training = false and o.status <> 'cancelled' and si.tracked and ol.service is null and o.created_at >= ${since}::timestamptz
+      where o.training = false and o.status <> 'cancelled' and si.tracked and ol.service is null and o.created_at >= ${since}
       group by 1, 2 having sum(ol.quantity - ol.returned) > 0
     ),
     first_seen as (
@@ -51,26 +51,28 @@ export async function calculate(tx: Tx, now = new Date()): Promise<Calculated[]>
       join sold s on s.stock_item_id = le.stock_item_id and s.location_id = le.location_id group by 1, 2
     ),
     supplier as (
-      select distinct on (sit.stock_item_id) sit.stock_item_id, coalesce(sit.lead_time_days, sp.lead_time_days) as lead, sit.case_pack
-      from supplier_items sit join suppliers sp on sp.id = sit.supplier_id where sp.active
-      order by sit.stock_item_id, sit.preferred desc, sit.id
+      select stock_item_id, lead, case_pack from (
+        select sit.stock_item_id, coalesce(sit.lead_time_days, sp.lead_time_days) as lead, sit.case_pack,
+          row_number() over (partition by sit.stock_item_id order by sit.preferred desc, sit.id) as rn
+        from supplier_items sit join suppliers sp on sp.id = sit.supplier_id where sp.active
+      ) ranked where rn = 1
     )
-    select s.stock_item_id, s.location_id, s.units, coalesce(f.at, ${since}::timestamptz) as first_at, sup.lead, coalesce(sup.case_pack, 1) as case_pack,
+    select s.stock_item_id, s.location_id, s.units, coalesce(f.at, ${since}) as first_at, sup.lead, coalesce(sup.case_pack, 1) as case_pack,
       coalesce(l.available, 0) as available, r.min_qty, r.max_qty
     from sold s
     left join first_seen f on f.stock_item_id = s.stock_item_id and f.location_id = s.location_id
     left join supplier sup on sup.stock_item_id = s.stock_item_id
     left join stock_levels l on l.stock_item_id = s.stock_item_id and l.location_id = s.location_id
     left join stock_rules r on r.stock_item_id = s.stock_item_id and r.location_id = s.location_id
-    order by 1, 2`)) as unknown as { stock_item_id: number; location_id: number; units: number; first_at: Date | string; lead: number | null; case_pack: number; available: number; min_qty: number | null; max_qty: number | null }[];
+    order by 1, 2`));
 
   return rows.map((r) => {
     const stocked = Math.floor((now.getTime() - new Date(r.first_at).getTime()) / 86_400_000);
     const days = Math.min(lookback, Math.max(MIN_DAYS, stocked));
     const leadTimeDays = r.lead ?? DEFAULT_LEAD;
-    const { perDay, min, max } = suggest({ unitsSold: r.units, days, leadTimeDays, safetyDays, coverDays, casePack: r.case_pack });
+    const { perDay, min, max } = suggest({ unitsSold: Number(r.units), days, leadTimeDays, safetyDays, coverDays, casePack: r.case_pack });
     return {
-      stockItemId: Number(r.stock_item_id), locationId: Number(r.location_id), unitsSold: r.units, days, perDay, leadTimeDays, casePack: r.case_pack,
+      stockItemId: Number(r.stock_item_id), locationId: Number(r.location_id), unitsSold: Number(r.units), days, perDay, leadTimeDays, casePack: r.case_pack,
       available: r.available, currentMin: r.min_qty, currentMax: r.max_qty, suggestedMin: min, suggestedMax: max,
     };
   });

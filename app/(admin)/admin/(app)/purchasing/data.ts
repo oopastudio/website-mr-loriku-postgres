@@ -69,7 +69,7 @@ export function browsePoItems(orgId: number, q: string, supplierId: number | nul
     const ids = rows.map((r) => r.stockItemId);
     const pids = [...new Set(rows.map((r) => r.productId))];
     const [levels, images, supplied] = await Promise.all([
-      tx.select({ id: stockLevels.stockItemId, n: sql<number>`coalesce(sum(${stockLevels.available}), 0)::int` }).from(stockLevels).where(inArray(stockLevels.stockItemId, ids)).groupBy(stockLevels.stockItemId),
+      tx.select({ id: stockLevels.stockItemId, n: sql<number>`coalesce(sum(${stockLevels.available}), 0)`.mapWith(Number) }).from(stockLevels).where(inArray(stockLevels.stockItemId, ids)).groupBy(stockLevels.stockItemId),
       tx.select({ productId: productImages.productId, src: productImages.src, position: productImages.position }).from(productImages).where(inArray(productImages.productId, pids)).orderBy(asc(productImages.position)),
       supplierId ? tx.select().from(supplierItems).where(and(eq(supplierItems.supplierId, supplierId), inArray(supplierItems.stockItemId, ids))) : Promise.resolve([]),
     ]);

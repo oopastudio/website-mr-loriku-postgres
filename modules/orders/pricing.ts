@@ -68,7 +68,7 @@ export async function stockBadges(tx: Tx, variantIds: number[]): Promise<Map<num
   if (!variantIds.length) return out;
   const loc = await portalLocationId(tx);
   const low = await settingNumber(tx, 'low_stock_threshold', 3);
-  const rows = await tx.select({ variantId: stockItems.variantId, tracked: stockItems.tracked, available: sql<number>`coalesce(${stockLevels.available}, 0)::int` })
+  const rows = await tx.select({ variantId: stockItems.variantId, tracked: stockItems.tracked, available: sql<number>`coalesce(${stockLevels.available}, 0)`.mapWith(Number) })
     .from(stockItems).leftJoin(stockLevels, and(eq(stockLevels.stockItemId, stockItems.id), eq(stockLevels.locationId, loc)))
     .where(inArray(stockItems.variantId, variantIds));
   for (const id of variantIds) out.set(id, 'back_order');

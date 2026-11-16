@@ -13,7 +13,7 @@
 // it again replaces the same journal in Xero (its id is kept) instead of adding a second one. Cost of goods
 // is one entry per month, updated as the month goes on.
 
-import { and, desc, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { withOrg, type Tx } from '@/lib/db/client';
 import { writeAudit } from '@/lib/audit';
 import { decrypt, encrypt, sha256 } from '@/lib/crypto';
@@ -153,7 +153,8 @@ export async function retryFailed(actor: Actor) {
   requirePermission(actor, 'accounting.sync');
   return withOrg(async (tx) => {
     const c = (await getConnector(tx)) ?? fail('Connect Xero first.');
-    const rows = await tx.update(connectorSyncLog).set({ status: 'queued', updatedAt: new Date() }).where(and(eq(connectorSyncLog.connectorId, c.id), eq(connectorSyncLog.status, 'failed'))).returning({ reference: connectorSyncLog.reference });
+    const rows = await tx.select({ id: connectorSyncLog.id, reference: connectorSyncLog.reference }).from(connectorSyncLog).where(and(eq(connectorSyncLog.connectorId, c.id), eq(connectorSyncLog.status, 'failed'))).for('update');
+    if (rows.length) await tx.update(connectorSyncLog).set({ status: 'queued', updatedAt: new Date() }).where(inArray(connectorSyncLog.id, rows.map((r) => r.id)));
     for (const r of rows) await enqueue(tx, actor.organisationId, 'accounting.sync', { connectorId: c.id, reference: r.reference });
     return rows.length;
   }, actor.organisationId);
@@ -224,7 +225,7 @@ export async function connectorOverview(actor: Actor) {
     const c = await getConnector(tx);
     if (!c) return { connector: null, log: [], counts: {} as Record<string, number> };
     const log = await tx.select().from(connectorSyncLog).where(eq(connectorSyncLog.connectorId, c.id)).orderBy(desc(connectorSyncLog.updatedAt)).limit(100);
-    const counts = Object.fromEntries((await tx.select({ status: connectorSyncLog.status, n: sql<number>`count(*)::int` }).from(connectorSyncLog).where(eq(connectorSyncLog.connectorId, c.id)).groupBy(connectorSyncLog.status)).map((r) => [r.status, r.n]));
+    const counts = Object.fromEntries((await tx.select({ status: connectorSyncLog.status, n: sql<number>`count(*)`.mapWith(Number) }).from(connectorSyncLog).where(eq(connectorSyncLog.connectorId, c.id)).groupBy(connectorSyncLog.status)).map((r) => [r.status, r.n]));
     return { connector: c, log, counts };
   }, actor.organisationId);
 }

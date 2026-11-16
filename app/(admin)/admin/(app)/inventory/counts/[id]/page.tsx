@@ -40,7 +40,7 @@ export default async function CountPage({ params, searchParams }: { params: Prom
   const c = count.c;
   const lines = await withOrg((tx) => tx.select({
     l: stockCountLines, lot: lots.code, expires: lots.expiresOn, sku: variants.sku, variant: variants.title, product: products.title,
-    current: sql<number>`coalesce(${lotLevels.available}, 0)::int`,
+    current: sql<number>`coalesce(${lotLevels.available}, 0)`.mapWith(Number),
   }).from(stockCountLines).innerJoin(lots, eq(lots.id, stockCountLines.lotId)).innerJoin(stockItems, eq(stockItems.id, stockCountLines.stockItemId))
     .innerJoin(variants, eq(variants.id, stockItems.variantId)).innerJoin(products, eq(products.id, variants.productId))
     .leftJoin(lotLevels, and(eq(lotLevels.lotId, stockCountLines.lotId), eq(lotLevels.locationId, c.locationId)))

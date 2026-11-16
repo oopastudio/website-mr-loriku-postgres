@@ -5,7 +5,7 @@
 
 import { and, asc, eq, inArray, isNotNull, isNull, lte, max, notInArray, sql } from 'drizzle-orm';
 import { writeAudit } from '@/lib/audit';
-import { withOrg, type Tx } from '@/lib/db/client';
+import { affectedRows, withOrg, type Tx } from '@/lib/db/client';
 import { allocate } from '@/lib/numbering';
 import { requirePermission, type Actor } from '@/lib/permissions';
 import { notify, staffWithRoles } from '@/modules/approvals/service';
@@ -36,7 +36,8 @@ export async function createTender(actor: Actor, input: TenderInput) {
   if (Number.isNaN(input.deadline.getTime())) fail('Enter the submission deadline.');
   return withOrg(async (tx) => {
     const { number } = await allocate(tx, actor.organisationId, 'tender');
-    const [t] = await tx.insert(tenders).values({ organisationId: actor.organisationId, number, reference: input.reference.trim(), title: input.title.trim(), issuerId: input.issuerId ?? null, type: input.type ?? 'tender', salesOfficerId: input.salesOfficerId, backupId: input.backupId ?? null, deadline: input.deadline, valueCents: Math.max(0, input.valueCents ?? 0), bidSecurityCents: input.bidSecurityCents ?? null }).returning();
+    const [{ id: tenderId }] = await tx.insert(tenders).values({ organisationId: actor.organisationId, number, reference: input.reference.trim(), title: input.title.trim(), issuerId: input.issuerId ?? null, type: input.type ?? 'tender', salesOfficerId: input.salesOfficerId, backupId: input.backupId ?? null, deadline: input.deadline, valueCents: Math.max(0, input.valueCents ?? 0), bidSecurityCents: input.bidSecurityCents ?? null }).$returningId();
+    const [t] = await tx.select().from(tenders).where(eq(tenders.id, tenderId));
     const docs = (input.documents ?? []).filter((d) => d.name.trim());
     if (docs.length) await tx.insert(tenderDocuments).values(docs.map((d, i) => ({ organisationId: actor.organisationId, tenderId: t.id, position: i + 1, name: d.name.trim(), required: d.required ?? true, libraryDocumentId: d.libraryDocumentId ?? null, status: d.libraryDocumentId ? 'ready' : 'missing' })));
     await notify(tx, actor.organisationId, [input.salesOfficerId, ...(input.backupId ? [input.backupId] : [])].filter((id) => id !== actor.staffId), { type: 'tender.assigned', title: `${number}: ${t.title}`, body: `Deadline ${diliDay(t.deadline)}`, href: `/admin/tenders/${t.id}`, refType: 'tender', refId: t.id });
@@ -60,7 +61,8 @@ export async function updateTender(actor: Actor, id: number, input: Partial<Pick
       if (['won', 'lost'].includes(input.status) && !input.resultNotes?.trim() && !t.resultNotes) fail('Add a note on the result.');
     }
     if (input.backupId && input.backupId === (input.salesOfficerId ?? t.salesOfficerId)) fail('The backup must be someone else.');
-    const [u] = await tx.update(tenders).set(input).where(eq(tenders.id, id)).returning();
+    await tx.update(tenders).set(input).where(eq(tenders.id, id));
+    const [u] = await tx.select().from(tenders).where(eq(tenders.id, id));
     await writeAudit(tx, { organisationId: actor.organisationId, action: 'tender.update', actorStaffId: actor.staffId, entityType: 'tender', entityId: id, before: { status: t.status }, after: input });
     return u;
   }, actor.organisationId);
@@ -78,11 +80,14 @@ export async function setTenderDocument(actor: Actor, tenderId: number, input: {
     const values = { name: input.name.trim(), required: input.required ?? true, status, responsibleId: input.responsibleId ?? null, file: input.file ?? null, libraryDocumentId: input.libraryDocumentId ?? null };
     let d;
     if (input.id) {
-      [d] = await tx.update(tenderDocuments).set(values).where(and(eq(tenderDocuments.id, input.id), eq(tenderDocuments.tenderId, tenderId))).returning();
+      const where = and(eq(tenderDocuments.id, input.id), eq(tenderDocuments.tenderId, tenderId));
+      await tx.update(tenderDocuments).set(values).where(where);
+      [d] = await tx.select().from(tenderDocuments).where(where);
       if (!d) return fail('Document not found.');
     } else {
       const [{ pos }] = await tx.select({ pos: max(tenderDocuments.position) }).from(tenderDocuments).where(eq(tenderDocuments.tenderId, tenderId));
-      [d] = await tx.insert(tenderDocuments).values({ organisationId: actor.organisationId, tenderId, position: (pos ?? 0) + 1, ...values }).returning();
+      const [{ id }] = await tx.insert(tenderDocuments).values({ organisationId: actor.organisationId, tenderId, position: (pos ?? 0) + 1, ...values }).$returningId();
+      [d] = await tx.select().from(tenderDocuments).where(eq(tenderDocuments.id, id));
     }
     await writeAudit(tx, { organisationId: actor.organisationId, action: 'tender.document', actorStaffId: actor.staffId, entityType: 'tender', entityId: tenderId, after: { documentId: d.id, ...values } });
     return d;
@@ -95,7 +100,10 @@ export async function saveLibraryDocument(actor: Actor, input: { id?: number; na
   if (input.expiresOn && !isDay(input.expiresOn)) fail('Enter the expiry date.');
   return withOrg(async (tx) => {
     const values = { name: input.name.trim(), file: input.file ?? null, expiresOn: input.expiresOn || null, warnedAt: null };
-    const [d] = input.id ? await tx.update(companyDocuments).set(values).where(eq(companyDocuments.id, input.id)).returning() : await tx.insert(companyDocuments).values({ organisationId: actor.organisationId, ...values }).returning();
+    let id = input.id;
+    if (id) await tx.update(companyDocuments).set(values).where(eq(companyDocuments.id, id));
+    else [{ id }] = await tx.insert(companyDocuments).values({ organisationId: actor.organisationId, ...values }).$returningId();
+    const [d] = await tx.select().from(companyDocuments).where(eq(companyDocuments.id, id));
     await writeAudit(tx, { organisationId: actor.organisationId, action: 'company_document.save', actorStaffId: actor.staffId, entityType: 'company_document', entityId: d.id, after: values });
     return d;
   }, actor.organisationId);
@@ -107,7 +115,8 @@ export async function addMilestone(actor: Actor, tenderId: number, input: { kind
   return withOrg(async (tx) => {
     const [t] = await tx.select().from(tenders).where(eq(tenders.id, tenderId));
     if (!t || !['won', 'delivering'].includes(t.status)) return fail('Milestones are for won tenders.');
-    const [m] = await tx.insert(contractMilestones).values({ organisationId: actor.organisationId, tenderId, kind: input.kind, description: input.description.trim(), dueOn: input.dueOn, amountCents: input.amountCents ?? null }).returning();
+    const [{ id }] = await tx.insert(contractMilestones).values({ organisationId: actor.organisationId, tenderId, kind: input.kind, description: input.description.trim(), dueOn: input.dueOn, amountCents: input.amountCents ?? null }).$returningId();
+    const [m] = await tx.select().from(contractMilestones).where(eq(contractMilestones.id, id));
     await writeAudit(tx, { organisationId: actor.organisationId, action: 'tender.milestone_add', actorStaffId: actor.staffId, entityType: 'tender', entityId: tenderId, after: { milestoneId: m.id, ...input } });
     return m;
   }, actor.organisationId);
@@ -117,8 +126,9 @@ export async function addMilestone(actor: Actor, tenderId: number, input: { kind
 export async function completeMilestone(actor: Actor, milestoneId: number, link: { docketId?: number | null; invoiceId?: number | null }) {
   requirePermission(actor, 'tender.manage');
   return withOrg(async (tx) => {
-    const [m] = await tx.update(contractMilestones).set({ doneOn: diliDay(), docketId: link.docketId ?? null, invoiceId: link.invoiceId ?? null }).where(and(eq(contractMilestones.id, milestoneId), isNull(contractMilestones.doneOn))).returning();
-    if (!m) fail('That milestone is already done.');
+    const done = affectedRows(await tx.update(contractMilestones).set({ doneOn: diliDay(), docketId: link.docketId ?? null, invoiceId: link.invoiceId ?? null }).where(and(eq(contractMilestones.id, milestoneId), isNull(contractMilestones.doneOn))));
+    if (!done) fail('That milestone is already done.');
+    const [m] = await tx.select().from(contractMilestones).where(eq(contractMilestones.id, milestoneId));
     await writeAudit(tx, { organisationId: actor.organisationId, action: 'milestone.complete', actorStaffId: actor.staffId, entityType: 'tender', entityId: m.tenderId, after: { milestone: m.id, ...link } });
     return m;
   }, actor.organisationId);
@@ -133,7 +143,8 @@ export async function createShipment(actor: Actor, input: ShipmentInput) {
   if (input.eta && !isDay(input.eta)) fail('Enter the expected arrival date.');
   return withOrg(async (tx) => {
     const { number } = await allocate(tx, actor.organisationId, 'shipment');
-    const [s] = await tx.insert(shipments).values({ organisationId: actor.organisationId, number, tenderId: input.tenderId ?? null, poId: input.poId ?? null, supplierId: input.supplierId ?? null, origin: input.origin?.toUpperCase().slice(0, 2) || null, method: input.method ?? 'sea', carrier: input.carrier?.trim() || null, reference: input.reference?.trim() || null, container: input.container?.trim() || null, eta: input.eta || null, dates: { ordered: diliDay() } }).returning();
+    const [{ id: shipmentId }] = await tx.insert(shipments).values({ organisationId: actor.organisationId, number, tenderId: input.tenderId ?? null, poId: input.poId ?? null, supplierId: input.supplierId ?? null, origin: input.origin?.toUpperCase().slice(0, 2) || null, method: input.method ?? 'sea', carrier: input.carrier?.trim() || null, reference: input.reference?.trim() || null, container: input.container?.trim() || null, eta: input.eta || null, dates: { ordered: diliDay() } }).$returningId();
+    const [s] = await tx.select().from(shipments).where(eq(shipments.id, shipmentId));
     const lines = (input.lines ?? []).filter((l) => l.quantity > 0);
     if (lines.length) await tx.insert(shipmentLines).values(lines.map((l) => ({ organisationId: actor.organisationId, shipmentId: s.id, poLineId: l.poLineId ?? null, variantId: l.variantId ?? null, description: l.description?.trim() || null, quantity: l.quantity })));
     await writeAudit(tx, { organisationId: actor.organisationId, action: 'shipment.create', actorStaffId: actor.staffId, entityType: 'shipment', entityId: s.id, after: { number } });
@@ -163,7 +174,8 @@ export async function advanceShipment(actor: Actor, id: number, input: { status?
     }
     if (input.delayNote?.trim()) set.delayNote = input.delayNote.trim();
     if (input.document) set.documents = [...s.documents, input.document];
-    const [u] = await tx.update(shipments).set(set).where(eq(shipments.id, id)).returning();
+    await tx.update(shipments).set(set).where(eq(shipments.id, id));
+    const [u] = await tx.select().from(shipments).where(eq(shipments.id, id));
     await writeAudit(tx, { organisationId: actor.organisationId, action: 'shipment.update', actorStaffId: actor.staffId, entityType: 'shipment', entityId: id, before: { status: s.status, eta: s.eta }, after: set });
     return u;
   }, actor.organisationId);
@@ -231,6 +243,6 @@ export async function runTenderAlerts(tx: Tx, organisationId: number, now = new 
 
 /** For the tender list: tenders with their document progress. */
 export async function tenderList(tx: Tx) {
-  return tx.select({ t: tenders, docs: sql<number>`(select count(*) from tender_documents d where d.tender_id = "tenders"."id")::int`, ready: sql<number>`(select count(*) from tender_documents d where d.tender_id = "tenders"."id" and d.status in ('ready','submitted'))::int` })
+  return tx.select({ t: tenders, docs: sql<number>`(select count(*) from tender_documents d where d.tender_id = ${tenders.id})`.mapWith(Number), ready: sql<number>`(select count(*) from tender_documents d where d.tender_id = ${tenders.id} and d.status in ('ready','submitted'))`.mapWith(Number) })
     .from(tenders).orderBy(asc(tenders.deadline));
 }

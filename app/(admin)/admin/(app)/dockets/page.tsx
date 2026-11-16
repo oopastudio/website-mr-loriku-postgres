@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { phone as fmtPhone } from '@/lib/format';
-import { and, desc, eq, ilike, or, type SQL } from 'drizzle-orm';
+import { and, desc, eq, like as likeOp, or, type SQL } from 'drizzle-orm';
 import { requireStaff } from '@/lib/auth/staff';
 import { withOrg } from '@/lib/db/client';
 import { companies } from '@/modules/customers/schema';
@@ -28,7 +28,7 @@ export default async function DocketsPage({ searchParams }: { searchParams: Prom
   if (sp.status && DOCKET_STATUS[sp.status]) where.push(eq(deliveryDockets.status, sp.status));
   if (sp.q) {
     const q = `%${sp.q.replace(/[%_]/g, '')}%`;
-    where.push(or(ilike(deliveryDockets.number, q), ilike(orders.number, q), ilike(orders.customerName, q), ilike(companies.name, q))!);
+    where.push(or(likeOp(deliveryDockets.number, q), likeOp(orders.number, q), likeOp(orders.customerName, q), likeOp(companies.name, q))!);
   }
   const rows = await withOrg((tx) => tx.select({ d: deliveryDockets, order: orders.number, customer: orders.customerName, phone: orders.customerPhone, company: companies.name }).from(deliveryDockets)
     .innerJoin(orders, eq(orders.id, deliveryDockets.orderId)).leftJoin(companies, eq(companies.id, deliveryDockets.companyId))

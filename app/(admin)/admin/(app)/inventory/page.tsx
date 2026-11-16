@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { staffTr } from '@/lib/i18n/server';
-import { and, asc, eq, ilike, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, eq, like as likeOp, or, sql, type SQL } from 'drizzle-orm';
 import { requireStaff } from '@/lib/auth/staff';
 import { withOrg } from '@/lib/db/client';
 import { can } from '@/lib/permissions';
@@ -33,7 +33,7 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
   const where: SQL[] = [eq(stockItems.tracked, true)];
   if (sp.q) {
     const like = `%${sp.q.replace(/[%_]/g, '')}%`;
-    where.push(or(ilike(products.title, like), ilike(variants.sku, like), ilike(variants.barcode, like))!);
+    where.push(or(likeOp(products.title, like), likeOp(variants.sku, like), likeOp(variants.barcode, like))!);
   }
   if (show === 'stocked') where.push(sql`(${stockLevels.available} + ${stockLevels.committed} + ${stockLevels.damaged} + ${stockLevels.onHold} + ${stockLevels.incoming}) <> 0`);
   if (show === 'negative') where.push(sql`${stockLevels.available} < 0`);

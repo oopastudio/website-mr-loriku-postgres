@@ -31,7 +31,7 @@ export async function categoryIndex(orgId: number) {
 }
 
 /** Total on hand (all on-hand states, all locations) per variant. */
-export const onHandSql = sql<number>`coalesce((select sum(sl.available + sl.committed + sl.damaged + sl.on_hold) from stock_levels sl join stock_items si on si.id = sl.stock_item_id where si.variant_id = variants.id), 0)::int`;
+export const onHandSql = sql<number>`coalesce((select sum(sl.available + sl.committed + sl.damaged + sl.on_hold) from stock_levels sl join stock_items si on si.id = sl.stock_item_id where si.variant_id = variants.id), 0)`.mapWith(Number);
 
 export const pageOf = (p?: string) => Math.max(1, Number(p) || 1);
 

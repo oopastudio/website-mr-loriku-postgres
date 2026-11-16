@@ -28,8 +28,8 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
     withOrg((tx) => tx.select({ p: products, image: sql<string | null>`(select src from product_images i where i.product_id = products.id order by position limit 1)` }).from(products).where(eq(products.id, id)), orgId),
     withOrg((tx) => tx.select({
       v: variants, stockItemId: stockItems.id, tracked: stockItems.tracked,
-      available: sql<number>`coalesce((select sum(available) from stock_levels where stock_item_id = stock_items.id), 0)::int`,
-      onHand: sql<number>`coalesce((select sum(available + committed + damaged + on_hold) from stock_levels where stock_item_id = stock_items.id), 0)::int`,
+      available: sql<number>`coalesce((select sum(available) from stock_levels where stock_item_id = stock_items.id), 0)`.mapWith(Number),
+      onHand: sql<number>`coalesce((select sum(available + committed + damaged + on_hold) from stock_levels where stock_item_id = stock_items.id), 0)`.mapWith(Number),
     }).from(variants).leftJoin(stockItems, eq(stockItems.variantId, variants.id)).where(eq(variants.productId, id)).orderBy(asc(variants.position)), orgId),
     categoryIndex(orgId),
   ]);

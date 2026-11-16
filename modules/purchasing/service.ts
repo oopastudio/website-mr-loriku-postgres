@@ -7,7 +7,7 @@
 // value, average cost and profit are always USD.
 
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
-import { withOrg, type Tx } from '@/lib/db/client';
+import { rowsOf, withOrg, type Tx } from '@/lib/db/client';
 import { writeAudit } from '@/lib/audit';
 import { idempotent } from '@/lib/idempotency';
 import { allocate } from '@/lib/numbering';
@@ -34,7 +34,7 @@ export async function settingNumber(tx: Tx, key: string, fallback: number) {
 
 /** Units on hand for an item across every location (available + committed + damaged + on hold). */
 export async function onHandTotal(tx: Tx, stockItemId: number) {
-  const [r] = await tx.execute(sql`select coalesce(sum(available + committed + damaged + on_hold), 0)::int as n from stock_levels where stock_item_id = ${stockItemId}`) as unknown as { n: number }[];
+  const [r] = rowsOf<{ n: number }>(await tx.execute(sql`select coalesce(sum(available + committed + damaged + on_hold), 0) as n from stock_levels where stock_item_id = ${stockItemId}`));
   return Number(r?.n ?? 0);
 }
 
@@ -80,7 +80,8 @@ export async function createSupplier(actor: Actor, input: SupplierInput, ctx: { 
   return withOrg(async (tx) => {
     await requireEnabled(tx, v.defaultCurrency);
     const { number: code } = await allocate(tx, actor.organisationId, 'supplier', { country: v.country });
-    const [s] = await tx.insert(suppliers).values({ organisationId: actor.organisationId, code, ...v }).returning();
+    const [{ id }] = await tx.insert(suppliers).values({ organisationId: actor.organisationId, code, ...v }).$returningId();
+    const [s] = await tx.select().from(suppliers).where(eq(suppliers.id, id));
     await writeAudit(tx, { organisationId: actor.organisationId, action: 'supplier.create', actorStaffId: actor.staffId, entityType: 'supplier', entityId: s.id, after: { code, ...v }, ip: ctx.ip });
     return s;
   }, actor.organisationId);
@@ -94,7 +95,8 @@ export async function updateSupplier(actor: Actor, id: number, input: SupplierIn
     const [before] = await tx.select().from(suppliers).where(eq(suppliers.id, id));
     if (!before) fail('Supplier not found.');
     if (before.country !== v.country) fail('The country is part of the supplier code and can’t change. Add a new supplier instead.');
-    const [s] = await tx.update(suppliers).set({ ...v, active: input.active ?? before.active }).where(eq(suppliers.id, id)).returning();
+    await tx.update(suppliers).set({ ...v, active: input.active ?? before.active }).where(eq(suppliers.id, id));
+    const [s] = await tx.select().from(suppliers).where(eq(suppliers.id, id));
     await writeAudit(tx, { organisationId: actor.organisationId, action: 'supplier.update', actorStaffId: actor.staffId, entityType: 'supplier', entityId: id, before, after: s, ip: ctx.ip });
     return s;
   }, actor.organisationId);
@@ -108,8 +110,9 @@ export async function setSupplierItem(actor: Actor, supplierId: number, input: {
     if (!s) fail('Supplier not found.');
     if (input.preferred) await tx.update(supplierItems).set({ preferred: false }).where(eq(supplierItems.stockItemId, input.stockItemId));
     const values = { supplierSku: input.supplierSku?.trim() || null, casePack: input.casePack ?? 1, minOrder: input.minOrder ?? 1, leadTimeDays: input.leadTimeDays ?? null, lastCost: input.lastCost ?? null, currency: s.defaultCurrency, preferred: !!input.preferred };
-    const [row] = await tx.insert(supplierItems).values({ organisationId: actor.organisationId, supplierId, stockItemId: input.stockItemId, ...values })
-      .onConflictDoUpdate({ target: [supplierItems.supplierId, supplierItems.stockItemId], set: values }).returning();
+    await tx.insert(supplierItems).values({ organisationId: actor.organisationId, supplierId, stockItemId: input.stockItemId, ...values })
+      .onDuplicateKeyUpdate({ set: values });
+    const [row] = await tx.select().from(supplierItems).where(and(eq(supplierItems.supplierId, supplierId), eq(supplierItems.stockItemId, input.stockItemId)));
     return row;
   }, actor.organisationId);
 }
@@ -122,7 +125,7 @@ async function lockPo(tx: Tx, id: number) {
 }
 
 async function recalc(tx: Tx, poId: number) {
-  const [r] = await tx.select({ total: sql<number>`coalesce(sum(${poLines.quantity}::bigint * ${poLines.unitCost}), 0)::bigint` }).from(poLines).where(eq(poLines.poId, poId));
+  const [r] = await tx.select({ total: sql<number>`coalesce(sum(${poLines.quantity} * ${poLines.unitCost}), 0)`.mapWith(Number) }).from(poLines).where(eq(poLines.poId, poId));
   await tx.update(purchaseOrders).set({ goodsTotal: Number(r.total) }).where(eq(purchaseOrders.id, poId));
   return Number(r.total);
 }
@@ -145,10 +148,11 @@ export async function createPo(actor: Actor, input: { supplierId: number; destin
     const currency = (input.currency || s.defaultCurrency).toUpperCase();
     await requireEnabled(tx, currency);
     const { number } = await allocate(tx, actor.organisationId, 'purchase_order');
-    const [po] = await tx.insert(purchaseOrders).values({
+    const [{ id: poId }] = await tx.insert(purchaseOrders).values({
       organisationId: actor.organisationId, number, supplierId: s.id, destinationId: loc.id, currency, termsDays: s.termsDays,
       reference: input.reference?.trim() || null, expectedOn: input.expectedOn || null, note: input.note?.trim() || null, createdBy: actor.staffId,
-    }).returning();
+    }).$returningId();
+    const [po] = await tx.select().from(purchaseOrders).where(eq(purchaseOrders.id, poId));
     if (lines.length) {
       const found = await tx.select({ id: stockItems.id }).from(stockItems).where(inArray(stockItems.id, lines.map((l) => l.stockItemId)));
       if (found.length !== lines.length) fail('One of the products is no longer stocked. Remove it and try again.');
@@ -194,11 +198,12 @@ export async function addExtraCost(actor: Actor, poId: number, input: { type: ke
     const po = await lockPo(tx, poId);
     const currency = input.currency.toUpperCase();
     await requireEnabled(tx, currency);
-    const [{ received }] = await tx.select({ received: sql<number>`coalesce(sum(${poLines.accepted}), 0)::int` }).from(poLines).where(eq(poLines.poId, poId));
+    const [{ received }] = await tx.select({ received: sql<number>`coalesce(sum(${poLines.accepted}), 0)`.mapWith(Number) }).from(poLines).where(eq(poLines.poId, poId));
     if (['cancelled', 'rejected'].includes(po.status)) fail('This purchase order is cancelled.');
     if (Number(received) === 0) {
       requirePermission(actor, 'po.draft');
-      const [x] = await tx.insert(poExtraCosts).values({ organisationId: actor.organisationId, poId, type: input.type, description: input.description?.trim() || null, amount: input.amount, currency, addedBy: actor.staffId }).returning();
+      const [{ id }] = await tx.insert(poExtraCosts).values({ organisationId: actor.organisationId, poId, type: input.type, description: input.description?.trim() || null, amount: input.amount, currency, addedBy: actor.staffId }).$returningId();
+      const [x] = await tx.select().from(poExtraCosts).where(eq(poExtraCosts.id, id));
       await writeAudit(tx, { organisationId: actor.organisationId, action: 'po.extra_cost', actorStaffId: actor.staffId, entityType: 'purchase_order', entityId: poId, after: x, ip: ctx.ip });
       return { extra: x, adjustment: null };
     }
@@ -209,13 +214,14 @@ export async function addExtraCost(actor: Actor, poId: number, input: { type: ke
 /** Landed cost adjustment (spec section 12): the share still in stock updates average cost; the share sold is cost of goods. */
 async function landedAdjustment(tx: Tx, actor: Actor, po: PurchaseOrder, input: { type: string; description?: string; amount: number; currency: string }, ctx: { ip?: string | null }) {
   if (requirePermission(actor, 'cost.edit').outcome !== 'allow') throw new PermissionDenied('cost.edit');
-  const [first] = await tx.select({ day: sql<string>`min(${receipts.receivedOn})::text` }).from(receipts).where(eq(receipts.poId, po.id));
+  const [first] = await tx.select({ day: sql<string>`DATE_FORMAT(min(${receipts.receivedOn}), '%Y-%m-%d')` }).from(receipts).where(eq(receipts.poId, po.id));
   const window = await settingNumber(tx, 'landed_cost_window_days', 60);
   const today = diliDay();
   if (first?.day && addDays(first.day, window) < today) fail(`Costs can be added for ${window} days after the goods arrived (first receipt ${first.day}).`);
   const rate = await rateOn(tx, input.currency, today);
   const usd = toUsd(input.amount, rate);
-  const [x] = await tx.insert(poExtraCosts).values({ organisationId: actor.organisationId, poId: po.id, type: input.type, description: input.description?.trim() || null, amount: input.amount, currency: input.currency, rateToUsd: rate, usdCents: usd, adjustment: true, addedBy: actor.staffId }).returning();
+  const [{ id: extraId }] = await tx.insert(poExtraCosts).values({ organisationId: actor.organisationId, poId: po.id, type: input.type, description: input.description?.trim() || null, amount: input.amount, currency: input.currency, rateToUsd: rate, usdCents: usd, adjustment: true, addedBy: actor.staffId }).$returningId();
+  const [x] = await tx.select().from(poExtraCosts).where(eq(poExtraCosts.id, extraId));
 
   // Spread over accepted units by line value (accepted × unit cost), then per item
   const lines = (await tx.select().from(poLines).where(eq(poLines.poId, po.id)).orderBy(asc(poLines.id))).filter((l) => l.accepted > 0);
@@ -231,7 +237,8 @@ async function landedAdjustment(tx: Tx, actor: Actor, po: PurchaseOrder, input: 
     const sold = share - inStock;
     const avgAfter = onHand > 0 ? Math.round((onHand * si.avgCostCents + inStock) / onHand) : si.avgCostCents;
     await tx.update(stockItems).set({ avgCostCents: avgAfter }).where(eq(stockItems.id, stockItemId));
-    const [row] = await tx.insert(costAdjustments).values({ organisationId: actor.organisationId, extraCostId: x.id, poId: po.id, stockItemId, inStockUsdCents: inStock, soldUsdCents: sold, avgBefore: si.avgCostCents, avgAfter }).returning();
+    const [{ id }] = await tx.insert(costAdjustments).values({ organisationId: actor.organisationId, extraCostId: x.id, poId: po.id, stockItemId, inStockUsdCents: inStock, soldUsdCents: sold, avgBefore: si.avgCostCents, avgAfter }).$returningId();
+    const [row] = await tx.select().from(costAdjustments).where(eq(costAdjustments.id, id));
     out.push(row);
   }
   await writeAudit(tx, { organisationId: actor.organisationId, action: 'po.landed_cost_adjustment', actorStaffId: actor.staffId, entityType: 'purchase_order', entityId: po.id, after: { extra: x, items: out }, ip: ctx.ip });
@@ -303,7 +310,8 @@ export async function markOrdered(actor: Actor, poId: number, ctx: { ip?: string
     if (po.status !== 'approved') fail('Only an approved purchase order can be sent.');
     const lines = await tx.select().from(poLines).where(eq(poLines.poId, poId)).orderBy(asc(poLines.id));
     const { number } = await allocate(tx, actor.organisationId, 'transfer');
-    const [tr] = await tx.insert(transfers).values({ organisationId: actor.organisationId, number, originId: null, destinationId: po.destinationId, poId, status: 'in_transit', createdBy: actor.staffId, shippedAt: new Date() }).returning();
+    const [{ id: trId }] = await tx.insert(transfers).values({ organisationId: actor.organisationId, number, originId: null, destinationId: po.destinationId, poId, status: 'in_transit', createdBy: actor.staffId, shippedAt: new Date() }).$returningId();
+    const [tr] = await tx.select().from(transfers).where(eq(transfers.id, trId));
     await tx.insert(transferLines).values(lines.map((l) => ({ organisationId: actor.organisationId, transferId: tr.id, stockItemId: l.stockItemId, poLineId: l.id, quantity: l.quantity })));
     await applyMovement(tx, { organisationId: actor.organisationId, reason: 'transfer_incoming', staffId: actor.staffId, refType: 'transfer', refId: tr.number }, lines.map((l) => ({ stockItemId: l.stockItemId, locationId: po.destinationId, deltas: { incoming: l.quantity } })));
     await tx.update(purchaseOrders).set({ status: 'ordered', orderedAt: new Date() }).where(eq(purchaseOrders.id, poId));
@@ -393,7 +401,8 @@ export async function receivePo(actor: Actor, poId: number, input: { lines: Rece
     const extraShare = spread(extrasUsd, pls.map((p) => p.quantity * Math.max(p.unitCost, 1)));
     const landed = new Map(pls.map((p, i) => [p.id, Math.round(p.unitCost * Number(rate) + extraShare[i] / p.quantity)]));
 
-    const [receipt] = await tx.insert(receipts).values({ organisationId: actor.organisationId, transferId: tr.id, poId, receivedOn: day, rateToUsd: rate, receivedBy: actor.staffId }).returning();
+    const [{ id: receiptId }] = await tx.insert(receipts).values({ organisationId: actor.organisationId, transferId: tr.id, poId, receivedOn: day, rateToUsd: rate, receivedBy: actor.staffId }).$returningId();
+    const [receipt] = await tx.select().from(receipts).where(eq(receipts.id, receiptId));
     const accepted: Parameters<typeof applyMovement>[2] = [];
     const rejected: Parameters<typeof applyMovement>[2] = [];
     const cancelled: Parameters<typeof applyMovement>[2] = [];

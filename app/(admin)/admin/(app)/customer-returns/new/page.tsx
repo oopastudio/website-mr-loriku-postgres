@@ -29,10 +29,10 @@ export default async function NewReturnPage({ searchParams }: { searchParams: Pr
   const data = ref ? await withOrg(async (tx) => {
     // The link from a sale passes its id; the search box passes its number
     let [o] = /^\d+$/.test(ref) ? await tx.select().from(orders).where(eq(orders.id, Number(ref))) : [];
-    if (!o) [o] = await tx.select().from(orders).where(sql`regexp_replace(upper(${orders.number}), '[^A-Z0-9]', '', 'g') = ${normaliseNumber(ref)}`).limit(1);
+    if (!o) [o] = await tx.select().from(orders).where(sql`regexp_replace(upper(${orders.number}), '[^A-Z0-9]', '') = ${normaliseNumber(ref)}`).limit(1);
     if (!o) return null;
     const lines = await tx.select().from(orderLines).where(eq(orderLines.orderId, o.id)).orderBy(asc(orderLines.position));
-    const pending = await tx.select({ id: returnLines.orderLineId, q: sql<number>`sum(${returnLines.quantity})::int` }).from(returnLines).innerJoin(returns, eq(returns.id, returnLines.returnId))
+    const pending = await tx.select({ id: returnLines.orderLineId, q: sql<number>`sum(${returnLines.quantity})`.mapWith(Number) }).from(returnLines).innerJoin(returns, eq(returns.id, returnLines.returnId))
       .where(and(eq(returns.orderId, o.id), inArray(returns.status, ['requested', 'open']))).groupBy(returnLines.orderLineId);
     const open = await tx.select({ id: returns.id, number: returns.number, status: returns.status }).from(returns).where(and(eq(returns.orderId, o.id), inArray(returns.status, ['requested', 'open'])));
     const approvals = d.outcome === 'approval'

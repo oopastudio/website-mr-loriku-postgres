@@ -1,12 +1,10 @@
--- One-time database setup, run as a PostgreSQL superuser (locally: your Mac user; on the VPS: postgres).
---   psql -d postgres -v app_password="'...'" -f scripts/db-roles.sql
+-- One-time local database setup for the MySQL / MariaDB showcase build (m8), run as the server's root user:
+--   mysql -u root -p -e "SET @app_password = '...'; SOURCE scripts/db-roles.sql;"
 --
--- mrloriku      owns the tables; used for migrations and imports (MIGRATION_DATABASE_URL)
--- mrloriku_app  what the website and worker connect as (DATABASE_URL); no ownership, so row-level
---               security applies to it, and it can only insert into and read the audit log
-DO $$ BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'mrloriku_app') THEN
-    CREATE ROLE mrloriku_app LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;
-  END IF;
-END $$;
-ALTER ROLE mrloriku_app PASSWORD :app_password;
+-- The PostgreSQL build had two roles (a table owner for migrations and an app role under row-level security).
+-- MySQL has no row-level security, so there is one user for everything; on Hostinger the database and its
+-- user are created in hPanel instead, and this file isn't used.
+CREATE DATABASE IF NOT EXISTS mrloriku CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+SET @create = CONCAT('CREATE USER IF NOT EXISTS ''mrloriku''@''localhost'' IDENTIFIED BY ', QUOTE(@app_password));
+PREPARE s FROM @create; EXECUTE s; DEALLOCATE PREPARE s;
+GRANT ALL PRIVILEGES ON mrloriku.* TO 'mrloriku'@'localhost';

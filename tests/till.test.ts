@@ -28,7 +28,7 @@ const iso = (d: Date) => d.toISOString();
 
 beforeAll(async () => {
   const owner = await seededActor('owner');
-  const [{ id: locationId }] = await withOrg((tx) => tx.insert(locations).values({ organisationId: ORG, code: `Q${uid().slice(0, 4).toUpperCase()}-01`, name: 'Till test shop' }).returning({ id: locations.id }));
+  const [{ id: locationId }] = await withOrg((tx) => tx.insert(locations).values({ organisationId: ORG, code: `Q${uid().slice(0, 4).toUpperCase()}-01`, name: 'Till test shop' }).$returningId());
   const { token } = await registerDevice(owner, { name: `Till ${uid()}`, type: 'till', locationId });
   ctx = (await resolveTill(token))!;
   expect(ctx.till.code).toMatch(/-T\d+$/);
@@ -59,7 +59,7 @@ const sale = (sessionId: string, staffId: number, o: Partial<Extract<TillOp, { k
   kind: 'sale', id: randomUUID(), number: num(o.training), sessionId, staffId, at: iso(new Date()), lines: [{ variantId: item.variantId, quantity: 2, unitPriceCents: item.price, discountCents: 0 }],
   cartDiscountCents: 0, payments: [{ method: 'cash', amountCents: item.price * 2, tenderedCents: item.price * 2 }], training: false, offline: false, approvals: [], offlineApprovals: [], ...o,
 });
-const available = () => withOrg(async (tx) => (await tx.select({ n: sql<number>`coalesce(sum(available), 0)::int` }).from(lotLevels).where(and(eq(lotLevels.stockItemId, item.stockItemId), eq(lotLevels.locationId, ctx.till.locationId))))[0].n);
+const available = () => withOrg(async (tx) => (await tx.select({ n: sql<number>`coalesce(sum(available), 0)`.mapWith(Number) }).from(lotLevels).where(and(eq(lotLevels.stockItemId, item.stockItemId), eq(lotLevels.locationId, ctx.till.locationId))))[0].n);
 
 describe('till basics', () => {
   it('unlocks with a PIN and refuses a wrong one', async () => {
@@ -296,7 +296,7 @@ describe('24 hours offline, then sync', () => {
       ops.push({ kind: 'close_session', id: randomUUID(), sessionId: o.id, staffId, at: iso(at(shiftStart + 700)), countedCents: 0, note: 'counted at close' });
     }
     const before = await available();
-    const ledgerBefore = await withOrg(async (tx) => (await tx.select({ n: sql<number>`count(*)::int` }).from(ledgerEntries).where(and(eq(ledgerEntries.stockItemId, item.stockItemId), eq(ledgerEntries.reason, 'sale'))))[0].n);
+    const ledgerBefore = await withOrg(async (tx) => (await tx.select({ n: sql<number>`count(*)`.mapWith(Number) }).from(ledgerEntries).where(and(eq(ledgerEntries.stockItemId, item.stockItemId), eq(ledgerEntries.reason, 'sale'))))[0].n);
 
     // Flaky connection: chunks sent, some twice, then the whole queue again
     const chunks = [ops.slice(0, 40), ops.slice(30, 90), ops.slice(90), ops.slice(60, 100)];
@@ -308,7 +308,7 @@ describe('24 hours offline, then sync', () => {
     expect(synced).toHaveLength(120);
     expect(new Set(synced.map((s) => s.number)).size).toBe(120);
     expect(await available()).toBe(before - soldQty);
-    const ledgerAfter = await withOrg(async (tx) => (await tx.select({ n: sql<number>`count(*)::int` }).from(ledgerEntries).where(and(eq(ledgerEntries.stockItemId, item.stockItemId), eq(ledgerEntries.reason, 'sale'))))[0].n);
+    const ledgerAfter = await withOrg(async (tx) => (await tx.select({ n: sql<number>`count(*)`.mapWith(Number) }).from(ledgerEntries).where(and(eq(ledgerEntries.stockItemId, item.stockItemId), eq(ledgerEntries.reason, 'sale'))))[0].n);
     expect(ledgerAfter - ledgerBefore).toBe(120);
     const sessionIds = ops.filter((o) => o.kind === 'open_session').map((o) => o.id);
     const sessions = await withOrg((tx) => tx.select().from(cashSessions).where(inArray(cashSessions.clientId, sessionIds)));

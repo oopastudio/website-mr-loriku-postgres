@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { staffTr } from '@/lib/i18n/server';
-import { and, asc, ilike, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, inArray, isNull, like as likeOp, or, sql, type SQL } from 'drizzle-orm';
 import { requireStaff } from '@/lib/auth/staff';
 import { withOrg } from '@/lib/db/client';
 import { can } from '@/lib/permissions';
@@ -31,7 +31,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
   const where: SQL[] = [];
   if (sp.q) {
     const like = `%${sp.q.replace(/[%_]/g, '')}%`;
-    where.push(or(ilike(products.title, like), ilike(products.handle, like), sql`exists (select 1 from variants v where v.product_id = products.id and (v.sku ilike ${like} or v.barcode ilike ${like}))`)!);
+    where.push(or(likeOp(products.title, like), likeOp(products.handle, like), sql`exists (select 1 from variants v where v.product_id = products.id and (v.sku like ${like} or v.barcode like ${like}))`)!);
   }
   if (sp.category === 'none') where.push(isNull(products.categoryId), sql`${products.status} <> 'archived'`);
   else if (sp.category) {
@@ -45,12 +45,12 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
     (tx) => tx.select({
       id: products.id, title: products.title, vendor: products.vendor, status: products.status, categoryId: products.categoryId,
       image: sql<string | null>`(select src from product_images i where i.product_id = products.id order by position limit 1)`,
-      variants: sql<number>`(select count(*)::int from variants v where v.product_id = products.id)`,
-      onHand: sql<number>`coalesce((select sum(sl.available + sl.committed + sl.damaged + sl.on_hold) from stock_levels sl join stock_items si on si.id = sl.stock_item_id join variants v on v.id = si.variant_id where v.product_id = products.id), 0)::int`,
+      variants: sql<number>`(select count(*) from variants v where v.product_id = products.id)`.mapWith(Number),
+      onHand: sql<number>`coalesce((select sum(sl.available + sl.committed + sl.damaged + sl.on_hold) from stock_levels sl join stock_items si on si.id = sl.stock_item_id join variants v on v.id = si.variant_id where v.product_id = products.id), 0)`.mapWith(Number),
     }).from(products).where(where.length ? and(...where) : undefined).orderBy(asc(products.title)).limit(PAGE_SIZE + 1).offset((page - 1) * PAGE_SIZE),
     orgId,
   );
-  const [{ unplaced }] = await withOrg((tx) => tx.select({ unplaced: sql<number>`count(*)::int` }).from(products).where(and(isNull(products.categoryId), sql`${products.status} <> 'archived'`)), orgId);
+  const [{ unplaced }] = await withOrg((tx) => tx.select({ unplaced: sql<number>`count(*)`.mapWith(Number) }).from(products).where(and(isNull(products.categoryId), sql`${products.status} <> 'archived'`)), orgId);
   const hasMore = rows.length > PAGE_SIZE;
   const list = rows.slice(0, PAGE_SIZE);
   const here = (p: Record<string, string | number | undefined>) => withParams('/admin/products', { q: sp.q, category: sp.category, ...p });

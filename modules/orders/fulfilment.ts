@@ -64,17 +64,18 @@ export async function invoiceOrder(tx: Tx, order: Order, staffId: number, docket
     return [{ description: l.title, variantId: l.variantId, lotCode: (l.lots ?? []).map((u) => lotCodes.get(u.lotId)).filter(Boolean).join(', ').slice(0, 40) || null, quantity: q, unitPriceCents: Math.round(total / q), totalCents: total }];
   });
   // Delivery fee goes on the first invoice for the order
-  const [{ n }] = await tx.select({ n: sql<number>`count(*)::int` }).from(invoices).where(and(eq(invoices.orderId, order.id), ne(invoices.status, 'void')));
+  const [{ n }] = await tx.select({ n: sql<number>`count(*)`.mapWith(Number) }).from(invoices).where(and(eq(invoices.orderId, order.id), ne(invoices.status, 'void')));
   if (!n && order.deliveryFeeCents) rows.push({ description: 'Delivery', variantId: null, lotCode: null, quantity: 1, unitPriceCents: order.deliveryFeeCents, totalCents: order.deliveryFeeCents });
   if (!rows.length) return null;
   const subtotal = rows.reduce((s, r) => s + r.totalCents, 0);
   const tax = Math.round((subtotal * (await settingNumber(tx, 'sales_tax_rate_percent', 0))) / 100);
   const issuedOn = diliDay();
   const { number } = await allocate(tx, order.organisationId, 'invoice');
-  const [inv] = await tx.insert(invoices).values({
+  const [{ id: invId }] = await tx.insert(invoices).values({
     organisationId: order.organisationId, number, companyId: order.companyId, orderId: order.id, docketIds, customerPo: order.clientPo, issuedOn, dueOn: addDays(issuedOn, c.paymentTermsDays),
     subtotalCents: subtotal, taxCents: tax, totalCents: subtotal + tax, createdBy: staffId,
-  }).returning();
+  }).$returningId();
+  const [inv] = await tx.select().from(invoices).where(eq(invoices.id, invId));
   await tx.insert(invoiceLines).values(rows.map((r) => ({ organisationId: order.organisationId, invoiceId: inv.id, ...r })));
   if (c.email) await enqueue(tx, order.organisationId, 'email.send', { to: c.email, template: 'invoice_issued', params: { number, order: order.number, total: ((subtotal + tax) / 100).toFixed(2), due: inv.dueOn } });
   await writeAudit(tx, { organisationId: order.organisationId, action: 'invoice.create', actorStaffId: staffId, entityType: 'invoice', entityId: inv.id, after: { number, order: order.number, docketIds, total: inv.totalCents } });
@@ -95,7 +96,7 @@ export async function createDocket(actor: Actor, input: DocketInput) {
     if (!o || o.status !== 'open') return fail('Only an open order can go out on a docket.');
     if (o.approval !== 'none') fail('This order is still waiting for approval.');
     const lines = await tx.select().from(orderLines).where(eq(orderLines.orderId, o.id));
-    const onDraft = await tx.select({ id: docketLines.orderLineId, q: sql<number>`sum(${docketLines.quantity})::int` }).from(docketLines).innerJoin(deliveryDockets, eq(deliveryDockets.id, docketLines.docketId))
+    const onDraft = await tx.select({ id: docketLines.orderLineId, q: sql<number>`sum(${docketLines.quantity})`.mapWith(Number) }).from(docketLines).innerJoin(deliveryDockets, eq(deliveryDockets.id, docketLines.docketId))
       .where(and(eq(deliveryDockets.orderId, o.id), eq(deliveryDockets.status, 'draft'))).groupBy(docketLines.orderLineId);
     for (const w of want) {
       const l = lines.find((x) => x.id === w.orderLineId) ?? fail('That line isn’t on this order.');
@@ -103,10 +104,11 @@ export async function createDocket(actor: Actor, input: DocketInput) {
       if (w.quantity > free) fail(`${l.title}: only ${free} ready to send.`);
     }
     const { number } = await allocate(tx, actor.organisationId, 'docket');
-    const [d] = await tx.insert(deliveryDockets).values({
+    const [{ id: docketId }] = await tx.insert(deliveryDockets).values({
       organisationId: actor.organisationId, number, orderId: o.id, companyId: o.companyId, addressId: o.addressId, deliveryAddress: input.deliveryAddress?.trim() || o.deliveryAddress, clientPo: o.clientPo, tenderId: o.tenderId,
       packages: Math.max(1, input.packages ?? 1), createdBy: actor.staffId,
-    }).returning();
+    }).$returningId();
+    const [d] = await tx.select().from(deliveryDockets).where(eq(deliveryDockets.id, docketId));
     await tx.insert(docketLines).values(want.map((w) => ({ organisationId: actor.organisationId, docketId: d.id, orderLineId: w.orderLineId, quantity: w.quantity })));
     await writeAudit(tx, { organisationId: actor.organisationId, action: 'docket.create', actorStaffId: actor.staffId, entityType: 'docket', entityId: d.id, after: { number, order: o.number, lines: want } });
     return d;
@@ -137,7 +139,7 @@ export async function dispatchDocket(actor: Actor, docketId: number, input: { ve
     }
     if (moves.length) await applyMovement(tx, { organisationId: actor.organisationId, reason: 'fulfilled', staffId: actor.staffId, refType: 'docket', refId: d.number }, moves);
     await tx.update(deliveryDockets).set({ status: 'dispatched', dispatchedBy: actor.staffId, dispatchedAt: new Date(), vehicle: input.vehicle?.trim() || null }).where(eq(deliveryDockets.id, d.id));
-    const remaining = await tx.select({ n: sql<number>`sum(${orderLines.quantity} - ${orderLines.fulfilled} - ${orderLines.returned})::int` }).from(orderLines).where(eq(orderLines.orderId, o.id));
+    const remaining = await tx.select({ n: sql<number>`sum(${orderLines.quantity} - ${orderLines.fulfilled} - ${orderLines.returned})`.mapWith(Number) }).from(orderLines).where(eq(orderLines.orderId, o.id));
     await tx.update(orders).set({ fulfilmentStatus: (remaining[0]?.n ?? 0) > 0 ? 'partially_fulfilled' : 'fulfilled' }).where(eq(orders.id, o.id));
     if (o.customerEmail) await enqueue(tx, actor.organisationId, 'email.send', { to: o.customerEmail, template: 'docket_dispatched', params: { number: o.number, docket: d.number } });
     await writeAudit(tx, { organisationId: actor.organisationId, action: 'docket.dispatch', actorStaffId: actor.staffId, entityType: 'docket', entityId: d.id, after: { vehicle: input.vehicle } });
@@ -177,15 +179,16 @@ export async function recordDelivery(actor: Actor, docketId: number, input: Deli
     const at = input.deliveredAt ? new Date(input.deliveredAt) : new Date();
     const status = ex.length ? 'delivered_with_exceptions' : 'delivered';
     const condition = ex.some((e) => e.type === 'damaged') ? 'damaged' : ex.length ? 'short' : 'all_correct';
-    const [upd] = await tx.update(deliveryDockets).set({ status, deliveredAt: Number.isNaN(at.getTime()) ? new Date() : at, recordedBy: actor.staffId, receivedByName: input.receivedByName.trim(), signature: input.signature, photos: input.photos ?? [], condition, notes: input.notes?.trim() || null, clientId: input.clientId })
-      .where(eq(deliveryDockets.id, d.id)).returning();
+    await tx.update(deliveryDockets).set({ status, deliveredAt: Number.isNaN(at.getTime()) ? new Date() : at, recordedBy: actor.staffId, receivedByName: input.receivedByName.trim(), signature: input.signature, photos: input.photos ?? [], condition, notes: input.notes?.trim() || null, clientId: input.clientId })
+      .where(eq(deliveryDockets.id, d.id));
+    const [upd] = await tx.select().from(deliveryDockets).where(eq(deliveryDockets.id, d.id));
     const [o] = await tx.select().from(orders).where(eq(orders.id, d.orderId)).for('update');
 
     // Exceptions open a return for the Manager to settle
     let returnId: number | null = null;
     if (ex.length) {
       const { number } = await allocate(tx, actor.organisationId, 'return');
-      const [r] = await tx.insert(returns).values({ organisationId: actor.organisationId, number, orderId: o.id, locationId: o.locationId, status: 'open', source: 'docket', refundTo: 'original', docketId: d.id, note: `From ${d.number} at delivery`, requestedBy: actor.staffId, accountId: o.accountId }).returning();
+      const [r] = await tx.insert(returns).values({ organisationId: actor.organisationId, number, orderId: o.id, locationId: o.locationId, status: 'open', source: 'docket', refundTo: 'original', docketId: d.id, note: `From ${d.number} at delivery`, requestedBy: actor.staffId, accountId: o.accountId }).$returningId();
       returnId = r.id;
       // On account nothing is paid back: the invoice covers only what was accepted
       const onAccount = o.paymentMethod === 'terms' && !!o.companyId;
@@ -207,7 +210,7 @@ export async function recordDelivery(actor: Actor, docketId: number, input: Deli
       if (c.invoicePer === 'docket') await invoiceOrder(tx, o, actor.staffId, [d.id]);
       else {
         const open = await tx.select({ id: deliveryDockets.id }).from(deliveryDockets).where(and(eq(deliveryDockets.orderId, o.id), inArray(deliveryDockets.status, ['draft', 'dispatched'])));
-        const left = await tx.select({ n: sql<number>`sum(${orderLines.quantity} - ${orderLines.fulfilled} - ${orderLines.returned})::int` }).from(orderLines).where(eq(orderLines.orderId, o.id));
+        const left = await tx.select({ n: sql<number>`sum(${orderLines.quantity} - ${orderLines.fulfilled} - ${orderLines.returned})`.mapWith(Number) }).from(orderLines).where(eq(orderLines.orderId, o.id));
         if (!open.length && (left[0]?.n ?? 0) <= 0) {
           const all = await tx.select({ id: deliveryDockets.id }).from(deliveryDockets).where(and(eq(deliveryDockets.orderId, o.id), inArray(deliveryDockets.status, ['delivered', 'delivered_with_exceptions'])));
           await invoiceOrder(tx, o, actor.staffId, all.map((x) => x.id));
@@ -215,7 +218,7 @@ export async function recordDelivery(actor: Actor, docketId: number, input: Deli
       }
     }
     // The order completes once everything is out, delivered, and paid (or invoiced)
-    const left = await tx.select({ n: sql<number>`sum(${orderLines.quantity} - ${orderLines.fulfilled} - ${orderLines.returned})::int` }).from(orderLines).where(eq(orderLines.orderId, o.id));
+    const left = await tx.select({ n: sql<number>`sum(${orderLines.quantity} - ${orderLines.fulfilled} - ${orderLines.returned})`.mapWith(Number) }).from(orderLines).where(eq(orderLines.orderId, o.id));
     const pending = await tx.select({ id: deliveryDockets.id }).from(deliveryDockets).where(and(eq(deliveryDockets.orderId, o.id), inArray(deliveryDockets.status, ['draft', 'dispatched'])));
     if ((left[0]?.n ?? 0) <= 0 && !pending.length && (o.paymentMethod === 'terms' || o.paidCents >= o.totalCents)) {
       await tx.update(orders).set({ status: 'completed', completedAt: new Date(), fulfilmentStatus: 'fulfilled' }).where(eq(orders.id, o.id));

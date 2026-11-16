@@ -41,7 +41,7 @@ export async function returnable(tx: Tx, orderId: number) {
   const [o] = await tx.select({ status: orders.status }).from(orders).where(eq(orders.id, orderId));
   const lines = await tx.select().from(orderLines).where(eq(orderLines.orderId, orderId));
   if (o?.status === 'cancelled') return lines.map((l) => ({ line: l, left: 0 }));
-  const pending = await tx.select({ id: returnLines.orderLineId, q: sql<number>`sum(${returnLines.quantity})::int` }).from(returnLines).innerJoin(returns, eq(returns.id, returnLines.returnId))
+  const pending = await tx.select({ id: returnLines.orderLineId, q: sql<number>`sum(${returnLines.quantity})`.mapWith(Number) }).from(returnLines).innerJoin(returns, eq(returns.id, returnLines.returnId))
     .where(and(eq(returns.orderId, orderId), inArray(returns.status, ['requested', 'open']))).groupBy(returnLines.orderLineId);
   return lines.map((l) => ({ line: l, left: l.fulfilled - l.returned - (pending.find((p) => p.id === l.id)?.q ?? 0) }));
 }
@@ -80,10 +80,11 @@ export async function createReturn(who: { staff: Actor; source: 'till' | 'back_o
     // The approval covers up to the amount the Manager saw
     if (d?.outcome === 'approval') await consumeApproval(tx, orgId, input.approvalId!, { type: 'return', refType: 'order', refId: String(o.id), amountCents: total, staffId: staff!.staffId });
     const { number } = await allocate(tx, orgId, 'return');
-    const [r] = await tx.insert(returns).values({
+    const [{ id: returnId }] = await tx.insert(returns).values({
       organisationId: orgId, number, orderId: o.id, locationId: o.locationId, status: staff ? 'open' : 'requested', source: staff ? ('source' in who ? who.source : 'back_office') : 'portal',
       refundTo: input.refundTo, refundCents: total, approvalId: input.approvalId ?? null, note: input.note?.trim() || null, requestedBy: staff?.staffId ?? null, accountId: o.accountId,
-    }).returning();
+    }).$returningId();
+    const [r] = await tx.select().from(returns).where(eq(returns.id, returnId));
     await tx.insert(returnLines).values(want.map((w) => {
       const l = avail.find((x) => x.line.id === w.orderLineId)!.line;
       return { organisationId: orgId, returnId: r.id, orderLineId: w.orderLineId, quantity: w.quantity, reason: w.reason, lotId: l.lots?.[0]?.lotId ?? null, refundCents: refundOf(w.orderLineId, w.quantity) };
@@ -146,7 +147,7 @@ export async function completeReturn(actor: Actor, returnId: number, input: Comp
         let lotId = rl.lotId;
         if (!lotId) {
           const code = await newLotCode(tx, actor.organisationId);
-          [{ id: lotId }] = await tx.insert(lots).values({ organisationId: actor.organisationId, stockItemId: ol.stockItemId, code, note: `Returned on ${r.number}` }).returning({ id: lots.id });
+          [{ id: lotId }] = await tx.insert(lots).values({ organisationId: actor.organisationId, stockItemId: ol.stockItemId, code, note: `Returned on ${r.number}` }).$returningId();
         }
         (disp === 'restocked' ? moves : damaged).push({ stockItemId: ol.stockItemId, locationId: r.locationId, lotId, deltas: disp === 'restocked' ? { available: rl.quantity } : { damaged: rl.quantity } });
       }
@@ -195,10 +196,11 @@ async function exchangeOrder(tx: Tx, actor: Actor, from: typeof orders.$inferSel
   const owed = Math.max(0, total - credit);
   if (owed > 0 && (extra?.amountCents ?? 0) !== owed) fail(`The replacement costs $${(owed / 100).toFixed(2)} more. Take that payment to finish the exchange.`);
   const { number } = await allocate(tx, actor.organisationId, 'order');
-  const [o] = await tx.insert(orders).values({
+  const [{ id: orderId }] = await tx.insert(orders).values({
     organisationId: actor.organisationId, clientId: randomUUID(), number, channel: 'exchange', locationId: from.locationId, staffId: actor.staffId, customerName: from.customerName, customerPhone: from.customerPhone, accountId: from.accountId, companyId: from.companyId,
     fulfilment: 'counter', subtotalCents: total, totalCents: total, paidCents: total, paymentStatus: 'paid', fulfilmentStatus: 'fulfilled', status: 'completed', completedAt: new Date(), note: `Exchange for ${returnNumber}`, createdAt: new Date(),
-  }).returning();
+  }).$returningId();
+  const [o] = await tx.select().from(orders).where(eq(orders.id, orderId));
   const moves: Parameters<typeof applyMovement>[2] = [];
   for (const [i, p] of priced.entries()) {
     let used: { lotId: number; quantity: number }[] = [];
