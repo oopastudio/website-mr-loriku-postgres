@@ -63,7 +63,7 @@ const RULES: [RegExp, ProductType][] = [
   [/\bbelts?\b/, 'Belts'],
   [/\bbags?\b|backpack|wallet/, 'Bags'],
   [/\bties?\b|necktie|scarf/, 'Ties and scarves'],
-  [/sticker|\bdtf\b|heat transfer|\bbuttons?\b|zip puller|zipper|thread|\bpatch|cutaway|label/, 'Print and sewing supplies'],
+  [/sticker|\bdtf\b|\bbuttons?\b|zip puller|zipper|thread|\bpatch|cutaway|label/, 'Print and sewing supplies'],
   [/warning light|beacon|torch|flashlight|lighting|\blamp|\bsigns?\b|barrier|\bcones?\b/, 'Safety lighting and signs'],
   [/\bhats?\b|\bcaps?\b|beanie|boonie|headwear|bucket|visor/, 'Hats and caps'],
   [/\bstraps?\b/, 'Tactical gear'],

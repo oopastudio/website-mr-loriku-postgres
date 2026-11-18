@@ -212,7 +212,7 @@ export function suggestCategory(p: CategoryInput): CategorySuggestion {
   if (has(/scrub|medical polo|healthwear/)) return r('UNI-HOS-SCR', 'high', 'scrubs');
   if (has(/\bchef|cook\b|neckers?\b/)) return r('UNI-HOS-CHW', 'high', 'chef wear');
   if (has(/apron/)) return r('UNI-HOS-APR', 'high', 'apron');
-  if (has(/heat transfer|dtf|label|sticker(?!.*first aid)|\bbuttons?\b/)) return r('SRV-SUP', 'low', 'printing supplies: decide if these are sold');
+  if (has(/dtf|label|sticker(?!.*first aid)|\bbuttons?\b/)) return r('SRV-SUP', 'low', 'printing supplies: decide if these are sold');
   if (has(/first aid/)) return r(has(/sticker/) ? 'SAF-SGN-SAS' : 'SAF-FAD-KIT', 'medium', 'first aid');
   if (has(/gum ?boot/)) return r('FTW-GUM', 'high', 'gumboots');
   if (has(/boot cover|cover boot/)) return r('FTW-WOS', 'low', 'boot covers');
