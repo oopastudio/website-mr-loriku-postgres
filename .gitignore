@@ -55,3 +55,6 @@ next-env.d.ts
 # logs
 *.log
 .env*.local
+
+# 4k hero masters (≈90 MB); the site uses the WebPs in public/hero
+/design/hero-masters/
