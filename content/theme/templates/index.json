@@ -1299,7 +1299,10 @@
       "text": "Hi-vis, corporate shirts and chef whites, while stock lasts.",
       "figure": "−30%",
       "button_label": "Shop the sale",
-      "link": "shopify://collections/fast-sale"
+      "link": "shopify://collections/fast-sale",
+      "image": "/hero/sale",
+      "image_mobile": "/hero/sale-m",
+         "ink": "light"
      }
     },
     "s2": {
@@ -1311,7 +1314,11 @@
       "text": "Order early for your school and we hold the sizes you need.",
       "figure": "Dec",
       "button_label": "See school uniforms",
-      "link": "shopify://collections/school-uniforms"
+      "link": "shopify://collections/school-uniforms",
+      "image": "/hero/school",
+      "image_mobile": "/hero/school-m",
+      "ink": "light",
+      "ink_mobile": "dark"
      }
     },
     "s3": {
@@ -1323,31 +1330,40 @@
       "text": "Fresh stock across safety, hospitality and office wear.",
       "figure": "New",
       "button_label": "Shop new arrivals",
-      "link": "shopify://collections/newest-products"
+      "link": "shopify://collections/newest-products",
+      "image": "/hero/new-in",
+      "image_position_mobile": "75% center",
+      "ink": "dark"
      }
     },
     "s4": {
      "type": "slide",
      "settings": {
       "tab": "Featured",
-      "tone": "accent",
+      "tone": "ink",
       "title": "Hi-vis for every site crew",
       "text": "Vests, shirts and jackets that meet site rules, in stock in Dili.",
       "figure": "Hi-vis",
       "button_label": "Shop hi-vis",
-      "link": "shopify://collections/hi-vis"
+      "link": "shopify://collections/hi-vis",
+      "image": "/hero/hi-vis",
+      "image_position_mobile": "58% center",
+      "ink": "light"
      }
     },
     "s5": {
      "type": "slide",
      "settings": {
       "tab": "Bulk orders",
-      "tone": "ink",
+      "tone": "light",
       "title": "Uniforms for your whole team",
       "text": "Schools, ministries and businesses: send your list and get a quote within a day.",
       "figure": "Quote",
       "button_label": "Request a quote",
-      "link": "shopify://pages/request-for-quote"
+      "link": "shopify://pages/request-for-quote",
+      "image": "/hero/team",
+      "image_mobile": "/hero/team-m",
+      "ink": "dark"
      }
     }
    },

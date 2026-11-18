@@ -195,7 +195,7 @@
 .ml-offers__row, .ml-brandtiles .ml-scroll__track { gap: 10px; }
 .ml-catrow--2rows { row-gap: 20px; }
 
-/* ---------- Promo hero (text-only rotating banner) ---------- */
+/* ---------- Promo hero (rotating banner: colour blocks or full-width photos) ---------- */
 .ml-ph { --ph-fg: #fff; position: relative; overflow: hidden; color: var(--ph-fg); }
 .ml-ph:has(.ml-ph__slide--light.is-active), .ml-ph:has(.ml-ph__slide--accent.is-active) { --ph-fg: #111; }
 .ml-ph__slide { --ph-bg: #111; --ph-fg: #fff; --ph-muted: rgb(255 255 255 / .78); --ph-btn-bg: #fff; --ph-btn-fg: #111; flex: 0 0 100%; min-width: 0; background: var(--ph-bg); color: var(--ph-fg); }
@@ -220,6 +220,18 @@
 .ml-ph[data-hold] .ml-ph__fill { animation-play-state: paused; }
 @keyframes ml-ph-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 .ml-ph__pause { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 44px; height: 44px; border: 1px solid color-mix(in srgb, currentColor 35%, transparent); border-radius: 50%; background: none; color: inherit; cursor: pointer; }
+/* Photo slides: the photo fills the slide; the copy sits on a quiet area of it, with no gradient or scrim.
+   data-ink (desktop) and data-ink-m (phone) pick white or black text per photo. */
+.ml-ph__slide--image { position: relative; isolation: isolate; }
+.ml-ph__media { position: absolute; inset: 0; z-index: -1; }
+.ml-ph__media img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: var(--ph-pos, center); }
+.ml-ph__slide--image .ml-ph__inner { grid-template-columns: minmax(0, 1fr); min-height: clamp(434px, 39vw, 640px); }
+.ml-ph__slide--image .ml-ph__copy { max-width: min(480px, 38vw); }
+.ml-ph__slide--image .ml-ph__title { text-wrap: balance; }
+.ml-ph__slide[data-ink="light"] { --ph-fg: #fff; --ph-muted: rgb(255 255 255 / .86); --ph-btn-bg: #fff; --ph-btn-fg: #111; }
+.ml-ph__slide[data-ink="dark"] { --ph-fg: #111; --ph-muted: #333; --ph-btn-bg: #111; --ph-btn-fg: #fff; }
+.ml-ph:has(.ml-ph__slide--image.is-active[data-ink="light"]) { --ph-fg: #fff; }
+.ml-ph:has(.ml-ph__slide--image.is-active[data-ink="dark"]) { --ph-fg: #111; }
 @media (max-width: 749px) {
   .ml-ph__inner { grid-template-columns: 1fr; gap: 0; min-height: 380px; padding-block: 48px 96px; }
   .ml-ph__figure { display: none; }
@@ -229,6 +241,13 @@
   .ml-ph__tab-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .ml-ph__tab { position: relative; }
   .ml-ph__tab { justify-content: center; }
+  .ml-ph__slide--image .ml-ph__copy { max-width: none; }
+  .ml-ph__slide--image .ml-ph__inner { align-items: start; min-height: max(560px, 140vw); padding-block: 40px 96px; }
+  .ml-ph__media img { object-position: var(--ph-pos-m, center bottom); }
+  .ml-ph__slide[data-ink-m="light"] { --ph-fg: #fff; --ph-muted: rgb(255 255 255 / .86); --ph-btn-bg: #fff; --ph-btn-fg: #111; }
+  .ml-ph__slide[data-ink-m="dark"] { --ph-fg: #111; --ph-muted: #333; --ph-btn-bg: #111; --ph-btn-fg: #fff; }
+  .ml-ph:has(.ml-ph__slide--image.is-active[data-ink-m="light"]) { --ph-fg: #fff; }
+  .ml-ph:has(.ml-ph__slide--image.is-active[data-ink-m="dark"]) { --ph-fg: #111; }
 }
 @media (prefers-reduced-motion: reduce) {
   .ml-ph__track, .ml-ph__controls, .ml-ph__btn { transition: none; }

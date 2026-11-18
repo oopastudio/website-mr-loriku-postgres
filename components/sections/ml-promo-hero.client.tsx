@@ -2,7 +2,30 @@
 
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 
-export type PromoSlide = { id: string; tab: string; tone: string; title: string; text: string; figure: string; buttonLabel: string; link: string };
+export type PromoSlide = {
+  id: string; tab: string; tone: string; title: string; text: string; figure: string; buttonLabel: string; link: string;
+  image: string; imageMobile: string; imagePosition: string; imagePositionMobile: string; ink: 'light' | 'dark'; inkMobile: 'light' | 'dark';
+};
+
+// Photos are pre-sized WebP files: <name>-1600.webp and <name>-2560.webp for desktop, <name>-1080.webp
+// for the phone source. `image` is the path without the suffix, e.g. /hero/sale. All slides load up front
+// (lazy images in an off-screen track would flash the tone colour as they slide in); only the first is high priority.
+function SlideImage({ s, eager }: { s: PromoSlide; eager: boolean }) {
+  return (
+    <picture className="ml-ph__media">
+      {s.imageMobile ? <source media="(max-width: 749px)" srcSet={`${s.imageMobile}-1080.webp`} /> : null}
+      <img
+        src={`${s.image}-1600.webp`}
+        srcSet={`${s.image}-1600.webp 1600w, ${s.image}-2560.webp 2560w`}
+        sizes="100vw"
+        alt=""
+        fetchPriority={eager ? 'high' : 'auto'}
+        decoding="async"
+        style={{ ...(s.imagePosition ? { '--ph-pos': s.imagePosition } : {}), ...(s.imagePositionMobile ? { '--ph-pos-m': s.imagePositionMobile } : {}) } as CSSProperties}
+      />
+    </picture>
+  );
+}
 
 // Autoplay runs on the active tab's progress bar (a CSS animation; animationend -> next slide). It holds
 // while the pointer or keyboard focus is in the banner and while the tab is hidden, the pause button
@@ -76,20 +99,23 @@ export default function MlPromoHeroClient({ slides, interval, firstHeadingH1, la
             <div
               key={s.id}
               id={`ml-ph-${s.id}`}
-              className={`ml-ph__slide ml-ph__slide--${s.tone}${active ? ' is-active' : ''}`}
+              className={`ml-ph__slide ml-ph__slide--${s.tone}${s.image ? ' ml-ph__slide--image' : ''}${active ? ' is-active' : ''}`}
+              data-ink={s.image ? s.ink : undefined}
+              data-ink-m={s.image ? s.inkMobile : undefined}
               role="tabpanel"
               aria-roledescription="slide"
               aria-label={`${i + 1} of ${count}: ${s.tab}`}
               inert={!active}
               aria-hidden={active ? undefined : 'true'}
             >
+              {s.image ? <SlideImage s={s} eager={i === 0} /> : null}
               <div className="ml-ph__inner ml-wrap">
                 <div className="ml-ph__copy">
                   <H className="ml-ph__title">{s.title}</H>
                   {s.text ? <p className="ml-ph__text">{s.text}</p> : null}
                   {s.buttonLabel ? <a className="ml-ph__btn" href={s.link}>{s.buttonLabel}</a> : null}
                 </div>
-                {s.figure ? <p className="ml-ph__figure" aria-hidden="true">{s.figure}</p> : null}
+                {s.figure && !s.image ? <p className="ml-ph__figure" aria-hidden="true">{s.figure}</p> : null}
               </div>
             </div>
           );
