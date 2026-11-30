@@ -11,12 +11,14 @@
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { rowsOf, withOrg, type Tx } from '@/lib/db/client';
 import { writeAudit } from '@/lib/audit';
+import { money } from '@/lib/format';
 import { allocate } from '@/lib/numbering';
 import { requirePermission, type Actor } from '@/lib/permissions';
 import { notify, staffWithRoles } from '@/modules/approvals/service';
 import { lots, stockItems } from '@/modules/inventory/schema';
 import { applyMovement } from '@/modules/inventory/service';
 import { addDays, diliDay, rateOn, requireEnabled, toUsd } from '@/modules/platform/fx';
+import { requireOpenPeriod } from '@/modules/finance/periods';
 import { poLines, purchaseOrders, receipts, returnsToSupplier, rtsLines, supplierAllocations, supplierBillLines, supplierBills, supplierPayments, suppliers, type SupplierBill } from './schema';
 import { PurchasingError, settingNumber } from './service';
 
@@ -73,6 +75,7 @@ export async function createBill(actor: Actor, input: BillInput, ctx: { ip?: str
   if (!lines.length && !extras.length) fail('Add at least one line.');
   for (const l of lines) if (!Number.isInteger(l.quantity) || l.quantity < 0 || !Number.isInteger(l.unitCost) || l.unitCost < 0) fail('Quantities and prices are whole numbers of units and cents.');
   return withOrg(async (tx) => {
+    await requireOpenPeriod(tx, actor.organisationId, input.billDate, fail);
     const [s] = await tx.select().from(suppliers).where(eq(suppliers.id, input.supplierId));
     if (!s) fail('Supplier not found.');
     let currency = (input.currency || s.defaultCurrency).toUpperCase();
@@ -160,11 +163,14 @@ async function costedShare(tx: Tx, b: SupplierBill, amount: number) {
   return Math.round((b.costedUsdCents * amount) / b.total);
 }
 
+/** How far the USD paid may stray from the day's rate before it needs a note (29 Nov test, R2-M8). */
+export const RATE_TOLERANCE = 0.1;
+
 /**
  * A payment to a supplier (supplier.bill_pay): the amount in their currency and the USD actually paid,
  * allocated to their bills. Each allocation records its exchange gain or loss.
  */
-export async function recordSupplierPayment(actor: Actor, input: { supplierId: number; paidOn: string; currency: string; amount: number; usdCents: number; method?: string; reference?: string; allocations: { billId: number; amount: number }[] }, ctx: { ip?: string | null } = {}) {
+export async function recordSupplierPayment(actor: Actor, input: { supplierId: number; paidOn: string; currency: string; amount: number; usdCents: number; method?: string; reference?: string; rateNote?: string; allocations: { billId: number; amount: number }[] }, ctx: { ip?: string | null } = {}) {
   requirePermission(actor, 'supplier.bill_pay');
   if (!isDay(input.paidOn) || input.paidOn > diliDay()) fail('Enter the date it was paid (not in the future).');
   if (!Number.isInteger(input.amount) || input.amount <= 0) fail('Enter the amount paid in the supplier’s currency.');
@@ -174,6 +180,20 @@ export async function recordSupplierPayment(actor: Actor, input: { supplierId: n
   const currency = input.currency.toUpperCase();
   if (currency === 'USD' && input.usdCents !== input.amount) fail('A USD payment’s two amounts are the same.');
   return withOrg(async (tx) => {
+    await requireOpenPeriod(tx, actor.organisationId, input.paidOn, fail);
+    // The USD that left the bank should be near the day's rate: a typo (4 AUD as $9,999) would post a huge
+    // exchange loss. Far off the rate it needs a note saying why (29 Nov test, R2-M8).
+    let rateCheck: { implied: number; day: number } | null = null;
+    if (currency !== 'USD') {
+      const day = Number(await rateOn(tx, currency, input.paidOn).catch(() => '0'));
+      const implied = input.usdCents / input.amount;
+      if (day > 0) {
+        rateCheck = { implied, day };
+        if (Math.abs(implied / day - 1) > RATE_TOLERANCE && !input.rateNote?.trim()) {
+          fail(`${money(input.usdCents / 100)} for ${(input.amount / 100).toFixed(2)} ${currency} is a rate of ${implied.toFixed(4)}, but the rate on ${input.paidOn} is ${day.toFixed(4)} (about ${money(toUsd(input.amount, day) / 100)}). Check the amounts; if they are right, say why the rate differs and save again.`);
+        }
+      }
+    }
     const { number } = await allocate(tx, actor.organisationId, 'supplier_payment');
     const [{ id: payId }] = await tx.insert(supplierPayments).values({ organisationId: actor.organisationId, number, supplierId: input.supplierId, paidOn: input.paidOn, currency, amount: input.amount, usdCents: input.usdCents, method: input.method || 'bank_transfer', reference: input.reference?.trim() || null, createdBy: actor.staffId }).$returningId();
     const [pay] = await tx.select().from(supplierPayments).where(eq(supplierPayments.id, payId));
@@ -190,8 +210,8 @@ export async function recordSupplierPayment(actor: Actor, input: { supplierId: n
       const paid = b.paid + a.amount;
       await tx.update(supplierBills).set({ paid, status: statusFor({ total: b.total, paid }) }).where(eq(supplierBills.id, b.id));
     }
-    await writeAudit(tx, { organisationId: actor.organisationId, action: 'supplier.pay', actorStaffId: actor.staffId, entityType: 'supplier_payment', entityId: pay.id, after: { number, amount: input.amount, currency, usdCents: input.usdCents, fxGainCents: fx, allocations: allocs }, ip: ctx.ip });
-    return { payment: pay, fxGainCents: fx };
+    await writeAudit(tx, { organisationId: actor.organisationId, action: 'supplier.pay', actorStaffId: actor.staffId, entityType: 'supplier_payment', entityId: pay.id, after: { number, amount: input.amount, currency, usdCents: input.usdCents, fxGainCents: fx, allocations: allocs, impliedRate: rateCheck?.implied, dayRate: rateCheck?.day, rateNote: input.rateNote?.trim() || undefined }, ip: ctx.ip });
+    return { payment: pay, fxGainCents: fx, impliedRate: rateCheck?.implied ?? null };
   }, actor.organisationId);
 }
 
@@ -311,8 +331,9 @@ export async function cancelRts(actor: Actor, id: number, ctx: { ip?: string | n
 export async function creditRts(actor: Actor, id: number, input: { supplierRef: string; billDate: string; currency: string; amount: number; replacementPoId?: number | null }, ctx: { ip?: string | null } = {}) {
   requirePermission(actor, 'supplier.bill_pay');
   if (!input.supplierRef.trim()) fail('Enter the supplier’s credit note number.');
-  if (!isDay(input.billDate)) fail('Enter the credit note date.');
+  if (!isDay(input.billDate) || input.billDate > diliDay()) fail('Enter the credit note date (not in the future).');
   return withOrg(async (tx) => {
+    await requireOpenPeriod(tx, actor.organisationId, input.billDate, fail);
     const r = await lockRts(tx, id);
     if (r.status !== 'sent') fail('Record the credit once the goods have been sent back.');
     if (!Number.isInteger(input.amount) || input.amount <= 0) fail('Enter the credit amount.');

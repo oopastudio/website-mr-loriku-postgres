@@ -1,7 +1,9 @@
 import type { Metadata } from 'next';
+import { randomUUID } from 'node:crypto';
 import { notFound } from 'next/navigation';
 import { requireStaff } from '@/lib/auth/staff';
 import { withOrg } from '@/lib/db/client';
+import { phone as fmtPhone } from '@/lib/format';
 import { can } from '@/lib/permissions';
 import { companyWithDocs, statement } from '@/modules/customers/service';
 import { addDays, diliDay } from '@/modules/platform/fx';
@@ -38,6 +40,9 @@ export default async function AccountPage({ params, searchParams }: { params: Pr
   if (!data) notFound();
   const { company: c, invoices, balance, hold, st } = data;
   const canInvoice = can(s.actor, 'invoice.create');
+  // What open invoices take; a payment above it stays on the account (29 Nov test, R2-M6)
+  const openInvoices = invoices.filter((i) => ['open', 'part_paid'].includes(i.status));
+  const owedOnInvoices = openInvoices.reduce((n, i) => n + i.totalCents - i.paidCents, 0);
   const tr = await staffTr();
 
   return (
@@ -49,7 +54,7 @@ export default async function AccountPage({ params, searchParams }: { params: Pr
       </div>
       <Flash ok={sp.ok} error={sp.error} />
       {hold.held && <p className="adm-msg bad">{tr('On hold: {reason}. New invoices on terms are refused.', { reason: tr.msg(hold.reason ?? '') })}</p>}
-      {!hold.held && c.holdOverrideUntil && c.holdOverrideUntil >= today && <p className="adm-msg info">{tr('Hold released until {date}.', { date: c.holdOverrideUntil })}</p>}
+      {!hold.held && c.holdOverrideUntil && c.holdOverrideUntil >= today && <p className="adm-msg info">{tr('Hold released until {date}.', { date: fmtDay(c.holdOverrideUntil, tr.lang) })}</p>}
       {hold.held && can(s.actor, 'credit.release') && (
         <form action={releaseHoldAction} className="adm-row" style={{ marginBottom: 16 }}>
           <input type="hidden" name="companyId" value={id} />
@@ -111,20 +116,21 @@ export default async function AccountPage({ params, searchParams }: { params: Pr
           <section className="adm-card grow">
             <h3 style={{ marginTop: 0 }}>{tr('Record a payment')}</h3>
             <form action={customerPaymentAction} className="adm-filters">
-              <input type="hidden" name="companyId" value={id} />
+              <input type="hidden" name="companyId" value={id} /><input type="hidden" name="key" value={randomUUID()} />
               <label>{tr('Received')} <input name="receivedOn" type="date" max={today} defaultValue={today} /></label>
               <label>{tr('Amount ($)')} <input name="amount" inputMode="decimal" required style={{ width: 120 }} /></label>
               <label>{tr('Method')} <select name="method"><option value="bank_transfer">{tr('Bank transfer')}</option><option value="cash">{tr('Cash')}</option><option value="card">{tr('Card')}</option></select></label>
               <label className="grow">{tr('Reference')} <input name="reference" /></label>
+              <label className="adm-check"><input type="checkbox" name="separate" value="1" /> {tr('It’s a separate payment (same amount and reference as an earlier one)')}</label>
               <button className="adm-btn">{tr('Record payment')}</button>
             </form>
-            <p className="adm-sub">{tr('Paid against the oldest invoices first; anything left stays on the account.')}</p>
+            <p className="adm-sub">{tr('Paid against the oldest invoices first; anything left stays on the account.')} {tr('Open invoices come to {amount}: anything paid above that stays on the account as credit.', { amount: money(owedOnInvoices) })}</p>
           </section>
           <section className="adm-card grow">
             <h3 style={{ marginTop: 0 }}>{tr('Issue a credit note')}</h3>
             <form action={creditNoteAction} className="adm-filters">
               <input type="hidden" name="companyId" value={id} />
-              <label>{tr('Against')} <select name="invoiceId"><option value="">{tr('The account')}</option>{invoices.filter((i) => ['open', 'part_paid'].includes(i.status)).map((i) => <option key={i.id} value={i.id}>{i.number}</option>)}</select></label>
+              <label>{tr('Against')} <select name="invoiceId"><option value="">{tr('The account')}</option>{openInvoices.map((i) => <option key={i.id} value={i.id}>{tr('{number} · {amount} left', { number: i.number, amount: money(i.totalCents - i.paidCents) })}</option>)}</select></label>
               <label>{tr('Amount ($)')} <input name="amount" inputMode="decimal" required style={{ width: 120 }} /></label>
               <label className="grow">{tr('Reason')} <input name="reason" required /></label>
               <button className="adm-btn">{tr('Issue credit note')}</button>
@@ -145,7 +151,7 @@ export default async function AccountPage({ params, searchParams }: { params: Pr
         <table className="adm-table">
           <thead><tr><th>{tr('Date')}</th><th>{tr('Document')}</th><th>{tr('Detail')}</th><th className="adm-num">{tr('Charged')}</th><th className="adm-num">{tr('Paid or credited')}</th><th className="adm-num">{tr('Balance')}</th></tr></thead>
           <tbody>
-            <tr><td>{from}</td><td colSpan={4}>{tr('Opening balance')}</td><td className="adm-num">{money(st.opening)}</td></tr>
+            <tr><td>{fmtDay(from, tr.lang)}</td><td colSpan={4}>{tr('Opening balance')}</td><td className="adm-num">{money(st.opening)}</td></tr>
             {st.rows.map((r) => (
               <tr key={`${r.type}${r.number}`}>
                 <td>{fmtDay(r.date, tr.lang)}</td><td>{r.number}<div className="adm-sub">{tr.msg(label(r.type))}</div></td><td>{label(r.detail)}</td>
@@ -153,16 +159,30 @@ export default async function AccountPage({ params, searchParams }: { params: Pr
               </tr>
             ))}
           </tbody>
-          <tfoot><tr><td>{to}</td><td colSpan={4}><b>{tr('Closing balance')}</b></td><td className="adm-num"><b>{money(st.closing)}</b></td></tr></tfoot>
+          <tfoot><tr><td>{fmtDay(to, tr.lang)}</td><td colSpan={4}><b>{tr('Closing balance')}</b></td><td className="adm-num"><b>{money(st.closing)}</b></td></tr></tfoot>
         </table>
       </div>
 
-      {canInvoice && (
+      {/* Details are saved with account.approve, terms and limit with credit.manage; otherwise they are only shown (29 Nov test, Low) */}
+      {canInvoice && !can(s.actor, 'account.approve') && (
+        <section className="adm-card" style={{ marginTop: 24 }}>
+          <h2 style={{ marginTop: 0 }}>{tr('Details')}</h2>
+          <dl className="adm-po-facts">
+            <div><dt>{tr('Phone')}</dt><dd>{fmtPhone(c.phone) || '—'}</dd></div>
+            <div><dt>{tr('Email')}</dt><dd>{c.email || '—'}</dd></div>
+            <div><dt>{tr('Tax number')}</dt><dd>{c.taxNumber || '—'}</dd></div>
+            <div><dt>{tr('Address')}</dt><dd>{c.address || '—'}</dd></div>
+            <div><dt>{tr('Status')}</dt><dd>{tr.msg(c.status)}</dd></div>
+          </dl>
+          <p className="adm-sub" style={{ marginBottom: 0 }}>{tr('A Manager or the Owner changes these details.')}</p>
+        </section>
+      )}
+      {can(s.actor, 'account.approve') && (
         <section className="adm-card" style={{ marginTop: 24 }}>
           <h2 style={{ marginTop: 0 }}>{tr('Details')}</h2>
           <form action={updateCompanyAction} className="adm-filters">
             <input type="hidden" name="id" value={id} />
-            <CompanyFields c={c} />
+            <CompanyFields c={c} credit={can(s.actor, 'credit.manage')} />
             <label>{tr('Status')} <select name="status" defaultValue={c.status}><option value="applied">{tr('Applied')}</option><option value="approved">{tr('Approved')}</option><option value="suspended">{tr('Suspended')}</option></select></label>
             <button className="adm-btn">{tr('Save changes')}</button>
           </form>

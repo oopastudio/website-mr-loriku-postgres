@@ -12,7 +12,7 @@ import { writeAudit } from '@/lib/audit';
 import { allocate } from '@/lib/numbering';
 import { PermissionDenied, requirePermission, type Actor, type Decision } from '@/lib/permissions';
 import type { RoleKey } from '@/lib/permissions/matrix';
-import { SETTINGS, type SettingKey } from '@/lib/settings/defaults';
+import { SETTINGS, type SettingDef, type SettingKey } from '@/lib/settings/defaults';
 import { settings } from '@/modules/platform/schema';
 import { hashSecret, isPin, passwordProblem, pinFields } from './passwords';
 import { revokeAllSessions } from './service';
@@ -162,25 +162,38 @@ export async function revokeDevice(actor: Actor, deviceId: number, ctx: { ip?: s
 }
 
 /** Validates against the setting's definition, saves, audits the before and after values. */
-export async function updateSetting(actor: Actor, key: SettingKey, raw: string, ctx: { ip?: string | null } = {}) {
-  requirePermission(actor, 'settings.manage');
+/** Checks and converts a setting's form value; throws InputError when it isn't valid. */
+export function parseSetting(key: SettingKey, raw: string): unknown {
   const def = SETTINGS[key];
   if (!def) throw new InputError('Unknown setting');
   let value: unknown;
   if (def.type === 'number') {
-    const n = Number(raw);
-    if (!Number.isFinite(n) || ('min' in def && def.min != null && n < def.min)) throw new InputError(`${def.label}: enter a number${'min' in def && def.min != null ? ` of at least ${def.min}` : ''}.`);
+    // Whole numbers unless the setting allows decimals, always within its range (29 Nov test, R2-M9)
+    const d = def as Extract<SettingDef, { type: 'number' }>;
+    const n = raw.trim() === '' ? NaN : Number(raw);
+    const range = d.min != null && d.max != null ? ` from ${d.min} to ${d.max}` : d.min != null ? ` of at least ${d.min}` : '';
+    if (!Number.isFinite(n) || (!d.decimal && !Number.isInteger(n)) || (d.min != null && n < d.min) || (d.max != null && n > d.max)) throw new InputError(`${def.label}: enter a ${d.decimal ? 'number' : 'whole number'}${range}.`);
     value = n;
   } else if (def.type === 'list') {
     value = raw.split(',').map((s) => s.trim()).filter(Boolean);
   } else {
     const v = raw.trim();
-    if ('options' in def && def.options && !def.options.includes(v)) throw new InputError(`${def.label}: choose one of ${def.options.join(', ')}.`);
+    const d = def as Extract<SettingDef, { type: 'text' }>;
+    if (d.options && !d.options.includes(v)) throw new InputError(`${def.label}: choose one of ${d.options.join(', ')}.`);
+    if (d.pattern && (!new RegExp(d.pattern).test(v) || (key === 'business_hours' && v.slice(0, 2) >= v.slice(3)))) throw new InputError(`${def.label}: enter ${d.patternHelp ?? 'a valid value'}.`);
     value = v;
   }
+  return value;
+}
+
+export async function updateSetting(actor: Actor, key: SettingKey, raw: string, ctx: { ip?: string | null } = {}) {
+  requirePermission(actor, 'settings.manage');
+  const def = SETTINGS[key];
+  const value = parseSetting(key, raw);
   return withOrg(async (tx) => {
     const [before] = await tx.select({ value: settings.value }).from(settings).where(eq(settings.key, key));
-    if (JSON.stringify(before?.value) === JSON.stringify(value)) return;
+    // A setting never saved is at its default: saving the default unchanged isn't a change (29 Nov test, Low)
+    if (JSON.stringify(before ? before.value : def.default) === JSON.stringify(value)) return;
     await tx.insert(settings).values({ organisationId: actor.organisationId, key, value: value as object, updatedBy: actor.staffId })
       .onDuplicateKeyUpdate({ set: { value: value as object, updatedBy: actor.staffId, updatedAt: new Date() } });
     await writeAudit(tx, { organisationId: actor.organisationId, action: 'settings.update', actorStaffId: actor.staffId, entityType: 'setting', entityId: key, before: before?.value ?? null, after: value, ip: ctx.ip });

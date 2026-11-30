@@ -9,14 +9,15 @@ import { locations } from '@/modules/platform/schema';
 import { PrintButton } from '../../../labels/PrintButton';
 import { phone } from '@/lib/format';
 import { staffTr } from '@/lib/i18n/server';
+import { makeTr } from '@/lib/i18n/tr';
 
 export async function generateMetadata(): Promise<Metadata> { return { title: (await staffTr())('Print docket') }; }
 const money = (c: number) => `$${(c / 100).toFixed(2)}`;
-const day = (d: Date | null | undefined) => (d ? d.toLocaleDateString('en-AU', { timeZone: 'Asia/Dili', dateStyle: 'medium' }) : '');
 
 // A printable delivery docket, A4 portrait. Outside the back-office shell so only the docket prints.
-// Prices show only when the company's account asks for them. The docket itself goes to the customer, so
-// it stays in English; only the toolbar follows the staff member's language.
+// Prices show only when the company's account asks for them. The docket goes to the customer, so its body
+// is in the order's language (Tetun unless the customer chose English); the toolbar follows the staff
+// member's language (29 Nov test, R2-L7).
 export default async function PrintDocketPage({ params }: { params: Promise<{ id: string }> }) {
   const s = await requireStaff();
   if (!can(s.actor, 'order.pick_pack_dispatch') && !can(s.actor, 'delivery.record')) notFound();
@@ -31,6 +32,8 @@ export default async function PrintDocketPage({ params }: { params: Promise<{ id
   if (!data) notFound();
   const { docket: d, order: o, company, showPrices, from } = data;
   const tr = await staffTr();
+  const dt = makeTr(o.language === 'en' ? 'en' : 'tet'); // the customer's language, for the docket body
+  const day = (d: Date | null | undefined) => (d ? d.toLocaleDateString(dt.lang === 'en' ? 'en-AU' : 'pt-PT', { timeZone: 'Asia/Dili', dateStyle: 'medium' }) : '');
   const total = data.lines.reduce((n, { dl, l }) => n + Math.round((l.totalCents * dl.quantity) / l.quantity), 0);
 
   return (
@@ -67,35 +70,35 @@ export default async function PrintDocketPage({ params }: { params: Promise<{ id
             {from && <div className="dkt-small">{from.name}{from.address && <><br />{from.address}</>}{from.phone && <><br />{phone(from.phone)}</>}</div>}
           </div>
           <div className="dkt-meta">
-            <h1>Delivery docket</h1>
+            <h1>{dt('Delivery docket')}</h1>
             <div><b>{d.number}</b></div>
-            <div>Order {o.number}</div>
-            {d.clientPo && <div>Your PO {d.clientPo}</div>}
+            <div>{dt('Order {number}', { number: o.number })}</div>
+            {d.clientPo && <div>{dt('Your PO {po}', { po: d.clientPo })}</div>}
             <div>{day(d.dispatchedAt ?? d.createdAt)}</div>
           </div>
         </div>
 
         <div className="dkt-cols">
           <div>
-            <div className="dkt-label">Deliver to</div>
+            <div className="dkt-label">{dt('Deliver to')}</div>
             <div><b>{company?.name ?? o.customerName}</b></div>
-            {company && o.customerName && <div>Attn: {o.customerName}</div>}
+            {company && o.customerName && <div>{dt('Attn: {name}', { name: o.customerName })}</div>}
             {o.customerPhone && <div>{phone(o.customerPhone)}</div>}
             <div style={{ whiteSpace: 'pre-line' }}>{d.deliveryAddress}</div>
           </div>
           <div>
-            <div className="dkt-label">Shipment</div>
-            <div>Packages: <b>{d.packages}</b></div>
-            {d.vehicle && <div>Vehicle: {d.vehicle}</div>}
+            <div className="dkt-label">{dt('Shipment')}</div>
+            <div>{dt('Packages')}: <b>{d.packages}</b></div>
+            {d.vehicle && <div>{dt('Vehicle')}: {d.vehicle}</div>}
           </div>
         </div>
 
         <table>
           <thead>
             <tr>
-              <th>Item</th><th>Lot</th><th className="num">Qty</th>
-              {showPrices && <><th className="num">Price</th><th className="num">Total</th></>}
-              <th className="tick">Received</th>
+              <th>{dt('Item')}</th><th>{dt('Lot')}</th><th className="num">{dt('Qty')}</th>
+              {showPrices && <><th className="num">{dt('Price')}</th><th className="num">{dt('Total')}</th></>}
+              <th className="tick">{dt('Received')}</th>
             </tr>
           </thead>
           <tbody>
@@ -111,17 +114,17 @@ export default async function PrintDocketPage({ params }: { params: Promise<{ id
                 </tr>
               );
             })}
-            {showPrices && <tr><td colSpan={4}><b>Total</b></td><td className="num"><b>{money(total)}</b></td><td /></tr>}
+            {showPrices && <tr><td colSpan={4}><b>{dt('Total')}</b></td><td className="num"><b>{money(total)}</b></td><td /></tr>}
           </tbody>
         </table>
 
-        <p className="dkt-small">Please check the goods before signing. Note anything missing, damaged or refused on this docket.</p>
+        <p className="dkt-small">{dt('Please check the goods before signing. Note anything missing, damaged or refused on this docket.')}</p>
 
         <div className="dkt-sign">
-          <div><div className="dkt-line" /><div className="dkt-small">Received by (name)</div></div>
-          <div><div className="dkt-line" /><div className="dkt-small">Signature</div></div>
-          <div><div className="dkt-line" /><div className="dkt-small">Date and time</div></div>
-          <div><div className="dkt-line" /><div className="dkt-small">Driver</div></div>
+          <div><div className="dkt-line" /><div className="dkt-small">{dt('Received by (name)')}</div></div>
+          <div><div className="dkt-line" /><div className="dkt-small">{dt('Signature')}</div></div>
+          <div><div className="dkt-line" /><div className="dkt-small">{dt('Date and time')}</div></div>
+          <div><div className="dkt-line" /><div className="dkt-small">{dt('Driver')}</div></div>
         </div>
       </div>
     </div>

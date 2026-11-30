@@ -40,7 +40,8 @@ export async function moveJobAction(f: FormData) {
 export async function saveJobAction(f: FormData) {
   const { actor } = await requireStaff();
   const id = int(f, 'jobId');
-  const materials = cents(f, 'materials');
+  // The materials field is only on the form for roles that can edit costs (29 Nov test, M8)
+  const materials = f.has('materials') ? cents(f, 'materials') : undefined;
   if (Number.isNaN(materials)) redirect(back(job(id), { error: 'Enter the materials cost as an amount, like 4.50.' }));
   await run(job(id), 'Saved.', () => updateJob(actor, id, {
     machine: str(f, 'machine') || null,

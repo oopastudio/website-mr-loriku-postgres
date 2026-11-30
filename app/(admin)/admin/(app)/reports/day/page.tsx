@@ -6,11 +6,12 @@ import { daySummary } from '@/modules/reporting/service';
 import { NotAllowed } from '../../NotAllowed';
 import { reportAccess } from '../access';
 import { fmtDay } from '../../data';
+import { statusLabel } from '../../labels';
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await staffTr())('End of day') };
 }
-const money = (c: number | string) => `${Number(c) < 0 ? '−' : ''}$${(Math.abs(Number(c)) / 100).toFixed(2)}`;
+const money = (c: number | string) => `${Number(c) < 0 ? '−' : ''}$${(Math.abs(Number(c)) / 100).toLocaleString('en-AU', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`; // thousands separators (29 Nov test, R2-L6)
 const TENDER: Record<string, string> = { cash: 'Cash', bank_transfer: 'Bank transfer', wallet: 'Mobile wallet', store_credit: 'Store credit' };
 
 // The end-of-day summary (spec section 12): what the Owner receives at closing, for any day.
@@ -49,7 +50,7 @@ export default async function DayPage({ searchParams }: { searchParams: Promise<
         </div>
         <div className="adm-card">
           <h2 style={{ marginTop: 0 }}>{tr('Approvals')}</h2>
-          {d.approvals.map((a) => <div key={`${a.type}${a.status}`} className="adm-between"><span>{tr.msg(a.type.replace('_', ' '))} · {tr.msg(a.status.replace(/_/g, ' '))}</span><b>{a.n}</b></div>)}
+          {d.approvals.map((a) => <div key={`${a.type}${a.status}`} className="adm-between"><span>{statusLabel(tr, a.type)} · {statusLabel(tr, a.status)}</span><b>{a.n}</b></div>)}
           {!d.approvals.length && <p className="adm-muted">{tr('None.')}</p>}
           <h2>{tr('Cash sessions')}</h2>
           {d.sessions.map((x) => <div key={x.id} className="adm-between"><a href={`/admin/cash-sessions/${x.id}`}>{x.number}</a><span>{x.status === 'open' ? tr('open') : x.discrepancy ? money(x.discrepancy) : tr('balanced')}</span></div>)}

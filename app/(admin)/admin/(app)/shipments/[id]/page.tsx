@@ -125,7 +125,7 @@ export default async function ShipmentPage({ params, searchParams }: { params: P
               {later.length > 0 && (
                 <>
                   <label>{tr('Move to')} <small>{tr('Shipments move forward only.')}</small>
-                    <select name="status" defaultValue={later[0]}>
+                    <select name="status" defaultValue="">{/* keep the stage unless chosen, so adding a document doesn’t move it (29 Nov test, M9) */}
                       <option value="">{tr('Keep as {status}', { status: tr.msg(SHIPMENT_LABELS[status] ?? '').toLowerCase() })}</option>
                       {later.map((st) => <option key={st} value={st}>{tr.msg(SHIPMENT_LABELS[st])}</option>)}
                     </select>

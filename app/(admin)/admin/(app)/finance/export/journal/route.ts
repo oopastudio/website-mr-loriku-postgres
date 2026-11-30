@@ -7,7 +7,9 @@ import { journal, JOURNAL_HEADER, journalRow } from '@/modules/finance/journal';
 import { trFor } from '@/lib/i18n/tr';
 
 // The CSV journal for the accounting software: data.export, with approval above the row limit; logged.
-const cell = (v: unknown) => { const s = v == null ? '' : String(v); return `"${(/^[=+\-@]/.test(s) ? `'${s}` : s).replace(/"/g, '""')}"`; };
+// Text that could start a formula is neutralised; plain numbers (negatives too) stay numbers (29 Nov test, Low)
+const NUMBER = /^-?\d+(\.\d+)?$/;
+const cell = (v: unknown) => { const s = v == null ? '' : String(v); return NUMBER.test(s) ? s : `"${(/^[=+\-@]/.test(s) ? `'${s}` : s).replace(/"/g, '""')}"`; };
 const isDay = (d: string | null) => !!d && /^\d{4}-\d{2}-\d{2}$/.test(d);
 
 export async function GET(req: Request) {

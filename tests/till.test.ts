@@ -12,13 +12,19 @@ import { cashSessions, orderLines, orders, payments } from '@/modules/sales/sche
 import { canCompleteReturn, completeReturn, createReturn } from '@/modules/orders/returns';
 import { returnLines } from '@/modules/orders/schema';
 import { journal } from '@/modules/finance/journal';
-import { resolveTill, saleNumber, syncOps, unlockWithPin, type TillContext, type TillOp } from '@/modules/sales/service';
+import { resolveTill, saleNumber, syncOps as rawSync, unlockWithPin, type TillContext, type TillOp } from '@/modules/sales/service';
+import { signStaffToken } from '@/modules/sales/staff-token';
 import { variants } from '@/modules/catalogue/schema';
 import { freshStaff, ORG, seededActor, uid } from './helpers';
 
 // M3 acceptance (brief A5): a 24-hour offline simulation syncs with no duplicates; approval rules are enforced.
 
 let ctx: TillContext;
+// Ops carry the staff token from the online PIN unlock (29 Nov test, R2-H7). The test cashier's comes from
+// unlockWithPin; the seeded Owner and Manager have no known PIN, so theirs are signed directly.
+const tokens = new Map<number, string>();
+const withToken = (o: TillOp): TillOp => (o.staffToken ? o : ({ ...o, staffToken: tokens.get(o.staffId) ?? signStaffToken(ctx, o.staffId) } as TillOp));
+const syncOps = (c: TillContext, ops: TillOp[]) => rawSync(c, ops.map(withToken));
 let seq = 0;
 let item: { variantId: number; stockItemId: number; price: number };
 let ids: { owner: number; manager: number; cashier: number; cashierPin: string };
@@ -41,6 +47,8 @@ beforeAll(async () => {
     await applyMovement(tx, { organisationId: ORG, reason: 'correction' }, [{ stockItemId: item.stockItemId, locationId, lotId: lot.id, deltas: { available: 1000 } }]);
   });
   const cashier = await freshStaff(owner, 'cashier');
+  const unlocked = await unlockWithPin(ctx, cashier.pin);
+  if (unlocked.ok) tokens.set(cashier.staff.id, unlocked.token);
   ids = { owner: owner.staffId, manager: (await seededActor('manager')).staffId, cashier: cashier.staff.id, cashierPin: cashier.pin };
 });
 

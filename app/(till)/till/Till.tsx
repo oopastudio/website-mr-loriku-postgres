@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Banknote, CloudOff, Cloud, Delete, LogOut, Minus, PauseCircle, Plus, Printer, Search, ShieldCheck, Trash2, Wallet, X } from 'lucide-react';
 import { get, pinMatches, set, wipe } from '@/lib/till/local';
+import { variantIdFromCode } from '@/lib/barcode';
 import { makeTrFrom, type Tr } from '@/lib/i18n/tr-core';
 import { common } from '@/lib/i18n/tet/common';
 import { till as tillDict } from '@/lib/i18n/tet/till';
@@ -24,7 +25,7 @@ type Boot = {
   session: { clientId: string; number: string; openedAt: string; floatCents: number; training: boolean } | null;
   serverTime: string;
 };
-type User = { id: number; name: string; language?: string; permissions: Perms };
+type User = { id: number; name: string; language?: string; permissions: Perms; token?: string };
 type Line = { key: string; variantId: number | null; title: string; sku: string; unitPriceCents: number; listPriceCents: number | null; quantity: number; discountCents: number };
 type Approval = { id?: number; number?: string; status: string; amountCents: number; approvedAmountCents?: number | null; offline?: { approverStaffId: number; decidedAt: string; reason: string } };
 type Cart = { id: string; lines: Line[]; cartDiscountCents: number; customerName: string; customerPhone: string; approvals: Partial<Record<'discount' | 'custom_item', Approval>> };
@@ -32,11 +33,17 @@ type Pay = { method: 'cash' | 'bank_transfer' | 'wallet' | 'store_credit'; tende
 type Session = { id: string; number?: string; openedAt: string; floatCents: number; training: boolean };
 type Op = { kind: string; id: string; [k: string]: unknown };
 type Problem = { op: Op; error: string; code: string };
+type Decided = { id: number; number: string; status: string; approvedAmountCents: number | null };
+type CashAsk = { id: string; direction: 'in' | 'out'; amount: string; reason: string; note: string; approval?: { id: number; number: string; status: string; approvedAmountCents?: number | null } };
+type Recent = { id: string; number: string; total: number; paid?: number; at: string; voided?: boolean; receipt?: Receipt };
 type Receipt = { number: string; at: string; staff: string; lines: Line[]; subtotal: number; discount: number; tax: number; total: number; payments: Pay[]; change: number; training: boolean; customer?: string; offline: boolean };
 
 const money = (c: number) => `$${(c / 100).toFixed(2)}`;
 const parseMoney = (s: string) => Math.round(Number(s.replace(/[^0-9.]/g, '') || 0) * 100);
 const uuid = () => crypto.randomUUID();
+// The staff token from an online PIN unlock ({staffId}.{expiresAtMs}.{signature}): online work carries it (29 Nov test, R2-H7)
+const tokenLive = (u?: User | null) => !!u?.token && Number(u.token.split('.')[1]) > Date.now() + 60_000;
+const newCashAsk = (): CashAsk => ({ id: uuid(), direction: 'in', amount: '', reason: '', note: '' });
 const newCart = (): Cart => ({ id: uuid(), lines: [], cartDiscountCents: 0, customerName: '', customerPhone: '', approvals: {} });
 const DISCOUNT_REASONS = ['Loyal customer', 'Bulk purchase', 'Damaged packaging', 'Price match', 'Staff purchase', 'Other'];
 const CUSTOM_REASONS = ['Item not in system', 'Special price agreed', 'Price error on label', 'Other'];
@@ -81,17 +88,20 @@ export function Till() {
   const [online, setOnline] = useState(true);
   const [cart, setCart] = useState<Cart>(newCart);
   const [parked, setParked] = useState<Cart[]>([]);
-  const [recent, setRecent] = useState<{ id: string; number: string; total: number; at: string; voided?: boolean }[]>([]);
+  const [recent, setRecent] = useState<Recent[]>([]);
+  const [cashAsk, setCashAsk] = useState<CashAsk>(newCashAsk); // kept when the popup closes (29 Nov test, M6)
+  const [lockNotice, setLockNotice] = useState<{ opId?: string; text: string } | null>(null);
   const [modal, setModal] = useState<null | 'pay' | 'approval' | 'cash' | 'close' | 'menu' | 'custom' | 'receipt'>(null);
   const [amountEdit, setAmountEdit] = useState<null | { title: string; cents: number; apply: (cents: number) => void }>(null);
   const [receipt, setReceipt] = useState<Receipt | null>(null);
+  const [reprint, setReprint] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
   const lastActivity = useRef(Date.now());
   const syncing = useRef(false);
   const tr = useMemo(() => trFor(user?.language), [user?.language]);
 
-  const flash = (m: string) => { setToast(m); setTimeout(() => setToast(null), 3500); };
+  const flash = useCallback((m: string, ms = 3500) => { setToast(m); setTimeout(() => setToast((cur) => (cur === m ? null : cur)), ms); }, []);
 
   // ---- Load local state ----
   useEffect(() => {
@@ -99,9 +109,9 @@ export function Till() {
       let key: string | null = null;
       try { key = localStorage.getItem('till-device-key'); } catch {}
       setDeviceKey(key);
-      const [b, q, p, s, n, ls, r, pk, c] = await Promise.all([get<Boot>('boot'), get<Op[]>('queue'), get<Problem[]>('problems'), get<Session | null>('session'), get<number>('seq'), get<number>('lastSyncAt'), get<typeof recent>('recent'), get<Cart[]>('parked'), get<Cart>('cart')]);
+      const [b, q, p, s, n, ls, r, pk, c, ca] = await Promise.all([get<Boot>('boot'), get<Op[]>('queue'), get<Problem[]>('problems'), get<Session | null>('session'), get<number>('seq'), get<number>('lastSyncAt'), get<Recent[]>('recent'), get<Cart[]>('parked'), get<Cart>('cart'), get<CashAsk>('cashAsk')]);
       if (b) setBoot(b);
-      setQueue(q ?? []); setProblems(p ?? []); setSession(s ?? null); setSeq(n ?? 0); setLastSyncAt(ls ?? 0); setRecent(r ?? []); setParked(pk ?? []); if (c) setCart(c);
+      setQueue(q ?? []); setProblems(p ?? []); setSession(s ?? null); setSeq(n ?? 0); setLastSyncAt(ls ?? 0); setRecent(r ?? []); setParked(pk ?? []); if (c) setCart(c); if (ca) setCashAsk(ca);
       setOnline(navigator.onLine);
       setReady(true);
     })();
@@ -119,6 +129,7 @@ export function Till() {
   useEffect(() => { if (ready) void set('recent', recent.slice(0, 30)); }, [recent, ready]);
   useEffect(() => { if (ready) void set('parked', parked); }, [parked, ready]);
   useEffect(() => { if (ready) void set('cart', cart); }, [cart, ready]); // a reload or crash keeps the sale in progress
+  useEffect(() => { if (ready) void set('cashAsk', cashAsk); }, [cashAsk, ready]);
 
   // ---- Bootstrap and sync ----
   const refresh = useCallback(async () => {
@@ -148,7 +159,17 @@ export function Till() {
       const results = (r.body.results ?? []) as { id: string; ok: boolean; code?: string; error?: string; result?: { discrepancyCents?: number; expectedCents?: number } }[];
       const done = new Set(results.filter((x) => x.ok || x.code !== 'error').map((x) => x.id));
       const newProblems = results.filter((x) => !x.ok && x.code !== 'error').map((x) => ({ op: batch.find((o) => o.id === x.id)!, error: x.error ?? 'Rejected', code: x.code ?? 'rejected' }));
-      for (const x of results) if (x.ok && x.result && 'discrepancyCents' in x.result) flash(x.result.discrepancyCents === 0 ? tr('Session closed. Expected {expected}, count matches.', { expected: money(x.result.expectedCents ?? 0) }) : tr('Session closed. Expected {expected}, difference {difference}.', { expected: money(x.result.expectedCents ?? 0), difference: money(x.result.discrepancyCents ?? 0) }));
+      for (const x of results) {
+        // The close result also shows on the lock screen, which the till goes to on closing (29 Nov test, R2-L8)
+        if (x.ok && x.result && 'discrepancyCents' in x.result) {
+          const m = x.result.discrepancyCents === 0 ? tr('Session closed. Expected {expected}, count matches.', { expected: money(x.result.expectedCents ?? 0) }) : tr('Session closed. Expected {expected}, difference {difference}.', { expected: money(x.result.expectedCents ?? 0), difference: money(x.result.discrepancyCents ?? 0) });
+          flash(m, 8000);
+          setLockNotice((n) => (n?.opId === x.id ? { text: m } : n));
+        } else if (!x.ok && x.code !== 'error') {
+          const err = tr.msg(x.error ?? 'Rejected');
+          setLockNotice((n) => (n?.opId === x.id ? { text: tr('The session didn’t close: {error}', { error: err }) } : n));
+        }
+      }
       setQueue((q) => q.filter((o) => !done.has(o.id)));
       if (newProblems.length) setProblems((p) => [...p, ...newProblems]);
       const now = Date.now();
@@ -160,7 +181,7 @@ export function Till() {
     } finally {
       syncing.current = false;
     }
-  }, [deviceKey, queue, tr]);
+  }, [deviceKey, queue, tr, flash]);
 
   useEffect(() => { const t = setInterval(sync, 4000); return () => clearInterval(t); }, [sync]);
   useEffect(() => { if (!queue.length && deviceKey) { const t = setInterval(async () => { try { const r = await fetch('/api/v1/till/bootstrap', { method: 'HEAD' }); setOnline(r.status < 500); } catch { setOnline(false); } }, 15000); return () => clearInterval(t); } }, [queue.length, deviceKey]);
@@ -170,17 +191,56 @@ export function Till() {
     const bump = () => (lastActivity.current = Date.now());
     addEventListener('pointerdown', bump);
     addEventListener('keydown', bump);
-    const t = setInterval(() => { if (user && boot && Date.now() - lastActivity.current > boot.settings.idleLockSeconds * 1000 && modal !== 'pay') setUser(null); }, 5000);
+    // Also locks when the staff token from the online unlock runs out, so the next PIN gets a fresh one
+    const t = setInterval(() => { if (user && boot && (Date.now() - lastActivity.current > boot.settings.idleLockSeconds * 1000 || (user.token && !tokenLive(user))) && modal !== 'pay') setUser(null); }, 5000);
     return () => { removeEventListener('pointerdown', bump); removeEventListener('keydown', bump); clearInterval(t); };
   }, [user, boot, modal]);
 
+  // Tell the cashier when a pending request is decided, wherever it was asked from: the cart, a parked sale or
+  // cash in/out, popup open or not (29 Nov test, M6)
+  const pendingIds = [...[cart, ...parked].flatMap((c) => Object.values(c.approvals).map((a) => (a?.status === 'pending' ? a.id : undefined))), cashAsk.approval?.status === 'pending' ? cashAsk.approval.id : undefined]
+    .filter((x): x is number => typeof x === 'number').sort((a, b) => a - b).join(',');
+  useEffect(() => {
+    if (!deviceKey || !online || !pendingIds) return;
+    const t = setInterval(async () => {
+      const r = await api(`/api/v1/till/approvals?ids=${pendingIds}`, deviceKey).catch(() => null);
+      const decided = ((r?.body?.approvals ?? []) as Decided[]).filter((a) => a.status !== 'pending');
+      if (!decided.length) return;
+      const by = new Map(decided.map((a) => [a.id, a]));
+      const upd = (c: Cart): Cart => {
+        let changed = false;
+        const approvals = { ...c.approvals };
+        for (const k of Object.keys(approvals) as ('discount' | 'custom_item')[]) {
+          const a = approvals[k];
+          const d = a?.id ? by.get(a.id) : undefined;
+          if (a && d) { approvals[k] = { ...a, status: d.status, approvedAmountCents: d.approvedAmountCents }; changed = true; }
+        }
+        return changed ? { ...c, approvals } : c;
+      };
+      setCart(upd);
+      setParked((ps) => ps.map(upd));
+      setCashAsk((c) => { const d = c.approval ? by.get(c.approval.id) : undefined; return d && c.approval ? { ...c, approval: { ...c.approval, status: d.status, approvedAmountCents: d.approvedAmountCents } } : c; });
+      for (const d of decided) {
+        flash(d.status === 'approved' ? tr('Request {number} approved.', { number: d.number })
+          : d.status === 'approved_with_changes' ? tr('Request {number} approved for {amount}.', { number: d.number, amount: money(d.approvedAmountCents ?? 0) })
+          : d.status === 'rejected' ? tr('Request {number} rejected.', { number: d.number })
+          : tr('Request {number} can’t be used any more. Ask again.', { number: d.number }), 8000);
+      }
+    }, 4000);
+    return () => clearInterval(t);
+  }, [deviceKey, online, pendingIds, tr, flash]);
+
   const enqueue = (op: Op) => setQueue((q) => [...q, op]);
+  // Online work carries the staff token; without one (offline unlock) the op goes as offline work, which the
+  // server accepts and flags "staff unverified" (29 Nov test, R2-H7)
+  const live = online && tokenLive(user);
+  const signed = () => (live ? { staffToken: user!.token, offline: false } : { offline: true });
   const offlineTooLong = !!boot && !online && lastSyncAt > 0 && Date.now() - lastSyncAt > boot.settings.offlineLimitHours * 3600_000;
   const can = (p: string) => user?.permissions[p] ?? 'deny';
 
   if (!ready) return <div className="till-center">{tr('Loading…')}</div>;
   if (!deviceKey || !boot) return <TrContext.Provider value={tr}><Setup onDone={async (k) => { try { localStorage.setItem('till-device-key', k); } catch {} setDeviceKey(k); }} deviceKey={deviceKey} onRetry={refresh} /></TrContext.Provider>;
-  if (!user) return <TrContext.Provider value={tr}><Lock boot={boot} online={online} deviceKey={deviceKey} onUnlock={(u) => { lastActivity.current = Date.now(); setUser(u); }} /></TrContext.Provider>;
+  if (!user) return <TrContext.Provider value={tr}><Lock boot={boot} online={online} deviceKey={deviceKey} notice={lockNotice?.text} onUnlock={(u) => { lastActivity.current = Date.now(); setLockNotice(null); setUser(u); }} /></TrContext.Provider>;
 
   // ---- Session ----
   if (!session) {
@@ -189,7 +249,7 @@ export function Till() {
       <Shell boot={boot} user={user} online={online} queue={queue.length} problems={problems.length} onLock={() => setUser(null)}>
         <OpenSession canOpen={can('cash.session.open_close') === 'allow'} canTrain={can('training_mode.use') === 'allow'} onOpen={(floatCents, training) => {
           const s: Session = { id: uuid(), openedAt: new Date().toISOString(), floatCents, training };
-          enqueue({ kind: 'open_session', id: s.id, staffId: user.id, at: s.openedAt, floatCents, training });
+          enqueue({ kind: 'open_session', id: s.id, staffId: user.id, ...signed(), at: s.openedAt, floatCents, training });
           setSession(s);
         }} />
       </Shell>
@@ -205,6 +265,16 @@ export function Till() {
   const okApproval = (a?: Approval, amount?: number) => !!a && (a.offline || ((a.status === 'approved' || a.status === 'approved_with_changes') && (a.approvedAmountCents ?? a.amountCents) >= (amount ?? 0)));
   const blockedBy = [needDiscount && !okApproval(cart.approvals.discount, t.discount) && 'discount', needCustom && !okApproval(cart.approvals.custom_item, t.overrideCents) && 'custom_item'].filter(Boolean) as ('discount' | 'custom_item')[];
   const deniedDiscount = t.discount > 0 && can('discount.apply') === 'deny';
+  // Online and without overselling, the till won't take money for stock it doesn't have: the server would refuse
+  // the sale after the receipt (29 Nov round 2). Offline sales are still taken and flagged.
+  const short = (() => {
+    if (session.training || !live || boot.till.allowOversell) return [] as { title: string; n: number }[];
+    const want = new Map<number, { qty: number; title: string }>();
+    for (const l of cart.lines) if (l.variantId != null) { const w = want.get(l.variantId) ?? { qty: 0, title: l.title }; w.qty += l.quantity; want.set(l.variantId, w); }
+    const out: { title: string; n: number }[] = [];
+    for (const [v, w] of want) { const it = boot.items.find((i) => i[0] === v); if (it && it[6] && w.qty > it[7]) out.push({ title: w.title, n: Math.max(0, it[7]) }); }
+    return out;
+  })();
 
   const addItem = (it: Item) => setCart((c) => {
     const existing = c.lines.find((l) => l.variantId === it[0] && l.unitPriceCents === it[5]);
@@ -220,17 +290,20 @@ export function Till() {
     const number = `${session.training ? 'TRN' : 'S'}-${boot.till.short}-${yy}-${String(next).padStart(6, '0')}`;
     const approvals = (Object.entries(cart.approvals) as ['discount' | 'custom_item', Approval][]);
     enqueue({
-      kind: 'sale', id: cart.id, number, sessionId: session.id, staffId: user.id, at,
+      kind: 'sale', id: cart.id, number, sessionId: session.id, staffId: user.id, ...signed(), at,
       lines: cart.lines.map((l) => ({ variantId: l.variantId, title: l.title, quantity: l.quantity, unitPriceCents: l.unitPriceCents, discountCents: l.discountCents })),
-      cartDiscountCents: cart.cartDiscountCents, customer: { name: cart.customerName || undefined, phone: cart.customerPhone || undefined }, payments: pays, training: session.training, offline: !online,
+      cartDiscountCents: cart.cartDiscountCents, customer: { name: cart.customerName || undefined, phone: cart.customerPhone || undefined }, payments: pays, training: session.training,
       approvals: approvals.filter(([, a]) => a.id && !a.offline).map(([type, a]) => ({ type, id: a.id })),
       offlineApprovals: approvals.filter(([, a]) => a.offline).map(([type, a]) => ({ type, ...a.offline })),
     });
     setSeq(next);
     const paid = pays.reduce((n, p) => n + p.amountCents, 0);
     const change = pays.reduce((n, p) => n + Math.max(0, (p.tenderedCents ?? p.amountCents) - p.amountCents), 0);
-    setReceipt({ number, at, staff: user.name, lines: cart.lines, subtotal: t.subtotal, discount: t.discount, tax: t.tax, total: t.total, payments: pays, change, training: session.training, customer: cart.customerName || cart.customerPhone || undefined, offline: !online });
-    setRecent((r) => [{ id: cart.id, number, total: paid, at }, ...r]);
+    const rc: Receipt = { number, at, staff: user.name, lines: cart.lines, subtotal: t.subtotal, discount: t.discount, tax: t.tax, total: t.total, payments: pays, change, training: session.training, customer: cart.customerName || cart.customerPhone || undefined, offline: !live };
+    setReceipt(rc);
+    setReprint(false);
+    // Recent sales show the sale's total and keep the receipt for a reprint (29 Nov test, R2-L8)
+    setRecent((r) => [{ id: cart.id, number, total: t.total, paid, at, receipt: rc }, ...r]);
     // Local stock goes down too, so the next sale sees it
     setBoot((b) => b && { ...b, items: b.items.map((it) => { const l = cart.lines.find((x) => x.variantId === it[0]); return l ? ([...it.slice(0, 7), it[7] - l.quantity] as Item) : it; }) });
     setCart(newCart());
@@ -242,6 +315,7 @@ export function Till() {
     <Shell boot={boot} user={user} online={online} queue={queue.length} problems={problems.length} session={session} onLock={() => setUser(null)} onMenu={() => setModal('menu')}>
       {offlineTooLong && <div className="till-banner bad">{tr('This till has been offline longer than {n} hours. Reconnect before selling.', { n: boot.settings.offlineLimitHours })}</div>}
       {session.training && <div className="till-banner warn">{tr('Training mode: nothing here changes stock, cash or reports.')}</div>}
+      {online && !live && <div className="till-banner warn">{tr('You signed in while offline. Lock the till and enter your PIN again to work online.')}</div>}
       <div className="till-main">
         <Catalogue items={boot.items} onAdd={addItem} onCustom={() => setModal('custom')} canCustom={can('sale.custom_item') !== 'deny'} />
         <section className="till-cart" aria-label={tr('Cart')}>
@@ -284,22 +358,30 @@ export function Till() {
             <div className="till-sum total"><span>{tr('Total')}</span><span>{money(t.total)}</span></div>
             {deniedDiscount && <p className="till-note bad">{tr('Your role can’t give discounts.')}</p>}
             {blockedBy.length > 0 && <button className="till-btn warn" onClick={() => setModal('approval')}><ShieldCheck size={18} /> {cart.approvals[blockedBy[0]]?.status === 'pending' ? tr('Waiting for approval…') : blockedBy.length > 1 ? tr('Needs approval: discount and price change') : blockedBy[0] === 'discount' ? tr('Needs approval: discount') : tr('Needs approval: price change')}</button>}
-            <button className="till-btn primary big" disabled={!cart.lines.length || blockedBy.length > 0 || deniedDiscount || offlineTooLong || t.total < 0} onClick={() => setModal('pay')}>{tr('Pay {amount}', { amount: money(t.total) })}</button>
+            {short.map((s) => <p key={s.title} className="till-note bad">{tr('{title}: only {n} in stock here.', { title: s.title, n: s.n })}</p>)}
+            <button className="till-btn primary big" disabled={!cart.lines.length || blockedBy.length > 0 || deniedDiscount || offlineTooLong || t.total < 0 || short.length > 0} onClick={() => setModal('pay')}>{tr('Pay {amount}', { amount: money(t.total) })}</button>
           </div>
         </section>
       </div>
 
-      {modal === 'pay' && <PayModal total={t.total} tenders={boot.settings.tenders} online={online} onClose={() => setModal(null)} onPaid={complete} />}
+      {modal === 'pay' && <PayModal total={t.total} tenders={boot.settings.tenders} online={live} onClose={() => setModal(null)} onPaid={complete} />}
       {modal === 'custom' && <CustomItem onClose={() => setModal(null)} onAdd={(title, cents) => { setCart((c) => ({ ...c, lines: [...c.lines, { key: uuid(), variantId: null, title, sku: 'CUSTOM', unitPriceCents: cents, listPriceCents: null, quantity: 1, discountCents: 0 }], approvals: {} })); setModal(null); }} />}
-      {modal === 'approval' && <ApprovalModal deviceKey={deviceKey} online={online} staff={boot.staff} user={user} cart={cart} needs={blockedBy} amounts={{ discount: t.discount, custom_item: t.overrideCents }} session={session}
+      {modal === 'approval' && <ApprovalModal deviceKey={deviceKey} online={live} staff={boot.staff} user={user} cart={cart} needs={blockedBy} amounts={{ discount: t.discount, custom_item: t.overrideCents }} session={session}
         onClose={() => setModal(null)} onUpdate={(type, a) => setCart((c) => ({ ...c, approvals: { ...c.approvals, [type]: a } }))} />}
-      {modal === 'receipt' && receipt && <ReceiptView r={receipt} boot={boot} onClose={() => setModal(null)} />}
-      {modal === 'menu' && <Menu boot={boot} user={user} online={online} queue={queue} problems={problems} recent={recent} session={session} lastSyncAt={lastSyncAt} deviceKey={deviceKey}
+      {modal === 'receipt' && receipt && <ReceiptView r={receipt} boot={boot} reprint={reprint} onClose={() => setModal(null)} />}
+      {modal === 'menu' && <Menu boot={boot} user={user} online={online} live={live} queue={queue} problems={problems} recent={recent} session={session} lastSyncAt={lastSyncAt} deviceKey={deviceKey}
         onClose={() => setModal(null)} onCash={() => setModal('cash')} onCloseSession={() => setModal('close')} onSync={sync} onRefresh={refresh}
         onClearProblem={(i) => setProblems((p) => p.filter((_, j) => j !== i))}
-        onVoid={(saleId, reason, approvalId) => { enqueue({ kind: 'void', id: uuid(), orderId: saleId, sessionId: session.id, staffId: user.id, at: new Date().toISOString(), reason, ...(approvalId ? { approvalId } : {}) }); setRecent((r) => r.map((x) => (x.id === saleId ? { ...x, voided: true } : x))); flash(tr('Void sent.')); }} />}
-      {modal === 'cash' && <CashModal user={user} online={online} deviceKey={deviceKey} session={session} onClose={() => setModal(null)} onDone={(op) => { enqueue(op); setModal(null); flash(tr('Cash movement recorded.')); }} />}
-      {modal === 'close' && <CloseModal onClose={() => setModal(null)} onCount={(counted, note) => { enqueue({ kind: 'close_session', id: uuid(), sessionId: session.id, staffId: user.id, at: new Date().toISOString(), countedCents: counted, note }); setSession(null); setModal(null); setUser(null); flash(tr('Closing the session. The result shows once it syncs.')); }} />}
+        onReceipt={(r) => { setReceipt(r); setReprint(true); setModal('receipt'); }}
+        onVoid={(saleId, reason, approvalId) => { enqueue({ kind: 'void', id: uuid(), orderId: saleId, sessionId: session.id, staffId: user.id, staffToken: user.token, at: new Date().toISOString(), reason, ...(approvalId ? { approvalId } : {}) }); setRecent((r) => r.map((x) => (x.id === saleId ? { ...x, voided: true } : x))); flash(tr('Void sent.')); }} />}
+      {modal === 'cash' && <CashModal user={user} online={live} deviceKey={deviceKey} session={session} ask={cashAsk} setAsk={setCashAsk} onClose={() => setModal(null)}
+        onDone={(op) => { enqueue({ ...op, ...signed() }); setCashAsk(newCashAsk()); setModal(null); flash(tr('Cash movement recorded.')); }} />}
+      {modal === 'close' && <CloseModal onClose={() => setModal(null)} onCount={(counted, note) => {
+        const id = uuid();
+        enqueue({ kind: 'close_session', id, sessionId: session.id, staffId: user.id, ...signed(), at: new Date().toISOString(), countedCents: counted, note });
+        setSession(null); setCashAsk(newCashAsk()); setModal(null); setUser(null);
+        setLockNotice({ opId: id, text: tr('Closing the session. The result shows once it syncs.') });
+      }} />}
       {amountEdit && <AmountModal title={amountEdit.title} cents={amountEdit.cents} onClose={() => setAmountEdit(null)} onSave={(c) => { amountEdit.apply(c); setAmountEdit(null); }} />}
       {toast && <div className="till-toast" role="status">{toast}</div>}
     </Shell>
@@ -399,7 +481,7 @@ async function offlineMatch(staff: StaffOff[], pin: string) {
   return null;
 }
 
-function Lock({ boot, online, deviceKey, onUnlock }: { boot: Boot; online: boolean; deviceKey: string; onUnlock: (u: User) => void }) {
+function Lock({ boot, online, deviceKey, notice, onUnlock }: { boot: Boot; online: boolean; deviceKey: string; notice?: string; onUnlock: (u: User) => void }) {
   const tr = useTr();
   const [pin, setPin] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -412,7 +494,7 @@ function Lock({ boot, online, deviceKey, onUnlock }: { boot: Boot; online: boole
     try {
       if (online) {
         const r = await api('/api/v1/till/unlock', deviceKey, { method: 'POST', body: JSON.stringify({ pin }) }).catch(() => null);
-        if (r?.ok) return onUnlock({ id: r.body.staff.id, name: r.body.staff.name, language: r.body.staff.language, permissions: r.body.permissions });
+        if (r?.ok) return onUnlock({ id: r.body.staff.id, name: r.body.staff.name, language: r.body.staff.language, permissions: r.body.permissions, token: r.body.token });
         if (r) { setError(r.status === 429 ? tr('Too many tries. Wait 15 minutes.') : tr('That PIN didn’t work.')); return; }
       }
       // Offline: check against the cached copies, with the same lockout locally
@@ -433,6 +515,7 @@ function Lock({ boot, online, deviceKey, onUnlock }: { boot: Boot; online: boole
         <img src="/assets/ml-logo-wide-dark.png" alt="Mr. Loriku" className="till-logo" />
         <h1>{tr('Enter your PIN')}</h1>
         <p className="till-muted">{boot.till.code} · {online ? tr('Online') : tr('Offline')}</p>
+        {notice && <p className="till-note" role="status">{notice}</p>}
         <PinPad value={pin} onChange={setPin} onEnter={enter} />
         {error && <p className="till-note bad">{error}</p>}
       </div>
@@ -480,7 +563,8 @@ function Catalogue({ items, onAdd, onCustom, canCustom }: { items: Item[]; onAdd
   const onKey = (e: React.KeyboardEvent) => {
     if (e.key !== 'Enter') return;
     const s = q.trim();
-    const exact = items.find((it) => it[4] === s || it[3].toLowerCase() === s.toLowerCase());
+    const labelId = variantIdFromCode(s); // internal label code (29 Nov test, R2-M13)
+    const exact = items.find((it) => it[4] === s || it[0] === labelId || it[3].toLowerCase() === s.toLowerCase());
     if (exact) { onAdd(exact); setQ(''); }
     else if (results.length === 1) { onAdd(results[0]); setQ(''); }
   };
@@ -539,7 +623,8 @@ function PayModal({ total, tenders, online, onClose, onPaid }: { total: number; 
   const [ref, setRef] = useState('');
   const paid = pays.reduce((n, p) => n + p.amountCents, 0);
   const due = Math.max(0, total - paid);
-  const options = [...new Set([...tenders, 'wallet'])].filter((m) => ['cash', 'bank_transfer', 'store_credit', 'wallet'].includes(m)) as Pay['method'][];
+  // Store credit needs the customer's account, and the till can't pick one yet, so it isn't offered here
+  const options = [...new Set([...tenders, 'wallet'])].filter((m) => ['cash', 'bank_transfer', 'wallet'].includes(m)) as Pay['method'][];
   const add = (method: Pay['method']) => {
     const entered = amount ? parseMoney(amount) : due;
     if (!entered) return;
@@ -596,20 +681,11 @@ function ApprovalModal({ deviceKey, online, staff, user, cart, needs, amounts, s
     if (current && (current.offline || ((current.status === 'approved' || current.status === 'approved_with_changes') && (current.approvedAmountCents ?? current.amountCents) >= amount))) onClose();
   }, [current, amount, onClose]);
 
-  // Poll a pending request
-  useEffect(() => {
-    if (!current?.id || current.status !== 'pending') return;
-    const t = setInterval(async () => {
-      const r = await api(`/api/v1/till/approvals?ids=${current.id}`, deviceKey).catch(() => null);
-      const a = r?.body?.approvals?.[0];
-      if (a && a.status !== 'pending') onUpdate(type, { ...current, status: a.status, approvedAmountCents: a.approvedAmountCents });
-    }, 3000);
-    return () => clearInterval(t);
-  }, [current, deviceKey, type, onUpdate]);
+  // A pending request is polled by the till itself, so the decision arrives with this popup closed too (29 Nov test, M6)
 
   const ask = async () => {
     setError(null);
-    const r = await api('/api/v1/till/approvals', deviceKey, { method: 'POST', body: JSON.stringify({ action: 'request', staffId: user.id, type, refType: 'cart', refId: cart.id, amountCents: amount, details: { lines: cart.lines.length, total: amount, session: session.id }, reason, note, clientId: `${cart.id}:${type}`, sessionId: session.id }) }).catch(() => null);
+    const r = await api('/api/v1/till/approvals', deviceKey, { method: 'POST', body: JSON.stringify({ action: 'request', staffId: user.id, staffToken: user.token, type, refType: 'cart', refId: cart.id, amountCents: amount, details: { lines: cart.lines.length, total: amount, session: session.id }, reason, note, clientId: `${cart.id}:${type}`, sessionId: session.id }) }).catch(() => null);
     if (!r?.ok) return setError(r?.body?.error ? tr.msg(r.body.error) : tr('Couldn’t reach the server. Use a Manager PIN instead.'));
     onUpdate(type, { id: r.body.id, number: r.body.number, status: r.body.status, amountCents: amount });
   };
@@ -651,46 +727,50 @@ function ApprovalModal({ deviceKey, online, staff, user, cart, needs, amounts, s
   );
 }
 
-function CashModal({ user, online, deviceKey, session, onClose, onDone }: { user: User; online: boolean; deviceKey: string; session: Session; onClose: () => void; onDone: (op: Op) => void }) {
+// The request, amount and reason live in the till (and its local store), so an approval stays usable after
+// this popup is closed and opened again; the till polls it and says when it's decided (29 Nov test, M6)
+function CashModal({ user, online, deviceKey, session, ask: draft, setAsk, onClose, onDone }: {
+  user: User; online: boolean; deviceKey: string; session: Session; ask: CashAsk; setAsk: (f: (a: CashAsk) => CashAsk) => void; onClose: () => void; onDone: (op: Op) => void;
+}) {
   const tr = useTr();
-  const [direction, setDirection] = useState<'in' | 'out'>('in');
-  const [amount, setAmount] = useState('');
-  const [reason, setReason] = useState('');
-  const [note, setNote] = useState('');
-  const [approval, setApproval] = useState<{ id: number; number: string; status: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [id] = useState(uuid);
+  const { direction, amount, reason, note, approval } = draft;
+  const patch = (p: Partial<CashAsk>) => setAsk((a) => ({ ...a, ...p }));
   const needs = user.permissions['cash.session.adjust'] === 'approval' && !session.training;
   const denied = user.permissions['cash.session.adjust'] === 'deny';
-  useEffect(() => {
-    if (!approval || approval.status !== 'pending') return;
-    const t = setInterval(async () => {
-      const r = await api(`/api/v1/till/approvals?ids=${approval.id}`, deviceKey).catch(() => null);
-      const a = r?.body?.approvals?.[0];
-      if (a && a.status !== 'pending') setApproval({ ...approval, status: a.status });
-    }, 3000);
-    return () => clearInterval(t);
-  }, [approval, deviceKey]);
   const cents = parseMoney(amount);
   const fullNote = [reason, note].filter(Boolean).join(': ');
+  const approved = !!approval && (approval.status === 'approved' || approval.status === 'approved_with_changes');
+  const approvedFor = approval?.approvedAmountCents ?? null;
+  // Pending or approved: the amount and direction are what was asked for
+  const locked = !!approval && (approval.status === 'pending' || approved);
+  const finished = !!approval && !locked; // rejected, expired, cancelled, used
   const ask = async () => {
-    const r = await api('/api/v1/till/approvals', deviceKey, { method: 'POST', body: JSON.stringify({ action: 'request', staffId: user.id, type: 'cash_movement', refType: 'cash_movement', refId: id, amountCents: cents, details: { direction }, reason, note, clientId: `${id}:cash_movement`, sessionId: session.id }) }).catch(() => null);
+    setError(null);
+    // A new request after a refusal gets a new id (the old one is tied to the refused request)
+    const id = finished ? uuid() : draft.id;
+    const r = await api('/api/v1/till/approvals', deviceKey, { method: 'POST', body: JSON.stringify({ action: 'request', staffId: user.id, staffToken: user.token, type: 'cash_movement', refType: 'cash_movement', refId: id, amountCents: cents, details: { direction }, reason, note, clientId: `${id}:cash_movement`, sessionId: session.id }) }).catch(() => null);
     if (!r?.ok) return setError(r?.body?.error ? tr.msg(r.body.error) : tr('Couldn’t reach the server.'));
-    setApproval({ id: r.body.id, number: r.body.number, status: r.body.status });
+    setAsk((a) => ({ ...a, id, approval: { id: r.body.id, number: r.body.number, status: r.body.status } }));
   };
-  const approved = approval && (approval.status === 'approved' || approval.status === 'approved_with_changes');
+  const overApproved = approved && approvedFor != null && cents > approvedFor;
   return (
     <Modal title={tr('Cash in or out')} onClose={onClose}>
       {denied ? <p className="till-note">{tr('Your role can’t move cash.')}</p> : (
         <>
-          <div className="till-seg">{(['in', 'out'] as const).map((d) => <button key={d} aria-pressed={direction === d} onClick={() => setDirection(d)}>{d === 'in' ? tr('Cash in') : tr('Cash out')}</button>)}</div>
+          <div className="till-seg">{(['in', 'out'] as const).map((d) => <button key={d} aria-pressed={direction === d} disabled={locked} onClick={() => patch({ direction: d })}>{d === 'in' ? tr('Cash in') : tr('Cash out')}</button>)}</div>
           {direction === 'out' && !online && <p className="till-note bad">{tr('Cash can’t be taken out while offline.')}</p>}
-          <label className="till-label">{tr('Amount')}<input className="till-input" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} /></label>
-          <label className="till-label">{tr('Reason')}<select className="till-input" value={reason} onChange={(e) => setReason(e.target.value)}><option value="">{tr('Choose…')}</option>{CASH_REASONS.map((r) => <option key={r} value={r}>{tr.msg(r)}</option>)}</select></label>
-          <label className="till-label">{tr('Note')}<input className="till-input" value={note} onChange={(e) => setNote(e.target.value)} /></label>
-          {needs && !approved && (approval?.status === 'pending' ? <p className="till-note">{tr('Request {number} sent. Waiting…', { number: approval.number })}</p> : <button className="till-btn warn" disabled={!cents || !reason || !online} onClick={ask}>{tr('Ask a Manager to approve')}</button>)}
-          <button className="till-btn primary" disabled={!cents || !reason || (needs && !approved) || (direction === 'out' && !online)}
-            onClick={() => onDone({ kind: 'cash_move', id, sessionId: session.id, staffId: user.id, at: new Date().toISOString(), direction, amountCents: cents, note: fullNote, approvalId: approval?.id, offline: !online })}>{tr('Record')}</button>
+          <label className="till-label">{tr('Amount')}<input className="till-input" inputMode="decimal" value={amount} disabled={locked} onChange={(e) => patch({ amount: e.target.value })} /></label>
+          <label className="till-label">{tr('Reason')}<select className="till-input" value={reason} disabled={locked} onChange={(e) => patch({ reason: e.target.value })}><option value="">{tr('Choose…')}</option>{CASH_REASONS.map((r) => <option key={r} value={r}>{tr.msg(r)}</option>)}</select></label>
+          <label className="till-label">{tr('Note')}<input className="till-input" value={note} onChange={(e) => patch({ note: e.target.value })} /></label>
+          {needs && approval?.status === 'pending' && <p className="till-note">{tr('Request {number} sent. Waiting…', { number: approval.number })}</p>}
+          {needs && approved && <p className="till-note">{approval.status === 'approved_with_changes' ? tr('Request {number} approved for {amount}.', { number: approval.number, amount: money(approvedFor ?? 0) }) : tr('Request {number} approved.', { number: approval.number })}</p>}
+          {needs && finished && <p className="till-note bad">{approval.status === 'rejected' ? tr('Request {number} rejected.', { number: approval.number }) : tr('Request {number} can’t be used any more. Ask again.', { number: approval.number })}</p>}
+          {overApproved && <p className="till-note bad">{tr('Approved for {amount} only. Lower it to that.', { amount: money(approvedFor ?? 0) })}</p>}
+          {needs && !locked && <button className="till-btn warn" disabled={!cents || !reason || !online} onClick={ask}>{tr('Ask a Manager to approve')}</button>}
+          <button className="till-btn primary" disabled={!cents || !reason || (needs && !approved) || overApproved || (direction === 'out' && !online)}
+            onClick={() => onDone({ kind: 'cash_move', id: draft.id, sessionId: session.id, staffId: user.id, at: new Date().toISOString(), direction, amountCents: cents, note: fullNote, approvalId: needs ? approval?.id : undefined })}>{tr('Record')}</button>
+          {locked && <button className="till-link" onClick={() => setAsk(() => ({ id: uuid(), direction: 'in', amount: '', reason: '', note: '' }))}>{tr('Start over')}</button>}
           {error && <p className="till-note bad">{error}</p>}
         </>
       )}
@@ -712,17 +792,18 @@ function CloseModal({ onClose, onCount }: { onClose: () => void; onCount: (count
   );
 }
 
-function Menu({ boot, user, online, queue, problems, recent, session, lastSyncAt, deviceKey, onClose, onCash, onCloseSession, onSync, onRefresh, onClearProblem, onVoid }: {
-  boot: Boot; user: User; online: boolean; queue: Op[]; problems: Problem[]; recent: { id: string; number: string; total: number; at: string; voided?: boolean }[]; session: Session; lastSyncAt: number; deviceKey: string;
-  onClose: () => void; onCash: () => void; onCloseSession: () => void; onSync: () => void; onRefresh: () => void; onClearProblem: (i: number) => void; onVoid: (id: string, reason: string, approvalId?: number) => void;
+function Menu({ boot, user, online, live, queue, problems, recent, session, lastSyncAt, deviceKey, onClose, onCash, onCloseSession, onSync, onRefresh, onClearProblem, onReceipt, onVoid }: {
+  boot: Boot; user: User; online: boolean; live: boolean; queue: Op[]; problems: Problem[]; recent: Recent[]; session: Session; lastSyncAt: number; deviceKey: string;
+  onClose: () => void; onCash: () => void; onCloseSession: () => void; onSync: () => void; onRefresh: () => void; onClearProblem: (i: number) => void; onReceipt: (r: Receipt) => void; onVoid: (id: string, reason: string, approvalId?: number) => void;
 }) {
   // Cashiers and Sales Staff ask a Manager first; once approved, the void goes through with the approval
   const tr = useTr();
   const voidRule = user.permissions['sale.void'];
   const [asks, setAsks] = useState<Record<string, { id: number; number: string; status: string; reason: string; error?: string }>>({});
-  const askVoid = async (r: { id: string; number: string; total: number }, reason: string) => {
+  const askVoid = async (r: Recent, reason: string) => {
     if (voidRule === 'allow') return onVoid(r.id, reason);
-    const res = await api('/api/v1/till/approvals', deviceKey, { method: 'POST', body: JSON.stringify({ action: 'request', staffId: user.id, type: 'void', refType: 'order', refId: r.id, amountCents: r.total, details: { number: r.number }, reason, clientId: `${r.id}:void`, sessionId: session.id }) }).catch(() => null);
+    // The void refunds what was paid, so that's the amount asked for
+    const res = await api('/api/v1/till/approvals', deviceKey, { method: 'POST', body: JSON.stringify({ action: 'request', staffId: user.id, staffToken: user.token, type: 'void', refType: 'order', refId: r.id, amountCents: r.paid ?? r.total, details: { number: r.number }, reason, clientId: `${r.id}:void`, sessionId: session.id }) }).catch(() => null);
     setAsks((a) => ({ ...a, [r.id]: res?.ok ? { id: res.body.id, number: res.body.number, status: res.body.status, reason } : { id: 0, number: '', status: 'failed', reason, error: res?.body?.error ? tr.msg(res.body.error) : tr('Couldn’t reach the server.') } }));
   };
   const checkVoid = async (saleId: string) => {
@@ -755,9 +836,9 @@ function Menu({ boot, user, online, queue, problems, recent, session, lastSyncAt
           {recent.slice(0, 12).map((r) => (
             <div key={r.id} className="till-sum">
               <span>{r.number}<small> · {new Date(r.at).toLocaleTimeString()}</small></span>
-              <span>{money(r.total)} {r.voided ? <em>{tr('voided')}</em> : asks[r.id] && asks[r.id].status !== 'failed' && asks[r.id].status !== 'rejected' ? (
+              <span>{money(r.total)} {r.receipt && <button className="till-link" onClick={() => onReceipt(r.receipt!)}>{tr('Receipt')}</button>} {r.voided ? <em>{tr('voided')}</em> : asks[r.id] && asks[r.id].status !== 'failed' && asks[r.id].status !== 'rejected' ? (
                 <small>{asks[r.id].number} {tr.msg(asks[r.id].status.replace(/_/g, ' '))} <button className="till-link" onClick={() => void checkVoid(r.id)}>{tr('Check')}</button></small>
-              ) : voidRule && voidRule !== 'deny' && online && (
+              ) : voidRule && voidRule !== 'deny' && live && (
                 <>{asks[r.id] && <small>{asks[r.id].error ?? `${asks[r.id].number} ${tr.msg(asks[r.id].status.replace(/_/g, ' '))}`} </small>}<select className="till-input small" value="" aria-label={voidRule === 'allow' ? tr('Void this sale') : tr('Ask to void this sale')} onChange={(e) => e.target.value && void askVoid(r, e.target.value)}><option value="">{voidRule === 'allow' ? tr('Void…') : tr('Ask to void…')}</option>{VOID_REASONS.map((x) => <option key={x} value={x}>{tr.msg(x)}</option>)}</select></>
               )}</span>
             </div>
@@ -769,10 +850,10 @@ function Menu({ boot, user, online, queue, problems, recent, session, lastSyncAt
   );
 }
 
-function ReceiptView({ r, boot, onClose }: { r: Receipt; boot: Boot; onClose: () => void }) {
+function ReceiptView({ r, boot, reprint, onClose }: { r: Receipt; boot: Boot; reprint?: boolean; onClose: () => void }) {
   const tr = useTr();
   return (
-    <Modal title={tr('Sale complete')} onClose={onClose}>
+    <Modal title={reprint ? tr('Receipt {number}', { number: r.number }) : tr('Sale complete')} onClose={onClose}>
       <div className={`till-receipt w${boot.settings.receiptWidth}`} id="receipt">
         <img src="/assets/ml-logo-wide-dark.png" alt="Mr. Loriku" />
         <p className="c">Mr. Loriku · {boot.till.locationCode}</p>
@@ -792,10 +873,10 @@ function ReceiptView({ r, boot, onClose }: { r: Receipt; boot: Boot; onClose: ()
         <hr />
         <p className="c">{boot.settings.receiptFooter}</p>
       </div>
-      {r.change > 0 && <p className="till-change">{tr('Give change: {amount}', { amount: money(r.change) })}</p>}
+      {r.change > 0 && !reprint && <p className="till-change">{tr('Give change: {amount}', { amount: money(r.change) })}</p>}
       <div className="till-row">
         <button className="till-btn" onClick={() => window.print()}><Printer size={18} /> {tr('Print receipt')}</button>
-        <button className="till-btn primary" onClick={onClose} autoFocus>{tr('Next customer')}</button>
+        <button className="till-btn primary" onClick={onClose} autoFocus>{reprint ? tr('Close') : tr('Next customer')}</button>
       </div>
     </Modal>
   );

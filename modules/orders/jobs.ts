@@ -8,7 +8,7 @@ import { writeAudit } from '@/lib/audit';
 import { randomToken, sha256 } from '@/lib/crypto';
 import { withOrg, type Tx } from '@/lib/db/client';
 import { enqueue } from '@/lib/outbox';
-import { requirePermission, type Actor } from '@/lib/permissions';
+import { can, PermissionDenied, requirePermission, type Actor } from '@/lib/permissions';
 import { notify, staffWithRoles } from '@/modules/approvals/service';
 import { settingNumber } from '@/modules/purchasing/service';
 import { orderLines, orders } from '@/modules/sales/schema';
@@ -27,7 +27,7 @@ export const JOB_LABELS: Record<JobStatus, string> = { awaiting_artwork: 'Waitin
 const NEXT: Record<JobStatus, JobStatus[]> = {
   awaiting_artwork: ['cancelled'],
   proof_sent: ['awaiting_artwork', 'cancelled'],
-  approved: ['scheduled', 'cancelled'],
+  approved: ['scheduled', 'awaiting_artwork', 'cancelled'], // back to artwork when the customer sends a logo (29 Nov test, R2-M10)
   scheduled: ['in_production', 'approved', 'cancelled'],
   in_production: ['quality_check'],
   quality_check: ['done', 'in_production'],
@@ -35,6 +35,13 @@ const NEXT: Record<JobStatus, JobStatus[]> = {
   cancelled: [],
 };
 export const nextStatuses = (s: string) => NEXT[s as JobStatus] ?? [];
+
+/** Where a new job starts (29 Nov test, R2-M10): a logo or artwork job waits for the artwork and a proof the
+ *  customer approves; a names-only job (the names are the artwork) starts approved. */
+export const PROOF_STATUSES: readonly JobStatus[] = ['awaiting_artwork', 'proof_sent', 'approved'];
+export function initialJobStatus(job: { names: boolean; artwork?: boolean }): JobStatus {
+  return job.artwork || !job.names ? 'awaiting_artwork' : 'approved';
+}
 
 export const jobCost = (j: Pick<CustomisationJob, 'machineMinutes' | 'materialsCents'>, hourlyRateCents: number) => Math.round((j.machineMinutes * hourlyRateCents) / 60) + j.materialsCents;
 
@@ -44,7 +51,8 @@ export async function sendProof(actor: Actor, jobId: number, input: { artwork?: 
   if (!input.proof.trim()) fail('Attach the proof.');
   return withOrg(async (tx) => {
     const [j] = await tx.select().from(customisationJobs).where(eq(customisationJobs.id, jobId)).for('update');
-    if (!j || !['awaiting_artwork', 'proof_sent'].includes(j.status)) return fail('A proof can be sent only before the job is approved.');
+    // An approved job that isn't scheduled yet can still get a proof, e.g. when the customer adds a logo (29 Nov test, R2-M10)
+    if (!j || !PROOF_STATUSES.includes(j.status as JobStatus)) return fail('A proof can be sent only before the job is scheduled.');
     const token = randomToken();
     await tx.update(customisationJobs).set({ status: 'proof_sent', artwork: input.artwork?.trim() || j.artwork, proof: input.proof.trim(), placement: input.placement?.trim() || j.placement, colours: input.colours?.trim() || j.colours, stitchCount: input.stitchCount ?? j.stitchCount, proofToken: sha256(token), proofDecision: null, proofDecidedAt: null }).where(eq(customisationJobs.id, j.id));
     const [o] = await tx.select({ email: orders.customerEmail, number: orders.number }).from(orders).where(eq(orders.id, j.orderId));
@@ -87,6 +95,8 @@ export async function updateJob(actor: Actor, jobId: number, input: JobUpdate) {
     if (input.status && input.status !== j.status && !nextStatuses(j.status).includes(input.status)) fail(`A job that is ${JOB_LABELS[j.status as JobStatus].toLowerCase()} can’t go to ${JOB_LABELS[input.status].toLowerCase()}.`);
     if (input.status === 'scheduled' && !(input.scheduledOn ?? j.scheduledOn)) fail('Choose the day it is scheduled for.');
     if ((input.machineMinutes ?? 0) < 0 || (input.materialsCents ?? 0) < 0) fail('Time and materials can’t be negative.');
+    // Materials are a cost: only a role with cost.edit may change them (29 Nov test, M8)
+    if (input.materialsCents !== undefined && input.materialsCents !== j.materialsCents && !can(actor, 'cost.edit')) throw new PermissionDenied('cost.edit');
     const set: Partial<CustomisationJob> = {};
     for (const k of ['status', 'machine', 'operatorId', 'scheduledOn', 'dueOn', 'machineMinutes', 'materialsCents'] as const) if (input[k] !== undefined) (set as Record<string, unknown>)[k] = input[k];
     if (input.status === 'done') set.doneAt = new Date();

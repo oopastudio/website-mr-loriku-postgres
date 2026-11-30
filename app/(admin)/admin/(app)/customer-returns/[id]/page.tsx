@@ -11,7 +11,7 @@ import { lots } from '@/modules/inventory/schema';
 import { returnLines, returns } from '@/modules/orders/schema';
 import { canCompleteReturn, DISPOSITIONS, RETURN_REASONS } from '@/modules/orders/returns';
 import { cashSessions, orderLines, orders, payments } from '@/modules/sales/schema';
-import { completeReturnAction, reviewReturnAction } from '../actions';
+import { acceptReturnAction, completeReturnAction, declineReturnAction, reviewReturnAction } from '../actions';
 import { REFUND_TO, RETURN_PILL, SOURCES } from '../labels';
 import { findVariants, label, money } from '../../quotes/data';
 import { Flash } from '../../Flash';
@@ -41,7 +41,9 @@ export default async function CustomerReturnPage({ params, searchParams }: { par
     const [approval] = row.r.approvalId ? await tx.select().from(approvalRequests).where(eq(approvalRequests.id, row.r.approvalId)) : [];
     const [exchange] = row.r.exchangeOrderId ? await tx.select({ id: orders.id, number: orders.number, totalCents: orders.totalCents }).from(orders).where(eq(orders.id, row.r.exchangeOrderId)) : [];
     const [firstPay] = await tx.select({ method: payments.method }).from(payments).where(and(eq(payments.orderId, row.o.id), eq(payments.status, 'captured'), gt(payments.amountCents, 0))).orderBy(asc(payments.id)).limit(1);
-    const drawers = await tx.select({ id: cashSessions.id, number: cashSessions.number }).from(cashSessions).where(and(eq(cashSessions.locationId, row.r.locationId), eq(cashSessions.status, 'open'), eq(cashSessions.training, false)));
+    const opener = alias(staff, 'opener');
+    const drawers = await tx.select({ id: cashSessions.id, number: cashSessions.number, openedBy: cashSessions.openedBy, opener: opener.name }).from(cashSessions).leftJoin(opener, eq(opener.id, cashSessions.openedBy))
+      .where(and(eq(cashSessions.locationId, row.r.locationId), eq(cashSessions.status, 'open'), eq(cashSessions.training, false)));
     return {
       ...row, approval, exchange, firstPay, drawers,
       lines: await tx.select({ rl: returnLines, title: orderLines.title, sku: orderLines.sku, lot: lots.code }).from(returnLines).innerJoin(orderLines, eq(orderLines.id, returnLines.orderLineId))
@@ -109,11 +111,11 @@ export default async function CustomerReturnPage({ params, searchParams }: { par
       {r.status === 'requested' && manage && (
         <section className="adm-card" style={{ marginTop: 24 }}>
           <h2 style={{ marginTop: 0 }}>{tr('Review the request')}</h2>
-          <form action={reviewReturnAction} className="adm-filters" style={{ marginBottom: 0 }}>
+          <form action={reviewReturnAction} className="adm-filters" style={{ marginBottom: 0 }}><button type="submit" disabled hidden aria-hidden="true" tabIndex={-1} />{/* Enter in the note does nothing (29 Nov round 2) */}
             <input type="hidden" name="returnId" value={r.id} />
             <label className="grow">{tr('Note to the customer')} <input name="note" placeholder={tr('Optional; sent with the email')} /></label>
-            <button className="adm-btn" name="decision" value="accept">{tr('Accept the return')}</button>
-            <button className="adm-btn ghost" name="decision" value="decline">{tr('Decline')}</button>
+            <button className="adm-btn" name="decision" value="accept" formAction={acceptReturnAction}>{tr('Accept the return')}</button>
+            <button className="adm-btn ghost" name="decision" value="decline" formAction={declineReturnAction}>{tr('Decline')}</button>
           </form>
         </section>
       )}
@@ -180,7 +182,11 @@ export default async function CustomerReturnPage({ params, searchParams }: { par
             {data.drawers.length > 1 && (
               <div className="adm-filters">
                 <label>{tr('Cash comes from or goes into')}
-                  <select name="cashSessionId">{data.drawers.map((d) => <option key={d.id} value={d.id}>{d.number}</option>)}</select>
+                  {/* No silent default: the wrong drawer comes up short at close (29 Nov test, H4). Preselect only the one this person opened. */}
+                  <select name="cashSessionId" required defaultValue={data.drawers.filter((d) => d.openedBy === s.staff.id).length === 1 ? String(data.drawers.find((d) => d.openedBy === s.staff.id)!.id) : ''}>
+                    <option value="" disabled>{tr('Choose the drawer')}</option>
+                    {data.drawers.map((d) => <option key={d.id} value={d.id}>{d.number}{d.opener ? ` · ${d.opener}` : ''}{d.openedBy === s.staff.id ? ` (${tr('yours')})` : ''}</option>)}
+                  </select>
                 </label>
               </div>
             )}

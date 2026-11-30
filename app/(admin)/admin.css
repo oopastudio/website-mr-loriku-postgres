@@ -667,3 +667,13 @@ a.adm-stat-card:hover { border-color: var(--line-ctl); }
   .adm-cat-n { grid-column: 2; grid-row: 1; }
   .adm-cat-bar { display: none; }
 }
+
+/* Tap targets at phone width (29 Nov test, round-1 low): Back, the small filter/tab buttons and chip selects grow to
+   44 px; inline links in tables, sub-lines and messages get a taller invisible hit area without moving the layout.
+   Desktop is unchanged. */
+@media (max-width: 767px) {
+  .adm-back, .adm .adm-btn.small, .adm .adm-chip-select select { min-height: 44px; }
+  .adm .adm-chip-select select { height: 44px; }
+  .adm-table td a, .adm-sub a, .adm-msg a, .adm-muted a, .adm-pager a { position: relative; }
+  .adm-table td a::after, .adm-sub a::after, .adm-msg a::after, .adm-muted a::after { content: ''; position: absolute; left: -4px; right: -4px; top: 50%; height: 44px; transform: translateY(-50%); }
+}

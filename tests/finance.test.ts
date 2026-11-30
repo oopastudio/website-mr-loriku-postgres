@@ -16,6 +16,7 @@ import { locations } from '@/modules/platform/schema';
 import { ledgerUnits, paymentsByTender, runDailyJobs, salesByDay, stockValue } from '@/modules/reporting/service';
 import { orders, payments } from '@/modules/sales/schema';
 import { resolveTill, saleNumber, syncOps, type TillContext, type TillOp } from '@/modules/sales/service';
+import { signStaffToken } from '@/modules/sales/staff-token';
 import { freshStaff, ORG, seededActor, uid } from './helpers';
 
 // M4 acceptance (brief A5): closed periods reject back-dated writes; reports match ledger totals.
@@ -40,7 +41,7 @@ const ok = async (ops: TillOp[]) => {
   return r;
 };
 const sale = (o: Partial<Extract<TillOp, { kind: 'sale' }>> = {}): Extract<TillOp, { kind: 'sale' }> => ({
-  kind: 'sale', id: randomUUID(), number: saleNumber(ctx.till.code, ++seq), sessionId, staffId: ownerId, at: new Date().toISOString(),
+  kind: 'sale', id: randomUUID(), number: saleNumber(ctx.till.code, ++seq), sessionId, staffId: ownerId, staffToken: signStaffToken(ctx, ownerId), at: new Date().toISOString(),
   lines: [{ variantId: item.variantId, quantity: 1, unitPriceCents: item.price, discountCents: 0 }], cartDiscountCents: 0,
   payments: [{ method: 'cash', amountCents: item.price }], training: false, offline: false, approvals: [], offlineApprovals: [], ...o,
 });
@@ -59,7 +60,7 @@ beforeAll(async () => {
     await applyMovement(tx, { organisationId: ORG, reason: 'correction' }, [{ stockItemId: item.stockItemId, locationId, lotId: lot.id, deltas: { available: 500 } }]);
   });
   sessionId = randomUUID();
-  await ok([{ kind: 'open_session', id: sessionId, staffId: ownerId, at: new Date().toISOString(), floatCents: 5000, training: false }, sale()]);
+  await ok([{ kind: 'open_session', id: sessionId, staffId: ownerId, staffToken: signStaffToken(ctx, ownerId), at: new Date().toISOString(), floatCents: 5000, training: false }, sale()]);
 });
 
 describe('period lock', () => {

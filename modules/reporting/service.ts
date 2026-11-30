@@ -10,6 +10,7 @@
 import { and, eq, sql, type SQL } from 'drizzle-orm';
 import { affectedRows, rowsOf, withOrg, type Tx } from '@/lib/db/client';
 import { enqueue } from '@/lib/outbox';
+import { money as fmtMoney } from '@/lib/format';
 import { notify, staffWithRoles } from '@/modules/approvals/service';
 import { approvalRequests } from '@/modules/approvals/schema';
 import { alertUnmatched } from '@/modules/finance/service';
@@ -148,7 +149,7 @@ export async function runDailyJobs(organisationId: number, now = new Date()) {
     if (hour >= closingHour && (await claim(tx, organisationId, 'end_of_day', day))) {
       const s = await daySummary(tx, day);
       const owners = await staffWithRoles(tx, ['owner']);
-      const money = (c: number) => `$${(c / 100).toFixed(2)}`;
+      const money = (c: number) => fmtMoney(c / 100);
       await notify(tx, organisationId, owners, {
         type: 'end_of_day', title: `End of day ${day}: ${money(s.sales.total)} from ${s.sales.orders} sales`,
         body: `Cash ${s.cashDiscrepancy === 0 ? 'balanced' : `${s.cashDiscrepancy < 0 ? 'short' : 'over'} ${money(Math.abs(s.cashDiscrepancy))}`} · ${s.voids.n} voids · ${s.negativeStock} items below zero`,

@@ -41,6 +41,14 @@ async function main() {
   const { locations, currencies, settings, roles, rolePermissions, staff, staffRoles } = schema;
 
   await db.transaction(async (tx) => {
+    // The business itself: a fresh MySQL database has no row for it (the Postgres migrations inserted it) (30 Nov)
+    await tx.insert(schema.organisations).values({ id: organisationId, code: 'MRL', name: 'Mr. Loriku' }).onDuplicateKeyUpdate({ set: { code: sql`${schema.organisations.code}` } });
+    // Prices in cents, which the back office, till and checkout read: a catalogue imported before 30 Nov left them
+    // empty on MySQL (the Postgres migration filled them). Only empty ones are filled, so a re-run changes nothing.
+    await tx.update(schema.variants).set({
+      priceCents: sql`round(${schema.variants.price} * 100)`,
+      compareAtCents: sql`case when ${schema.variants.compareAtPrice} is null then null else round(${schema.variants.compareAtPrice} * 100) end`,
+    }).where(sql`${schema.variants.priceCents} is null`);
     // Location and currencies (brief A7: one location, the shop; USD base)
     await tx.insert(locations).values({ organisationId, code: 'DIL-01', name: 'Mr. Loriku Dili', type: 'shop', timezone: 'Asia/Dili' }).onDuplicateKeyUpdate({ set: { code: sql`${locations.code}` } });
     await tx.insert(currencies).values([

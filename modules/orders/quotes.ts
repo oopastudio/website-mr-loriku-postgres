@@ -3,25 +3,29 @@
 // sent version can be accepted, until it expires. Accepting turns it into an order at the quoted prices.
 // A discount or a price under list from someone whose role needs approval is approved before the first send.
 
-import { and, asc, desc, eq, lt, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, lt, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { writeAudit } from '@/lib/audit';
-import { affectedRows, withOrg, type Tx } from '@/lib/db/client';
+import { affectedRows, currentOrgId, withOrg, type Tx } from '@/lib/db/client';
 import { allocate } from '@/lib/numbering';
 import { enqueue } from '@/lib/outbox';
 import { randomToken, sha256 } from '@/lib/crypto';
 import { decide, requirePermission, type Actor } from '@/lib/permissions';
 import { approvalRequests } from '@/modules/approvals/schema';
-import { consumeApproval, notify } from '@/modules/approvals/service';
-import { variants } from '@/modules/catalogue/schema';
+import { consumeApproval, notify, requestApproval, staffWithRoles } from '@/modules/approvals/service';
+import { products, variants } from '@/modules/catalogue/schema';
 import { companies } from '@/modules/customers/schema';
+import { customerAccounts } from '@/modules/portal/schema';
+import { balanceOf, holdState } from '@/modules/customers/service';
 import { stockItems } from '@/modules/inventory/schema';
 import { addDays, diliDay } from '@/modules/platform/fx';
+import { settings } from '@/modules/platform/schema';
 import { normalisePhone } from '@/modules/portal/auth';
 import { settingNumber } from '@/modules/purchasing/service';
 import { orderLines, orders, payments } from '@/modules/sales/schema';
-import { commitOrder } from './checkout';
+import { commitOrder, depositFor } from './checkout';
 import { portalLocationId } from './pricing';
+import { recordLanguage } from './storefront';
 import { quoteLines, quotes, type Quote } from './schema';
 
 export class QuoteError extends Error {
@@ -46,24 +50,56 @@ function check(input: QuoteInput) {
   return lines;
 }
 
-async function writeVersion(tx: Tx, actor: Actor, number: string, version: number, input: QuoteInput) {
+type Author = { organisationId: number; staffId: number; lowerDeposit: boolean };
+const authorOf = (actor: Actor): Author => ({ organisationId: actor.organisationId, staffId: actor.staffId, lowerDeposit: decide(actor, 'deposit.change').outcome === 'allow' });
+
+/** Writes a version: a new row, or (`replaceId`) the unsent draft's own row edited in place, so an approval
+ *  asked for on the draft still points at it (29 Nov test, M5). */
+async function writeVersion(tx: Tx, by: Author, number: string, version: number, input: QuoteInput, replaceId?: number) {
   const lines = check(input);
+  const ids = [...new Set(lines.map((l) => l.variantId).filter((v): v is number => v != null))];
+  if (ids.length) {
+    const rows = await tx.select({ id: variants.id, title: variants.title, sku: variants.sku, product: products.title }).from(variants).innerJoin(products, eq(products.id, variants.productId)).where(inArray(variants.id, ids));
+    const byId = new Map(rows.map((r) => [r.id, r]));
+    for (const l of lines) {
+      if (l.variantId == null) continue;
+      const r = byId.get(l.variantId) ?? fail('A line points at an item that isn’t in the catalogue. Pick it again.');
+      l.title = r.title && r.title !== 'Default Title' ? `${r.product} · ${r.title}` : r.product;
+      l.sku = r.sku ?? null;
+    }
+  }
   const subtotal = lines.reduce((n, l) => n + l.quantity * l.unitPriceCents, 0);
   const discount = Math.round(input.discountCents ?? 0);
   if (discount < 0 || discount > subtotal) fail('The discount must be between nothing and the quote’s subtotal.');
   if ((input.depositDueCents ?? 0) > subtotal - discount) fail('The deposit can’t be more than the quote.');
+  const [c] = input.companyId ? await tx.select().from(companies).where(eq(companies.id, input.companyId)) : [];
   if (input.termsDays && input.companyId) {
-    const [c] = await tx.select().from(companies).where(eq(companies.id, input.companyId));
     if (!c || c.creditLimitCents <= 0) fail('This account has no payment terms; quote it as pay on order.');
   }
+  // Paid by bank transfer: the deposit rule portal checkout uses is the default, and the least someone
+  // without deposit.change can set (29 Nov test, low: deposits on quotes were free-form)
+  let deposit = Math.max(0, Math.round(input.depositDueCents ?? 0));
+  if (!input.termsDays) {
+    const [acct] = !c && input.accountId ? await tx.select({ type: customerAccounts.type }).from(customerAccounts).where(eq(customerAccounts.id, input.accountId)) : [];
+    const rule = await depositFor(tx, c?.type ?? acct?.type ?? 'individual', subtotal - discount);
+    if (input.depositDueCents == null) deposit = rule.cents;
+    else if (deposit < rule.cents && !by.lowerDeposit) fail(`The deposit rule asks for at least $${(rule.cents / 100).toFixed(2)} on this quote. Leave the deposit blank to use it, or ask a Manager to set a lower one.`);
+  }
   const validUntil = input.validUntil ?? addDays(diliDay(), await settingNumber(tx, 'quote_valid_days', 14));
-  const [{ id: quoteId }] = await tx.insert(quotes).values({
-    organisationId: actor.organisationId, number, version, companyId: input.companyId ?? null, accountId: input.accountId ?? null, customerName: input.customerName?.trim() || null,
+  const values = {
+    companyId: input.companyId ?? null, accountId: input.accountId ?? null, customerName: input.customerName?.trim() || null,
     customerPhone: input.customerPhone ? normalisePhone(input.customerPhone) : null, customerEmail: input.customerEmail?.trim().toLowerCase() || null, validUntil, termsDays: input.termsDays ?? null, subtotalCents: subtotal, discountCents: discount, totalCents: subtotal - discount,
-    depositDueCents: Math.max(0, input.depositDueCents ?? 0), note: input.note?.trim() || null, accessToken: sha256(randomToken()), createdBy: actor.staffId,
-  }).$returningId();
+    depositDueCents: deposit, note: input.note?.trim() || null,
+  };
+  let quoteId = replaceId ?? 0;
+  if (replaceId) {
+    await tx.update(quotes).set(values).where(eq(quotes.id, replaceId));
+    await tx.delete(quoteLines).where(eq(quoteLines.quoteId, replaceId));
+  } else {
+    [{ id: quoteId }] = await tx.insert(quotes).values({ organisationId: by.organisationId, number, version, ...values, accessToken: sha256(randomToken()), createdBy: by.staffId }).$returningId();
+  }
   const [q] = await tx.select().from(quotes).where(eq(quotes.id, quoteId));
-  await tx.insert(quoteLines).values(lines.map((l, i) => ({ organisationId: actor.organisationId, quoteId: q.id, position: i + 1, variantId: l.variantId ?? null, title: l.title.trim(), sku: l.sku ?? null, quantity: l.quantity, unitPriceCents: l.unitPriceCents, service: l.service ?? null, note: l.note?.trim() || null })));
+  await tx.insert(quoteLines).values(lines.map((l, i) => ({ organisationId: by.organisationId, quoteId: q.id, position: i + 1, variantId: l.variantId ?? null, title: l.title.trim(), sku: l.sku ?? null, quantity: l.quantity, unitPriceCents: l.unitPriceCents, service: l.service ?? null, note: l.note?.trim() || null })));
   return q;
 }
 
@@ -71,7 +107,7 @@ export async function createQuote(actor: Actor, input: QuoteInput) {
   requirePermission(actor, 'quote.create');
   return withOrg(async (tx) => {
     const { number } = await allocate(tx, actor.organisationId, 'quote');
-    const q = await writeVersion(tx, actor, number, 1, input);
+    const q = await writeVersion(tx, authorOf(actor), number, 1, input);
     await writeAudit(tx, { organisationId: actor.organisationId, action: 'quote.create', actorStaffId: actor.staffId, entityType: 'quote', entityId: q.id, after: { number, total: q.totalCents } });
     return q;
   }, actor.organisationId);
@@ -85,38 +121,97 @@ export async function reviseQuote(actor: Actor, quoteId: number, input: QuoteInp
     if (!q) return fail('Quote not found.');
     const [latest] = await tx.select().from(quotes).where(eq(quotes.number, q.number)).orderBy(desc(quotes.version)).limit(1);
     if (['accepted', 'converted'].includes(latest.status)) fail('This quote was accepted; it can’t change now.');
-    if (latest.status === 'draft') {
-      // An unsent draft is edited in place
-      await tx.delete(quoteLines).where(eq(quoteLines.quoteId, latest.id));
-      await tx.delete(quotes).where(eq(quotes.id, latest.id));
-      const v = await writeVersion(tx, actor, q.number, latest.version, input);
-      return v;
-    }
-    const v = await writeVersion(tx, actor, q.number, latest.version + 1, input);
+    // An unsent draft is edited in place and keeps its id, so its approval request still applies (29 Nov test, M5)
+    if (latest.status === 'draft') return writeVersion(tx, authorOf(actor), q.number, latest.version, input, latest.id);
+    const v = await writeVersion(tx, authorOf(actor), q.number, latest.version + 1, input);
     await writeAudit(tx, { organisationId: actor.organisationId, action: 'quote.revise', actorStaffId: actor.staffId, entityType: 'quote', entityId: v.id, after: { number: q.number, version: v.version, total: v.totalCents } });
     return v;
   }, actor.organisationId);
 }
 
-/** What a version gives away: its discount, and any catalogue line priced under its list price. */
+/** What a version gives away: its discount, and any catalogue line priced under its list price.
+ *  `custom` is the value of free-text lines: they have no list price to check, so like custom items on the
+ *  till they go through sale.custom_item approval (29 Nov test, H9: a catalogue item typed as free text at $1). */
 export async function concession(tx: Tx, q: Quote) {
-  const lines = await tx.select({ quantity: quoteLines.quantity, unit: quoteLines.unitPriceCents, list: sql<number | null>`coalesce(${variants.priceCents}, round(${variants.price} * 100))`.mapWith(Number) })
+  const lines = await tx.select({ variantId: quoteLines.variantId, quantity: quoteLines.quantity, unit: quoteLines.unitPriceCents, list: sql<number | null>`coalesce(${variants.priceCents}, round(${variants.price} * 100))`.mapWith(Number) })
     .from(quoteLines).leftJoin(variants, eq(variants.id, quoteLines.variantId)).where(eq(quoteLines.quoteId, q.id));
-  const below = lines.reduce((n, l) => n + (l.list != null ? Math.max(0, l.list - l.unit) * l.quantity : 0), 0);
-  return { discount: q.discountCents, below, total: q.discountCents + below };
+  const below = lines.reduce((n, l) => n + (l.variantId != null && l.list != null ? Math.max(0, l.list - l.unit) * l.quantity : 0), 0);
+  const custom = lines.reduce((n, l) => n + (l.variantId == null ? l.unit * l.quantity : 0), 0);
+  const customLines = lines.filter((l) => l.variantId == null).length;
+  return { discount: q.discountCents, below, custom, customLines, total: q.discountCents + below };
 }
 
 /** Whether this person needs a Manager's approval to send a version: discounts and prices under list go
  *  through approval for Sales Staff (matrix discount.apply and sale.custom_item). */
-export function needsApproval(actor: Actor, c: { discount: number; below: number }) {
-  return (c.discount > 0 && decide(actor, 'discount.apply').outcome !== 'allow') || (c.below > 0 && decide(actor, 'sale.custom_item').outcome !== 'allow');
+export function needsApproval(actor: Actor, c: { discount: number; below: number; customLines?: number }) {
+  return (c.discount > 0 && decide(actor, 'discount.apply').outcome !== 'allow')
+    || ((c.below > 0 || (c.customLines ?? 0) > 0) && decide(actor, 'sale.custom_item').outcome !== 'allow');
 }
 
-/** The approved request for this version, if any (one per version: a new version needs a new approval). */
+/** The latest approval request for this version (one per version: a new version needs a new approval). */
 export async function quoteApproval(tx: Tx, q: Quote, staffId: number) {
   const [r] = await tx.select().from(approvalRequests).where(and(eq(approvalRequests.type, 'discount'), eq(approvalRequests.refType, 'quote'), eq(approvalRequests.refId, String(q.id)), eq(approvalRequests.requestedBy, staffId)))
     .orderBy(desc(approvalRequests.id)).limit(1);
   return r ?? null;
+}
+
+/** What the lines are, for telling whether a draft still is the quote that was approved: items, quantities and
+ *  services, and free-text prices (they have no list price). The discount and catalogue prices may change as long
+ *  as what the quote gives away stays within the approved amount (29 Nov test, M5). */
+export async function quoteContentKey(tx: Tx, quoteId: number) {
+  const lines = await tx.select().from(quoteLines).where(eq(quoteLines.quoteId, quoteId)).orderBy(asc(quoteLines.position));
+  return sha256(JSON.stringify(lines.map((l) => [l.variantId ?? `text:${l.title}`, l.quantity, l.service ?? '', l.variantId == null ? l.unitPriceCents : null])));
+}
+
+export type QuoteApprovalState = 'none' | 'pending' | 'ready' | 'short' | 'changed' | 'expired' | 'rejected' | 'cancelled' | 'completed';
+
+/** Where this person's approval for a draft stands. `short`: a Manager approved less than the quote now gives
+ *  away, and applying the approved amount fixes it; `changed`: the lines changed after the request. */
+export async function quoteApprovalState(tx: Tx, q: Quote, staffId: number, given?: Awaited<ReturnType<typeof concession>>) {
+  const request = await quoteApproval(tx, q, staffId);
+  const g = given ?? await concession(tx, q);
+  const out = (state: QuoteApprovalState) => ({ state, request, given: g, approvedCents: request?.approvedAmountCents ?? null });
+  if (!request) return out('none');
+  if (request.status === 'pending') return out('pending');
+  if (request.status !== 'approved' && request.status !== 'approved_with_changes') return out(request.status as QuoteApprovalState);
+  if (request.expiresAt && request.expiresAt.getTime() < Date.now()) return out('expired');
+  const key = (request.details as { contentKey?: string } | null)?.contentKey;
+  if (key && key !== await quoteContentKey(tx, q.id)) return out('changed');
+  if (request.approvedAmountCents != null && g.total > request.approvedAmountCents) return out('short');
+  return out('ready');
+}
+
+/** Asks a Manager to approve what this draft gives away; the request records the lines it was asked for. */
+export async function requestQuoteApproval(actor: Actor, quoteId: number, input: { reason: string; note?: string }) {
+  requirePermission(actor, 'quote.create');
+  return withOrg(async (tx) => {
+    const [q] = await tx.select().from(quotes).where(eq(quotes.id, quoteId));
+    if (!q || q.status !== 'draft') return fail('Only a draft needs approval.');
+    const given = await concession(tx, q);
+    return requestApproval(tx, actor, {
+      type: 'discount', refType: 'quote', refId: String(q.id), amountCents: given.total, reason: input.reason, note: input.note, locationId: null,
+      details: { number: `${q.number} version ${q.version}`, quoteId: q.id, discountCents: given.discount, belowListCents: given.below, freeTextLines: given.customLines, freeTextCents: given.custom, subtotalCents: q.subtotalCents, contentKey: await quoteContentKey(tx, q.id) },
+    });
+  }, actor.organisationId);
+}
+
+/** "Approve with changes": the Manager approved less off than asked. Lowers the draft's discount to fit, in
+ *  place, so the same approval then lets it be sent (29 Nov test, M5). */
+export async function applyApprovedAmount(actor: Actor, quoteId: number) {
+  requirePermission(actor, 'quote.create');
+  return withOrg(async (tx) => {
+    const [q] = await tx.select().from(quotes).where(eq(quotes.id, quoteId)).for('update');
+    if (!q || q.status !== 'draft') return fail('Only a draft can change to the approved amount.');
+    const st = await quoteApprovalState(tx, q, actor.staffId);
+    if (st.state === 'ready') return fail('The quote is already within what was approved. Send it.');
+    if (st.state !== 'short' || st.approvedCents == null) return fail('There is no approved amount to apply. Ask for approval first.');
+    const over = st.given.total - st.approvedCents;
+    if (over > q.discountCents) fail(`The approved amount is $${(st.approvedCents / 100).toFixed(2)} off, but the prices under list alone give more. Raise those prices instead.`);
+    const discountCents = q.discountCents - over;
+    await tx.update(quotes).set({ discountCents, totalCents: q.subtotalCents - discountCents }).where(eq(quotes.id, q.id));
+    await writeAudit(tx, { organisationId: actor.organisationId, action: 'quote.apply_approved', actorStaffId: actor.staffId, entityType: 'quote', entityId: q.id, before: { discountCents: q.discountCents }, after: { discountCents, approval: st.request?.number } });
+    return { discountCents };
+  }, actor.organisationId);
 }
 
 /** Sends the latest version as a link by email; returns the link path (the token is shown once). */
@@ -128,12 +223,20 @@ export async function sendQuote(actor: Actor, quoteId: number) {
     const [latest] = await tx.select({ id: quotes.id }).from(quotes).where(eq(quotes.number, q.number)).orderBy(desc(quotes.version)).limit(1);
     if (latest.id !== q.id) fail('Send the latest version.');
     if (!['draft', 'sent'].includes(q.status)) fail(`This quote is ${q.status}.`);
+    // A link the customer can't use isn't sent (29 Nov round 2, R2-L3)
+    if (q.validUntil < diliDay()) fail(`This quote expired on ${q.validUntil}. Revise it first.`);
     // The first send of a version spends the approval for what it gives away
     const given = await concession(tx, q);
     if (q.status === 'draft' && needsApproval(actor, given)) {
-      const a = await quoteApproval(tx, q, actor.staffId);
-      if (!a || !['approved', 'approved_with_changes'].includes(a.status)) fail(`This quote gives $${(given.total / 100).toFixed(2)} off the list price, which needs a Manager’s approval. Ask for one first.`);
-      await consumeApproval(tx, actor.organisationId, a!.id, { type: 'discount', refType: 'quote', refId: String(q.id), amountCents: given.total, staffId: actor.staffId });
+      const st = await quoteApprovalState(tx, q, actor.staffId, given);
+      if (st.state === 'pending') fail('A Manager hasn’t decided on this quote yet. Send it once it is approved.');
+      if (st.state === 'short') fail(`A Manager approved $${((st.approvedCents ?? 0) / 100).toFixed(2)} off the list price, not $${(given.total / 100).toFixed(2)}. Apply the approved amount, then send.`);
+      if (st.state === 'changed') fail('The quote changed after it was approved. Ask for approval again.');
+      if (st.state === 'expired') fail('That approval expired. Ask again.');
+      if (st.state !== 'ready') fail(given.total > 0
+        ? `This quote gives $${(given.total / 100).toFixed(2)} off the list price, which needs a Manager’s approval. Ask for one first.`
+        : `This quote has free-text items, which need a Manager’s approval. Ask for one first.`);
+      await consumeApproval(tx, actor.organisationId, st.request!.id, { type: 'discount', refType: 'quote', refId: String(q.id), amountCents: given.total, staffId: actor.staffId });
     }
     const token = randomToken();
     await tx.update(quotes).set({ status: 'sent', sentAt: new Date(), accessToken: sha256(token) }).where(eq(quotes.id, q.id));
@@ -154,7 +257,7 @@ export async function quoteByToken(token: string) {
     const lines = await tx.select().from(quoteLines).where(eq(quoteLines.quoteId, q.id)).orderBy(asc(quoteLines.position));
     const [latest] = await tx.select({ id: quotes.id }).from(quotes).where(eq(quotes.number, q.number)).orderBy(desc(quotes.version)).limit(1);
     const expired = q.validUntil < diliDay();
-    return { quote: q, lines, superseded: latest.id !== q.id, expired, acceptable: q.status === 'sent' && latest.id === q.id && !expired };
+    return { quote: q, lines, superseded: latest.id !== q.id, expired, acceptable: q.status === 'sent' && latest.id === q.id && !expired, language: await recordLanguage(tx, q) };
   });
 }
 
@@ -203,15 +306,26 @@ export async function convertQuote(actor: Actor, quoteId: number, input: { fulfi
 }
 
 async function convert(tx: Tx, q: Quote, who: { name: string; phone: string | null; email: string | null; fulfilment: 'pickup' | 'delivery'; deliveryAddress: string | null; clientPo: string | null }, staffId: number | null = null) {
+  // One quote number makes one order, from its latest version (29 Nov round 2)
+  const versions = await tx.select({ id: quotes.id, version: quotes.version, status: quotes.status, orderId: quotes.orderId }).from(quotes).where(eq(quotes.number, q.number)).for('update');
+  if (versions.some((v) => v.id !== q.id && (v.status === 'converted' || v.orderId))) fail(`${q.number} is already an order.`);
+  if (versions.some((v) => v.version > q.version)) fail('There is a newer version of this quote. Convert the latest one.');
   const lines = await tx.select().from(quoteLines).where(eq(quoteLines.quoteId, q.id)).orderBy(asc(quoteLines.position));
   const [c] = q.companyId ? await tx.select().from(companies).where(eq(companies.id, q.companyId)) : [];
   const locationId = await portalLocationId(tx);
   const { number } = await allocate(tx, q.organisationId, 'order');
   const terms = !!q.termsDays && !!c;
+  // On terms, a held account or one this order would take over its limit waits for the Owner or Accountant, as in the portal
+  let approval: 'none' | 'staff' = 'none';
+  if (terms) {
+    const hold = await holdState(tx, c);
+    const over = c.creditLimitCents > 0 && (await balanceOf(tx, c.id)) + q.totalCents > c.creditLimitCents;
+    if (c.onHold || hold.held || over) approval = 'staff';
+  }
   const [{ id: orderId }] = await tx.insert(orders).values({
     organisationId: q.organisationId, clientId: randomUUID(), number, channel: 'staff', locationId, staffId, customerName: who.name || c?.name || null, customerPhone: who.phone ?? c?.phone ?? null, customerEmail: who.email ?? q.customerEmail ?? c?.email ?? null,
-    accountId: q.accountId, companyId: q.companyId, quoteId: q.id, clientPo: who.clientPo, paymentMethod: terms ? 'terms' : 'bank_transfer', fulfilment: who.fulfilment, deliveryAddress: who.deliveryAddress,
-    depositDueCents: q.depositDueCents, subtotalCents: q.subtotalCents, discountCents: q.discountCents, totalCents: q.totalCents, createdAt: new Date(),
+    accountId: q.accountId, companyId: q.companyId, quoteId: q.id, clientPo: who.clientPo, paymentMethod: terms ? 'terms' : 'bank_transfer', fulfilment: who.fulfilment, deliveryAddress: who.fulfilment === 'delivery' ? who.deliveryAddress : null, // a pickup keeps no address (29 Nov test, low)
+    depositDueCents: q.depositDueCents, subtotalCents: q.subtotalCents, discountCents: q.discountCents, totalCents: q.totalCents, approval, createdAt: new Date(),
   }).$returningId();
   const [order] = await tx.select().from(orders).where(eq(orders.id, orderId));
   const variantIds = lines.map((l) => l.variantId).filter((x): x is number => x != null);
@@ -226,7 +340,8 @@ async function convert(tx: Tx, q: Quote, who: { name: string; phone: string | nu
     left -= share;
     return { organisationId: q.organisationId, orderId: order.id, position: l.position, variantId: l.variantId, stockItemId: si?.tracked ? si.id : null, title: l.title, sku: l.sku, quantity: l.quantity, unitPriceCents: l.unitPriceCents, discountCents: share, totalCents: gross - share, costCents: (si?.avgCostCents ?? 0) * l.quantity, service: l.service };
   }));
-  await commitOrder(tx, order, staffId);
+  if (approval === 'none') await commitOrder(tx, order, staffId);
+  else await notify(tx, q.organisationId, await staffWithRoles(tx, ['owner', 'accountant'], locationId), { type: 'order.credit_hold', title: `${number} waits: ${c!.name} is on credit hold or over its limit`, href: `/admin/orders/${order.id}`, refType: 'order', refId: order.id });
   if (!terms) await tx.insert(payments).values({ organisationId: q.organisationId, orderId: order.id, method: 'bank_transfer', kind: q.depositDueCents ? 'deposit' : 'payment', amountCents: q.depositDueCents || q.totalCents, status: 'awaiting', reference: number, staffId, createdAt: new Date() });
   if (order.customerEmail) await enqueue(tx, q.organisationId, 'email.send', { to: order.customerEmail, template: 'order_received', params: { number, total: (q.totalCents / 100).toFixed(2), method: order.paymentMethod, deposit: (q.depositDueCents / 100).toFixed(2) } });
   return order;
@@ -235,4 +350,45 @@ async function convert(tx: Tx, q: Quote, who: { name: string; phone: string | nu
 /** Daily: sent quotes past their date become expired. */
 export async function expireQuotes(tx: Tx, today = diliDay()) {
   return affectedRows(await tx.update(quotes).set({ status: 'expired' }).where(and(eq(quotes.status, 'sent'), lt(quotes.validUntil, today))));
+}
+
+// ---- Quote requests from the website ----
+
+export type WebQuoteRequest = {
+  name: string; email: string; phone?: string; organisation?: string; notes?: string;
+  /** The request as the customer wrote it (the builder's item list as text). */
+  body: string;
+  items: { title: string; quantity: number; note?: string | null }[];
+};
+
+/** A quote request from the website (29 Nov test, M1). It becomes a draft quote, with $0 free-text lines for
+ *  the items and the request as its note, for Sales to price and send. Sales Staff and Managers are notified and
+ *  the shop's address gets an email. The draft is filed under the first Owner, as a quote needs a staff author. */
+export async function createQuoteRequest(input: WebQuoteRequest) {
+  const organisationId = currentOrgId();
+  return withOrg(async (tx) => {
+    const owners = await staffWithRoles(tx, ['owner']);
+    if (!owners.length) throw new Error('No active Owner to file quote requests under');
+    const name = input.name.trim().slice(0, 150) || input.email.trim();
+    const phone = input.phone?.trim() && normalisePhone(input.phone) ? input.phone.trim() : undefined;
+    const lines = input.items.filter((i) => i.title.trim()).slice(0, 100).map((i) => ({ variantId: null, title: i.title.trim().slice(0, 480), quantity: Math.max(1, Math.min(1_000_000, Math.trunc(i.quantity) || 1)), unitPriceCents: 0, note: i.note?.trim().slice(0, 1000) || null }));
+    const note = [
+      'Request from the website. Price the lines (or swap them for catalogue items) before sending.',
+      input.organisation?.trim() && `Organisation: ${input.organisation.trim()}`,
+      input.phone?.trim() && !phone && `Phone as typed: ${input.phone.trim()}`,
+      input.notes?.trim() && `Notes: ${input.notes.trim()}`,
+      '', input.body.trim(),
+    ].filter((x) => x !== undefined && x !== false && x !== null).join('\n').slice(0, 20000);
+    const { number } = await allocate(tx, organisationId, 'quote');
+    const q = await writeVersion(tx, { organisationId, staffId: Math.min(...owners), lowerDeposit: false }, number, 1, {
+      customerName: input.organisation?.trim() ? `${name} (${input.organisation.trim().slice(0, 40)})` : name, customerPhone: phone, customerEmail: input.email.trim(),
+      lines: lines.length ? lines : [{ variantId: null, title: 'Items in the request (see the note)', quantity: 1, unitPriceCents: 0 }], note,
+    });
+    await notify(tx, organisationId, await staffWithRoles(tx, ['sales_staff', 'manager']), { type: 'quote.requested', title: `Quote request ${number} from ${name}`, body: input.organisation?.trim() || undefined, href: `/admin/quotes/${q.id}`, refType: 'quote', refId: q.id });
+    const [contact] = await tx.select({ value: settings.value }).from(settings).where(eq(settings.key, 'document_contact'));
+    const shop = String(contact?.value ?? '').match(/[^\s,;]+@[^\s,;]+\.[^\s,;]+/)?.[0] ?? 'owner';
+    await enqueue(tx, organisationId, 'email.send', { to: shop, template: 'quote_request', params: { number, name, email: input.email.trim(), phone: input.phone?.trim() || '', organisation: input.organisation?.trim() || '', request: input.body.trim().slice(0, 5000), link: `/admin/quotes/${q.id}` } });
+    await writeAudit(tx, { organisationId, action: 'quote.request', entityType: 'quote', entityId: q.id, after: { number, email: input.email.trim(), lines: lines.length } });
+    return { number, id: q.id };
+  }, organisationId);
 }

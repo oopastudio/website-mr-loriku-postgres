@@ -11,6 +11,9 @@ import { NotAllowed } from '../../NotAllowed';
 import { fmtDate, fmtDay, listLocations } from '../../data';
 import { canPurchasing, label, money, PO_PILL } from '../data';
 import { EmptyRows } from '../../EmptyRows';
+import { statusLabel } from '../../labels';
+
+/** Status pills in sentence case, not the stored key (29 Nov test, round-1 low). */
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await staffTr())('Purchase orders') };
@@ -46,7 +49,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
         <label>{tr('Status')}
           <select name="status" defaultValue={status ?? ''}>
             <option value="">{tr('All')}</option>
-            {STATUSES.map((x) => <option key={x} value={x}>{tr.msg(label(x))}</option>)}
+            {STATUSES.map((x) => <option key={x} value={x}>{statusLabel(tr, x)}</option>)}
           </select>
         </label>
         <button className="adm-btn ghost">{tr('Show')}</button>
@@ -64,7 +67,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                 {cost && <td className="adm-num">{money(p.goodsTotal, p.currency)}</td>}
                 {cost && <td className="adm-num">{p.estUsdCents == null ? '—' : money(p.estUsdCents)}</td>}
                 <td className="adm-nowrap">{fmtDate(p.createdAt, tr.lang)}</td>
-                <td><span className={`adm-pill ${PO_PILL[p.status] ?? ''}`}>{tr.msg(label(p.status))}</span></td>
+                <td><span className={`adm-pill ${PO_PILL[p.status] ?? ''}`}>{statusLabel(tr, p.status)}</span></td>
               </tr>
             ))}
             {!rows.length && <EmptyRows cols={8}>{status ? tr('No purchase orders {status}.', { status: tr.msg(label(status)) }) : tr('No purchase orders.')}</EmptyRows>}

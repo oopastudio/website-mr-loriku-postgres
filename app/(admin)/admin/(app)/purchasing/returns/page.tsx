@@ -13,9 +13,10 @@ import { createRtsAction, rtsStepAction } from '../actions';
 import { Flash } from '../../Flash';
 import { NotAllowed } from '../../NotAllowed';
 import { fmtDate, fmtDay, listLocations } from '../../data';
-import { canPurchasing, findLots, itemNames, label, listCurrencies, listSuppliers } from '../data';
+import { canPurchasing, findLots, itemNames, listCurrencies, listSuppliers } from '../data';
 import { FindMore } from '../../FindMore';
 import { EmptyRows } from '../../EmptyRows';
+import { statusLabel } from '../../labels';
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await staffTr())('Returns to supplier') };
@@ -63,7 +64,7 @@ export default async function ReturnsPage({ searchParams }: { searchParams: Prom
                 <td>{lines.filter((x) => x.l.rtsId === r.id).map(({ l, lot }) => { const n = names.get(l.stockItemId); return <div key={l.id}>{l.quantity} × {n?.product} <span className="adm-sub">{n?.variant} · {lot}</span></div>; })}</td>
                 <td className="adm-wrap">{tr.msg(RTS_REASONS[r.reason as keyof typeof RTS_REASONS] ?? r.reason)}{r.note && <div className="adm-sub">{r.note}</div>}</td>
                 <td>{fmtDate(r.createdAt, tr.lang)}</td>
-                <td><span className={`adm-pill ${PILL[r.status] ?? ''}`}>{tr.msg(label(r.status))}</span>{credit && r.creditBillId && <div className="adm-sub">{canBills(s.actor) ? <a href={`/admin/purchasing/bills/${r.creditBillId}`}>{credit}</a> : credit}</div>}</td>
+                <td><span className={`adm-pill ${PILL[r.status] ?? ''}`}>{statusLabel(tr, r.status)}</span>{credit && r.creditBillId && <div className="adm-sub">{canBills(s.actor) ? <a href={`/admin/purchasing/bills/${r.creditBillId}`}>{credit}</a> : credit}</div>}</td>
                 <td>
                   {r.status === 'on_hold' && canMove && (
                     <div className="adm-row">

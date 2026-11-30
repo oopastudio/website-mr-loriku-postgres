@@ -69,16 +69,18 @@ export default async function TransfersPage({ searchParams }: { searchParams: Pr
           {found.length > 0 && (
             <form action={createTransferAction}>
               <input type="hidden" name="originId" value={fromId} />
-              <div className="adm-table-wrap">
+              {/* At 390 px the lot and available fold into the item cell so "Quantity to move" stays on screen (29 Nov test, R2-L9) */}
+              <style>{`@media (max-width: 640px) { .adm-fit .adm-fit-wide { display: none; } .adm-fit td:first-child { white-space: normal; } } @media (min-width: 641px) { .adm-fit .adm-fit-narrow { display: none; } }`}</style>
+              <div className="adm-table-wrap adm-fit">
                 <table className="adm-table">
-                  <thead><tr><th>{tr('Item')}</th><th>{tr('Lot')}</th><th className="adm-num">{tr('Available')}</th><th>{tr('Move')}</th></tr></thead>
+                  <thead><tr><th>{tr('Item')}</th><th className="adm-fit-wide">{tr('Lot')}</th><th className="adm-num adm-fit-wide">{tr('Available')}</th><th>{tr('Move')}</th></tr></thead>
                   <tbody>
                     {found.map((f) => (
                       <tr key={f.lotId}>
-                        <td>{f.product}<div className="adm-sub">{f.variant} · {f.sku}</div><input type="hidden" name="lotId" value={f.lotId} /></td>
-                        <td><code>{f.code}</code></td>
-                        <td className="adm-num">{f.available}</td>
-                        <td><input name={`qty_${f.lotId}`} type="number" min={0} max={f.available} defaultValue={0} aria-label={tr('Quantity to move')} style={{ width: 90 }} /></td>
+                        <td>{f.product}<div className="adm-sub">{f.variant} · {f.sku}</div><div className="adm-sub adm-fit-narrow">{tr('Lot {code}', { code: f.code })} · {tr('{n} available', { n: f.available })}</div><input type="hidden" name="lotId" value={f.lotId} /></td>
+                        <td className="adm-fit-wide"><code>{f.code}</code></td>
+                        <td className="adm-num adm-fit-wide">{f.available}</td>
+                        <td><input name={`qty_${f.lotId}`} type="number" min={0} max={f.available} defaultValue={0} aria-label={tr('Quantity to move')} style={{ width: 80, minWidth: 0 }} /></td>
                       </tr>
                     ))}
                   </tbody>

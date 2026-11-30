@@ -17,6 +17,7 @@ import { Flash } from '../../Flash';
 import { NotAllowed } from '../../NotAllowed';
 import { fmtDate, fmtDay, listLocations } from '../../data';
 import { EmptyRows } from '../../EmptyRows';
+import { statusLabel } from '../../labels';
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await staffTr())('Stock item') };
@@ -109,7 +110,7 @@ export default async function StockItemPage({ params, searchParams }: { params: 
                   <tr key={e.id}>
                     <td style={{ whiteSpace: 'nowrap' }}>{fmtDate(e.createdAt, tr.lang)}<div className="adm-sub">{locCode.get(e.locationId)}</div></td>
                     <td><code>{e.reason}</code>{e.refId && <div className="adm-sub">{e.refId}</div>}{e.note && <div className="adm-sub">{e.note}</div>}</td>
-                    <td>{tr.msg(e.state.replace('_', ' '))}</td>
+                    <td>{statusLabel(tr, e.state)}</td>
                     <td className={`adm-num ${e.delta < 0 ? 'adm-neg' : 'adm-pos'}`}>{e.delta > 0 ? '+' : ''}{e.delta}</td>
                     <td className="adm-num">{e.qtyAfter}</td>
                     <td><code>{lot ?? ''}</code></td>
@@ -132,7 +133,7 @@ export default async function StockItemPage({ params, searchParams }: { params: 
             const ready = r.status === 'approved' || r.status === 'approved_with_changes';
             return (
               <div key={r.id} className={`adm-msg ${ready ? 'ok' : 'info'}`}>
-                {r.number}: {ADJUST_KINDS[a.kind] ? tr.msg(ADJUST_KINDS[a.kind].label) : a.kind}, {tr('{n} at {location}', { n: a.quantity, location: locCode.get(a.locationId) ?? '' })} · {tr.msg(r.status.replace(/_/g, ' '))}
+                {r.number}: {ADJUST_KINDS[a.kind] ? tr.msg(ADJUST_KINDS[a.kind].label) : a.kind}, {tr('{n} at {location}', { n: a.quantity, location: locCode.get(a.locationId) ?? '' })} · {statusLabel(tr, r.status)}
                 {ready && (
                   <form action={adjustStockAction} style={{ marginTop: 8 }}>
                     <input type="hidden" name="stockItemId" value={id} /><input type="hidden" name="locationId" value={a.locationId} /><input type="hidden" name="kind" value={a.kind} />

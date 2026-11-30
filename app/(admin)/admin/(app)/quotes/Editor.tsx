@@ -85,7 +85,7 @@ export async function Editor({ action, hidden, companies, values, lines, found, 
         <h2 style={{ marginTop: 0 }}>{tr('Terms')}</h2>
         <div className="adm-filters" style={{ marginBottom: 0 }}>
           <label>{tr('Discount ($)')} <input name="discount" inputMode="decimal" defaultValue={plain(values?.discountCents || null)} placeholder="0.00" /></label>
-          <label>{tr('Deposit due ($)')} <input name="deposit" inputMode="decimal" defaultValue={plain(values?.depositDueCents || null)} placeholder="0.00" /></label>
+          <label>{tr('Deposit due ($)')} <small>{tr('Blank: the deposit rule for pay-on-order quotes.')}</small><input name="deposit" inputMode="decimal" defaultValue={plain(values?.depositDueCents || null)} placeholder="0.00" /></label>
           <label>{tr('Payment terms (days)')} <input name="termsDays" type="number" min={0} defaultValue={values?.termsDays ?? ''} placeholder={tr('Pay on order')} /></label>
           <label>{tr('Valid until')} <input name="validUntil" type="date" min={diliDay()} defaultValue={values?.validUntil && values.validUntil >= diliDay() ? values.validUntil : ''} /></label>
           <label className="grow">{tr('Note to the customer')} <input name="note" defaultValue={values?.note ?? ''} /></label>

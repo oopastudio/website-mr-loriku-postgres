@@ -608,4 +608,7 @@ export const purchasing: Record<string, string> = {
   'Purchase order details': 'Detalla orden sosa',
   'Note to supplier': 'Nota ba fornesedór',
   'Choose a supplier first.': 'Hili fornesedór uluk.',
+
+  // 29 Nov test, round 2
+  'Quantities can’t be negative. Enter 0 or more.': 'Kuantidade la bele negativu. Hakerek 0 ka liu.',
 };

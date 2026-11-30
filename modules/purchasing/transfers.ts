@@ -5,6 +5,7 @@
 // stay accounted for) or cancels (back to available at origin). A transfer can't close with unresolved units.
 
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
+import { lotPickOrder } from '@/modules/inventory/picking';
 import { withOrg, type Tx } from '@/lib/db/client';
 import { writeAudit } from '@/lib/audit';
 import { allocate } from '@/lib/numbering';
@@ -200,7 +201,7 @@ export async function createFromSuggestions(actor: Actor, picked: Suggestion[]) 
       for (const s of group) {
         let left = s.quantity;
         const lotRows = await tx.select({ lotId: lotLevels.lotId, available: lotLevels.available }).from(lotLevels).innerJoin(lots, eq(lots.id, lotLevels.lotId))
-          .where(and(eq(lotLevels.stockItemId, s.stockItemId), eq(lotLevels.locationId, s.fromId), sql`${lotLevels.available} > 0`)).orderBy(sql`${lots.expiresOn} is null`, asc(lots.expiresOn), asc(lots.id));
+          .where(and(eq(lotLevels.stockItemId, s.stockItemId), eq(lotLevels.locationId, s.fromId), sql`${lotLevels.available} > 0`)).orderBy(...lotPickOrder()); // (29 Nov test, R2-M12)
         for (const lr of lotRows) { if (left <= 0) break; const q = Math.min(left, lr.available); lines.push({ lotId: lr.lotId, quantity: q }); left -= q; }
       }
     }, actor.organisationId);

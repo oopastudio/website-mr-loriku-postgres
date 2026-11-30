@@ -10,6 +10,7 @@ import { expectedCash } from '@/modules/sales/service';
 import { NotAllowed } from '../../NotAllowed';
 import { fmtDate } from '../../data';
 import { staffTr } from '@/lib/i18n/server';
+import { statusLabel } from '../../labels';
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await staffTr())('Cash session') };
@@ -48,7 +49,7 @@ export default async function CashSessionPage({ params }: { params: Promise<{ id
       <div className="adm-two">
         <div className="adm-card">
           <h2 style={{ marginTop: 0 }}>{tr('Takings by tender')}</h2>
-          {data.byTender.map((t) => <div key={t.method} className="adm-between"><span>{tr.msg(t.method.replace('_', ' '))}</span><b>{money(t.n)}</b></div>)}
+          {data.byTender.map((t) => <div key={t.method} className="adm-between"><span>{statusLabel(tr, t.method)}</span><b>{money(t.n)}</b></div>)}
           <p className="adm-sub">{data.sales === 1 ? tr('{n} sale', { n: data.sales }) : tr('{n} sales', { n: data.sales })} · {tr('opened {date}', { date: fmtDate(c.openedAt, tr.lang) })} · {c.status === 'open' ? tr('still open') : tr('closed {date}', { date: fmtDate(c.closedAt, tr.lang) })}</p>
         </div>
         <div className="adm-card">

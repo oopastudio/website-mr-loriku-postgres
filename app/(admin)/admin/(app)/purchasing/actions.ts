@@ -3,6 +3,7 @@
 import { randomUUID } from 'node:crypto';
 import { redirect } from 'next/navigation';
 import { clientIp, requireStaff } from '@/lib/auth/staff';
+import { money } from '@/lib/format';
 import { can, PermissionDenied } from '@/lib/permissions';
 import { AccountsError, createCompany, createCreditNote, createInvoice, recordCustomerPayment, releaseHold, updateCompany, voidInvoice } from '@/modules/customers/service';
 import { InventoryError } from '@/modules/inventory/service';
@@ -132,7 +133,7 @@ export async function receivePoAction(f: FormData) {
   const id = int(f, 'poId');
   const ids = f.getAll('lineId').map(Number);
   const lines = ids.map((lid) => ({
-    poLineId: lid, accept: int(f, `accept_${lid}`), reject: int(f, `reject_${lid}`), cancel: int(f, `cancel_${lid}`),
+    poLineId: lid, expectedDue: str(f, `due_${lid}`) ? int(f, `due_${lid}`) : null, accept: int(f, `accept_${lid}`), reject: int(f, `reject_${lid}`), cancel: int(f, `cancel_${lid}`),
     rejectReason: (str(f, `reason_${lid}`) || undefined) as keyof typeof REJECT_REASONS | undefined, supplierLot: str(f, `lot_${lid}`) || undefined, expiresOn: str(f, `expires_${lid}`) || null,
   }));
   await run(po(id), (r) => { const x = r as { done: boolean; overReceived: number }; return `${x.done ? 'Received in full.' : 'Receipt recorded.'}${x.overReceived ? ` ${x.overReceived} more units than ordered: flagged.` : ''}`; },
@@ -149,7 +150,8 @@ export async function createBillAction(f: FormData) {
   if (str(f, 'desc')) lines.push({ poLineId: null as unknown as number, quantity: int(f, 'descQty') || 1, unitCost: cents(f, 'descCost') });
   const extras = str(f, 'extraAmount') ? [{ description: str(f, 'extraDesc') || 'Freight and fees', amount: cents(f, 'extraAmount') }] : [];
   const from = poId ? `/admin/purchasing/bills/new?po=${poId}` : `/admin/purchasing/bills/new?supplier=${str(f, 'supplierId')}`;
-  await run(from, (r) => ((r as { match: string }).match === 'matched' ? 'Bill recorded: it matches the order.' : 'Bill recorded, but it doesn’t match the order. Check the differences.'),
+  // A bill with no purchase order has nothing to match (29 Nov test, R2-L6)
+  await run(from, (r) => (!poId ? 'Bill recorded.' : (r as { match: string }).match === 'matched' ? 'Bill recorded: it matches the order.' : 'Bill recorded, but it doesn’t match the order. Check the differences.'),
     async () => createBill(actor, { supplierId: int(f, 'supplierId'), poId, supplierRef: str(f, 'supplierRef'), billDate: str(f, 'billDate'), currency: str(f, 'currency') || undefined, lines: lines.map((l) => ({ ...l, description: l.poLineId ? undefined : str(f, 'desc') })), extras }, { ip: await clientIp() }),
     (r) => `/admin/purchasing/bills/${(r as { id: number }).id}`);
 }
@@ -170,8 +172,9 @@ export async function payBillAction(f: FormData) {
   const { actor } = await requireStaff();
   const id = int(f, 'billId');
   const amount = cents(f, 'amount');
-  await run(`/admin/purchasing/bills/${id}`, (r) => { const g = (r as { fxGainCents: number }).fxGainCents; return `Payment recorded.${g ? ` Exchange ${g > 0 ? 'gain' : 'loss'} $${(Math.abs(g) / 100).toFixed(2)}.` : ''}`; },
-    async () => recordSupplierPayment(actor, { supplierId: int(f, 'supplierId'), paidOn: str(f, 'paidOn'), currency: str(f, 'currency'), amount, usdCents: str(f, 'currency') === 'USD' ? amount : cents(f, 'usd'), method: str(f, 'method'), reference: str(f, 'reference'), allocations: [{ billId: id, amount }] }, { ip: await clientIp() }));
+  // The message says the rate the two amounts imply; far off the day's rate a note is needed (29 Nov test, R2-M8)
+  await run(`/admin/purchasing/bills/${id}`, (r) => { const { fxGainCents: g, impliedRate: rate } = r as { fxGainCents: number; impliedRate: number | null }; return `Payment recorded${rate ? ` at a rate of ${rate.toFixed(4)}` : ''}.${g ? ` Exchange ${g > 0 ? 'gain' : 'loss'} ${money(Math.abs(g) / 100)}.` : ''}`; },
+    async () => recordSupplierPayment(actor, { supplierId: int(f, 'supplierId'), paidOn: str(f, 'paidOn'), currency: str(f, 'currency'), amount, usdCents: str(f, 'currency') === 'USD' ? amount : cents(f, 'usd'), method: str(f, 'method'), reference: str(f, 'reference'), rateNote: str(f, 'rateNote'), allocations: [{ billId: id, amount }] }, { ip: await clientIp() }));
 }
 
 export async function applyCreditAction(f: FormData) {
@@ -275,8 +278,9 @@ export async function creditNoteAction(f: FormData) {
 export async function customerPaymentAction(f: FormData) {
   const { actor } = await requireStaff();
   const id = int(f, 'companyId');
-  await run(`/admin/accounts/${id}`, (r) => { const x = r as { payment: { number: string; amountCents: number }; allocated: number }; return `Payment ${x.payment.number} recorded${x.allocated < x.payment.amountCents ? `; $${((x.payment.amountCents - x.allocated) / 100).toFixed(2)} kept on account` : ''}.`; },
-    async () => recordCustomerPayment(actor, { companyId: id, receivedOn: str(f, 'receivedOn') || undefined, method: str(f, 'method'), reference: str(f, 'reference'), amountCents: cents(f, 'amount') }, { ip: await clientIp() }));
+  // The form's key makes a double-click record one payment; a repeat of amount and reference needs the tick (29 Nov test, R2-M6)
+  await run(`/admin/accounts/${id}`, (r) => { const x = r as { payment: { number: string; amountCents: number }; allocated: number }; return `Payment ${x.payment.number} recorded${x.allocated < x.payment.amountCents ? `; ${money((x.payment.amountCents - x.allocated) / 100)} kept on account` : ''}.`; },
+    async () => recordCustomerPayment(actor, { companyId: id, receivedOn: str(f, 'receivedOn') || undefined, method: str(f, 'method'), reference: str(f, 'reference'), amountCents: cents(f, 'amount'), idempotencyKey: str(f, 'key') || undefined, confirmDuplicate: str(f, 'separate') === '1' }, { ip: await clientIp() }));
 }
 
 export async function releaseHoldAction(f: FormData) {

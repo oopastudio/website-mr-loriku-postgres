@@ -56,15 +56,21 @@ export async function journal(tx: Tx, from: string, to: string): Promise<Journal
     select DATE_FORMAT(o.created_at + INTERVAL 9 HOUR, '%Y-%m-%d') as day, l.code as loc, sum(ol.unit_price_cents * ol.quantity - ol.discount_cents) as net, sum(ol.tax_cents) as tax
     from orders o join order_lines ol on ol.order_id = o.id join locations l on l.id = o.location_id
     where o.training = false and o.status <> 'cancelled' and not ${onAccount} and DATE(o.created_at + INTERVAL 9 HOUR) ${range} group by 1, 2`);
+  // Delivery fees sit on the order, not its lines, so they are summed separately (29 Nov test, H5)
+  const fees = await q<{ day: string; loc: string; fee: number }>(tx, sql`
+    select DATE_FORMAT(o.created_at + INTERVAL 9 HOUR, '%Y-%m-%d') as day, l.code as loc, sum(o.delivery_fee_cents) as fee
+    from orders o join locations l on l.id = o.location_id
+    where o.training = false and o.status <> 'cancelled' and not ${onAccount} and o.delivery_fee_cents <> 0 and DATE(o.created_at + INTERVAL 9 HOUR) ${range} group by 1, 2`);
   const pays = await q<{ day: string; loc: string; method: string; amount: number }>(tx, sql`
     select DATE_FORMAT(p.created_at + INTERVAL 9 HOUR, '%Y-%m-%d') as day, l.code as loc, p.method, sum(p.amount_cents) as amount
     from payments p join orders o on o.id = p.order_id join locations l on l.id = o.location_id
     where o.training = false and not ${onAccount} and (p.status = 'captured' or (p.status = 'refunded' and p.amount_cents < 0)) and DATE(p.created_at + INTERVAL 9 HOUR) ${range} group by 1, 2, 3`);
-  const keys = new Set([...sales, ...pays].map((r) => `${r.day}|${r.loc}`));
+  const keys = new Set([...sales, ...fees, ...pays].map((r) => `${r.day}|${r.loc}`));
   for (const k of [...keys].sort()) {
     const [day, loc] = k.split('|');
     const s = sales.find((r) => r.day === day && r.loc === loc);
-    const net = Number(s?.net ?? 0), tax = Number(s?.tax ?? 0);
+    const fee = Number(fees.find((r) => r.day === day && r.loc === loc)?.fee ?? 0);
+    const net = Number(s?.net ?? 0) + fee, tax = Number(s?.tax ?? 0);
     const p = pays.filter((r) => r.day === day && r.loc === loc);
     const paid = p.reduce((n, r) => n + Number(r.amount), 0);
     add(day, 'till', `TILL-${loc}-${day}`, `Till summary ${loc}`, [
@@ -89,8 +95,9 @@ export async function journal(tx: Tx, from: string, to: string): Promise<Journal
   }
 
   // Customer returns, on the day they close. On account the credit note reverses the sale, so only the goods move here.
+  // The money is what the return actually paid back (capped by what was paid), not the value of its lines (29 Nov test, R2-M1).
   for (const r of await q<{ day: string; number: string; refund_to: string; on_account: boolean; refund: number; tax: number; cost: number }>(tx, sql`
-    select DATE_FORMAT(r.closed_at + INTERVAL 9 HOUR, '%Y-%m-%d') as day, r.number, r.refund_to, max(${onAccount}) as on_account, sum(rl.refund_cents) as refund,
+    select DATE_FORMAT(r.closed_at + INTERVAL 9 HOUR, '%Y-%m-%d') as day, r.number, r.refund_to, max(${onAccount}) as on_account, max(r.refund_cents) as refund,
       sum(round(ol.tax_cents * rl.quantity / ol.quantity)) as tax,
       sum(case when rl.disposition in ('restocked', 'damaged') then round(ol.cost_cents * rl.quantity / ol.quantity) else 0 end) as cost
     from returns r join return_lines rl on rl.return_id = r.id join order_lines ol on ol.id = rl.order_line_id join orders o on o.id = r.order_id

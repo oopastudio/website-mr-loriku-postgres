@@ -2,7 +2,9 @@
 
 import { redirect } from 'next/navigation';
 import { requireStaff } from '@/lib/auth/staff';
+import { eq } from 'drizzle-orm';
 import { withOrg } from '@/lib/db/client';
+import { orders } from '@/modules/sales/schema';
 import { PermissionDenied } from '@/lib/permissions';
 import { ApprovalError, REASONS, requestApproval } from '@/modules/approvals/service';
 import { cancelOrder, changeDeposit, handOver, markReady, markSpecialOrder, OrderError, staffDecision, type HandoverPayment } from '@/modules/orders/checkout';
@@ -34,8 +36,20 @@ async function run(path: string, ok: string | ((r: unknown) => string), fn: () =
 export async function staffDecisionAction(f: FormData) {
   const { actor } = await requireStaff();
   const id = int(f, 'orderId');
-  const d = str(f, 'decision') === 'approve' ? 'approve' : 'reject';
+  const raw = str(f, 'decision');
+  if (raw !== 'approve' && raw !== 'reject') redirect(`${order(id)}?error=${encodeURIComponent('Choose Approve order or Decline. Nothing was changed.')}`);
+  const d = raw;
   await run(order(id), d === 'approve' ? 'Approved: the stock is set aside and the customer is told.' : 'Declined: the order is cancelled and the customer is told.', () => staffDecision(actor, id, d, str(f, 'note') || undefined));
+}
+
+export async function staffApproveOrderAction(f: FormData) {
+  f.set('decision', 'approve');
+  return staffDecisionAction(f);
+}
+
+export async function staffDeclineOrderAction(f: FormData) {
+  f.set('decision', 'reject');
+  return staffDecisionAction(f);
 }
 
 export async function changeDepositAction(f: FormData) {
@@ -53,7 +67,14 @@ export async function requestDepositApprovalAction(f: FormData) {
   await run(order(id), (r) => `Request ${(r as { number: string }).number} sent to the Managers. Change the deposit once it is approved.`, () => {
     if (!Number.isInteger(amount) || amount < 0) throw new OrderError('Enter the new deposit, for example 25.00 or 0.');
     if (!REASONS.deposit_change.includes(reason)) throw new OrderError('Choose a reason from the list.');
-    return withOrg((tx) => requestApproval(tx, actor, { type: 'deposit_change', refType: 'order', refId: String(id), amountCents: amount, details: { orderId: id, depositCents: amount }, reason, note: str(f, 'note') }), actor.organisationId);
+    return withOrg(async (tx) => {
+      // A deposit above the order total can't be used, so it isn't sent to the Managers (29 Nov round 2, R2-L2)
+      const [o] = await tx.select({ number: orders.number, status: orders.status, totalCents: orders.totalCents, depositDueCents: orders.depositDueCents }).from(orders).where(eq(orders.id, id));
+      if (!o || o.status !== 'open') throw new OrderError('Only an open order’s deposit can change.');
+      if (amount > o.totalCents) throw new OrderError('The deposit can’t be more than the order.');
+      if (amount === o.depositDueCents) throw new OrderError('That is already the deposit.');
+      return requestApproval(tx, actor, { type: 'deposit_change', refType: 'order', refId: String(id), amountCents: amount, details: { orderId: id, number: o.number, depositCents: amount, oldDepositCents: o.depositDueCents, totalCents: o.totalCents }, reason, note: str(f, 'note') });
+    }, actor.organisationId);
   });
 }
 

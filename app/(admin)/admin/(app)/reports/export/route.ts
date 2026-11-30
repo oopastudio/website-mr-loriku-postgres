@@ -7,11 +7,13 @@ import { profitByCategory } from '@/modules/reporting/summaries';
 import { PermissionDenied } from '@/lib/permissions';
 import { ApprovalError } from '@/modules/approvals/service';
 import { authoriseExport, ExportNeedsApproval } from '@/modules/finance/exports';
-import { reportAccess, seesCost, type ReportKey } from '../access';
+import { reportAccess, reportExportRef, seesCost, type ReportKey } from '../access';
 
 // Every report exports to CSV (spec section 8) for roles with data.export, within the Accountant's row limit;
 // exports are logged. Cost columns go only to roles with cost.view.
-const cell = (v: unknown) => { const s = v == null ? '' : String(v); return `"${(/^[=+\-@]/.test(s) ? `'${s}` : s).replace(/"/g, '""')}"`; };
+// Text that could start a formula is neutralised; plain numbers (negatives too) stay numbers (29 Nov test, Low)
+const NUMBER = /^-?\d+(\.\d+)?$/;
+const cell = (v: unknown) => { const s = v == null ? '' : String(v); return NUMBER.test(s) ? s : `"${(/^[=+\-@]/.test(s) ? `'${s}` : s).replace(/"/g, '""')}"`; };
 const dollars = (c: unknown) => (Number(c) / 100).toFixed(2);
 
 export async function GET(req: Request) {
@@ -24,7 +26,7 @@ export async function GET(req: Request) {
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dili' }).format(new Date());
   const range = { from: /^\d{4}-\d{2}-\d{2}$/.test(q.from ?? '') ? q.from : `${today.slice(0, 8)}01`, to: /^\d{4}-\d{2}-\d{2}$/.test(q.to ?? '') ? q.to : today, locationId: Number(q.location) || null, staffId: access.ownOnly ? s.staff.id : null };
   const cost = seesCost(s.actor);
-  const ref = `report:${key}:${range.from}:${range.to}:${range.locationId ?? 'all'}`;
+  const ref = reportExportRef(key, range);
   let rows: unknown[][];
   try {
     rows = await withOrg(async (tx) => {
@@ -46,7 +48,12 @@ export async function GET(req: Request) {
     }, s.actor.organisationId);
   } catch (e) {
     if (e instanceof PermissionDenied) return new Response('Your role doesn’t include exports.', { status: 403 });
-    if (e instanceof ExportNeedsApproval) return new Response(`${e.message} Narrow the dates, or ask the Owner to export it.`, { status: 403 });
+    // Above the row limit the export becomes an approval request, as stock history does (29 Nov test, M13)
+    if (e instanceof ExportNeedsApproval) {
+      const back = new URLSearchParams({ r: key, from: range.from, to: range.to, needs: String(e.rows) });
+      if (range.locationId) back.set('location', String(range.locationId));
+      return Response.redirect(new URL(`/admin/reports?${back}`, req.url), 303);
+    }
     if (e instanceof ApprovalError) return new Response(e.message, { status: 403 });
     throw e;
   }

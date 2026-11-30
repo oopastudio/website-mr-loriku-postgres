@@ -77,6 +77,9 @@ async function main() {
       sku: v.sku || null,
       price: money(v.price) ?? '0',
       compareAtPrice: money(v.compare_at_price),
+      // The back office, till and checkout read prices in cents; a fresh database needs them filled (30 Nov)
+      priceCents: Math.round(Number(money(v.price) ?? '0') * 100),
+      compareAtCents: v.compare_at_price == null || v.compare_at_price === '' ? null : Math.round(Number(v.compare_at_price) * 100),
       available: !!v.available,
       imageId: v.featured_image?.id ?? null,
       grams: v.grams ?? 0,

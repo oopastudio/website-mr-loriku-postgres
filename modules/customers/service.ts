@@ -10,10 +10,13 @@
 import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import { rowsOf, withOrg, type Tx } from '@/lib/db/client';
 import { writeAudit } from '@/lib/audit';
+import { money } from '@/lib/format';
+import { idempotent } from '@/lib/idempotency';
 import { allocate } from '@/lib/numbering';
 import { requirePermission, type Actor } from '@/lib/permissions';
 import { notify, staffWithRoles } from '@/modules/approvals/service';
 import { addDays, diliDay } from '@/modules/platform/fx';
+import { requireOpenPeriod } from '@/modules/finance/periods';
 import { bucketOf, type Aged } from '@/modules/purchasing/payables';
 import { settingNumber } from '@/modules/purchasing/service';
 import { companies, creditNotes, customerAllocations, customerPayments, invoiceLines, invoices, type Company } from './schema';
@@ -78,7 +81,7 @@ export async function holdState(tx: Tx, c: Company, today = diliDay()) {
   if (Number(od.n)) return { held: true, reason: `${od.n} invoice${Number(od.n) === 1 ? '' : 's'} more than ${days} days overdue (oldest due ${od.oldest})` };
   if (c.creditLimitCents > 0) {
     const bal = await balanceOf(tx, c.id);
-    if (bal > c.creditLimitCents) return { held: true, reason: `Balance $${(bal / 100).toFixed(2)} is over the $${(c.creditLimitCents / 100).toFixed(2)} credit limit` };
+    if (bal > c.creditLimitCents) return { held: true, reason: `Balance ${money(bal / 100)} is over the ${money(c.creditLimitCents / 100)} credit limit` };
   }
   return { held: false, reason: null };
 }
@@ -94,6 +97,7 @@ export async function createInvoice(actor: Actor, input: InvoiceInput, ctx: { ip
   const issuedOn = input.issuedOn ?? diliDay();
   if (!isDay(issuedOn) || issuedOn > diliDay()) fail('Enter the invoice date (not in the future).');
   return withOrg(async (tx) => {
+    await requireOpenPeriod(tx, actor.organisationId, issuedOn, fail);
     const [c] = await tx.select().from(companies).where(eq(companies.id, input.companyId)).for('update');
     if (!c || c.status !== 'approved') fail('Choose an approved account.');
     const hold = await holdState(tx, c, issuedOn);
@@ -102,7 +106,7 @@ export async function createInvoice(actor: Actor, input: InvoiceInput, ctx: { ip
     const subtotal = lines.reduce((n, l) => n + l.quantity * l.unitPriceCents, 0);
     const taxRate = await settingNumber(tx, 'sales_tax_rate_percent', 0);
     const tax = Math.round((subtotal * taxRate) / 100);
-    if (c.creditLimitCents > 0 && (await balanceOf(tx, c.id)) + subtotal + tax > c.creditLimitCents) fail(`This invoice would take ${c.name} over its credit limit of $${(c.creditLimitCents / 100).toFixed(2)}.`);
+    if (c.creditLimitCents > 0 && (await balanceOf(tx, c.id)) + subtotal + tax > c.creditLimitCents) fail(`This invoice would take ${c.name} over its credit limit of ${money(c.creditLimitCents / 100)}.`);
     const { number } = await allocate(tx, actor.organisationId, 'invoice', { at: new Date(`${issuedOn}T12:00:00+09:00`) });
     const [{ id: invId }] = await tx.insert(invoices).values({
       organisationId: actor.organisationId, number, companyId: c.id, orderId: input.orderId ?? null, customerPo: input.customerPo?.trim() || null, issuedOn, dueOn: addDays(issuedOn, c.paymentTermsDays),
@@ -155,8 +159,21 @@ export async function createCreditNote(actor: Actor, input: { companyId: number;
   const issuedOn = input.issuedOn ?? diliDay();
   if (!isDay(issuedOn) || issuedOn > diliDay()) fail('Enter the credit note date (not in the future).');
   return withOrg(async (tx) => {
+    await requireOpenPeriod(tx, actor.organisationId, issuedOn, fail);
     const [c] = await tx.select().from(companies).where(eq(companies.id, input.companyId));
     if (!c) fail('Account not found.');
+    // Only an approved account can be credited (29 Nov test, M11)
+    if (c.status !== 'approved') fail(`${c.name} isn’t an approved account, so it can’t be credited.`);
+    // Credit notes against an invoice can't add up to more than it charged (29 Nov test, R2-L2). On a paid
+    // invoice the credit stays on the account; on an open one it pays off what is left first.
+    if (input.invoiceId) {
+      const [inv] = await tx.select().from(invoices).where(and(eq(invoices.id, input.invoiceId), eq(invoices.companyId, c.id))).for('update');
+      if (!inv || inv.status === 'void') fail('That invoice isn’t on this account.');
+      const [{ credited }] = await tx.select({ credited: sql<number>`coalesce(sum(${creditNotes.amountCents}), 0)`.mapWith(Number) }).from(creditNotes).where(eq(creditNotes.invoiceId, inv.id));
+      const left = inv.totalCents - credited;
+      if (left <= 0) fail(`${inv.number} has already been credited in full.`);
+      if (input.amountCents > left) fail(`Only ${money(left / 100)} of ${inv.number} can still be credited. Credit that much at most.`);
+    }
     const { number } = await allocate(tx, actor.organisationId, 'credit_note', { at: new Date(`${issuedOn}T12:00:00+09:00`) });
     const [{ id: cnId }] = await tx.insert(creditNotes).values({ organisationId: actor.organisationId, number, companyId: c.id, invoiceId: input.invoiceId ?? null, issuedOn, amountCents: input.amountCents, reason: input.reason.trim(), createdBy: actor.staffId }).$returningId();
     const [cn] = await tx.select().from(creditNotes).where(eq(creditNotes.id, cnId));
@@ -168,24 +185,39 @@ export async function createCreditNote(actor: Actor, input: { companyId: number;
 }
 
 /** Money received on account. Allocated to the chosen invoices, or oldest first; anything left stays on account. */
-export async function recordCustomerPayment(actor: Actor, input: { companyId: number; receivedOn?: string; method: string; reference?: string; amountCents: number; invoiceIds?: number[] }, ctx: { ip?: string | null } = {}) {
+export async function recordCustomerPayment(actor: Actor, input: { companyId: number; receivedOn?: string; method: string; reference?: string; amountCents: number; invoiceIds?: number[]; idempotencyKey?: string; confirmDuplicate?: boolean }, ctx: { ip?: string | null } = {}) {
   requirePermission(actor, 'invoice.create');
   if (!Number.isInteger(input.amountCents) || input.amountCents <= 0) fail('Enter the amount received.');
   const receivedOn = input.receivedOn ?? diliDay();
   if (!isDay(receivedOn) || receivedOn > diliDay()) fail('Enter the date it was received (not in the future).');
+  const { idempotencyKey, confirmDuplicate, ...request } = input;
   return withOrg(async (tx) => {
-    const [c] = await tx.select().from(companies).where(eq(companies.id, input.companyId)).for('update');
-    if (!c) fail('Account not found.');
-    const { number } = await allocate(tx, actor.organisationId, 'receipt', { at: new Date(`${receivedOn}T12:00:00+09:00`) });
-    const [{ id: payId }] = await tx.insert(customerPayments).values({ organisationId: actor.organisationId, number, companyId: c.id, receivedOn, method: input.method || 'bank_transfer', reference: input.reference?.trim() || null, amountCents: input.amountCents, createdBy: actor.staffId }).$returningId();
-    const [p] = await tx.select().from(customerPayments).where(eq(customerPayments.id, payId));
-    const used = await allocateTo(tx, actor.organisationId, c.id, input.amountCents, { paymentId: p.id }, input.invoiceIds);
-    await tx.update(customerPayments).set({ allocatedCents: used }).where(eq(customerPayments.id, p.id));
-    // Paying down may lift an automatic hold at once
-    if (c.onHold && !(await holdState(tx, { ...c, onHold: false })).held) await tx.update(companies).set({ onHold: false, holdReason: null }).where(eq(companies.id, c.id));
-    await writeAudit(tx, { organisationId: actor.organisationId, action: 'customer.payment', actorStaffId: actor.staffId, entityType: 'customer_payment', entityId: p.id, after: { number, amount: input.amountCents, allocated: used }, ip: ctx.ip });
-    return { payment: p, allocated: used };
+    // A double-click sends the same form key twice: the second gets the first one's result (29 Nov test, R2-M6)
+    if (idempotencyKey) return (await idempotent(tx, actor.organisationId, 'customer.payment', idempotencyKey, request, () => recordPaymentTx(tx, actor, { ...request, confirmDuplicate }, receivedOn, ctx))).result;
+    return recordPaymentTx(tx, actor, { ...request, confirmDuplicate }, receivedOn, ctx);
   }, actor.organisationId);
+}
+
+async function recordPaymentTx(tx: Tx, actor: Actor, input: { companyId: number; method: string; reference?: string; amountCents: number; invoiceIds?: number[]; confirmDuplicate?: boolean }, receivedOn: string, ctx: { ip?: string | null }) {
+  await requireOpenPeriod(tx, actor.organisationId, receivedOn, fail);
+  const [c] = await tx.select().from(companies).where(eq(companies.id, input.companyId)).for('update');
+  if (!c) fail('Account not found.');
+  // The same amount and reference again is probably the same money entered twice (29 Nov test, R2-M6)
+  const ref = input.reference?.trim();
+  if (ref && !input.confirmDuplicate) {
+    const [dup] = await tx.select({ number: customerPayments.number, on: customerPayments.receivedOn }).from(customerPayments)
+      .where(and(eq(customerPayments.companyId, c.id), eq(customerPayments.amountCents, input.amountCents), sql`lower(trim(${customerPayments.reference})) = ${ref.toLowerCase()}`)).limit(1);
+    if (dup) fail(`${dup.number} (${dup.on}) already has ${money(input.amountCents / 100)} with reference ${ref}. If this is a second payment, tick “It’s a separate payment” and save again.`);
+  }
+  const { number } = await allocate(tx, actor.organisationId, 'receipt', { at: new Date(`${receivedOn}T12:00:00+09:00`) });
+  const [{ id: payId }] = await tx.insert(customerPayments).values({ organisationId: actor.organisationId, number, companyId: c.id, receivedOn, method: input.method || 'bank_transfer', reference: input.reference?.trim() || null, amountCents: input.amountCents, createdBy: actor.staffId }).$returningId();
+  const [p] = await tx.select().from(customerPayments).where(eq(customerPayments.id, payId));
+  const used = await allocateTo(tx, actor.organisationId, c.id, input.amountCents, { paymentId: p.id }, input.invoiceIds);
+  await tx.update(customerPayments).set({ allocatedCents: used }).where(eq(customerPayments.id, p.id));
+  // Paying down may lift an automatic hold at once
+  if (c.onHold && !(await holdState(tx, { ...c, onHold: false })).held) await tx.update(companies).set({ onHold: false, holdReason: null }).where(eq(companies.id, c.id));
+  await writeAudit(tx, { organisationId: actor.organisationId, action: 'customer.payment', actorStaffId: actor.staffId, entityType: 'customer_payment', entityId: p.id, after: { number, amount: input.amountCents, allocated: used }, ip: ctx.ip });
+  return { payment: p, allocated: used };
 }
 
 /** The Owner or Accountant releases a hold (credit.release), logged; it lasts the set number of days. */

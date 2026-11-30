@@ -1,4 +1,6 @@
 import { notFound } from 'next/navigation';
+import { LangSwitch } from '@/components/portal/LangSwitch';
+import { portalLang, portalTr } from '@/lib/i18n/portal';
 import { quoteByToken } from '@/modules/orders/quotes';
 import { acceptQuoteAction, declineQuoteAction } from './actions';
 
@@ -16,61 +18,63 @@ export default async function QuotePage({ params, searchParams }: { params: Prom
   if (!q) notFound();
   const sp = await searchParams;
   const { quote, lines } = q;
+  const tr = portalTr(await portalLang(q.language)); // the customer's language (29 Nov round 2, R2-L7)
   return (
-    <div className="ml-portal">
+    <div className="ml-portal" lang={tr.lang}>
       <div className="ml-portal__head">
         <div>
-          <h1 className="ml-portal__title">Quote {quote.number}{quote.version > 1 ? ` (version ${quote.version})` : ''}</h1>
-          <p className="ml-portal__sub">{quote.customerName ? `For ${quote.customerName} · ` : ''}Valid until {dayOf(quote.validUntil)}</p>
+          <h1 className="ml-portal__title">{tr('Quote {number}', { number: quote.number })}{quote.version > 1 ? ` ${tr('(version {n})', { n: quote.version })}` : ''}</h1>
+          <p className="ml-portal__sub">{quote.customerName ? `${tr('For {name}', { name: quote.customerName })} · ` : ''}{tr('Valid until {date}', { date: dayOf(quote.validUntil) })}</p>
         </div>
+        <LangSwitch lang={tr.lang} back={`/quote/${encodeURIComponent(token)}`} />
       </div>
-      {sp.ok && <p className="ml-portal__msg" role="status">{sp.ok}</p>}
-      {sp.error && <p className="ml-portal__msg ml-portal__msg--bad" role="alert">{sp.error}</p>}
-      {q.superseded && <p className="ml-portal__msg ml-portal__msg--bad">There is a newer version of this quote. Open the latest link we sent you.</p>}
-      {!q.superseded && !q.acceptable && <p className="ml-portal__msg ml-portal__msg--bad">{q.expired && quote.status === 'sent' ? STATUS.expired : STATUS[quote.status as keyof typeof STATUS] ?? ''}</p>}
+      {sp.ok && <p className="ml-portal__msg" role="status">{tr.msg(sp.ok)}</p>}
+      {sp.error && <p className="ml-portal__msg ml-portal__msg--bad" role="alert">{tr.msg(sp.error)}</p>}
+      {q.superseded && <p className="ml-portal__msg ml-portal__msg--bad">{tr('There is a newer version of this quote. Open the latest link we sent you.')}</p>}
+      {!q.superseded && !q.acceptable && <p className="ml-portal__msg ml-portal__msg--bad">{tr(q.expired && quote.status === 'sent' ? STATUS.expired : STATUS[quote.status as keyof typeof STATUS] ?? '')}</p>}
       <div className="ml-portal__grid">
         <div className="ml-portal__col">
           <section className="ml-portal__card" aria-labelledby="ql-h">
-            <h2 id="ql-h">What’s included</h2>
+            <h2 id="ql-h">{tr('What’s included')}</h2>
             <div className="ml-portal__wrap">
               <table className="ml-portal__table">
-                <thead><tr><th>Item</th><th className="num">Qty</th><th className="num">Each</th><th className="num">Total</th></tr></thead>
+                <thead><tr><th>{tr('Item')}</th><th className="num">{tr('Qty')}</th><th className="num">{tr('Each')}</th><th className="num">{tr('Total')}</th></tr></thead>
                 <tbody>
                   {lines.map((l) => <tr key={l.id}><td>{l.title}{l.note && <><br /><small>{l.note}</small></>}</td><td className="num">{l.quantity}</td><td className="num">{money(l.unitPriceCents)}</td><td className="num">{money(l.quantity * l.unitPriceCents)}</td></tr>)}
-                  {quote.discountCents > 0 && <tr><td colSpan={3}>Discount</td><td className="num">{money(-quote.discountCents)}</td></tr>}
-                  <tr><td colSpan={3}><b>Total</b></td><td className="num"><b>{money(quote.totalCents)}</b></td></tr>
-                  {quote.depositDueCents > 0 && <tr><td colSpan={3}>Deposit to start</td><td className="num">{money(quote.depositDueCents)}</td></tr>}
+                  {quote.discountCents > 0 && <tr><td colSpan={3}>{tr('Discount')}</td><td className="num">{money(-quote.discountCents)}</td></tr>}
+                  <tr><td colSpan={3}><b>{tr('Total')}</b></td><td className="num"><b>{money(quote.totalCents)}</b></td></tr>
+                  {quote.depositDueCents > 0 && <tr><td colSpan={3}>{tr('Deposit to start')}</td><td className="num">{money(quote.depositDueCents)}</td></tr>}
                 </tbody>
               </table>
             </div>
             {quote.note && <p style={{ marginTop: 16 }}>{quote.note}</p>}
-            <p className="ml-co__muted">{quote.termsDays ? `Invoiced on ${quote.termsDays}-day terms.` : 'Paid by bank transfer when you accept; we send the details.'}</p>
+            <p className="ml-co__muted">{quote.termsDays ? tr('Invoiced on {n}-day terms.', { n: quote.termsDays }) : tr('Paid by bank transfer when you accept; we send the details.')}</p>
           </section>
         </div>
         {q.acceptable && (
           <div className="ml-portal__col">
             <section className="ml-portal__card ml-portal__card--tint" aria-labelledby="qa-h">
-              <h2 id="qa-h">Accept this quote</h2>
+              <h2 id="qa-h">{tr('Accept this quote')}</h2>
               <form action={acceptQuoteAction.bind(null, token)} className="ml-portal__form ml-co" style={{ padding: 0 }}>
-                <label className="ml-co__field">Your name<input name="name" autoComplete="name" defaultValue={quote.customerName ?? ''} required /></label>
-                <label className="ml-co__field">Email <span className="ml-acct__opt">(for order updates)</span><input name="email" type="email" autoComplete="email" defaultValue={quote.customerEmail ?? ''} /></label>
-                <label className="ml-co__field">Phone <span className="ml-acct__opt">(optional)</span><input name="phone" type="tel" autoComplete="tel" defaultValue={quote.customerPhone ?? ''} /></label>
+                <label className="ml-co__field">{tr('Your name')}<input name="name" autoComplete="name" defaultValue={quote.customerName ?? ''} required /></label>
+                <label className="ml-co__field">{tr('Email')} <span className="ml-acct__opt">{tr('(for order updates)')}</span><input name="email" type="email" autoComplete="email" defaultValue={quote.customerEmail ?? ''} /></label>
+                <label className="ml-co__field">{tr('Phone')} <span className="ml-acct__opt">{tr('(optional)')}</span><input name="phone" type="tel" autoComplete="tel" defaultValue={quote.customerPhone ?? ''} /></label>
                 <fieldset className="ml-co__options">
-                  <legend className="visually-hidden">Pickup or delivery</legend>
-                  <label className="ml-co__option"><input type="radio" name="fulfilment" value="pickup" defaultChecked /><span><b>Collect from the shop</b></span></label>
-                  <label className="ml-co__option"><input type="radio" name="fulfilment" value="delivery" /><span><b>Deliver to us</b></span></label>
+                  <legend className="visually-hidden">{tr('Pickup or delivery')}</legend>
+                  <label className="ml-co__option"><input type="radio" name="fulfilment" value="pickup" defaultChecked /><span><b>{tr('Collect from the shop')}</b></span></label>
+                  <label className="ml-co__option"><input type="radio" name="fulfilment" value="delivery" /><span><b>{tr('Deliver to us')}</b></span></label>
                 </fieldset>
-                <label className="ml-co__field">Delivery address <span className="ml-acct__opt">(for delivery)</span><textarea name="deliveryAddress" rows={2} /></label>
-                {quote.termsDays ? <label className="ml-co__field">Your purchase order number <span className="ml-acct__opt">(optional)</span><input name="clientPo" /></label> : null}
-                <button className="ml-portal__btn ml-portal__btn--dark">Accept and place the order</button>
+                <label className="ml-co__field">{tr('Delivery address')} <span className="ml-acct__opt">{tr('(for delivery)')}</span><textarea name="deliveryAddress" rows={2} /></label>
+                {quote.termsDays ? <label className="ml-co__field">{tr('Your purchase order number')} <span className="ml-acct__opt">{tr('(optional)')}</span><input name="clientPo" /></label> : null}
+                <button className="ml-portal__btn ml-portal__btn--dark">{tr('Accept and place the order')}</button>
               </form>
             </section>
             <section className="ml-portal__card">
               <details>
-                <summary className="ml-portal__btn">Decline</summary>
+                <summary className="ml-portal__btn">{tr('Decline')}</summary>
                 <form action={declineQuoteAction.bind(null, token)} className="ml-portal__form ml-co" style={{ padding: '16px 0 0' }}>
-                  <label className="ml-co__field">What would change your mind? <span className="ml-acct__opt">(optional)</span><textarea name="note" rows={2} /></label>
-                  <button className="ml-portal__btn ml-portal__btn--danger">Decline the quote</button>
+                  <label className="ml-co__field">{tr('What would change your mind?')} <span className="ml-acct__opt">{tr('(optional)')}</span><textarea name="note" rows={2} /></label>
+                  <button className="ml-portal__btn ml-portal__btn--danger">{tr('Decline the quote')}</button>
                 </form>
               </details>
             </section>

@@ -29,3 +29,6 @@ export function reportAccess(actor: Actor) {
 export const seesCost = (actor: Actor) => decide(actor, 'cost.view').outcome === 'allow';
 /** CSV export is data.export: the Owner, and the Accountant up to the row limit (above it, with approval). */
 export const canExport = (actor: Actor) => decide(actor, 'data.export').outcome !== 'deny';
+
+/** What a report export is called in its approval request: the report and the exact range (29 Nov test, M13). */
+export const reportExportRef = (key: ReportKey, range: { from: string; to: string; locationId: number | null }) => `report:${key}:${range.from}:${range.to}:${range.locationId ?? 'all'}`;

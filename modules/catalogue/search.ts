@@ -5,6 +5,7 @@
 // every word must match the SKU, the product or the variant ("A49022 navy M", "swindon polo green xl").
 
 import { and, eq, like, or, type AnyColumn } from 'drizzle-orm';
+import { variantIdFromCode } from '@/lib/barcode';
 import { products, variants } from './schema';
 
 /** How many matches a finder shows; past this, add a colour or size to narrow it. */
@@ -24,7 +25,8 @@ export function itemMatch(q: string, extra: AnyColumn[] = []) {
     const pattern = `%${w}%`; // the default collation compares case-insensitively, as ilike did
     return or(like(variants.sku, pattern), like(products.title, pattern), like(variants.title, pattern), ...extra.map((c) => like(c, pattern)));
   });
-  return or(eq(variants.barcode, t), and(...each));
+  const labelId = variantIdFromCode(t); // a printed internal label code (29 Nov test, R2-M13)
+  return or(eq(variants.barcode, t), ...(labelId ? [eq(variants.id, labelId)] : []), and(...each));
 }
 
 const sizeRank = (t: string) => {

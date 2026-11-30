@@ -119,10 +119,11 @@ export default async function AccountsPage({ searchParams }: { searchParams: Fla
         </table>
       </div>
 
-      {can(s.actor, 'invoice.create') && (
+      {/* Adding an account is account.approve; terms and limit are credit.manage (29 Nov test, Low) */}
+      {canApprove && (
         <section className="adm-card" style={{ marginTop: 24 }}>
           <h2 style={{ marginTop: 0 }}>{tr('Add an account')}</h2>
-          <form action={createCompanyAction} className="adm-filters"><CompanyFields /><button className="adm-btn">{tr('Add account')}</button></form>
+          <form action={createCompanyAction} className="adm-filters"><CompanyFields credit={can(s.actor, 'credit.manage')} /><button className="adm-btn">{tr('Add account')}</button></form>
         </section>
       )}
     </>

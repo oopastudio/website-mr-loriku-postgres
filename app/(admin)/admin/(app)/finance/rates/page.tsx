@@ -39,7 +39,7 @@ export default async function RatesPage({ searchParams }: { searchParams: FlashP
       <div className="adm-stats" style={{ marginBottom: 24 }}>
         {foreign.map((c) => { const r = latest.get(c.code); return (
           <div key={c.code} className="adm-stat-card">
-            <span>{c.code} · {c.name}</span>
+            <span>{c.code} · {tr.msg(c.name)}</span>
             <b>{r ? Number(r.rateToUsd) : '—'}</b>
             <small>{r ? `${r.rateDate === today ? tr('today') : tr('from {date}', { date: fmtDay(r.rateDate, tr.lang) })}` : tr('No rate yet: purchases in this currency can’t be approved.')}</small>
           </div>
@@ -75,7 +75,7 @@ export default async function RatesPage({ searchParams }: { searchParams: FlashP
               <tbody>
                 {curs.map((c) => (
                   <tr key={c.code}>
-                    <td>{c.code}</td><td>{c.name}</td>
+                    <td>{c.code}</td><td>{tr.msg(c.name)}</td>
                     <td><span className={`adm-pill ${c.enabled ? 'ok' : ''}`}>{c.enabled ? tr('enabled') : tr('off')}</span></td>
                     <td style={{ textAlign: 'right' }}>{c.code !== 'USD' && (
                       <form action={setCurrencyAction}><input type="hidden" name="code" value={c.code} /><input type="hidden" name="enabled" value={c.enabled ? '0' : '1'} /><button className="adm-btn ghost small">{c.enabled ? tr('Turn off') : tr('Turn on')}</button></form>

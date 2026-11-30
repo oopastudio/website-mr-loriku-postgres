@@ -8,11 +8,12 @@ import { agedPayables, BUCKETS } from '@/modules/purchasing/payables';
 import { supplierBills, suppliers } from '@/modules/purchasing/schema';
 import { Flash, type FlashParams } from '../../Flash';
 import { NotAllowed } from '../../NotAllowed';
-import { label, listSuppliers, money } from '../data';
+import { listSuppliers, money } from '../data';
 import { canBills } from '../../access';
 import { fmtDay } from '../../data';
 import { EmptyRows } from '../../EmptyRows';
 import { BILL_PILL, MATCH_PILL } from './pills';
+import { statusLabel } from '../../labels';
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await staffTr())('Supplier bills') };
@@ -79,7 +80,7 @@ export default async function BillsPage({ searchParams }: { searchParams: FlashP
                 <td className="adm-num">{money(b.kind === 'credit' ? -b.total : b.total, b.currency)}</td>
                 <td className="adm-num">{b.status === 'void' ? '' : money(b.total - b.paid, b.currency)}</td>
                 <td>{b.kind === 'bill' && b.poId ? <span className={`adm-pill ${MATCH_PILL[b.match]}`}>{tr.msg(b.match)}</span> : ''}</td>
-                <td><span className={`adm-pill ${BILL_PILL[b.status] ?? ''}`}>{tr.msg(label(b.status))}</span></td>
+                <td><span className={`adm-pill ${BILL_PILL[b.status] ?? ''}`}>{statusLabel(tr, b.status)}</span></td>
               </tr>
             ))}
             {!rows.length && <EmptyRows cols={9}>{tr('No bills yet.')}</EmptyRows>}

@@ -4,12 +4,13 @@ import { useEffect, useRef, useState } from 'react';
 import {
   BarChart3, Bell, Boxes, ChevronsUpDown, Landmark, Lock, CircleCheckBig, Receipt, Wallet, ClipboardCheck, ExternalLink, FolderTree, History, Languages, Package, LayoutDashboard, LogOut, Menu, MonitorSmartphone,
   PanelLeft, ScrollText, Settings, ShieldCheck, Users, X, Truck, FileText, Undo2, ArrowLeftRight, RefreshCw, Building2, Coins, FileDown, ShoppingCart, FileSignature, PackageCheck, RotateCcw, Scissors, BadgePercent, Gavel, Ship, CalendarClock, TrendingUp, RefreshCcwDot, ChartLine, UserRound, type LucideIcon,
+  Mail,
 } from 'lucide-react';
 
 // The back-office frame: sidebar (collapsible on desktop, a drawer on phones) and the content panel.
 // The server decides which items this role may see; this component only lays them out.
 
-export const ICONS = { dashboard: LayoutDashboard, staff: Users, roles: ShieldCheck, devices: MonitorSmartphone, settings: Settings, audit: ScrollText, products: Package, categories: FolderTree, stock: Boxes, counts: ClipboardCheck, ledger: History, approvals: CircleCheckBig, notifications: Bell, orders: Receipt, cash: Wallet, reports: BarChart3, bank: Landmark, periods: Lock, suppliers: Truck, purchaseOrders: ShoppingCart, bills: FileText, returns: Undo2, transfers: ArrowLeftRight, replenishment: RefreshCw, accounts: Building2, rates: Coins, export: FileDown, quotes: FileSignature, dockets: PackageCheck, customerReturns: RotateCcw, customisation: Scissors, promotions: BadgePercent, tenders: Gavel, shipments: Ship, fulfilment: CalendarClock, reorder: TrendingUp, accounting: RefreshCcwDot, insights: ChartLine, customers: UserRound } satisfies Record<string, LucideIcon>;
+export const ICONS = { dashboard: LayoutDashboard, staff: Users, roles: ShieldCheck, devices: MonitorSmartphone, settings: Settings, audit: ScrollText, products: Package, categories: FolderTree, stock: Boxes, counts: ClipboardCheck, ledger: History, approvals: CircleCheckBig, notifications: Bell, orders: Receipt, cash: Wallet, reports: BarChart3, bank: Landmark, periods: Lock, suppliers: Truck, purchaseOrders: ShoppingCart, bills: FileText, returns: Undo2, transfers: ArrowLeftRight, replenishment: RefreshCw, accounts: Building2, rates: Coins, export: FileDown, quotes: FileSignature, dockets: PackageCheck, customerReturns: RotateCcw, customisation: Scissors, promotions: BadgePercent, tenders: Gavel, shipments: Ship, fulfilment: CalendarClock, reorder: TrendingUp, accounting: RefreshCcwDot, insights: ChartLine, customers: UserRound, mail: Mail } satisfies Record<string, LucideIcon>;
 export type IconName = keyof typeof ICONS;
 export type NavItem = { href: string; label: string; icon: IconName; badge?: number };
 /** A top-level menu link (the section's first page) and the section's other pages, shown under it while you are in the section. */

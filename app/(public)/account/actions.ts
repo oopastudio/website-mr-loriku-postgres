@@ -35,10 +35,23 @@ export async function cancelOrderAction(f: FormData) {
   await run(`/account/orders/${id}`, 'Your order is cancelled.', () => cancelOrder({ customer: s }, id, str(f, 'reason') || 'Cancelled by the customer'));
 }
 
+export async function buyerApproveAction(f: FormData) {
+  f.set('decision', 'approve');
+  return buyerDecisionAction(f);
+}
+
+export async function buyerRejectAction(f: FormData) {
+  f.set('decision', 'reject');
+  return buyerDecisionAction(f);
+}
+
 export async function buyerDecisionAction(f: FormData) {
   const s = await requireCustomer();
   const id = Number(str(f, 'orderId'));
-  const decision = str(f, 'decision') === 'reject' ? 'reject' : 'approve';
+  const raw = str(f, 'decision');
+  const back = str(f, 'back') || `/account/orders/${id}`;
+  if (raw !== 'approve' && raw !== 'reject') redirect(`${back}${back.includes('?') ? '&' : '?'}error=${encodeURIComponent('Choose Approve or Reject. Nothing was changed.')}`);
+  const decision = raw;
   await run(str(f, 'back') || `/account/orders/${id}`, decision === 'approve' ? 'Order approved.' : 'Order rejected.', () => buyerDecision(s, id, decision));
 }
 

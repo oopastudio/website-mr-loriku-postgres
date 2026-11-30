@@ -4,6 +4,7 @@
 import { and, asc, desc, eq, gt, lt, sql } from 'drizzle-orm';
 import { withOrg, type Tx } from '@/lib/db/client';
 import { companies } from '@/modules/customers/schema';
+import { SETTINGS } from '@/lib/settings/defaults';
 import { settings } from '@/modules/platform/schema';
 import type { CustomerSession } from '@/modules/portal/auth';
 import { companyAddresses, companyUsers, customerAccounts } from '@/modules/portal/schema';
@@ -15,6 +16,29 @@ import { customisationJobs, deliveryDockets, deliveryZones, pickupSlots, returns
 export async function settingText(tx: Tx, key: string, fallback = '') {
   const [r] = await tx.select({ value: settings.value }).from(settings).where(eq(settings.key, key));
   return typeof r?.value === 'string' ? r.value : fallback;
+}
+
+/** The bank details customers pay to, from the same Invoices settings the pro forma and invoice PDFs print, so
+ *  the account name can't differ between them (29 Nov test, low: "Branditall Lda." vs "Mr. Loriku Unipessoal Lda."). */
+export async function bankTransferText(tx: Tx) {
+  const get = (k: string) => settingText(tx, k, String(SETTINGS[k as keyof typeof SETTINGS]?.default ?? ''));
+  const [bank, name, no] = await Promise.all([get('document_bank_name'), get('document_bank_account_name'), get('document_bank_account_no')]);
+  const short = bank.match(/\(([^)]+)\)\s*$/)?.[1] ?? bank;
+  return [short, name && `account name ${name}`, no && `account no. ${no}`].filter(Boolean).join(', ') + '. Put your order number in the reference.';
+}
+
+/** The language a customer record reads: the company's, else the account's (null for a guest). For the portal's
+ *  language (29 Nov round 2, R2-L7). */
+export async function recordLanguage(tx: Tx, r: { companyId: number | null; accountId: number | null }) {
+  if (r.companyId) {
+    const [c] = await tx.select({ language: companies.language }).from(companies).where(eq(companies.id, r.companyId));
+    if (c) return c.language;
+  }
+  if (r.accountId) {
+    const [a] = await tx.select({ language: customerAccounts.language }).from(customerAccounts).where(eq(customerAccounts.id, r.accountId));
+    if (a) return a.language;
+  }
+  return null;
 }
 
 /** Pickup times, delivery areas, payment methods and saved addresses for the checkout form. */
@@ -34,7 +58,7 @@ export async function checkoutOptions(session: CustomerSession | null) {
       slots: slots.map((s) => ({ id: s.id, startsAt: s.startsAt.toISOString(), endsAt: s.endsAt.toISOString(), left: s.capacity - s.booked })),
       zones: zones.map((z) => ({ id: z.id, name: z.name, areas: z.areas, feeCents: z.feeCents, freeFromCents: z.freeFromCents })),
       terms,
-      bankDetails: await settingText(tx, 'bank_transfer_details'),
+      bankDetails: await bankTransferText(tx),
       addresses: addresses.filter((a) => !session?.companyUser?.addressIds?.length || session.companyUser.addressIds.includes(a.id)).map((a) => ({ id: a.id, label: a.label, address: a.address, area: a.area })),
     };
   });
@@ -52,7 +76,7 @@ export async function orderView(tx: Tx, orderId: number) {
     tx.select().from(returns).where(eq(returns.orderId, o.id)).orderBy(desc(returns.id)),
     o.pickupSlotId ? tx.select().from(pickupSlots).where(eq(pickupSlots.id, o.pickupSlotId)) : Promise.resolve([]),
   ]);
-  return { order: o, lines, payments: pays, dockets, jobs, returns: rets, slot: slot[0] ?? null, bankDetails: await settingText(tx, 'bank_transfer_details') };
+  return { order: o, lines, payments: pays, dockets, jobs, returns: rets, slot: slot[0] ?? null, bankDetails: await bankTransferText(tx), language: await recordLanguage(tx, o) };
 }
 
 /** The orders a customer may see: their own, or (company users) the company's. */

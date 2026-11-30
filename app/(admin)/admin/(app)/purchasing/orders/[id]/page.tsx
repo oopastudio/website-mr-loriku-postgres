@@ -13,9 +13,12 @@ import { addExtraCostAction, cancelPoAction, closePoAction, decidePoAction, mark
 import { Flash } from '../../../Flash';
 import { NotAllowed } from '../../../NotAllowed';
 import { fmtDate, fmtDay, listLocations } from '../../../data';
-import { canPurchasing, findItems, itemNames, label, listCurrencies, money, PO_PILL, plain } from '../../data';
+import { canPurchasing, findItems, itemNames, listCurrencies, money, PO_PILL, plain } from '../../data';
 import { FindMore } from '../../../FindMore';
 import { EmptyRows } from '../../../EmptyRows';
+import { statusLabel } from '../../../labels';
+
+/** Status pills in sentence case, not the stored key (29 Nov test, round-1 low). */
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await staffTr())('Purchase order') };
@@ -44,9 +47,9 @@ export default async function PoPage({ params, searchParams }: { params: Promise
   const cost = canSeeCost(s.actor, 'purchase_orders');
   const canDraft = can(s.actor, 'po.draft');
   const isOwner = s.actor.roles.some((r) => r.role === 'owner');
-  const canApprove = po.status === 'submitted' && can(s.actor, 'po.approve') && (po.createdBy !== s.staff.id || isOwner);
+  const canApprove = po.status === 'submitted' && can(s.actor, 'po.approve') && (po.createdBy !== s.staff.id || isOwner); // the Owner may receive their own order (29 Nov test)
   const receiving = ['ordered', 'partially_received'].includes(po.status);
-  const canReceive = receiving && can(s.actor, 'po.receive', { locationId: po.destinationId }) && po.createdBy !== s.staff.id;
+  const canReceive = receiving && can(s.actor, 'po.receive', { locationId: po.destinationId }) && (po.createdBy !== s.staff.id || isOwner); // the Owner may receive their own order (29 Nov test)
   const anyReceived = lines.some((l) => l.accepted > 0);
   const open = (l: (typeof lines)[number]) => Math.max(0, l.quantity - l.accepted - l.rejected - l.cancelled);
   const extraTotal = extras.reduce((t, x) => t + (x.usdCents ?? 0), 0);
@@ -56,7 +59,7 @@ export default async function PoPage({ params, searchParams }: { params: Promise
       <div><a className="adm-back" href="/admin/purchasing/orders">{tr('Back')}</a></div>
       <div className="adm-po-head">
         <h1>{po.number}</h1>
-        <span className={`adm-pill ${PO_PILL[po.status] ?? ''}`}>{tr.msg(label(po.status))}</span>
+        <span className={`adm-pill ${PO_PILL[po.status] ?? ''}`}>{statusLabel(tr, po.status)}</span>
         <div className="adm-po-actions">
           <a className="adm-btn ghost" href={`/admin/purchasing/orders/${po.id}/pdf`} target="_blank" rel="noopener">{tr('Download PDF')}</a>
         </div>
@@ -233,7 +236,7 @@ export default async function PoPage({ params, searchParams }: { params: Promise
                 <tbody>
                   {lines.map((l) => { const n = names.get(l.stockItemId); const due = open(l); return (
                     <tr key={l.id}>
-                      <td>{n?.product}<div className="adm-sub">{n?.variant}</div><input type="hidden" name="lineId" value={l.id} /></td>
+                      <td>{n?.product}<div className="adm-sub">{n?.variant}</div><input type="hidden" name="lineId" value={l.id} /><input type="hidden" name={`due_${l.id}`} value={due} /></td>
                       <td className="adm-num">{due}</td>
                       <td><input name={`accept_${l.id}`} type="number" min={0} defaultValue={due} aria-label={tr('Accept')} style={{ width: 80 }} /></td>
                       <td><input name={`reject_${l.id}`} type="number" min={0} defaultValue={0} aria-label={tr('Reject')} style={{ width: 80 }} /></td>
@@ -250,7 +253,7 @@ export default async function PoPage({ params, searchParams }: { params: Promise
           </form>
         </section></div>
       )}
-      {receiving && po.createdBy === s.staff.id && can(s.actor, 'po.receive') && <p className="adm-msg info">{tr('You drafted this order, so someone else receives it.')}</p>}
+      {receiving && po.createdBy === s.staff.id && !isOwner && can(s.actor, 'po.receive') && <p className="adm-msg info">{tr('You drafted this order, so someone else receives it.')}</p>}
 
       {receipts.length > 0 && (
         <div className="adm-po-card">

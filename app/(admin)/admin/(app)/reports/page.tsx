@@ -10,7 +10,12 @@ import { profitByCategory } from '@/modules/reporting/summaries';
 import { NotAllowed } from '../NotAllowed';
 import { withParams } from '../Pager';
 import { fmtDay, listLocations } from '../data';
-import { canExport, REPORTS, reportAccess, seesCost, type ReportKey } from './access';
+import { decide } from '@/lib/permissions';
+import { REASONS as APPROVAL_REASONS } from '@/modules/approvals/service';
+import { exportApproval } from '@/modules/finance/exports';
+import { Flash } from '../Flash';
+import { requestReportExportAction } from './actions';
+import { canExport, REPORTS, reportAccess, reportExportRef, seesCost, type ReportKey } from './access';
 import { EmptyRows } from '../EmptyRows';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -22,7 +27,7 @@ const BUCKET_LABEL = { current: 'Not due', d1_30: '1–30 days', d31_60: '31–6
 const minor = (c: number | string, cur: string) => (cur === 'USD' ? money(c) : `${(Number(c) / 100).toLocaleString('en-AU', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${cur}`);
 const TENDER: Record<string, string> = { cash: 'Cash', bank_transfer: 'Bank transfer', wallet: 'Mobile wallet', store_credit: 'Store credit' };
 
-type Params = { r?: string; from?: string; to?: string; location?: string };
+type Params = { r?: string; from?: string; to?: string; location?: string; needs?: string; ok?: string; error?: string };
 
 export default async function ReportsPage({ searchParams }: { searchParams: Promise<Params> }) {
   const s = await requireStaff();
@@ -42,6 +47,9 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   const orgId = s.actor.organisationId;
   const params = { r: key, from, to, location: sp.location };
   const cost = seesCost(s.actor);
+  // Above the Accountant's row limit the export goes through an approval for this report and range (29 Nov test, M13)
+  const exportRef = reportExportRef(key, range);
+  const exportState = decide(s.actor, 'data.export').outcome === 'limited' ? { approval: await withOrg((tx) => exportApproval(tx, s.actor, exportRef), orgId) } : null;
 
   const body = await withOrg(async (tx) => {
     // A Cashier sees their own shift: the sales in the cash session of their latest sale, whatever the dates
@@ -160,6 +168,22 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
         <h1>{tr('Reports')}</h1>
         {canExport(s.actor) && <a className="adm-btn ghost" href={withParams('/admin/reports/export', params)}>{tr('Export CSV')}</a>}
       </div>
+      <Flash ok={sp.ok} error={sp.error} />
+      {exportState && (exportState.approval && ['approved', 'approved_with_changes'].includes(exportState.approval.status) ? (
+        <p className="adm-msg ok">{tr('Export approved ({number}); the download can be used once.', { number: exportState.approval.number })} <a className="adm-btn small" href={withParams('/admin/reports/export', { ...params, approval: String(exportState.approval.id) })}>{tr('Download CSV')}</a></p>
+      ) : exportState.approval ? (
+        <p className="adm-msg info">{tr('Waiting for the Owner to approve this export ({number}).', { number: exportState.approval.number })}</p>
+      ) : sp.needs ? (
+        <section className="adm-card" style={{ marginBottom: 16 }}>
+          <p style={{ marginTop: 0 }}>{tr('This export has {n} rows, above what you can export without approval. Narrow the dates, or ask the Owner.', { n: Number(sp.needs).toLocaleString() })}</p>
+          <form action={requestReportExportAction} className="adm-filters">
+            <input type="hidden" name="r" value={key} /><input type="hidden" name="from" value={from} /><input type="hidden" name="to" value={to} /><input type="hidden" name="location" value={locationId ?? ''} /><input type="hidden" name="rows" value={sp.needs} />
+            <label>{tr('Reason')} <select name="reason">{APPROVAL_REASONS.export.map((r) => <option key={r} value={r}>{tr.msg(r)}</option>)}</select></label>
+            <label className="grow">{tr('Note')} <input name="note" /></label>
+            <button className="adm-btn">{tr('Ask for approval')}</button>
+          </form>
+        </section>
+      ) : null)}
       <div className="adm-row" style={{ marginBottom: 16 }}>
         {access.keys.map((k) => <a key={k} className={`adm-btn small ${k === key ? '' : 'ghost'}`} href={k === 'day' ? '/admin/reports/day' : withParams('/admin/reports', { ...params, r: k })}>{tr.msg(REPORTS[k].label)}</a>)}
       </div>

@@ -7,6 +7,7 @@
 
 import { eq, sql } from 'drizzle-orm';
 import { rowsOf, type Tx } from '@/lib/db/client';
+import { money as fmtMoney } from '@/lib/format';
 import { notify, staffWithRoles } from '@/modules/approvals/service';
 import { addDays } from '@/modules/platform/fx';
 import { settings } from '@/modules/platform/schema';
@@ -79,7 +80,7 @@ export async function exceptionDigest(tx: Tx, organisationId: number, day: strin
   const after = rowsOf<{ n: number }>(await tx.execute(sql`
     select count(*) as n from orders o where o.training = false and DATE(o.created_at + INTERVAL 9 HOUR) = ${day}
       and (HOUR(o.created_at + INTERVAL 9 HOUR) < ${open} or HOUR(o.created_at + INTERVAL 9 HOUR) >= ${close})`));
-  const money = (c: number) => `$${(Math.abs(c) / 100).toFixed(2)}`;
+  const money = (c: number) => fmtMoney(Math.abs(c) / 100);
   const items = [
     ...discounts.map((d) => `${d.name} gave ${money(d.disc)} in discounts (${Math.round((d.disc / Math.max(d.gross, 1)) * 100)}% of their sales)`),
     ...voids.map((v) => `${v.name} voided ${v.n} sale${v.n === 1 ? '' : 's'}`),

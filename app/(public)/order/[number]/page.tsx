@@ -2,6 +2,7 @@ import { notFound } from 'next/navigation';
 import { eq } from 'drizzle-orm';
 import { OrderDetail } from '@/components/portal/OrderDetail';
 import { withOrg } from '@/lib/db/client';
+import { portalLang, portalTr } from '@/lib/i18n/portal';
 import { checkOrderLink } from '@/lib/order-link';
 import { orderView } from '@/modules/orders/storefront';
 import { orders } from '@/modules/sales/schema';
@@ -18,12 +19,13 @@ export default async function GuestOrderPage({ params, searchParams }: { params:
     return o ? orderView(tx, o.id) : null;
   });
   if (!v) notFound();
+  const tr = portalTr(await portalLang(v.language)); // the customer's language (29 Nov round 2, R2-L7)
   return (
-    <OrderDetail v={v}>
+    <OrderDetail v={v} tr={tr}>
       <section className="ml-portal__card">
-        <h2>Thank you</h2>
-        <p>Keep this page: it always shows where your order is.{v.order.customerEmail && <> We also email updates to {v.order.customerEmail}.</>}</p>
-        <p>Questions? WhatsApp us on +670 7407 7799 with your order number.</p>
+        <h2>{tr('Thank you')}</h2>
+        <p>{tr('Keep this page: it always shows where your order is.')}{v.order.customerEmail && <> {tr('We also email updates to {email}.', { email: v.order.customerEmail })}</>}</p>
+        <p>{tr('Questions? WhatsApp us on +670 7407 7799 with your order number.')}</p>
       </section>
     </OrderDetail>
   );

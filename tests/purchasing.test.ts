@@ -135,6 +135,18 @@ describe('purchase orders and receiving', () => {
     await expect(createPo(logistics, { supplierId: s.id, destinationId: shopA })).rejects.toBeInstanceOf(PermissionDenied);
   });
 
+  it('the Owner may receive an order they drafted; a negative quantity says so (29 Nov test)', async () => {
+    const s = await createSupplier(owner, { name: `Supplier ${uid()}`, country: 'AU', defaultCurrency: 'AUD', termsDays: 30, leadTimeDays: 21 });
+    const po = await createPo(owner, { supplierId: s.id, destinationId: shopA });
+    await setPoLine(owner, po.id, { stockItemId: item, quantity: 2, unitCost: 1000 });
+    await submitPo(owner, po.id);
+    await decidePo(owner, po.id, 'approve');
+    await markOrdered(owner, po.id);
+    const [line] = await withOrg((tx) => tx.select().from(poLines).where(eq(poLines.poId, po.id)), ORG);
+    await expect(receivePo(owner, po.id, { idempotencyKey: randomUUID(), lines: [{ poLineId: line.id, accept: -1, expiresOn: '2031-01-01' }] })).rejects.toThrow(/can’t be negative/);
+    await expect(receivePo(owner, po.id, { idempotencyKey: randomUUID(), lines: [{ poLineId: line.id, accept: 2, expiresOn: '2031-01-01' }] })).resolves.toBeTruthy();
+  });
+
   it('creates a draft with its lines in one go, merging repeats, and refuses bad lines', async () => {
     const s = await createSupplier(owner, { name: `Supplier ${uid()}`, country: 'AU', defaultCurrency: 'AUD', termsDays: 30, leadTimeDays: 21 });
     const po = await createPo(sales, { supplierId: s.id, destinationId: shopA, lines: [

@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { money as fmtMoney } from '@/lib/format';
-import { and, desc, eq, inArray, lte, ne, or, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, inArray, isNull, lte, ne, or, sql } from 'drizzle-orm';
 import { requireStaff } from '@/lib/auth/staff';
 import { withOrg } from '@/lib/db/client';
 import { can } from '@/lib/permissions';
@@ -13,6 +13,8 @@ import { fmtDate } from '../data';
 import { withParams } from '../Pager';
 import { staffTr } from '@/lib/i18n/server';
 import { EmptyRows } from '../EmptyRows';
+import { headline, shownStatus, summaries } from './describe';
+import { statusLabel } from '../labels';
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await staffTr())('Approvals') };
@@ -27,9 +29,13 @@ export default async function ApprovalsPage({ searchParams }: { searchParams: Pr
   // Requests waiting on this person (for permissions they hold outright), and their own
   const show = (await searchParams).show ?? 'pending';
   const statuses = show === 'pending' ? ['pending'] : show === 'open' ? ['approved', 'approved_with_changes'] : null;
-  const rows = await withOrg((tx) => tx.select({ r: approvalRequests, by: staff.name }).from(approvalRequests).leftJoin(staff, eq(staff.id, approvalRequests.requestedBy))
-    .where(and(statuses ? inArray(approvalRequests.status, statuses) : sql`true`, or(decidable(s.actor), eq(approvalRequests.requestedBy, s.staff.id))))
-    .orderBy(desc(approvalRequests.id)).limit(100), s.actor.organisationId);
+  // "Approved, not used yet" leaves out approvals past their 30 minutes, even before the worker marks them (R2-L10)
+  const { rows, what } = await withOrg(async (tx) => {
+    const rows = await tx.select({ r: approvalRequests, by: staff.name }).from(approvalRequests).leftJoin(staff, eq(staff.id, approvalRequests.requestedBy))
+      .where(and(statuses ? inArray(approvalRequests.status, statuses) : sql`true`, show === 'open' ? or(isNull(approvalRequests.expiresAt), gt(approvalRequests.expiresAt, new Date())) : undefined, or(decidable(s.actor), eq(approvalRequests.requestedBy, s.staff.id))))
+      .orderBy(desc(approvalRequests.id)).limit(100);
+    return { rows, what: await summaries(tx, rows.map((x) => x.r)) };
+  }, s.actor.organisationId);
   // Stock counts and purchase orders are approved on their own pages; list the ones waiting here too, so
   // everything waiting on this person is in one place.
   const [counts, pos] = await withOrg(async (tx) => { const limit = await poApprovalLimit(tx, s.actor); return Promise.all([
@@ -59,12 +65,12 @@ export default async function ApprovalsPage({ searchParams }: { searchParams: Pr
             {rows.map(({ r, by }) => (
               <tr key={r.id}>
                 <td><a href={`/admin/approvals/${r.id}`}>{r.number}</a></td>
-                <td>{tr.msg(TYPES[r.type as keyof typeof TYPES]?.label ?? r.type)}</td>
+                <td>{tr.msg(TYPES[r.type as keyof typeof TYPES]?.label ?? r.type)}{(() => { const w = what.get(r.id); return w && (w.text || w.quantity != null || w.rows != null) ? <div className="adm-sub">{[w.text, w.quantity != null && tr('quantity {n}', { n: w.quantity }), w.rows != null && tr('{n} rows', { n: w.rows.toLocaleString('en-AU') })].filter(Boolean).join(' · ')}</div> : null; })()}</td>
                 <td>{by}</td>
                 <td className="adm-wrap">{tr.msg(r.reason)}{r.note && <div className="adm-sub">{r.note}</div>}</td>
-                <td className="adm-num">{money(r.amountCents)}</td>
+                <td className="adm-num">{(() => { const h = headline(r); return h.kind === 'free_text' ? <>{money(h.cents)}<div className="adm-sub">{tr('free-text items')}</div></> : h.kind === 'rows' ? '' : money(r.amountCents); })()}</td>
                 <td>{fmtDate(r.createdAt, tr.lang)}</td>
-                <td><span className={`adm-pill ${PILL[r.status] ?? ''}`}>{tr.msg(r.status.replace(/_/g, ' '))}</span></td>
+                <td><span className={`adm-pill ${PILL[shownStatus(r)] ?? ''}`}>{statusLabel(tr, shownStatus(r))}</span></td>
               </tr>
             ))}
             {!rows.length && <EmptyRows cols={7}>{tr('Nothing here.')}</EmptyRows>}

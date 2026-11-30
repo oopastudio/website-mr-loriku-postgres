@@ -58,3 +58,14 @@ next-env.d.ts
 
 # 4k hero masters (≈90 MB); the site uses the WebPs in public/hero
 /design/hero-masters/
+
+# Uploaded quote photos (QUOTE_PHOTO_DIR default); customer files, never committed
+/storage/
+
+# Shopify theme work: never goes to GitHub
+/mr-loriku-theme/
+/mr-loriku-theme.zip
+/shopify-theme/
+/SHOPIFY-ADMIN-FIXES.md
+/design/theme-spare-assets/
+/design/shopify-theme-work/

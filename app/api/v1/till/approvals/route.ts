@@ -2,7 +2,8 @@ import { and, inArray } from 'drizzle-orm';
 import { cashSessions } from '@/modules/sales/schema';
 import { z } from 'zod';
 import { withOrg } from '@/lib/db/client';
-import { PermissionDenied } from '@/lib/permissions';
+import { decide, PermissionDenied } from '@/lib/permissions';
+import { checkStaffToken } from '@/modules/sales/staff-token';
 import { approvalRequests } from '@/modules/approvals/schema';
 import { ApprovalError, decideRequest, requestApproval, TYPES } from '@/modules/approvals/service';
 import { pinLookup, verifySecret } from '@/modules/identity/passwords';
@@ -13,7 +14,7 @@ import { json, tillFromRequest } from '../auth';
 
 // Approval requests from the till (online). GET ?ids=1,2 polls their status.
 const Ask = z.object({
-  action: z.literal('request'), staffId: z.number().int(), type: z.enum(Object.keys(TYPES) as [keyof typeof TYPES]), refType: z.string().max(30), refId: z.string().max(60),
+  action: z.literal('request'), staffId: z.number().int(), staffToken: z.string().max(200).optional(), type: z.enum(Object.keys(TYPES) as [keyof typeof TYPES]), refType: z.string().max(30), refId: z.string().max(60),
   amountCents: z.number().int().min(0).nullable(), details: z.record(z.string(), z.unknown()), reason: z.string().max(60), note: z.string().max(500).optional(), clientId: z.string().max(60),
   sessionId: z.string().max(60).optional(), // the till's cash session: approvals expire when it closes
 });
@@ -35,10 +36,14 @@ export async function POST(req: Request) {
     const ask = Ask.safeParse(body);
     if (ask.success) {
       const a = ask.data;
+      // The requester is whoever unlocked this till online with their PIN, not just an id (29 Nov test, R2-H7)
+      if (!a.staffToken || checkStaffToken(ctx, a.staffId, a.staffToken, new Date()) !== 'ok') throw new ApprovalError('Lock the till and enter your PIN again, then ask.');
       const r = await withOrg(async (tx) => {
         const [s] = await tx.select().from(staff).where(eq(staff.id, a.staffId));
         if (!s || s.status !== 'active') throw new ApprovalError('Unknown staff member.');
         const actor = await loadActor(tx, s);
+        // Someone who may do this outright doesn't ask for it (29 Nov test, round-1 Low)
+        if (decide(actor, TYPES[a.type].permission, { locationId: ctx.till.locationId }).outcome === 'allow') throw new ApprovalError('You can do this yourself; it doesn’t need an approval.');
         const [session] = a.sessionId ? await tx.select({ id: cashSessions.id }).from(cashSessions).where(and(eq(cashSessions.clientId, a.sessionId), eq(cashSessions.tillId, ctx.till.id))) : [];
         return requestApproval(tx, actor, { type: a.type, refType: a.refType, refId: a.refId, amountCents: a.amountCents, details: a.details, reason: a.reason, note: a.note, locationId: ctx.till.locationId, tillId: ctx.till.id, cashSessionId: session?.id ?? null, clientId: a.clientId });
       }, ctx.organisationId);

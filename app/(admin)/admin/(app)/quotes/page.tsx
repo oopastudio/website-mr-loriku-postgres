@@ -10,10 +10,11 @@ import { Flash } from '../Flash';
 import { NotAllowed } from '../NotAllowed';
 import { Pager, withParams } from '../Pager';
 import { fmtDate, fmtDay } from '../data';
-import { label, money, QUOTE_PILL } from './data';
+import { money, QUOTE_PILL } from './data';
 import { phone } from '@/lib/format';
 import { staffTr } from '@/lib/i18n/server';
 import { EmptyRows } from '../EmptyRows';
+import { statusLabel } from '../labels';
 
 export async function generateMetadata(): Promise<Metadata> { return { title: (await staffTr())('Quotes') }; }
 const PAGE = 50;
@@ -47,7 +48,7 @@ export default async function QuotesPage({ searchParams }: { searchParams: Promi
         <input className="grow" name="q" placeholder={tr('Quote number, customer or account')} defaultValue={sp.q} aria-label={tr('Search')} />
         <select name="status" defaultValue={sp.status ?? ''} aria-label={tr('Status')}>
           <option value="">{tr('Any status')}</option>
-          {STATUSES.map((x) => <option key={x} value={x}>{tr.msg(label(x))}</option>)}
+          {STATUSES.map((x) => <option key={x} value={x}>{statusLabel(tr, x)}</option>)}
         </select>
         <button className="adm-btn ghost">{tr('Search')}</button>
       </form>
@@ -62,7 +63,7 @@ export default async function QuotesPage({ searchParams }: { searchParams: Promi
                 <td style={{ whiteSpace: 'nowrap' }}>{fmtDate(q.createdAt, tr.lang)}</td>
                 <td style={{ whiteSpace: 'nowrap' }}>{fmtDay(q.validUntil, tr.lang)}{q.status === 'sent' && q.validUntil < today && <div className="adm-sub">{tr('past its date')}</div>}</td>
                 <td className="adm-num">{money(q.totalCents)}</td>
-                <td><span className={`adm-pill ${QUOTE_PILL[q.status] ?? ''}`}>{tr.msg(label(q.status))}</span></td>
+                <td><span className={`adm-pill ${QUOTE_PILL[q.status] ?? ''}`}>{statusLabel(tr, q.status)}</span></td>
               </tr>
             ))}
             {!list.length && <EmptyRows cols={6}>{sp.q || sp.status ? tr('No quotes match.') : tr('No quotes yet.')}</EmptyRows>}

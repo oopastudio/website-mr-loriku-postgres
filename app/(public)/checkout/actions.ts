@@ -2,6 +2,7 @@
 
 import { headers } from 'next/headers';
 import { getCustomerSession } from '@/lib/auth/customer';
+import { portalLang, portalTr, sessionLang } from '@/lib/i18n/portal';
 import { orderLink } from '@/lib/order-link';
 import { OrderError, placeOrder, type CheckoutInput } from '@/modules/orders/checkout';
 import { PricingError } from '@/modules/orders/pricing';
@@ -18,8 +19,10 @@ export async function placeOrderAction(input: CheckoutInput): Promise<CheckoutRe
     const { order } = await placeOrder(session, input, { ip: h.get('x-forwarded-for')?.split(',')[0].trim() || null });
     return { ok: true, number: order.number, href: session ? `/account/orders/${order.id}` : orderLink(order.number) };
   } catch (e) {
-    if (e instanceof OrderError) return { ok: false, field: e.field, error: e.message };
-    if (e instanceof PricingError || e instanceof PromotionError || e instanceof PortalError) return { ok: false, error: e.message };
+    // In the customer's language (29 Nov round 2, R2-L7)
+    const tr = portalTr(await portalLang(sessionLang(session)));
+    if (e instanceof OrderError) return { ok: false, field: e.field, error: tr.msg(e.message) };
+    if (e instanceof PricingError || e instanceof PromotionError || e instanceof PortalError) return { ok: false, error: tr.msg(e.message) };
     throw e;
   }
 }

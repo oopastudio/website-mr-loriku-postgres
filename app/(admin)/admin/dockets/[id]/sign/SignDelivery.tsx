@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Lang } from '@/lib/i18n';
 import { common } from '@/lib/i18n/tet/common';
+import { inventory } from '@/lib/i18n/tet/inventory';
 import { sales } from '@/lib/i18n/tet/sales';
 import { makeTrFrom } from '@/lib/i18n/tr-core';
 
@@ -87,7 +88,7 @@ async function shrinkPhoto(file: File): Promise<string> {
 
 export function SignDelivery({ docket, lines, lang }: { docket: Docket; lines: Line[]; lang: Lang }) {
   // Messages are kept in English (they can come from the server) and translated where they are shown
-  const tr = useMemo(() => makeTrFrom(lang, { ...common, ...sales }), [lang]);
+  const tr = useMemo(() => makeTrFrom(lang, { ...common, ...sales, ...inventory }), [lang]);
   const [name, setName] = useState('');
   const [notes, setNotes] = useState('');
   const [photos, setPhotos] = useState<string[]>([]);
@@ -277,10 +278,16 @@ export function SignDelivery({ docket, lines, lang }: { docket: Docket; lines: L
     setFormError(null);
     if (!name.trim()) return setFormError('Enter the name of the person who received it.');
     if (!hasInk || !canvasRef.current) return setFormError('Ask them to sign in the box.');
+    // Tell the driver instead of quietly changing a quantity that doesn't fit the line (29 Nov test, R2-L4)
+    const bad = lines.find((l) => {
+      const x = exceptions[l.id];
+      return x?.type && (!Number.isInteger(x.quantity) || x.quantity < 1 || x.quantity > l.quantity);
+    });
+    if (bad) return setFormError(tr('{title}: {n} were sent, so enter between 1 and {n} items with a problem.', { title: bad.title, n: bad.quantity }));
     const ex = lines.flatMap((l) => {
       const x = exceptions[l.id];
       if (!x?.type) return [];
-      return [{ docketLineId: l.id, type: x.type, quantity: Math.min(l.quantity, Math.max(1, Math.round(x.quantity) || 1)), note: x.note.trim() || undefined }];
+      return [{ docketLineId: l.id, type: x.type, quantity: x.quantity, note: x.note.trim() || undefined }];
     });
     const record: DeliveryRecord = {
       clientId: newId(),

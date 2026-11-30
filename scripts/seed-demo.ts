@@ -15,6 +15,7 @@ import { randomUUID } from 'node:crypto';
 import { and, eq, gt, inArray, isNotNull, sql, type SQL } from 'drizzle-orm';
 import { rowsOf, withOrg, type Tx } from '@/lib/db/client';
 import { formatTillSale } from '@/lib/numbering';
+import { signStaffToken } from '@/modules/sales/staff-token';
 import { products, variants } from '@/modules/catalogue/schema';
 import { companies as companyRows } from '@/modules/customers/schema';
 import { createCompany, createCreditNote, createInvoice, recordCustomerPayment, runCreditHold } from '@/modules/customers/service';
@@ -192,8 +193,13 @@ async function main() {
       if (weekday === 0) continue; // closed on Sundays
       const sessionId = randomUUID();
       const who = n % 3 === 0 ? manager.staffId : cashier.staffId;
-      const ops: TillOp[] = [{ kind: 'open_session', id: sessionId, staffId: who, at: diliAt(n, 8, 30).toISOString(), floatCents: 10000, training: false }];
+      const staffToken = signStaffToken(ctx, who); // online till work carries the signed staff token
+      // One op at a time: the till refuses a sale for stock the shelf no longer has (29 Nov test, R2-H3), so the
+      // expected cash counts only the sales that went through and the day still closes cleanly (30 Nov)
+      const send = async (op: TillOp) => { const [r] = await syncOps(ctx, [op]); if (!r.ok) { failures++; console.warn(`  ! till ${dayOffset(n)}: ${r.error}`); } return r.ok; };
+      if (!(await send({ kind: 'open_session', id: sessionId, staffId: who, staffToken, at: diliAt(n, 8, 30).toISOString(), floatCents: 10000, training: false }))) continue;
       let cash = 10000;
+      let skipped = 0;
       const count = (weekday === 6 ? between(14, 24) : between(6, 16)) + (n < 10 ? 3 : 0);
       for (let k = 0; k < count; k++) {
         const at = diliAt(n, 9 + Math.floor((k / count) * 8), between(0, 59));
@@ -205,14 +211,14 @@ async function main() {
         const total = lines.reduce((s, l) => s + l.quantity * l.unitPriceCents, 0);
         const method = rand() < 0.7 ? 'cash' : rand() < 0.6 ? 'bank_transfer' : 'wallet';
         const id = randomUUID();
-        ops.push({ kind: 'sale', id, number: formatTillSale(till.code, ++seq, at), sessionId, staffId: who, at: at.toISOString(), lines, cartDiscountCents: 0, payments: [{ method, amountCents: total, ...(method === 'cash' ? { tenderedCents: Math.ceil(total / 500) * 500 } : { reference: `${method === 'wallet' ? 'TP' : 'BNU'}${between(100000, 999999)}` }) }], training: false, offline: false, approvals: [], offlineApprovals: [] });
+        const ok = await send({ kind: 'sale', id, number: formatTillSale(till.code, ++seq, at), sessionId, staffId: who, staffToken, at: at.toISOString(), lines, cartDiscountCents: 0, payments: [{ method, amountCents: total, ...(method === 'cash' ? { tenderedCents: Math.ceil(total / 500) * 500 } : { reference: `${method === 'wallet' ? 'TP' : 'BNU'}${between(100000, 999999)}` }) }], training: false, offline: false, approvals: [], offlineApprovals: [] });
+        if (!ok) { skipped++; continue; }
         if (method === 'cash') cash += total;
         saleCount++;
       }
       const short = rand() < 0.12 ? between(100, 800) : 0; // the odd shortfall shows on the cash reports
-      if (n > 0) ops.push({ kind: 'close_session', id: randomUUID(), sessionId, staffId: who, at: diliAt(n, 17, 45).toISOString(), countedCents: cash - short, note: short ? 'Counted twice, still short.' : undefined });
-      const res = await syncOps(ctx, ops);
-      for (const r of res) if (!r.ok) { failures++; console.warn(`  ! till ${dayOffset(n)}: ${r.error}`); }
+      if (n > 0) await send({ kind: 'close_session', id: randomUUID(), sessionId, staffId: who, staffToken, at: diliAt(n, 17, 45).toISOString(), countedCents: cash - short, note: short ? 'Counted twice, still short.' : undefined });
+      if (skipped) failures -= skipped; // an item sold out is expected trading, not a failed step
     }
     await withOrg((tx) => tx.update(tills).set({ lastSaleSeq: seq }).where(eq(tills.id, till.id)), ORG);
     console.log(`Till sales: ${saleCount} (today's session left open)`);

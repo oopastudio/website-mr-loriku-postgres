@@ -10,11 +10,13 @@ import { approvalRequests } from '@/modules/approvals/schema';
 import { recentRequestsBy, TYPES } from '@/modules/approvals/service';
 import { staff } from '@/modules/identity/schema';
 import { tills } from '@/modules/sales/schema';
-import { decideAction } from '../actions';
+import { approveRequestAction, decideAction, rejectRequestAction } from '../actions';
 import { Flash, type FlashParams } from '../../Flash';
 import { fmtDate } from '../../data';
 import { label } from '../../purchasing/data';
+import { facts, headline, kindLabel, shownStatus } from '../describe';
 import { staffTr } from '@/lib/i18n/server';
+import { statusLabel } from '../../labels';
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await staffTr())('Approval') };
@@ -31,7 +33,7 @@ export default async function ApprovalPage({ params, searchParams }: { params: P
     const [row] = await tx.select({ r: approvalRequests, by: staff.name, till: tills.code }).from(approvalRequests).leftJoin(staff, eq(staff.id, approvalRequests.requestedBy)).leftJoin(tills, eq(tills.id, approvalRequests.tillId)).where(eq(approvalRequests.id, id));
     if (!row) return null;
     const [decider] = row.r.decidedBy ? await tx.select({ name: staff.name }).from(staff).where(eq(staff.id, row.r.decidedBy)) : [];
-    return { ...row, decider: decider?.name, recent: await recentRequestsBy(tx, row.r.requestedBy, id) };
+    return { ...row, decider: decider?.name, recent: await recentRequestsBy(tx, row.r.requestedBy, id), facts: await facts(tx, row.r) };
   }, orgId);
   if (!data) notFound();
   const r = data.r;
@@ -39,6 +41,10 @@ export default async function ApprovalPage({ params, searchParams }: { params: P
   if (!approver && r.requestedBy !== s.staff.id) notFound();
   const details = r.details as Record<string, unknown>;
   const tr = await staffTr();
+  const status = shownStatus(r);
+  const head = headline(r);
+  const isDeposit = r.type === 'deposit_change';
+  const n = (k: string) => (details[k] == null ? null : Number(details[k]));
 
   return (
     <>
@@ -48,38 +54,83 @@ export default async function ApprovalPage({ params, searchParams }: { params: P
           <h1 style={{ margin: 0 }}>{tr.msg(TYPES[r.type as keyof typeof TYPES]?.label ?? r.type)} · {r.number}</h1>
           <div className="adm-sub">{tr('Asked by {name}', { name: data.by ?? '' })} {data.till && tr('on {till}', { till: data.till })} · {fmtDate(r.createdAt, tr.lang)}</div>
         </div>
-        <span className={`adm-pill ${PILL[r.status] ?? ''}`}>{tr.msg(r.status.replace(/_/g, ' '))}</span>
+        <span className={`adm-pill ${PILL[status] ?? ''}`}>{statusLabel(tr, status)}</span>
       </div>
       <Flash {...await searchParams} />
       <div className="adm-two">
         <div className="adm-card">
           <h2 style={{ marginTop: 0 }}>{tr('Request')}</h2>
-          <p style={{ fontSize: 28, fontWeight: 800, margin: '4px 0' }}>{money(r.amountCents)}</p>
+          <p style={{ fontSize: 28, fontWeight: 800, margin: '4px 0' }}>{head.kind === 'rows' ? (head.cents == null ? '—' : tr('{n} rows', { n: head.cents.toLocaleString('en-AU') })) : money(head.cents)}</p>
+          {head.kind === 'free_text' && <p className="adm-sub" style={{ marginTop: 0 }}>{tr('Value of free-text items. Nothing is taken off the list price.')}</p>}
+          <What r={r} details={details} facts={data.facts} tr={tr} n={n} />
           <p><b>{tr('Reason:')}</b> {tr.msg(r.reason)}{r.note && <><br /><b>{tr('Note:')}</b> {r.note}</>}</p>
-          <p className="adm-sub">{tr('For {ref} {number}', { ref: tr.msg(label(r.refType)), number: String(details.number ?? r.refId) })}{details.subtotalCents != null && ` · ${tr('sale subtotal {amount}', { amount: money(Number(details.subtotalCents)) })}`}{details.direction ? ` · ${details.direction === 'out' ? tr('cash out') : details.direction === 'in' ? tr('cash in') : `cash ${String(details.direction)}`}` : ''}</p>
           {r.decidedAt && <p><b>{r.status === 'rejected' ? tr('Rejected') : tr('Approved')}</b> {tr('by {name}', { name: data.decider ?? '' })} {r.decidedOnTill && tr('on the till with their PIN')} · {fmtDate(r.decidedAt, tr.lang)}{r.approvedAmountCents != null && r.approvedAmountCents !== r.amountCents && <> · {tr('for {amount}', { amount: money(r.approvedAmountCents) })}</>}{r.decisionNote && <><br />{r.decisionNote}</>}</p>}
-          {r.expiresAt && ['approved', 'approved_with_changes'].includes(r.status) && <p className="adm-sub">{tr('Unused approvals expire {date}.', { date: fmtDate(r.expiresAt, tr.lang) })}</p>}
+          {r.expiresAt && ['approved', 'approved_with_changes'].includes(r.status) && <p className="adm-sub">{status === 'expired' ? tr('This approval expired unused on {date}.', { date: fmtDate(r.expiresAt, tr.lang) }) : tr('Unused approvals expire {date}.', { date: fmtDate(r.expiresAt, tr.lang) })}</p>}
         </div>
         <aside className="adm-card">
           {r.status === 'pending' && approver ? (
             <>
               <h2 style={{ marginTop: 0 }}>{tr('Decide')}</h2>
-              <form className="adm-form" action={decideAction}>
+              <form className="adm-form" action={decideAction}><button type="submit" disabled hidden aria-hidden="true" tabIndex={-1} />{/* Enter in the note does nothing (29 Nov round 2) */}
                 <input type="hidden" name="id" value={r.id} />
-                {r.amountCents != null && <label>{tr('Approve a lower amount')} <small>{tr('Optional. Leave blank to approve as asked.')}</small><input name="approvedAmount" inputMode="decimal" placeholder={(r.amountCents / 100).toFixed(2)} /></label>}
+                {r.amountCents != null && r.amountCents > 0 && !isDeposit && <label>{tr('Approve a lower amount')} <small>{tr('Optional. Leave blank to approve as asked.')}</small><input name="approvedAmount" inputMode="decimal" placeholder={(r.amountCents / 100).toFixed(2)} /></label>}
                 <label>{tr('Note')} <small>{tr('Needed when rejecting.')}</small><input name="note" /></label>
                 <div className="adm-row">
-                  <button className="adm-btn" name="decision" value="approve">{tr('Approve')}</button>
-                  <button className="adm-btn danger" name="decision" value="reject">{tr('Reject')}</button>
+                  <button className="adm-btn" name="decision" value="approve" formAction={approveRequestAction}>{tr('Approve')}</button>
+                  <button className="adm-btn danger" name="decision" value="reject" formAction={rejectRequestAction}>{tr('Reject')}</button>
                 </div>
               </form>
             </>
           ) : <p className="adm-muted">{r.status === 'pending' ? tr('Waiting for a Manager or the Owner.') : tr('Decided.')}</p>}
           <h2>{tr('{name}’s recent requests', { name: data.by ?? '' })}</h2>
-          {data.recent.map((x) => <div key={x.id} className="adm-between" style={{ marginBottom: 4 }}><a href={`/admin/approvals/${x.id}`}>{x.number}</a><span className="adm-sub">{tr.msg(TYPES[x.type as keyof typeof TYPES]?.label ?? x.type)} · {money(x.amountCents)} · {tr.msg(x.status.replace(/_/g, ' '))}</span></div>)}
+          {data.recent.map((x) => <div key={x.id} className="adm-between" style={{ marginBottom: 4 }}><a href={`/admin/approvals/${x.id}`}>{x.number}</a><span className="adm-sub">{tr.msg(TYPES[x.type as keyof typeof TYPES]?.label ?? x.type)} · {money(x.amountCents)} · {statusLabel(tr, shownStatus(x))}</span></div>)}
           {!data.recent.length && <p className="adm-muted">{tr('None before this.')}</p>}
         </aside>
       </div>
     </>
   );
+}
+
+/** The request's own facts, per type (29 Nov test, M4; round 2 R2-L1 and R2-L2). Till requests read as before. */
+function What({ r, details, facts: f, tr, n }: { r: { type: string; refType: string; refId: string; amountCents: number | null }; details: Record<string, unknown>; facts: Awaited<ReturnType<typeof facts>>; tr: Awaited<ReturnType<typeof staffTr>>; n: (k: string) => number | null }) {
+  if (r.type === 'stock_adjust' && f.stock) {
+    const s = f.stock;
+    const q = n('quantity');
+    return (
+      <table className="adm-table" style={{ margin: '8px 0 12px' }}><tbody>
+        <tr><th scope="row" style={{ textAlign: 'left', width: '40%' }}>{tr('Item')}</th><td><a href={`/admin/inventory/${r.refId}`}>{s.item}</a>{s.sku && <span className="adm-sub"> · {s.sku}</span>}</td></tr>
+        <tr><th scope="row" style={{ textAlign: 'left', width: '40%' }}>{tr('Change')}</th><td>{tr.msg(kindLabel(details.kind))}</td></tr>
+        <tr><th scope="row" style={{ textAlign: 'left', width: '40%' }}>{tr('Quantity')}</th><td>{q == null ? '—' : `${details.kind === 'correction' && q > 0 ? '+' : ''}${q}`}</td></tr>
+        {s.location && <><tr><th scope="row" style={{ textAlign: 'left', width: '40%' }}>{tr('Location')}</th><td>{s.location}</td></tr></>}
+        {s.lot && <><tr><th scope="row" style={{ textAlign: 'left', width: '40%' }}>{tr('Lot')}</th><td>{s.lot}</td></tr></>}
+        {s.onHand && <><tr><th scope="row" style={{ textAlign: 'left', width: '40%' }}>{tr('There now')}</th><td>{tr('{available} available, {damaged} damaged, {hold} on hold', { available: s.onHand.available, damaged: s.onHand.damaged, hold: s.onHand.onHold })}</td></tr></>}
+        {typeof details.note === 'string' && details.note && <><tr><th scope="row" style={{ textAlign: 'left', width: '40%' }}>{tr('Note')}</th><td>{details.note}</td></tr></>}
+      </tbody></table>
+    );
+  }
+  if (r.type === 'export') return (
+    <table className="adm-table" style={{ margin: '8px 0 12px' }}><tbody>
+      <tr><th scope="row" style={{ textAlign: 'left', width: '40%' }}>{tr('Report')}</th><td>{details.kind === 'journal' ? tr('Accounting journal') : details.kind === 'ledger' ? tr('Stock history') : String(details.number ?? details.kind ?? '')}</td></tr>
+      {details.from != null && <><tr><th scope="row" style={{ textAlign: 'left', width: '40%' }}>{tr('Dates')}</th><td>{String(details.from)} – {String(details.to ?? '')}</td></tr></>}
+      <tr><th scope="row" style={{ textAlign: 'left', width: '40%' }}>{tr('Rows')}</th><td>{n('rows') == null ? tr('Not counted') : n('rows')!.toLocaleString('en-AU')}</td></tr>
+    </tbody></table>
+  );
+  if (r.type === 'discount' && r.refType === 'quote') return (
+    <table className="adm-table" style={{ margin: '8px 0 12px' }}><tbody>
+      <tr><th scope="row" style={{ textAlign: 'left', width: '40%' }}>{tr('Quote')}</th><td><a href={`/admin/quotes/${r.refId}`}>{String(details.number ?? r.refId)}</a></td></tr>
+      {n('subtotalCents') != null && <><tr><th scope="row" style={{ textAlign: 'left', width: '40%' }}>{tr('Subtotal')}</th><td>{money(n('subtotalCents'))}</td></tr></>}
+      <tr><th scope="row" style={{ textAlign: 'left', width: '40%' }}>{tr('Discount')}</th><td>{money(n('discountCents') ?? 0)}</td></tr>
+      <tr><th scope="row" style={{ textAlign: 'left', width: '40%' }}>{tr('Prices under list')}</th><td>{money(n('belowListCents') ?? 0)}</td></tr>
+      {(n('freeTextLines') ?? 0) > 0 && <><tr><th scope="row" style={{ textAlign: 'left', width: '40%' }}>{tr('Free-text items')}</th><td>{tr('{n} lines worth {amount}', { n: n('freeTextLines')!, amount: money(n('freeTextCents') ?? 0) })}</td></tr></>}
+    </tbody></table>
+  );
+  if (r.type === 'deposit_change') return (
+    <table className="adm-table" style={{ margin: '8px 0 12px' }}><tbody>
+      <tr><th scope="row" style={{ textAlign: 'left', width: '40%' }}>{tr('Order')}</th><td><a href={`/admin/orders/${r.refId}`}>{f.deposit?.number ?? String(details.number ?? r.refId)}</a></td></tr>
+      {f.deposit && <><tr><th scope="row" style={{ textAlign: 'left', width: '40%' }}>{tr('Order total')}</th><td>{money(f.deposit.totalCents)}</td></tr></>}
+      <tr><th scope="row" style={{ textAlign: 'left', width: '40%' }}>{tr('Deposit now')}</th><td>{money(f.deposit?.depositCents ?? n('oldDepositCents'))}</td></tr>
+      <tr><th scope="row" style={{ textAlign: 'left', width: '40%' }}>{tr('New deposit asked for')}</th><td>{money(r.amountCents)}</td></tr>
+    </tbody></table>
+  );
+  return <p className="adm-sub">{tr('For {ref} {number}', { ref: tr.msg(label(r.refType)), number: String(details.number ?? r.refId) })}{details.subtotalCents != null && ` · ${tr('sale subtotal {amount}', { amount: money(Number(details.subtotalCents)) })}`}{details.direction ? ` · ${details.direction === 'out' ? tr('cash out') : details.direction === 'in' ? tr('cash in') : `cash ${String(details.direction)}`}` : ''}</p>;
 }

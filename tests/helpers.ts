@@ -34,3 +34,16 @@ export async function freshStaff(owner: Actor, role: RoleKey, password = 'correc
     }
   }
 }
+
+/** A customer account with a phone number: an existing one, or a new one on a freshly seeded database. */
+export async function accountWithPhone() {
+  const { customerAccounts } = await import('@/modules/portal/schema');
+  const { isNotNull } = await import('drizzle-orm');
+  return withOrg(async (tx) => {
+    const [found] = await tx.select().from(customerAccounts).where(isNotNull(customerAccounts.phone)).limit(1);
+    if (found) return found;
+    const n = parseInt(uid(), 16) % 1_000_000;
+    const [{ id }] = await tx.insert(customerAccounts).values({ organisationId: ORG, code: `C-T${String(n).padStart(6, '0')}`, name: 'Test customer', phone: `+6707${String(n).padStart(7, '0')}` }).$returningId();
+    return (await tx.select().from(customerAccounts).where(eq(customerAccounts.id, id)))[0];
+  }, ORG);
+}

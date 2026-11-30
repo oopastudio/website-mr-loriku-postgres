@@ -39,7 +39,8 @@ export function srcSet(src: string, widths: number[]): string | undefined {
 /** Store currency is USD; matches the theme's money format "${{amount}}". */
 export function money(amount: string | number | null | undefined): string {
   const n = typeof amount === 'string' ? parseFloat(amount) : amount ?? 0;
-  return `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  // The minus goes before the dollar sign: -$9.99, not $-9.99 (29 Nov test, R2-L6)
+  return `${n < 0 ? '-' : ''}$${Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
 /** A $0 price in the catalogue means the price isn't set yet: the shop shows "Price on request"

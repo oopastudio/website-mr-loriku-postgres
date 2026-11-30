@@ -1,8 +1,8 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { requireStaff } from '@/lib/auth/staff';
-import { code128Svg } from '@/lib/barcode';
+import { code128Svg, variantLabelCode } from '@/lib/barcode';
 import { withOrg } from '@/lib/db/client';
 import { can } from '@/lib/permissions';
 import { products, variants } from '@/modules/catalogue/schema';
@@ -20,12 +20,15 @@ export default async function LabelsPage({ searchParams }: { searchParams: Promi
   const tr = await staffTr();
   const sp = await searchParams;
   const orgId = s.actor.organisationId;
-  const [row] = await withOrg((tx) => tx.select({ v: variants, p: products }).from(stockItems).innerJoin(variants, eq(variants.id, stockItems.variantId))
+  const [row] = await withOrg((tx) => tx.select({ v: variants, p: products, itemId: stockItems.id }).from(stockItems).innerJoin(variants, eq(variants.id, stockItems.variantId))
     .innerJoin(products, eq(products.id, variants.productId)).where(eq(stockItems.id, Number(sp.item) || 0)), orgId);
   if (!row) notFound();
-  const [lot] = sp.lot ? await withOrg((tx) => tx.select().from(lots).where(eq(lots.id, Number(sp.lot))), orgId) : [];
+  // Only a lot of this item: another item's lot is never printed on its label (29 Nov test, R2-L5)
+  const [lot] = sp.lot ? await withOrg((tx) => tx.select().from(lots).where(and(eq(lots.id, Number(sp.lot) || 0), eq(lots.stockItemId, row.itemId))), orgId) : [];
+  if (sp.lot && !lot) notFound();
   const qty = Math.min(500, Math.max(1, Number(sp.qty) || 1));
-  const code = row.v.barcode || row.v.sku || String(row.v.id);
+  // SKUs are shared across sizes, so without a barcode the label gets the variant's own code (29 Nov test, R2-M13)
+  const code = variantLabelCode(row.v);
   const svg = code128Svg(code, 170, 34);
   const price = row.v.priceCents != null ? `$${(row.v.priceCents / 100).toFixed(2)}` : '';
   const canPrint = can(s.actor, 'label.print');

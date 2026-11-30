@@ -9,7 +9,7 @@ export default function RegisterPage() {
         <section className="ml-acct__panel" aria-labelledby="reg-h">
           <h1 id="reg-h" className="ml-acct__title">Apply for a business account</h1>
           <p className="ml-acct__sub">
-            We check each application, usually within one working day. Shopping for yourself? <a href="/account/login">Sign in with your phone</a> instead.
+            We check each application, usually within one working day. Shopping for yourself? <a href="/account/login">Sign in with your email</a> instead.
           </p>
           <RegisterForm />
         </section>

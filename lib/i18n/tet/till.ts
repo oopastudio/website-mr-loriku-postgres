@@ -163,4 +163,39 @@ export const till: Record<string, string> = {
   'Give change: {amount}': 'Fó troku: {amount}',
   'Print receipt': 'Imprime resibu',
   'Next customer': 'Kliente tuir mai',
+  '{title}: only {n} in stock here.': '{title}: iha de\'it {n} iha stok iha ne\'e.',
+
+  // 29 Nov test round 2: approval notices, reprint, close result, staff sign-in (M6, R2-L8, R2-H7)
+  'Request {number} approved.': 'Pedidu {number} aprova ona.',
+  'Request {number} approved for {amount}.': 'Pedidu {number} aprova ona ba {amount}.',
+  'Request {number} rejected.': 'Pedidu {number} rejeita ona.',
+  'Request {number} can’t be used any more. Ask again.': 'Pedidu {number} la bele uza tan. Husu fali.',
+  'Start over': 'Hahú fali',
+  Receipt: 'Resibu',
+  'Receipt {number}': 'Resibu {number}',
+  'The session didn’t close: {error}': 'Sesaun la taka: {error}',
+  'You signed in while offline. Lock the till and enter your PIN again to work online.': 'Ita tama bainhira offline. Xave kaixa no hatama fali ita-nia PIN atu servisu online.',
+
+  // Refusals the server sends back to the till, shown under "Need attention" (29 Nov test, R2-L7)
+  'Store credit can’t be taken offline. Take another payment.': 'La bele simu kréditu loja bainhira offline. Simu pagamentu seluk.',
+  'Store credit needs the customer’s account. Take another payment.': 'Kréditu loja presiza kliente nia konta. Simu pagamentu seluk.',
+  'Store credit needs the customer’s phone number as it is on their account. Take another payment.': 'Kréditu loja presiza kliente nia númeru telefone hanesan iha nia konta. Simu pagamentu seluk.',
+  'Not enough store credit on that account.': 'Kréditu loja iha konta ne’e la to’o.',
+  'Take a payment before completing the sale.': 'Simu pagamentu molok remata venda.',
+  'This has no valid time. Check the till’s clock.': 'Ne’e la iha oras loos. Verifika kaixa nia relójiu.',
+  'This is dated in the future. Check the till’s clock.': 'Ne’e iha data futuru. Verifika kaixa nia relójiu.',
+  'Sale number {number} is already used.': 'Númeru venda {number} uza tiha ona.',
+  'A PIN approval from the offline till is only accepted with work done offline. Ask for the approval online.': 'Aprovasaun ho PIN husi kaixa offline simu de’it ba servisu ne’ebé halo offline. Husu aprovasaun online.',
+  'This wasn’t signed for the staff member named on it. Lock the till and enter your PIN again.': 'Ne’e la asina ba funsionáriu ne’ebé hakerek iha ne’e. Xave kaixa no hatama fali ita-nia PIN.',
+  'Your sign-in on this till ran out. Lock the till and enter your PIN again.': 'Ita-nia tama iha kaixa ida-ne’e remata ona. Xave kaixa no hatama fali ita-nia PIN.',
+  'Enter your PIN again while the till is online, then try again.': 'Hatama fali ita-nia PIN bainhira kaixa online, depois koko fali.',
+  '{title}: the stock left here is past its expiry date. Take it off the shelf and don’t sell it.': '{title}: stok ne’ebé hela iha ne’e liu ona nia data validade. Hasai husi prateleira no labele fa’an.',
+  'Lock the till and enter your PIN again, then ask.': 'Xave kaixa no hatama fali ita-nia PIN, depois husu.',
+  'You can do this yourself; it doesn’t need an approval.': 'Ita bele halo ne’e rasik; la presiza aprovasaun.',
+  'This idempotency key was already used for a different request': 'Operasaun ida-ne’e haruka tiha ona ho dadus seluk. Hasai no halo fali.',
+
+  // Sale flags the back office shows (29 Nov test, R2-H7, R2-L8, R2-M12)
+  'staff unverified': 'funsionáriu la verifika',
+  'zero total': 'totál zero',
+  'expired stock': 'stok liu validade',
 };

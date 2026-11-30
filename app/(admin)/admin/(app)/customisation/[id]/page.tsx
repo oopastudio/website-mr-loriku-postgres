@@ -6,7 +6,7 @@ import { requireStaff } from '@/lib/auth/staff';
 import { withOrg } from '@/lib/db/client';
 import { can, decide } from '@/lib/permissions';
 import { staff } from '@/modules/identity/schema';
-import { JOB_LABELS, jobCost, nextStatuses, type JobStatus } from '@/modules/orders/jobs';
+import { JOB_LABELS, jobCost, nextStatuses, PROOF_STATUSES, type JobStatus } from '@/modules/orders/jobs';
 import { customisationJobs } from '@/modules/orders/schema';
 import { settingNumber } from '@/modules/purchasing/service';
 import { diliDay } from '@/modules/platform/fx';
@@ -28,6 +28,8 @@ const fmtDay = (d: string | null, lang?: string) => fmtShared(d, lang);
 export default async function JobPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; error?: string; proof?: string }> }) {
   const s = await requireStaff();
   const seesCost = decide(s.actor, 'cost.view').outcome === 'allow';
+  // Materials are a cost: hidden without cost.view, editable only with cost.edit (29 Nov test, M8)
+  const canEditCost = seesCost && decide(s.actor, 'cost.edit').outcome === 'allow';
   if (!can(s.actor, 'customisation.view') && !can(s.actor, 'customisation.update_status')) return <NotAllowed />;
   const id = Number((await params).id);
   if (!Number.isSafeInteger(id)) notFound();
@@ -49,7 +51,8 @@ export default async function JobPage({ params, searchParams }: { params: Promis
   const canChange = can(s.actor, 'customisation.update_status');
   const next = nextStatuses(j.status);
   const operator = people.find((p) => p.id === j.operatorId)?.name;
-  const proofOpen = status === 'awaiting_artwork' || status === 'proof_sent';
+  // An approved job can still get a proof until it is scheduled, e.g. when the customer adds a logo (29 Nov test, R2-M10)
+  const proofOpen = PROOF_STATUSES.includes(status);
   // The proof link is shown once, straight after sending: only its hash is stored.
   let proofLink: string | null = null;
   if (sp.proof && /^\/proof\/[A-Za-z0-9_-]+$/.test(sp.proof)) {
@@ -110,6 +113,7 @@ export default async function JobPage({ params, searchParams }: { params: Promis
               </p>
             ) : status === 'proof_sent' ? <p className="adm-muted" style={{ margin: 0 }}>{tr('Waiting for the customer to answer.')}</p> : null}
 
+            {canChange && proofOpen && status === 'approved' && <p className="adm-sub" style={{ margin: '12px 0 0' }}>{tr('Names-only jobs start approved. If the customer wants a logo or to see a proof first, send one here: the job waits for their answer.')}</p>}
             {canChange && proofOpen && (
               <form action={sendProofAction} className="adm-form" style={{ marginTop: 16 }}>
                 <input type="hidden" name="jobId" value={j.id} />
@@ -158,7 +162,7 @@ export default async function JobPage({ params, searchParams }: { params: Promis
 
           {canChange && status !== 'done' && status !== 'cancelled' && (
             <section className="adm-card">
-              <h2 style={{ marginTop: 0 }}>{tr('Schedule and cost')}</h2>
+              <h2 style={{ marginTop: 0 }}>{canEditCost ? tr('Schedule and cost') : tr('Schedule')}</h2>
               <form action={saveJobAction} className="adm-form">
                 <input type="hidden" name="jobId" value={j.id} />
                 <label>{tr('Machine')} <input name="machine" defaultValue={j.machine ?? ''} placeholder={tr('Embroidery 1')} /></label>
@@ -171,7 +175,7 @@ export default async function JobPage({ params, searchParams }: { params: Promis
                 <label>{tr('Scheduled for')} <input name="scheduledOn" type="date" defaultValue={j.scheduledOn ?? ''} /></label>
                 <label>{tr('Due')} <input name="dueOn" type="date" defaultValue={j.dueOn ?? ''} /></label>
                 <label>{tr('Machine time')} <small>{tr('Minutes')}</small><input name="machineMinutes" type="number" min={0} defaultValue={j.machineMinutes} /></label>
-                <label>{tr('Materials')} <small>{tr('Thread, backing, transfers, in dollars')}</small><input name="materials" inputMode="decimal" defaultValue={plain(j.materialsCents)} /></label>
+                {canEditCost && <label>{tr('Materials')} <small>{tr('Thread, backing, transfers, in dollars')}</small><input name="materials" inputMode="decimal" defaultValue={plain(j.materialsCents)} /></label>}
                 <div><button className="adm-btn">{tr('Save')}</button></div>
               </form>
             </section>

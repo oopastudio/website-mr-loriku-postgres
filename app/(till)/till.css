@@ -129,6 +129,10 @@ select.till-input, .till-cart-head select {
 
 @media (max-width: 820px) {
   .till-main { grid-template-columns: 1fr; overflow-y: auto; }
+  /* Touch targets in the cart at least 44 px tall on a phone (29 Nov test, M7) */
+  .till-icon, .till-qty button { width: 44px; height: 44px; }
+  .till-price, .till-cart .till-link, .till-menu .till-link { min-height: 44px; }
+  .till-cart-head select, select.till-input.small { min-height: 44px; }
   .till-cat { max-height: 50dvh; }
   .till-pay, .till-menu { grid-template-columns: 1fr; }
 }

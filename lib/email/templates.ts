@@ -99,6 +99,16 @@ const TEMPLATES: Record<string, (p: EmailParams, ctx: EmailCtx) => Body> = {
     lines: [`Approval request ${s(p.number)} has had no answer for ${s(p.minutes)} minutes.`],
     button: { label: 'Open Approvals', url: `${ctx.site}/admin/approvals` },
   }),
+  // A quote request from the website, to the shop's address (29 Nov test, M1)
+  quote_request: (p, ctx) => ({
+    subject: `Quote request ${s(p.number)} from ${s(p.name) || 'the website'}`,
+    lines: [
+      `${s(p.name) || 'A customer'} asked for a quote on the website. It is saved as draft ${s(p.number)} for Sales to price and send.`,
+      ...([['Email', p.email], ['Phone', p.phone], ['Organisation', p.organisation]] as const).filter(([, v]) => s(v)).map(([k, v]) => `${k}: ${s(v)}`),
+      ...(s(p.request) ? [s(p.request)] : []),
+    ],
+    button: { label: 'Open the draft quote', url: url(ctx, p.link) },
+  }),
   end_of_day: (p, ctx) => {
     const d = p.summary as { day: string; sales: { orders: number; total: number }; cashDiscrepancy: number; voids: { n: number }; negativeStock: number } | undefined;
     const c = (n: number) => `$${(n / 100).toFixed(2)}`;

@@ -202,8 +202,21 @@ export async function addExtraCost(actor: Actor, poId: number, input: { type: ke
     if (['cancelled', 'rejected'].includes(po.status)) fail('This purchase order is cancelled.');
     if (Number(received) === 0) {
       requirePermission(actor, 'po.draft');
+      const approved = ['approved', 'ordered'].includes(po.status);
       const [{ id }] = await tx.insert(poExtraCosts).values({ organisationId: actor.organisationId, poId, type: input.type, description: input.description?.trim() || null, amount: input.amount, currency, addedBy: actor.staffId }).$returningId();
       const [x] = await tx.select().from(poExtraCosts).where(eq(poExtraCosts.id, id));
+      if (approved) {
+        // The order was approved at a total; a cost added since is within that approval only for someone who could approve the new one
+        const d = decide(actor, 'po.approve');
+        if (d.outcome === 'deny' || d.outcome === 'approval' || (po.createdBy === actor.staffId && !actor.roles.some((r) => r.role === 'owner'))) fail('This order is already approved. Ask whoever approves purchase orders to add the cost.');
+        const { usd } = await estimateUsd(tx, po, diliDay());
+        if (d.outcome === 'limited') {
+          const key = String((d.rule as { maxUsdCentsSetting?: string }).maxUsdCentsSetting ?? 'po_manager_approval_limit_cents');
+          const limit = await settingNumber(tx, key, 50000);
+          if (usd > limit) fail(`With this cost the order is about $${(usd / 100).toFixed(2)}, above your approval limit of $${(limit / 100).toFixed(2)}. The Owner adds it.`);
+        }
+        await tx.update(purchaseOrders).set({ estUsdCents: usd }).where(eq(purchaseOrders.id, poId));
+      }
       await writeAudit(tx, { organisationId: actor.organisationId, action: 'po.extra_cost', actorStaffId: actor.staffId, entityType: 'purchase_order', entityId: poId, after: x, ip: ctx.ip });
       return { extra: x, adjustment: null };
     }
@@ -363,7 +376,7 @@ export async function closePo(actor: Actor, poId: number) {
 
 export const REJECT_REASONS = { damaged: 'Damaged', wrong_item: 'Wrong item', short_shipped: 'Short-shipped' } as const;
 
-export type ReceiveLine = { poLineId: number; accept: number; reject?: number; rejectReason?: keyof typeof REJECT_REASONS; cancel?: number; supplierLot?: string; lotCode?: string; expiresOn?: string | null };
+export type ReceiveLine = { poLineId: number; expectedDue?: number | null; accept: number; reject?: number; rejectReason?: keyof typeof REJECT_REASONS; cancel?: number; supplierLot?: string; lotCode?: string; expiresOn?: string | null };
 
 /**
  * Receives goods against an ordered PO (po.receive). Each line's units are accepted, rejected (with a reason)
@@ -374,7 +387,8 @@ export async function receivePo(actor: Actor, poId: number, input: { lines: Rece
   requirePermission(actor, 'po.receive');
   return withOrg(async (tx) => (await idempotent(tx, actor.organisationId, 'po.receive', input.idempotencyKey, { poId, lines: input.lines }, async () => {
     const po = await lockPo(tx, poId);
-    if (po.createdBy === actor.staffId) fail('Whoever drafted a purchase order can’t receive it. Ask Logistics or a Manager.');
+    // The Owner may receive their own order, as they may approve it (29 Nov test, round-1 low)
+    if (po.createdBy === actor.staffId && !actor.roles.some((r) => r.role === 'owner')) fail('Whoever drafted a purchase order can’t receive it. Ask Logistics or a Manager.');
     if (!['ordered', 'partially_received'].includes(po.status)) fail('Only an ordered purchase order can be received.');
     const day = input.receivedOn ?? diliDay();
     if (day > diliDay()) fail('Goods can’t be received in the future.');
@@ -384,7 +398,8 @@ export async function receivePo(actor: Actor, poId: number, input: { lines: Rece
     const work = input.lines.map((l) => ({ ...l, reject: l.reject ?? 0, cancel: l.cancel ?? 0 })).filter((l) => l.accept || l.reject || l.cancel);
     if (!work.length) fail('Enter what arrived on at least one line.');
     for (const l of work) {
-      if ([l.accept, l.reject, l.cancel].some((n) => !Number.isInteger(n) || n < 0)) fail('Quantities are whole numbers.');
+      if ([l.accept, l.reject, l.cancel].some((n) => n < 0)) fail('Quantities can’t be negative. Enter 0 or more.'); // 29 Nov test, R2-L4
+      if ([l.accept, l.reject, l.cancel].some((n) => !Number.isInteger(n))) fail('Quantities are whole numbers.');
       if (l.reject && !l.rejectReason) fail('Choose why units were rejected.');
       if (!pls.some((p) => p.id === l.poLineId)) fail('That line isn’t on this purchase order.');
     }
@@ -411,6 +426,8 @@ export async function receivePo(actor: Actor, poId: number, input: { lines: Rece
       const pl = pls.find((p) => p.id === l.poLineId)!;
       const tl = tls.find((t) => t.poLineId === pl.id)!;
       let open = Math.max(0, tl.quantity - tl.accepted - tl.rejected - tl.cancelled);
+      // The form shows what was still due when it opened; if someone received meanwhile, count again (29 Nov round 2)
+      if (l.expectedDue != null && l.expectedDue !== open) fail(`Someone recorded a receipt on ${po.number} since you opened it: ${open} still due on a line where your page showed ${l.expectedDue}. Reload and count again.`);
       const take = (n: number) => { const d = Math.min(n, open); open -= d; return d; };
       const incA = take(l.accept), incR = take(l.reject), incC = take(l.cancel);
       const overHere = l.accept + l.reject + l.cancel - incA - incR - incC;

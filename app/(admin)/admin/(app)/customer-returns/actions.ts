@@ -51,10 +51,22 @@ export async function requestReturnApprovalAction(f: FormData) {
     () => withOrg((tx) => requestApproval(tx, actor, { type: 'return', refType: 'order', refId: String(orderId), amountCents: cents(f, 'amount') || null, details: { order: str(f, 'orderNumber') }, reason: str(f, 'reason'), note: str(f, 'note'), locationId: int(f, 'locationId') || null }), actor.organisationId));
 }
 
+export async function acceptReturnAction(f: FormData) {
+  f.set('decision', 'accept');
+  return reviewReturnAction(f);
+}
+
+export async function declineReturnAction(f: FormData) {
+  f.set('decision', 'decline');
+  return reviewReturnAction(f);
+}
+
 export async function reviewReturnAction(f: FormData) {
   const { actor } = await requireStaff();
   const id = int(f, 'returnId');
-  const decision = str(f, 'decision') === 'accept' ? 'accept' : 'decline';
+  const raw = str(f, 'decision');
+  if (raw !== 'accept' && raw !== 'decline') redirect(`${ret(id)}?error=${encodeURIComponent('Choose Accept or Decline. Nothing was changed.')}`);
+  const decision = raw;
   await run(ret(id), decision === 'accept' ? 'Accepted. The customer has been told to bring the items in.' : 'Declined. The customer has been told.', () => reviewReturn(actor, id, decision, str(f, 'note') || undefined));
 }
 

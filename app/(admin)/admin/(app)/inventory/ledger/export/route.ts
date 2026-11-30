@@ -14,6 +14,7 @@ import { ledgerExportRef, ledgerFilters, ledgerWhere, type LedgerFilters } from 
 // Accountant's row limit) and audited.
 const MAX_ROWS = 100_000;
 const cell = (v: unknown) => {
+  if (typeof v === 'number') return String(v); // plain numbers, negatives included, so spreadsheets can add them (29 Nov test)
   const s = v == null ? '' : v instanceof Date ? v.toISOString() : String(v);
   // Quote everything; neutralise spreadsheet formulas
   return `"${(/^[=+\-@]/.test(s) ? `'${s}` : s).replace(/"/g, '""')}"`;

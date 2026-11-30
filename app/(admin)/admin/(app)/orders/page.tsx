@@ -11,6 +11,7 @@ import { Pager, withParams } from '../Pager';
 import { fmtDate } from '../data';
 import { staffTr } from '@/lib/i18n/server';
 import { EmptyRows } from '../EmptyRows';
+import { statusLabel } from '../labels';
 
 export async function generateMetadata(): Promise<Metadata> { return { title: (await staffTr())('Orders') }; }
 const money = (c: number) => `$${(c / 100).toFixed(2)}`;
@@ -24,6 +25,8 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
   const contact = contactFields(s.actor);
   if (!can(s.actor, 'sale.create') && !can(s.actor, 'report.view') && !can(s.actor, 'order.pick_pack_dispatch')) return <NotAllowed />;
   const tr = await staffTr();
+  // Same rule as the order page: roles that only pick, pack and deliver don't see money (29 Nov test, H8)
+  const seesMoney = ['sale.create', 'order.manage', 'credit.manage', 'invoice.create'].some((p) => can(s.actor, p as Parameters<typeof can>[1]));
   const sp = await searchParams;
   const page = Math.max(1, Number(sp.page) || 1);
   // Cashiers see their own sales (report.view: own shift); others see all
@@ -49,16 +52,18 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
       </form>
       <div className="adm-table-wrap">
         <table className="adm-table">
-          <thead><tr><th>{tr('Number')}</th><th>{tr('When')}</th><th>{tr('Till or channel')}</th><th>{tr('Staff')}</th><th>{tr('Customer')}</th><th className="adm-num">{tr('Total')}</th><th>{tr('Payment')}</th><th>{tr('Fulfilment')}</th><th>{tr('Status')}</th></tr></thead>
+          <thead><tr><th>{tr('Number')}</th><th>{tr('When')}</th><th>{tr('Till or channel')}</th><th>{tr('Staff')}</th><th>{tr('Customer')}</th>{seesMoney && <><th className="adm-num">{tr('Total')}</th><th>{tr('Payment')}</th></>}<th>{tr('Fulfilment')}</th><th>{tr('Status')}</th></tr></thead>
           <tbody>
             {list.map(({ o, by, till }) => (
               <tr key={o.id}>
-                <td style={{ whiteSpace: 'nowrap' }}><a href={`/admin/orders/${o.id}`}>{o.number}</a>{o.flags.length > 0 && <div><span className="adm-pill bad">{o.flags.map((f) => tr.msg(f.replace(/_/g, ' '))).join(', ')}</span></div>}</td>
+                <td style={{ whiteSpace: 'nowrap' }}><a href={`/admin/orders/${o.id}`}>{o.number}</a>{o.flags.length > 0 && <div><span className="adm-pill bad">{o.flags.map((f) => statusLabel(tr, f)).join(', ')}</span></div>}</td>
                 <td style={{ whiteSpace: 'nowrap' }}>{fmtDate(o.createdAt, tr.lang)}{o.offline && <div className="adm-sub">{tr('made offline')}</div>}</td>
                 <td>{o.channel === 'till' ? till : (CHANNELS[o.channel] ? tr.msg(CHANNELS[o.channel]) : o.channel)}</td><td>{by}</td><td>{o.customerName ?? (contact.phone ? o.customerPhone : null) ?? <span className="adm-muted">{tr('Walk-in')}</span>}</td>
-                <td className="adm-num">{money(o.totalCents)}</td>
-                <td><span className={`adm-pill ${o.paymentStatus === 'paid' ? 'ok' : o.paymentStatus.includes('refund') ? '' : 'warn'}`}>{tr.msg(o.paymentStatus.replace(/_/g, ' '))}</span></td>
-                <td>{o.channel === 'till' ? <span className="adm-muted">{tr('At the till')}</span> : <><span className={`adm-pill ${FULFIL_PILL[o.fulfilmentStatus] ?? ''}`}>{FULFIL[o.fulfilmentStatus] ? tr.msg(FULFIL[o.fulfilmentStatus]) : tr.msg(o.fulfilmentStatus.replace(/_/g, ' '))}</span><div className="adm-sub">{o.fulfilment === 'delivery' ? tr('Delivery') : tr('Pickup')}{o.approval === 'staff' || o.approval === 'buyer' ? ` · ${tr('waiting for approval')}` : ''}</div></>}</td>
+                {seesMoney && <>
+                  <td className="adm-num">{money(o.totalCents)}</td>
+                  <td><span className={`adm-pill ${o.paymentStatus === 'paid' ? 'ok' : o.paymentStatus.includes('refund') ? '' : 'warn'}`}>{statusLabel(tr, o.paymentStatus)}</span></td>
+                </>}
+                <td>{o.channel === 'till' ? <span className="adm-muted">{tr('At the till')}</span> : <><span className={`adm-pill ${FULFIL_PILL[o.fulfilmentStatus] ?? ''}`}>{FULFIL[o.fulfilmentStatus] ? tr.msg(FULFIL[o.fulfilmentStatus]) : statusLabel(tr, o.fulfilmentStatus)}</span><div className="adm-sub">{o.fulfilment === 'delivery' ? tr('Delivery') : tr('Pickup')}{o.approval === 'staff' || o.approval === 'buyer' ? ` · ${tr('waiting for approval')}` : ''}</div></>}</td>
                 <td>{o.status === 'cancelled' ? <span className="adm-pill bad">{tr('voided')}</span> : tr.msg(o.status)}</td>
               </tr>
             ))}

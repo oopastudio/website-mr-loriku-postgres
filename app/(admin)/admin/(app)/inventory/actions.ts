@@ -75,7 +75,7 @@ export async function setCountLineAction(f: FormData) {
     const counted = num(f, 'counted');
     if (counted == null) throw new InventoryError('Enter the counted quantity.');
     return setCountLine(actor, countId, {
-      stockItemId: Number(str(f, 'stockItemId')), counted,
+      stockItemId: Number(str(f, 'stockItemId')), counted, confirmExpired: str(f, 'expiredOk') === '1', // 29 Nov test, R2-M12
       lotId: lot && lot !== 'new' ? Number(lot) : null,
       newLot: lot === 'new' || !lot ? { code: str(f, 'lotCode') || undefined, supplierLot: str(f, 'supplierLot') || undefined, expiresOn: str(f, 'expiresOn') || null } : undefined,
     });

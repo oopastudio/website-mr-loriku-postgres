@@ -20,7 +20,7 @@ import { companies, invoices } from '@/modules/customers/schema';
 import { purchaseOrders, supplierBills } from '@/modules/purchasing/schema';
 import { toReceive } from '@/modules/purchasing/transfers';
 import { companyDocuments, contractMilestones, shipments, tenders } from '@/modules/tenders/schema';
-import { fmtDate } from './data';
+import { fmtDate, fmtDay } from './data';
 import { SalesHero } from './SalesHero';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -92,7 +92,8 @@ export default async function Dashboard() {
     }
 
     if (has('logistics', 'manager', 'owner')) {
-      const counts = await one(tx.select({ v: n }).from(stockCounts).where(eq(stockCounts.status, 'submitted')));
+      // An approver doesn't count their own count: nobody approves their own (29 Nov test, round-1 low)
+      const counts = await one(tx.select({ v: n }).from(stockCounts).where(and(eq(stockCounts.status, 'submitted'), lead ? sql`coalesce(${stockCounts.submittedBy}, 0) <> ${s.staff.id}` : undefined)));
       const negative = await one(tx.select({ v: n }).from(stockLevels).where(sql`${stockLevels.available} < 0`));
       const expiring = (days: number) => one(tx.select({ v: sql<number>`count(distinct ${lots.id})`.mapWith(Number) }).from(lots).innerJoin(lotLevels, eq(lotLevels.lotId, lots.id))
         .where(and(sql`${lots.expiresOn} <= ${DILI_TODAY} + interval ${days} day`, sql`${lotLevels.available} + ${lotLevels.onHold} > 0`)));
@@ -133,8 +134,8 @@ export default async function Dashboard() {
           { label: tr('Overdue invoices'), value: money(overdue.sum), note: `${overdue.count === 1 ? tr('{n} invoice', { n: overdue.count }) : tr('{n} invoices', { n: overdue.count })}${held ? ` · ${held === 1 ? tr('{n} account on hold', { n: held }) : tr('{n} accounts on hold', { n: held })}` : ''}`, href: '/admin/accounts', bad: overdue.count > 0 },
           { label: tr('Supplier bills due in 7 days'), value: String(billsDue), note: variances ? tr('{n} don’t match their order', { n: variances }) : undefined, href: '/admin/purchasing/bills', bad: variances > 0 },
           ...(toApprove ? [{ label: tr('Purchase orders to approve'), value: String(toApprove), href: '/admin/purchasing/orders?status=submitted', bad: true }] : []),
-          { label: tr('Last month closed'), value: lastClosed?.p ?? tr('None yet'), href: '/admin/finance/periods' },
-          { label: tr('Messages and exports that failed'), value: String(failed), note: tr('After every retry'), bad: failed > 0 },
+          { label: tr('Last month closed'), value: lastClosed?.p ? fmtDay(lastClosed.p + '-01', tr.lang).replace(/^1\u00a0/, '') : tr('None yet'), href: '/admin/finance/periods' } /* a month, not 1998-08 (29 Nov test, R2-L6) */,
+          { label: tr('Messages and exports that failed'), value: String(failed), note: tr('After every retry'), href: can(s.actor, 'settings.manage') ? '/admin/outbox?status=dead' : undefined, bad: failed > 0 },
         ],
       });
     }
@@ -169,7 +170,7 @@ export default async function Dashboard() {
           { label: tr('Active staff'), value: String(await one(tx.select({ v: n }).from(staff).where(eq(staff.status, 'active')))), href: can(s.actor, 'staff.manage') ? '/admin/staff' : undefined },
           { label: tr('Signed in now'), value: String(await one(tx.select({ v: n }).from(staffSessions).where(and(isNull(staffSessions.revokedAt), eq(staffSessions.twoFactorPassed, true), gt(staffSessions.lastSeenAt, sql`utc_timestamp() - interval 12 hour`))))) },
           { label: tr('Registered devices'), value: String(await one(tx.select({ v: n }).from(devices).where(eq(devices.status, 'active')))), href: '/admin/devices' },
-          { label: tr('Messages waiting to send'), value: String(await one(tx.select({ v: n }).from(outbox).where(sql`${outbox.status} in ('pending','processing')`))), note: tr('Email and push') },
+          { label: tr('Messages waiting to send'), value: String(await one(tx.select({ v: n }).from(outbox).where(sql`${outbox.status} in ('pending','processing')`))), note: tr('Email and push'), href: '/admin/outbox?status=pending' }, // (29 Nov test, M3)
         ],
       });
     }

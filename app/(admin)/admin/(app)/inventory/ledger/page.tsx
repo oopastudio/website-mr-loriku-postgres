@@ -17,6 +17,7 @@ import { NotAllowed } from '../../NotAllowed';
 import { withParams } from '../../Pager';
 import { fmtDate, listLocations } from '../../data';
 import { EmptyRows } from '../../EmptyRows';
+import { statusLabel } from '../../labels';
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await staffTr())('Stock history') };
@@ -67,7 +68,7 @@ export default async function LedgerPage({ searchParams }: { searchParams: Promi
       <form className="adm-filters">
         {f.item && <input type="hidden" name="item" value={f.item} />}
         <select name="location" defaultValue={f.location ?? ''} aria-label={tr('Location')}><option value="">{tr('All locations')}</option>{locations.map((l) => <option key={l.id} value={l.id}>{l.code}</option>)}</select>
-        <select name="reason" defaultValue={f.reason ?? ''} aria-label={tr('Reason')}><option value="">{tr('All reasons')}</option>{REASONS.map((r) => <option key={r} value={r}>{tr.msg(r.replace(/_/g, ' '))}</option>)}</select>
+        <select name="reason" defaultValue={f.reason ?? ''} aria-label={tr('Reason')}><option value="">{tr('All reasons')}</option>{REASONS.map((r) => <option key={r} value={r}>{statusLabel(tr, r)}</option>)}</select>
         <select name="staff" defaultValue={f.staff ?? ''} aria-label={tr('Staff')}><option value="">{tr('Anyone')}</option>{people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
         <input type="date" name="from" defaultValue={f.from} aria-label={tr('From')} />
         <input type="date" name="to" defaultValue={f.to} aria-label={tr('To')} />
@@ -83,7 +84,7 @@ export default async function LedgerPage({ searchParams }: { searchParams: Promi
                 <td style={{ whiteSpace: 'nowrap' }}>{fmtDate(e.createdAt, tr.lang)}</td>
                 <td><a href={`/admin/inventory/${e.stockItemId}?location=${e.locationId}`}>{product}</a><div className="adm-sub">{variant} · {sku}</div></td>
                 <td><code>{e.reason}</code>{e.refId && <div className="adm-sub">{e.refId}</div>}{e.note && <div className="adm-sub">{e.note}</div>}</td>
-                <td>{tr.msg(e.state.replace('_', ' '))}</td>
+                <td>{statusLabel(tr, e.state)}</td>
                 <td className={`adm-num ${e.delta < 0 ? 'adm-neg' : 'adm-pos'}`}>{e.delta > 0 ? '+' : ''}{e.delta}</td>
                 <td className="adm-num">{e.qtyAfter}</td>
                 <td><code>{lot ?? ''}</code></td>

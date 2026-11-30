@@ -36,3 +36,24 @@ export function code128Svg(text: string, width = 100, height = 30): string {
   });
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${total} 1" preserveAspectRatio="none" width="${width}" height="${height}" shape-rendering="crispEdges">${bars.join('')}</svg>`;
 }
+
+// ---- Per-variant label codes (29 Nov test, R2-M13) ----
+// Imported SKUs are shared across sizes, so a label without a barcode can't fall back to the SKU. It uses an
+// internal code made from the variant id instead: "ML" + the id, at least 6 digits (ML000123). The till and the
+// stock finders read it back with variantIdFromCode.
+
+const INTERNAL = /^ML(\d{6,})$/i;
+
+/** The code printed on a variant's label: its barcode, or the internal per-variant code. */
+export function variantLabelCode(v: { id: number; barcode?: string | null }): string {
+  const bc = v.barcode?.trim();
+  return bc || `ML${String(v.id).padStart(6, '0')}`;
+}
+
+/** The variant id in an internal label code (ML000123 → 123), or null when it isn't one. */
+export function variantIdFromCode(code: string): number | null {
+  const m = INTERNAL.exec(code.trim());
+  if (!m) return null;
+  const id = Number(m[1]);
+  return Number.isSafeInteger(id) && id > 0 ? id : null;
+}

@@ -11,6 +11,7 @@ import { connectorAction, connectXeroAction } from './actions';
 import { fmtDay } from '../../data';
 import { staffTr } from '@/lib/i18n/server';
 import { EmptyRows } from '../../EmptyRows';
+import { statusLabel } from '../../labels';
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await staffTr())('Xero sync') };
@@ -19,7 +20,7 @@ export async function generateMetadata(): Promise<Metadata> {
 const ACCOUNT_LABELS: Record<string, string> = { sales: 'Sales', tax: 'Tax collected', cash: 'Cash', bank: 'Bank', wallet: 'Mobile wallet', store_credit: 'Store credit', receivables: 'Accounts receivable', inventory: 'Inventory', grni: 'Goods received not invoiced', payables: 'Accounts payable', cogs: 'Cost of goods sold', fx: 'Exchange differences', cash_over_short: 'Cash over and short' };
 const STATUS: Record<string, string> = { queued: 'Waiting to send', sent: 'Sent', failed: 'Failed' };
 const when = (d: Date | null) => (d ? d.toLocaleString('en-GB', { timeZone: 'Asia/Dili', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—');
-const money = (c: number) => `$${(c / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const money = (c: number) => `${c < 0 ? '−' : ''}$${(Math.abs(c) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`; // minus before the $ (29 Nov test, R2-L6)
 
 export default async function AccountingSyncPage({ searchParams }: { searchParams: FlashParams }) {
   const s = await requireStaff();
@@ -75,18 +76,21 @@ export default async function AccountingSyncPage({ searchParams }: { searchParam
           <div className="adm-between" style={{ marginTop: 32 }}>
             <h2 style={{ margin: 0 }}>{tr('Sync log')}</h2>
             <div style={{ display: 'flex', gap: 8 }}>
-              {!!counts.failed && <form action={connectorAction}><button className="adm-btn ghost" name="step" value="retry">{tr('Retry {n} failed', { n: counts.failed })}</button></form>}
+              {connected && !!counts.failed && <form action={connectorAction}><button className="adm-btn ghost" name="step" value="retry">{tr('Retry {n} failed', { n: counts.failed })}</button></form>}
               {connected && <form action={connectorAction}><button className="adm-btn" name="step" value="sync">{tr('Send now')}</button></form>}
             </div>
           </div>
-          <p className="adm-muted">{tr('{sent} sent · {queued} waiting · {failed} failed. Waiting entries are retried automatically, with longer gaps each time.', { sent: counts.sent ?? 0, queued: counts.queued ?? 0, failed: counts.failed ?? 0 })}</p>
+          {/* Retries only happen while connected (29 Nov test) */}
+          <p className="adm-muted">{connected
+            ? tr('{sent} sent · {queued} waiting · {failed} failed. Waiting entries are retried automatically, with longer gaps each time.', { sent: counts.sent ?? 0, queued: counts.queued ?? 0, failed: counts.failed ?? 0 })
+            : tr('{sent} sent · {queued} waiting · {failed} failed. Nothing is sent until Xero is connected again.', { sent: counts.sent ?? 0, queued: counts.queued ?? 0, failed: counts.failed ?? 0 })}</p>
           <div className="adm-table-wrap">
             <table className="adm-table">
               <thead><tr><th>{tr('Entry')}</th><th>{tr('Date')}</th><th className="adm-num">{tr('Amount')}</th><th>{tr('Status')}</th><th className="adm-num">{tr('Attempts')}</th><th>{tr('Updated')}</th></tr></thead>
               <tbody>
                 {log.map((l) => (
                   <tr key={l.id}>
-                    <td>{l.reference.split(':').slice(1).join(':')}<div className="adm-sub">{tr.msg(l.journal.replace('_', ' '))}</div></td>
+                    <td>{l.reference.split(':').slice(1).join(':')}<div className="adm-sub">{statusLabel(tr, l.journal)}</div></td>
                     <td style={{ whiteSpace: 'nowrap' }}>{fmtDay(l.day, tr.lang)}</td>
                     <td className="adm-num">{money(l.debitCents)}</td>
                     <td><span className={`adm-pill${l.status === 'failed' ? ' bad' : l.status === 'sent' ? ' ok' : ''}`}>{tr.msg(STATUS[l.status] ?? l.status)}</span>{l.lastError && <div className="adm-sub">{tr.msg(l.lastError)}</div>}</td>

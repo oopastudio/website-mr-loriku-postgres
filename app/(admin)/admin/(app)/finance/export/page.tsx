@@ -17,7 +17,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: (await staffTr())('Accounting export') };
 }
 const isDay = (d?: string) => !!d && /^\d{4}-\d{2}-\d{2}$/.test(d);
-const JOURNALS: Record<string, string> = { till: 'Till takings', cogs: 'Cost of goods sold', receipt: 'Goods received', landed: 'Landed cost adjustments', rts: 'Returns to supplier', bill: 'Supplier bills and credits', supplier_payment: 'Supplier payments', invoice: 'Customer invoices', credit_note: 'Customer credit notes', customer_receipt: 'Money received on account' };
+const JOURNALS: Record<string, string> = { till: 'Till takings', cogs: 'Cost of goods sold', receipt: 'Goods received', landed: 'Landed cost adjustments', rts: 'Returns to supplier', return: 'Customer returns', bill: 'Supplier bills and credits', supplier_payment: 'Supplier payments', invoice: 'Customer invoices', credit_note: 'Customer credit notes', customer_receipt: 'Money received on account' };
 
 export default async function ExportPage({ searchParams }: { searchParams: Promise<{ from?: string; to?: string; ok?: string; error?: string }> }) {
   const s = await requireStaff();

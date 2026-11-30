@@ -13,7 +13,7 @@ import { discountFor, savePromotion } from '@/modules/orders/promotions';
 import { acceptQuote, convertQuote, createQuote, quoteByToken, reviseQuote, sendQuote } from '@/modules/orders/quotes';
 import { decideRequest, requestApproval } from '@/modules/approvals/service';
 import { completeReturn, createReturn } from '@/modules/orders/returns';
-import { deliveryZones, docketLines, quotes, returnLines, returns } from '@/modules/orders/schema';
+import { deliveryZones, docketLines, quoteLines, quotes, returnLines, returns } from '@/modules/orders/schema';
 import { locations, settings } from '@/modules/platform/schema';
 import { applyForAccount, decideApplication, normalisePhone, requestCode, resolveCustomerSession, setCompanyUser, signInWithPassword, verifyCode, type CustomerSession } from '@/modules/portal/auth';
 import { companyUsers, customerAccounts } from '@/modules/portal/schema';
@@ -284,7 +284,9 @@ describe('business accounts and delivery dockets (acceptance)', () => {
     await expect(recordDelivery(logistics, d.id, { ...record, clientId: randomUUID() })).rejects.toThrow(/already signed/);
     const invs = await withOrg((tx) => tx.select().from(invoices).where(eq(invoices.orderId, order.id)), ORG);
     expect(invs).toHaveLength(1);
-    expect(invs[0]).toMatchObject({ companyId: company.id, customerPo: 'PO-778', subtotalCents: 5 * priceA + 500 });
+    // The invoice bills what the order charged: an automatic promotion (e.g. the demo's 3-for-2 polos) may lower it
+    expect(invs[0]).toMatchObject({ companyId: company.id, customerPo: 'PO-778', subtotalCents: order.totalCents - order.taxCents });
+    expect(order.totalCents - order.taxCents).toBe(order.subtotalCents - order.discountCents + 500);
     expect((await orderRow(order.id)).status).toBe('completed');
   });
 
@@ -384,3 +386,22 @@ describe('tenders', () => {
   });
 });
 
+
+describe('quote guards found in the 29 Nov round-2 simulation', () => {
+  it('a catalogue line keeps the catalogue’s title, so a cheap item can’t be renamed into another', async () => {
+    const q = await createQuote(manager, { customerName: 'Rename test', lines: [{ variantId: variantA, title: 'Something much dearer', quantity: 1, unitPriceCents: priceA }] });
+    const [l] = await withOrg((tx) => tx.select().from(quoteLines).where(eq(quoteLines.quoteId, q.id)), ORG);
+    expect(l.title).not.toBe('Something much dearer');
+  });
+
+  it('one quote number becomes one order, from its latest version', async () => {
+    const lines = [{ variantId: variantA, title: 'Shirt', quantity: 1, unitPriceCents: priceA }];
+    const v1 = await createQuote(manager, { customerName: 'Two orders test', lines });
+    await sendQuote(manager, v1.id);
+    const v2 = await reviseQuote(manager, v1.id, { customerName: 'Two orders test', lines: [{ ...lines[0], quantity: 3 }] });
+    await expect(convertQuote(manager, v1.id, { fulfilment: 'pickup' })).rejects.toThrow(/newer version/);
+    await sendQuote(manager, v2.id);
+    await convertQuote(manager, v2.id, { fulfilment: 'pickup' });
+    await expect(convertQuote(manager, v1.id, { fulfilment: 'pickup' })).rejects.toThrow();
+  });
+});

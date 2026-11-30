@@ -8,7 +8,7 @@ import { z } from 'zod';
 import { currentOrgId, rowsOf, withOrg, type Tx } from '@/lib/db/client';
 import { sha256 } from '@/lib/crypto';
 import { writeAudit } from '@/lib/audit';
-import { idempotent } from '@/lib/idempotency';
+import { idempotent, IdempotencyConflict } from '@/lib/idempotency';
 import { allocate, dateParts, formatTillSale } from '@/lib/numbering';
 import { decide, PermissionDenied, type Actor } from '@/lib/permissions';
 import type { Permission } from '@/lib/permissions/matrix';
@@ -21,8 +21,12 @@ import { applyMovement } from '@/modules/inventory/service';
 import { isClosed } from '@/modules/finance/service';
 import { lotLevels, lots, stockItems, stockLevels } from '@/modules/inventory/schema';
 import { locations, organisations, settings } from '@/modules/platform/schema';
-import { returns } from '@/modules/orders/schema';
+import { returns, storeCreditEntries } from '@/modules/orders/schema';
+import { customerAccounts } from '@/modules/portal/schema';
+import { normalisePhone } from '@/modules/portal/auth';
+import { spendStoreCredit } from '@/modules/orders/returns';
 import { cashMovements, cashSessions, orderLines, orders, payments, tills, type Till } from './schema';
+import { checkStaffToken, signStaffToken } from './staff-token';
 
 export class SaleError extends Error {
   readonly status: number = 400;
@@ -51,13 +55,18 @@ export type TillContext = { till: Till; deviceId: number; organisationId: number
 export async function resolveTill(deviceKey: string | null | undefined): Promise<TillContext | null> {
   if (!deviceKey) return null;
   const orgId = currentOrgId();
-  return withOrg(async (tx) => {
-    const [row] = await tx.select({ d: devices, t: tills, l: locations.code }).from(devices).innerJoin(tills, eq(tills.deviceId, devices.id)).innerJoin(locations, eq(locations.id, tills.locationId))
+  const row = await withOrg(async (tx) => {
+    const [r] = await tx.select({ d: devices, t: tills, l: locations.code }).from(devices).innerJoin(tills, eq(tills.deviceId, devices.id)).innerJoin(locations, eq(locations.id, tills.locationId))
       .where(and(eq(devices.tokenHash, sha256(deviceKey)), eq(devices.status, 'active')));
-    if (!row || !row.t.active) return null;
-    await tx.update(devices).set({ lastSeenAt: new Date() }).where(eq(devices.id, row.d.id));
-    return { till: row.t, deviceId: row.d.id, organisationId: orgId, locationCode: row.l };
+    return r;
   }, orgId);
+  if (!row || !row.t.active) return null;
+  // "Last seen" is bookkeeping: its own write, at most once a minute, and it can't fail the request. Two parallel
+  // requests from one device used to collide on it (ER_CHECKREAD) and return 500 (29 Nov test, R2-M4).
+  if (!row.d.lastSeenAt || Date.now() - new Date(row.d.lastSeenAt).getTime() > 60_000) {
+    await withOrg((tx) => tx.update(devices).set({ lastSeenAt: new Date() }).where(eq(devices.id, row.d.id)), orgId).catch(() => undefined);
+  }
+  return { till: row.t, deviceId: row.d.id, organisationId: orgId, locationCode: row.l };
 }
 
 async function getSettings(tx: Tx) {
@@ -93,7 +102,8 @@ export async function unlockWithPin(ctx: TillContext, pin: string, ip?: string |
     await tx.insert(loginAttempts).values({ organisationId: ctx.organisationId, kind: 'pin', identifier: ident, success: good, ip: ip ?? null });
     if (!good) return { ok: false as const, reason: 'invalid' as const };
     const actor = await loadActor(tx, s);
-    return { ok: true as const, staff: { id: s.id, name: s.name, code: s.code, language: s.language }, permissions: tillPermissions(actor, ctx.till.locationId) };
+    // A signed token for this staff member on this device: online work carries it (29 Nov test, R2-H7)
+    return { ok: true as const, staff: { id: s.id, name: s.name, code: s.code, language: s.language }, permissions: tillPermissions(actor, ctx.till.locationId), token: signStaffToken(ctx, s.id) };
   }, ctx.organisationId);
 }
 
@@ -136,22 +146,27 @@ export async function bootstrap(ctx: TillContext) {
 const cents = z.number().int().min(0).max(100_000_000);
 const offlineApproval = z.object({ approverStaffId: z.number().int(), decidedAt: z.string(), reason: z.string(), note: z.string().optional() });
 
-const OpenSession = z.object({ kind: z.literal('open_session'), id: z.string().uuid(), staffId: z.number().int(), at: z.string(), floatCents: cents, training: z.boolean().default(false) });
-const CashMove = z.object({ kind: z.literal('cash_move'), id: z.string().uuid(), sessionId: z.string().uuid(), staffId: z.number().int(), at: z.string(), direction: z.enum(['in', 'out']), amountCents: cents.min(1), note: z.string().min(1).max(500), approvalId: z.number().int().optional(), offlineApproval: offlineApproval.optional(), offline: z.boolean().default(false) });
-const CloseSession = z.object({ kind: z.literal('close_session'), id: z.string().uuid(), sessionId: z.string().uuid(), staffId: z.number().int(), at: z.string(), countedCents: cents, note: z.string().max(500).optional() });
+// staffToken: from the online PIN unlock (see staff-token.ts). offline: done after an offline unlock or without a connection.
+const staffToken = z.string().max(200).optional();
+const OpenSession = z.object({ kind: z.literal('open_session'), id: z.string().uuid(), staffId: z.number().int(), staffToken, at: z.string(), floatCents: cents, training: z.boolean().default(false), offline: z.boolean().default(false) });
+const CashMove = z.object({ kind: z.literal('cash_move'), id: z.string().uuid(), sessionId: z.string().uuid(), staffId: z.number().int(), staffToken, at: z.string(), direction: z.enum(['in', 'out']), amountCents: cents.min(1), note: z.string().min(1).max(500), approvalId: z.number().int().optional(), offlineApproval: offlineApproval.optional(), offline: z.boolean().default(false) });
+const CloseSession = z.object({ kind: z.literal('close_session'), id: z.string().uuid(), sessionId: z.string().uuid(), staffId: z.number().int(), staffToken, at: z.string(), countedCents: cents, note: z.string().max(500).optional(), offline: z.boolean().default(false) });
 const SaleLine = z.object({ variantId: z.number().int().nullable(), title: z.string().max(500).optional(), quantity: z.number().int().min(1).max(10_000), unitPriceCents: cents, discountCents: cents.default(0) });
 const SalePayment = z.object({ method: z.enum(['cash', 'bank_transfer', 'wallet', 'store_credit']), tender: z.string().max(60).optional(), amountCents: cents.min(1), tenderedCents: cents.optional(), reference: z.string().max(120).optional() });
 const Sale = z.object({
-  kind: z.literal('sale'), id: z.string().uuid(), number: z.string().regex(/^(S|TRN)-T\d+-\d{2}-\d{6}$/), sessionId: z.string().uuid(), staffId: z.number().int(), at: z.string(),
+  kind: z.literal('sale'), id: z.string().uuid(), number: z.string().regex(/^(S|TRN)-T\d+-\d{2}-\d{6}$/), sessionId: z.string().uuid(), staffId: z.number().int(), staffToken, at: z.string(),
   lines: z.array(SaleLine).min(1).max(300), cartDiscountCents: cents.default(0), customer: z.object({ name: z.string().max(200).optional(), phone: z.string().max(30).optional() }).optional(),
+  accountId: z.number().int().optional(), // the customer account whose store credit pays (online only)
   payments: z.array(SalePayment).max(10), training: z.boolean().default(false), offline: z.boolean().default(false),
   approvals: z.array(z.object({ type: z.enum(['discount', 'custom_item']), id: z.number().int() })).default([]),
   offlineApprovals: z.array(offlineApproval.extend({ type: z.enum(['discount', 'custom_item']) })).default([]),
 });
-const Void = z.object({ kind: z.literal('void'), id: z.string().uuid(), orderId: z.string().uuid(), sessionId: z.string().uuid(), staffId: z.number().int(), at: z.string(), reason: z.string().max(200), approvalId: z.number().int().optional() });
+const Void = z.object({ kind: z.literal('void'), id: z.string().uuid(), orderId: z.string().uuid(), sessionId: z.string().uuid(), staffId: z.number().int(), staffToken, at: z.string(), reason: z.string().max(200), approvalId: z.number().int().optional() });
 
 export const Op = z.discriminatedUnion('kind', [OpenSession, CashMove, CloseSession, Sale, Void]);
-export type TillOp = z.infer<typeof Op>;
+// What a till (or a test) sends: fields with defaults may be left out. ParsedOp is the same after validation.
+export type TillOp = z.input<typeof Op>;
+type ParsedOp = z.output<typeof Op>;
 export type OpResult = { id: string; ok: boolean; error?: string; code?: string; result?: unknown };
 
 /** Processes queued operations in order, each once. A failure doesn't stop the rest. */
@@ -165,15 +180,19 @@ export async function syncOps(ctx: TillContext, raw: unknown[]): Promise<OpResul
       continue;
     }
     try {
-      const result = await withOrg((tx) => idempotent(tx, ctx.organisationId, `till:${ctx.till.id}`, parsed.data.id, parsed.data, () => runOp(tx, ctx, parsed.data)), ctx.organisationId);
+      // The staff token isn't part of what the op is: a retry signed with a newer token is the same op
+      const { staffToken: _token, ...request } = parsed.data;
+      void _token;
+      const result = await withOrg((tx) => idempotent(tx, ctx.organisationId, `till:${ctx.till.id}`, parsed.data.id, request, () => runOp(tx, ctx, parsed.data)), ctx.organisationId);
       out.push({ id, ok: true, result: result.result });
     } catch (e) {
-      const code = e instanceof PermissionDenied ? 'not_allowed' : e instanceof SaleError || e instanceof ApprovalError ? 'rejected' : 'error';
+      const code = e instanceof PermissionDenied ? 'not_allowed' : e instanceof SaleError || e instanceof ApprovalError || e instanceof IdempotencyConflict ? 'rejected' : 'error';
       if (code === 'error') console.error('[till sync]', e);
       out.push({ id, ok: false, code, error: code === 'error' ? 'Server error; it will retry.' : (e as Error).message });
     }
   }
-  await withOrg((tx) => tx.update(tills).set({ lastSyncAt: new Date() }).where(eq(tills.id, ctx.till.id)), ctx.organisationId);
+  // Bookkeeping that can't fail the sync (29 Nov test, R2-M4: parallel requests from one device)
+  await withOrg((tx) => tx.update(tills).set({ lastSyncAt: new Date() }).where(eq(tills.id, ctx.till.id)), ctx.organisationId).catch(() => undefined);
   return out;
 }
 
@@ -189,21 +208,45 @@ async function sessionByClient(tx: Tx, ctx: TillContext, clientId: string) {
   return s;
 }
 
-async function runOp(tx: Tx, ctx: TillContext, original: TillOp): Promise<unknown> {
+/**
+ * Who did it (29 Nov test, R2-H7): online work must carry the staff token from the online PIN unlock, signed for
+ * this device and the staffId it names; a token for anyone else, or expired, is refused. Work done offline (PIN
+ * checked on the device) is accepted as before and marked unverified. A void is online only.
+ */
+function staffVerified(ctx: TillContext, op: ParsedOp, when: Date): boolean {
+  const offline = op.kind !== 'void' && op.offline;
+  if (op.staffToken) {
+    const r = checkStaffToken(ctx, op.staffId, op.staffToken, when);
+    if (r === 'mismatch') throw new SaleError('This wasn’t signed for the staff member named on it. Lock the till and enter your PIN again.');
+    if (r === 'expired') {
+      if (offline) return false;
+      throw new SaleError('Your sign-in on this till ran out. Lock the till and enter your PIN again.');
+    }
+    return true;
+  }
+  if (!offline) throw new SaleError('Enter your PIN again while the till is online, then try again.');
+  return false;
+}
+
+async function runOp(tx: Tx, ctx: TillContext, original: ParsedOp): Promise<unknown> {
   // Period lock (spec section 12): something done on the till in a month that has since been closed is
   // posted today instead, and the sale is flagged.
   let op = original;
-  if (await isClosed(tx, ctx.organisationId, new Date(op.at))) op = { ...op, at: new Date().toISOString(), ...(op.kind === 'sale' ? { postedLate: true } : {}) } as TillOp;
+  const when = new Date(op.at);
+  if (Number.isNaN(when.getTime())) throw new SaleError('This has no valid time. Check the till’s clock.');
+  if (when.getTime() > Date.now() + 10 * 60_000) throw new SaleError('This is dated in the future. Check the till’s clock.');
+  const verified = staffVerified(ctx, op, when);
+  if (await isClosed(tx, ctx.organisationId, new Date(op.at))) op = { ...op, at: new Date().toISOString(), ...(op.kind === 'sale' ? { postedLate: true } : {}) } as ParsedOp;
   switch (op.kind) {
-    case 'open_session': return openSession(tx, ctx, op);
-    case 'cash_move': return cashMove(tx, ctx, op);
-    case 'close_session': return closeSession(tx, ctx, op);
-    case 'sale': return recordSale(tx, ctx, op);
+    case 'open_session': return openSession(tx, ctx, op, verified);
+    case 'cash_move': return cashMove(tx, ctx, op, verified);
+    case 'close_session': return closeSession(tx, ctx, op, verified);
+    case 'sale': return recordSale(tx, ctx, op, verified);
     case 'void': return voidSale(tx, ctx, op);
   }
 }
 
-async function openSession(tx: Tx, ctx: TillContext, op: z.infer<typeof OpenSession>) {
+async function openSession(tx: Tx, ctx: TillContext, op: z.infer<typeof OpenSession>, verified = true) {
   const { actor } = await actorFor(tx, op.staffId);
   const need: Permission = op.training ? 'training_mode.use' : 'cash.session.open_close';
   if (decide(actor, need, { locationId: ctx.till.locationId }).outcome !== 'allow') throw new PermissionDenied(need);
@@ -212,17 +255,18 @@ async function openSession(tx: Tx, ctx: TillContext, op: z.infer<typeof OpenSess
     if (open) throw new SaleError('This till already has an open cash session.');
   }
   const at = new Date(op.at);
-  const short = ctx.till.code.split('-').pop()!;
-  const { value } = await allocate(tx, ctx.organisationId, 'cash_session', { at, till: ctx.till.code });
-  const number = `${op.training ? 'TRN-' : ''}CS-${short}-${dateParts(at).yymmdd}-${value}`;
+  // The series pads the day's count (CS-T2-261103-01), as since 3 Nov (29 Nov test, R2-L8)
+  const { number: allocated } = await allocate(tx, ctx.organisationId, 'cash_session', { at, till: ctx.till.code });
+  const number = `${op.training ? 'TRN-' : ''}${allocated}`;
   const [s] = await tx.insert(cashSessions).values({ organisationId: ctx.organisationId, clientId: op.id, number, tillId: ctx.till.id, locationId: ctx.till.locationId, training: op.training, openedBy: op.staffId, openedAt: at, openingFloatCents: op.floatCents }).$returningId();
-  await writeAudit(tx, { organisationId: ctx.organisationId, action: 'cash_session.open', actorStaffId: op.staffId, locationId: ctx.till.locationId, deviceId: ctx.deviceId, entityType: 'cash_session', entityId: s.id, after: { number, floatCents: op.floatCents, training: op.training } });
+  await writeAudit(tx, { organisationId: ctx.organisationId, action: 'cash_session.open', actorStaffId: op.staffId, locationId: ctx.till.locationId, deviceId: ctx.deviceId, entityType: 'cash_session', entityId: s.id, after: { number, floatCents: op.floatCents, training: op.training, ...(verified ? {} : { staffUnverified: true }) } });
   return { number };
 }
 
 /** Uses an online approval, or records a Manager/Owner PIN approval made on the offline till. */
 async function settleApproval(tx: Tx, ctx: TillContext, requester: Actor, need: { type: ApprovalType; refType: string; refId: string; amountCents: number; details: Record<string, unknown>; cashSessionId?: number },
-  online?: number, offline?: z.infer<typeof offlineApproval>) {
+  online?: number, offline?: z.infer<typeof offlineApproval>, madeOffline = false) {
+  if (offline && !madeOffline) throw new SaleError('A PIN approval from the offline till is only accepted with work done offline. Ask for the approval online.');
   if (online) return consumeApproval(tx, ctx.organisationId, online, { type: need.type, refType: need.refType, refId: need.refId, amountCents: need.amountCents, staffId: requester.staffId });
   if (offline) {
     const { actor: approver } = await actorFor(tx, offline.approverStaffId);
@@ -232,7 +276,7 @@ async function settleApproval(tx: Tx, ctx: TillContext, requester: Actor, need: 
   throw new SaleError('This needs a Manager’s approval first.');
 }
 
-async function cashMove(tx: Tx, ctx: TillContext, op: z.infer<typeof CashMove>) {
+async function cashMove(tx: Tx, ctx: TillContext, op: z.infer<typeof CashMove>, verified = true) {
   const { actor } = await actorFor(tx, op.staffId);
   const s = await sessionByClient(tx, ctx, op.sessionId);
   if (s.status !== 'open') throw new SaleError('That cash session is closed.');
@@ -241,10 +285,10 @@ async function cashMove(tx: Tx, ctx: TillContext, op: z.infer<typeof CashMove>) 
   if (outcome === 'deny') throw new PermissionDenied('cash.session.adjust');
   let approvalId: number | null = null;
   if (outcome === 'approval' && !s.training) {
-    approvalId = (await settleApproval(tx, ctx, actor, { type: 'cash_movement', refType: 'cash_movement', refId: op.id, amountCents: op.amountCents, details: { direction: op.direction, note: op.note }, cashSessionId: s.id }, op.approvalId, op.offlineApproval)).id;
+    approvalId = (await settleApproval(tx, ctx, actor, { type: 'cash_movement', refType: 'cash_movement', refId: op.id, amountCents: op.amountCents, details: { direction: op.direction, note: op.note }, cashSessionId: s.id }, op.approvalId, op.offlineApproval, op.offline)).id;
   }
   const [m] = await tx.insert(cashMovements).values({ organisationId: ctx.organisationId, clientId: op.id, cashSessionId: s.id, kind: op.direction, amountCents: op.amountCents, note: op.note, staffId: op.staffId, approvalId, createdAt: new Date(op.at) }).$returningId();
-  await writeAudit(tx, { organisationId: ctx.organisationId, action: `cash.${op.direction}`, actorStaffId: op.staffId, locationId: ctx.till.locationId, deviceId: ctx.deviceId, entityType: 'cash_session', entityId: s.id, after: { amountCents: op.amountCents, note: op.note, approvalId } });
+  await writeAudit(tx, { organisationId: ctx.organisationId, action: `cash.${op.direction}`, actorStaffId: op.staffId, locationId: ctx.till.locationId, deviceId: ctx.deviceId, entityType: 'cash_session', entityId: s.id, after: { amountCents: op.amountCents, note: op.note, approvalId, ...(verified ? {} : { staffUnverified: true }) } });
   return { movementId: m.id };
 }
 
@@ -257,7 +301,7 @@ export async function expectedCash(tx: Tx, sessionId: number) {
   return Number(r.expected);
 }
 
-async function closeSession(tx: Tx, ctx: TillContext, op: z.infer<typeof CloseSession>) {
+async function closeSession(tx: Tx, ctx: TillContext, op: z.infer<typeof CloseSession>, verified = true) {
   const { actor } = await actorFor(tx, op.staffId);
   const s = await sessionByClient(tx, ctx, op.sessionId);
   if (s.status === 'closed') return { number: s.number, expectedCents: s.expectedCents, discrepancyCents: s.discrepancyCents };
@@ -272,11 +316,11 @@ async function closeSession(tx: Tx, ctx: TillContext, op: z.infer<typeof CloseSe
     const who = await staffWithRoles(tx, ['owner', 'manager', 'accountant'], ctx.till.locationId);
     await notify(tx, ctx.organisationId, who, { type: 'cash.discrepancy', title: `Cash ${discrepancy < 0 ? 'short' : 'over'} $${(Math.abs(discrepancy) / 100).toFixed(2)} on ${s.number}`, body: op.note, href: `/admin/cash-sessions/${s.id}`, refType: 'cash_session', refId: s.id });
   }
-  await writeAudit(tx, { organisationId: ctx.organisationId, action: 'cash_session.close', actorStaffId: op.staffId, locationId: ctx.till.locationId, deviceId: ctx.deviceId, entityType: 'cash_session', entityId: s.id, after: { countedCents: op.countedCents, expectedCents: expected, discrepancyCents: discrepancy, note: op.note } });
+  await writeAudit(tx, { organisationId: ctx.organisationId, action: 'cash_session.close', actorStaffId: op.staffId, locationId: ctx.till.locationId, deviceId: ctx.deviceId, entityType: 'cash_session', entityId: s.id, after: { countedCents: op.countedCents, expectedCents: expected, discrepancyCents: discrepancy, note: op.note, ...(verified ? {} : { staffUnverified: true }) } });
   return { number: s.number, expectedCents: expected, discrepancyCents: discrepancy };
 }
 
-async function recordSale(tx: Tx, ctx: TillContext, op: z.infer<typeof Sale>) {
+async function recordSale(tx: Tx, ctx: TillContext, op: z.infer<typeof Sale>, verified = true) {
   const { actor } = await actorFor(tx, op.staffId);
   const loc = ctx.till.locationId;
   if (decide(actor, 'sale.create', { locationId: loc }).outcome !== 'allow') throw new PermissionDenied('sale.create');
@@ -328,23 +372,66 @@ async function recordSale(tx: Tx, ctx: TillContext, op: z.infer<typeof Sale>) {
     for (const n of needs) {
       const online = op.approvals.find((a) => a.type === n.type)?.id;
       const off = op.offlineApprovals.find((a) => a.type === n.type);
-      await settleApproval(tx, ctx, actor, { type: n.type, refType: 'cart', refId: op.id, amountCents: n.amount, details: { number: op.number, subtotalCents: subtotal, discountCents: discount, lines: lines.length }, cashSessionId: s.id }, online, off);
+      await settleApproval(tx, ctx, actor, { type: n.type, refType: 'cart', refId: op.id, amountCents: n.amount, details: { number: op.number, subtotalCents: subtotal, discountCents: discount, lines: lines.length }, cashSessionId: s.id }, online, off, op.offline);
     }
   }
 
   // Payments: any number of split tenders; offline only cash, bank transfer reference and store credit
   const paid = op.payments.reduce((n, p) => n + p.amountCents, 0);
   if (paid > total) throw new SaleError('Payments add up to more than the total.');
+  if (total > 0 && !op.payments.length) throw new SaleError('Take a payment before completing the sale.');
   // A bank transfer with no reference waits for the statement (spec section 12, bank transfer matching)
   const awaiting = (p: (typeof op.payments)[number]) => p.method === 'bank_transfer' && !p.reference;
   const captured = op.payments.filter((p) => !awaiting(p)).reduce((n, p) => n + p.amountCents, 0);
   if (op.offline && op.payments.some((p) => p.method === 'wallet')) throw new SaleError('Mobile wallets can’t be taken offline.');
   for (const p of op.payments) if (p.method === 'cash' && p.tenderedCents != null && p.tenderedCents < p.amountCents) throw new SaleError('Cash handed over is less than the amount.');
+
+  // Store credit is a customer's balance: it needs their account, enough credit, and a live check (29 Nov test, H2)
+  const creditCents = op.payments.filter((p) => p.method === 'store_credit').reduce((n, p) => n + p.amountCents, 0);
+  let creditAccount: { id: number; storeCreditCents: number } | null = null;
+  if (creditCents > 0) {
+    if (op.offline) throw new SaleError('Store credit can’t be taken offline. Take another payment.');
+    if (!op.accountId) throw new SaleError('Store credit needs the customer’s account. Take another payment.');
+    const [a] = await tx.select({ id: customerAccounts.id, storeCreditCents: customerAccounts.storeCreditCents, phone: customerAccounts.phone }).from(customerAccounts)
+      .where(and(eq(customerAccounts.id, op.accountId), eq(customerAccounts.organisationId, ctx.organisationId))).for('update');
+    // The customer's phone on the sale must be the account's: an account id alone charges nobody (29 Nov test, R2-M3).
+    // One message for unknown account, no phone and wrong phone, and never the balance, so accounts can't be probed.
+    const phone = op.customer?.phone ? normalisePhone(op.customer.phone) : null;
+    if (!a || !a.phone || !phone || phone !== a.phone) throw new SaleError('Store credit needs the customer’s phone number as it is on their account. Take another payment.');
+    if (a.storeCreditCents < creditCents) throw new SaleError('Not enough store credit on that account.');
+    creditAccount = a;
+  }
+
+  // Stock: an online sale can't take more than the shelf has unless the till allows overselling (29 Nov test, H3).
+  // A sale already made offline is still recorded below and flagged.
+  if (!op.offline && !op.training && !ctx.till.allowOversell) {
+    const want = new Map<number, { qty: number; title: string }>();
+    for (const l of lines) if (l.r?.si && l.r.si.tracked) {
+      const w = want.get(l.r.si.id) ?? { qty: 0, title: l.title };
+      w.qty += l.quantity;
+      want.set(l.r.si.id, w);
+    }
+    if (want.size) {
+      const have = await tx.select({ id: stockLevels.stockItemId, available: stockLevels.available }).from(stockLevels)
+        .where(and(eq(stockLevels.locationId, loc), inArray(stockLevels.stockItemId, [...want.keys()]))).for('update');
+      const avail = new Map(have.map((h) => [h.id, Number(h.available)]));
+      for (const [id, w] of want) {
+        const a = avail.get(id) ?? 0;
+        if (w.qty > a) throw new SaleError(`${w.title}: only ${Math.max(0, a)} in stock here.`);
+      }
+    }
+  }
+  const [taken] = await tx.select({ id: orders.id }).from(orders).where(eq(orders.number, op.number)).limit(1);
+  if (taken) throw new SaleError(`Sale number ${op.number} is already used.`);
   const at = new Date(op.at);
   const flags: string[] = (op as { postedLate?: boolean }).postedLate ? ['posted_after_close'] : [];
+  // Done after an offline PIN unlock: the till's word for who sold it (29 Nov test, R2-H7)
+  if (!verified) flags.push('staff_unverified');
+  // A sale for nothing (price 0 or a 100% discount) is worth a look (29 Nov test, R2-L8)
+  if (total === 0 && !op.training) flags.push('zero_total');
   const [{ id: orderId }] = await tx.insert(orders).values({
     organisationId: ctx.organisationId, clientId: op.id, number: op.number, channel: 'till', locationId: loc, tillId: ctx.till.id, cashSessionId: s.id, staffId: op.staffId,
-    customerName: op.customer?.name?.trim() || null, customerPhone: op.customer?.phone?.trim() || null, status: paid >= total ? 'completed' : 'open',
+    accountId: creditAccount?.id ?? null, customerName: op.customer?.name?.trim() || null, customerPhone: op.customer?.phone?.trim() || null, status: paid >= total ? 'completed' : 'open',
     paymentStatus: captured >= total ? 'paid' : captured > 0 ? 'partially_paid' : 'unpaid', fulfilmentStatus: 'fulfilled', subtotalCents: subtotal, discountCents: discount, taxCents: tax, totalCents: total, paidCents: captured,
     training: op.training, offline: op.offline, createdAt: at, completedAt: paid >= total ? at : null,
   }).$returningId();
@@ -362,7 +449,9 @@ async function recordSale(tx: Tx, ctx: TillContext, op: z.infer<typeof Sale>) {
     const lineTax = Math.round(((l.gross - lineDiscount) * cfg.taxPercent) / 100);
     let lotsUsed: { lotId: number; quantity: number }[] | null = null;
     if (l.r?.si && l.r.si.tracked && !op.training) {
-      lotsUsed = await pickLots(tx, ctx, l.r.si.id, l.quantity, at);
+      const picked = await pickLots(tx, ctx, l.r.si.id, l.quantity, at, { offline: op.offline, title: l.title });
+      lotsUsed = picked.used;
+      if (picked.expired && !flags.includes('expired_stock')) flags.push('expired_stock');
       for (const u of lotsUsed) moves.push({ stockItemId: l.r.si.id, locationId: loc, lotId: u.lotId, deltas: { available: -u.quantity } });
     }
     lineRows.push({
@@ -387,6 +476,7 @@ async function recordSale(tx: Tx, ctx: TillContext, op: z.infer<typeof Sale>) {
       status: awaiting(p) ? 'awaiting' : 'captured', cashSessionId: s.id, staffId: op.staffId, createdAt: at,
     })));
   }
+  if (creditAccount && !op.training) await spendStoreCredit(tx, ctx.organisationId, creditAccount.id, creditCents, { type: 'order', id: op.number }, op.staffId);
   if (flags.length) await tx.update(orders).set({ flags }).where(eq(orders.id, order.id));
   const seq = Number(op.number.split('-').pop());
   if (!op.training) await tx.update(tills).set({ lastSaleSeq: sql`greatest(coalesce(${tills.lastSaleSeq}, 0), ${seq})` }).where(eq(tills.id, ctx.till.id));
@@ -394,20 +484,39 @@ async function recordSale(tx: Tx, ctx: TillContext, op: z.infer<typeof Sale>) {
   return { orderId: order.id, number: order.number, totalCents: total, flags };
 }
 
-/** Earliest-expiry lot first; anything short comes from the last lot (going negative, flagged on the order). */
-async function pickLots(tx: Tx, ctx: TillContext, stockItemId: number, quantity: number, at: Date) {
-  const rows = await tx.select({ id: lots.id, available: sql<number>`coalesce(${lotLevels.available}, 0)`.mapWith(Number) }).from(lots)
+/**
+ * Earliest-expiry lot first, skipping lots already past their expiry date (29 Nov test, R2-M12). If only expired
+ * stock is left, an online sale is refused; a sale already made offline takes it and is flagged. Anything still
+ * short comes from the last unexpired lot (going negative, flagged on the order).
+ */
+async function pickLots(tx: Tx, ctx: TillContext, stockItemId: number, quantity: number, at: Date, o: { offline: boolean; title: string }) {
+  const rows = await tx.select({ id: lots.id, expiresOn: lots.expiresOn, available: sql<number>`coalesce(${lotLevels.available}, 0)`.mapWith(Number) }).from(lots)
     .leftJoin(lotLevels, and(eq(lotLevels.lotId, lots.id), eq(lotLevels.locationId, ctx.till.locationId)))
     .where(eq(lots.stockItemId, stockItemId)).orderBy(sql`${lots.expiresOn} is null`, asc(lots.expiresOn), asc(lots.id));
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dili', year: 'numeric', month: '2-digit', day: '2-digit' }).format(at); // YYYY-MM-DD
+  const isExpired = (r: (typeof rows)[number]) => !!r.expiresOn && String(r.expiresOn).slice(0, 10) < today;
+  const fresh = rows.filter((r) => !isExpired(r));
   const used: { lotId: number; quantity: number }[] = [];
   let left = quantity;
-  for (const r of rows) {
+  let expired = false;
+  for (const r of fresh) {
     if (left <= 0) break;
     const take = Math.min(left, Math.max(0, r.available));
     if (take > 0) { used.push({ lotId: r.id, quantity: take }); left -= take; }
   }
+  const expiredStock = rows.filter((r) => isExpired(r) && r.available > 0);
+  if (left > 0 && expiredStock.length) {
+    if (!o.offline) throw new SaleError(`${o.title}: the stock left here is past its expiry date. Take it off the shelf and don’t sell it.`);
+    for (const r of expiredStock) {
+      if (left <= 0) break;
+      const take = Math.min(left, r.available);
+      used.push({ lotId: r.id, quantity: take });
+      left -= take;
+      expired = true;
+    }
+  }
   if (left > 0) {
-    let lotId = rows.at(-1)?.id;
+    let lotId = (fresh.at(-1) ?? rows.at(-1))?.id;
     if (!lotId) {
       // No lot yet (no opening stock): a placeholder lot, so the shortage is visible and countable
       const code = `UNCOUNTED-${dateParts(at).yymmdd}`;
@@ -417,7 +526,7 @@ async function pickLots(tx: Tx, ctx: TillContext, stockItemId: number, quantity:
     const existing = used.find((u) => u.lotId === lotId);
     if (existing) existing.quantity += left; else used.push({ lotId: lotId!, quantity: left });
   }
-  return used;
+  return { used, expired };
 }
 
 /** Void a completed sale: online only (refunds can't happen offline). Cashiers need an approval. */
@@ -442,6 +551,14 @@ async function voidSale(tx: Tx, ctx: TillContext, op: z.infer<typeof Void>) {
   const at = new Date(op.at);
   if (taken.length) {
     await tx.insert(payments).values(taken.filter((p) => p.amountCents > 0).map((p) => ({ organisationId: ctx.organisationId, orderId: order.id, method: p.method, tender: p.tender, amountCents: -p.amountCents, reference: p.reference, status: 'refunded', cashSessionId: s.id, staffId: op.staffId, createdAt: at })));
+  }
+  const credit = taken.filter((p) => p.method === 'store_credit' && p.amountCents > 0).reduce((n, p) => n + p.amountCents, 0);
+  if (credit > 0 && order.accountId && !order.training) {
+    const [a] = await tx.select({ id: customerAccounts.id, storeCreditCents: customerAccounts.storeCreditCents }).from(customerAccounts).where(eq(customerAccounts.id, order.accountId)).for('update');
+    if (a) {
+      await tx.insert(storeCreditEntries).values({ organisationId: ctx.organisationId, accountId: a.id, amountCents: credit, reason: 'void', refType: 'order', refId: order.number, staffId: op.staffId });
+      await tx.update(customerAccounts).set({ storeCreditCents: a.storeCreditCents + credit }).where(eq(customerAccounts.id, a.id));
+    }
   }
   await tx.update(orders).set({ status: 'cancelled', paymentStatus: order.paidCents > 0 ? 'refunded' : order.paymentStatus, cancelledAt: at, note: `Voided: ${op.reason}` }).where(eq(orders.id, order.id));
   await writeAudit(tx, { organisationId: ctx.organisationId, action: 'sale.void', actorStaffId: op.staffId, locationId: order.locationId, deviceId: ctx.deviceId, entityType: 'order', entityId: order.id, before: { status: order.status, paidCents: order.paidCents }, after: { status: 'cancelled', reason: op.reason } });

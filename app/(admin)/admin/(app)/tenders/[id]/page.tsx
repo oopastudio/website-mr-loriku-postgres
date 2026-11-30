@@ -17,6 +17,7 @@ import { fmtDate } from '../../data';
 import { money, plain } from '../../purchasing/data';
 import { daysLeft, diliInput, DOC_LABELS, DOC_PILL, fmtDay, isOpen, listLibrary, listStaff, TENDER_LABELS, TENDER_PILL, TYPE_LABELS } from '../data';
 import { EmptyRows } from '../../EmptyRows';
+import { statusLabel } from '../../labels';
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await staffTr())('Tender') };
@@ -176,7 +177,7 @@ export default async function TenderPage({ params, searchParams }: { params: Pro
                             <form action={completeMilestoneAction} className="adm-row">
                               <input type="hidden" name="tenderId" value={t.id} /><input type="hidden" name="milestoneId" value={m.id} />
                               {m.kind === 'delivery' ? (
-                                <select name="docketId" defaultValue="" aria-label={tr('Delivery docket')} style={{ width: 180 }}><option value="">{tr('No docket')}</option>{dockets.map((d) => <option key={d.id} value={d.id}>{d.number} · {tr.msg(d.status.replace(/_/g, ' '))}</option>)}</select>
+                                <select name="docketId" defaultValue="" aria-label={tr('Delivery docket')} style={{ width: 180 }}><option value="">{tr('No docket')}</option>{dockets.map((d) => <option key={d.id} value={d.id}>{d.number} · {statusLabel(tr, d.status)}</option>)}</select>
                               ) : (
                                 <select name="invoiceId" defaultValue="" aria-label={tr('Invoice')} style={{ width: 180 }}><option value="">{tr('No invoice')}</option>{invs.map((i) => <option key={i.id} value={i.id}>{i.number} · {money(i.totalCents)}</option>)}</select>
                               )}

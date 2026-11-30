@@ -1,13 +1,11 @@
 'use server';
 
+import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { requireStaff } from '@/lib/auth/staff';
 import { PermissionDenied } from '@/lib/permissions';
-import { withOrg } from '@/lib/db/client';
-import { ApprovalError, requestApproval } from '@/modules/approvals/service';
-import { concession, convertQuote, createQuote, QuoteError, reviseQuote, sendQuote, type QuoteInput } from '@/modules/orders/quotes';
-import { quotes } from '@/modules/orders/schema';
-import { eq } from 'drizzle-orm';
+import { ApprovalError } from '@/modules/approvals/service';
+import { applyApprovedAmount, convertQuote, createQuote, QuoteError, requestQuoteApproval, reviseQuote, sendQuote, type QuoteInput } from '@/modules/orders/quotes';
 import { InventoryError } from '@/modules/inventory/service';
 import { OrderError } from '@/modules/orders/checkout';
 
@@ -47,7 +45,7 @@ function quoteInput(f: FormData): QuoteInput {
   const companyId = str(f, 'companyId') ? int(f, 'companyId') : null;
   return {
     companyId, customerName: str(f, 'customerName') || undefined, customerPhone: str(f, 'customerPhone') || undefined, customerEmail: str(f, 'customerEmail') || undefined, lines,
-    termsDays: str(f, 'termsDays') ? int(f, 'termsDays') : null, validUntil: str(f, 'validUntil') || undefined, discountCents: str(f, 'discount') ? cents(f, 'discount') : 0, depositDueCents: str(f, 'deposit') ? cents(f, 'deposit') : 0, note: str(f, 'note'),
+    termsDays: str(f, 'termsDays') ? int(f, 'termsDays') : null, validUntil: str(f, 'validUntil') || undefined, discountCents: str(f, 'discount') ? cents(f, 'discount') : 0, depositDueCents: str(f, 'deposit') ? cents(f, 'deposit') : undefined, // blank: the deposit rule (29 Nov test, low) note: str(f, 'note'),
   };
 }
 
@@ -65,10 +63,18 @@ export async function reviseQuoteAction(f: FormData) {
   await run(quote(id), wasSent ? 'New version saved as a draft. Send it to replace the old link.' : 'Draft saved.', () => reviseQuote(actor, id, quoteInput(f)), (r) => quote((r as { id: number }).id));
 }
 
+/** The customer link goes to the page in a short-lived cookie, not the URL, so the token stays out of the
+ *  browser history (29 Nov test, low). */
+const linkCookie = (id: number) => `quote_link_${id}`; // read by quotes/[id]/page.tsx
+
 export async function sendQuoteAction(f: FormData) {
   const { actor } = await requireStaff();
   const id = int(f, 'quoteId');
-  await run(quote(id), 'Sent. Copy the link now: it is shown only once.', () => sendQuote(actor, id), undefined, (r) => ({ link: (r as { path: string }).path }));
+  await run(quote(id), 'Sent. Copy the link now: it is shown only once.', async () => {
+    const r = await sendQuote(actor, id);
+    (await cookies()).set(linkCookie(id), r.path, { httpOnly: true, sameSite: 'strict', secure: process.env.NODE_ENV === 'production', path: quote(id), maxAge: 300 });
+    return r;
+  });
 }
 
 export async function convertQuoteAction(f: FormData) {
@@ -82,10 +88,12 @@ export async function convertQuoteAction(f: FormData) {
 export async function requestQuoteApprovalAction(f: FormData) {
   const { actor } = await requireStaff();
   const id = int(f, 'quoteId');
-  await run(quote(id), 'Approval requested. A Manager has been notified; send the quote once it is approved.', () => withOrg(async (tx) => {
-    const [q] = await tx.select().from(quotes).where(eq(quotes.id, id));
-    if (!q || q.status !== 'draft') throw new QuoteError('Only a draft needs approval.');
-    const given = await concession(tx, q);
-    return requestApproval(tx, actor, { type: 'discount', refType: 'quote', refId: String(q.id), amountCents: given.total, details: { number: `${q.number} version ${q.version}`, discountCents: given.discount, belowListCents: given.below }, reason: str(f, 'reason'), note: str(f, 'note'), locationId: null });
-  }, actor.organisationId));
+  await run(quote(id), 'Approval requested. A Manager has been notified; send the quote once it is approved.', () => requestQuoteApproval(actor, id, { reason: str(f, 'reason'), note: str(f, 'note') }));
+}
+
+/** "Approve with changes": lowers the draft's discount to what the Manager approved (29 Nov test, M5). */
+export async function applyApprovedAmountAction(f: FormData) {
+  const { actor } = await requireStaff();
+  const id = int(f, 'quoteId');
+  await run(quote(id), 'The discount now matches the approved amount. Send the quote when it’s ready.', () => applyApprovedAmount(actor, id));
 }

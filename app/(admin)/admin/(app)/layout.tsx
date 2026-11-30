@@ -95,6 +95,7 @@ const SECTIONS: { key: Key | null; icon: IconName; items: Entry[] }[] = [
 ];
 const BOTTOM: Entry[] = [
   { href: '/admin/settings/fulfilment', key: 'nav.fulfilment', icon: 'fulfilment', permission: 'settings.manage' },
+  { href: '/admin/outbox', key: 'nav.outbox', icon: 'mail', permission: 'settings.manage' }, // (29 Nov test, M3)
   { href: '/admin/settings', key: 'nav.settings', icon: 'settings', permission: 'settings.manage' },
 ];
 
@@ -124,7 +125,9 @@ export default async function AdminAppLayout({ children }: { children: React.Rea
   const toItem = (e: Entry): NavItem => ({ href: e.href, label: t(e.key), icon: e.icon, badge: e.badge ? badges[e.badge] : undefined });
   const sections: NavSection[] = SECTIONS.flatMap((sec) => {
     const [head, ...rest] = sec.items.filter(allowed).map(toItem);
-    return head ? [{ ...head, label: sec.key ? t(sec.key) : head.label, icon: sec.icon, items: rest }] : [];
+    // Without Accounts (Sales Staff) the Customers entry would open Tenders: it is called Tenders then (29 Nov test, low)
+    const own = !(sec.key === 'nav.sec.customers' && head?.href !== '/admin/accounts');
+    return head ? [{ ...head, label: sec.key && own ? t(sec.key) : head.label, icon: own ? sec.icon : head.icon, items: rest }] : [];
   });
   const roleNames = [...new Set(s.actor.roles.map((r) => ROLE_NAMES[r.role]?.[lang] ?? r.role))];
   const initials = s.staff.name.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();

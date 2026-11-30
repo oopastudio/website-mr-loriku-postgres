@@ -74,14 +74,16 @@ export default async function CountPage({ params, searchParams }: { params: Prom
       <Flash ok={sp.ok} error={sp.error} />
       {c.status === 'submitted' && <p className="adm-msg info">{tr('Submitted by {name} on {date}.', { name: count.by ?? '', date: fmtDate(c.submittedAt, tr.lang) })} {canApprove ? tr('Check the differences, then approve or reject.') : c.submittedBy === s.staff.id ? tr('A Manager or the Owner approves it; nobody approves their own count.') : tr('Waiting for a Manager or the Owner.')}</p>}
       {c.status === 'approved' && <p className="adm-msg ok">{tr('Approved by {name} on {date}.', { name: count.decider ?? '', date: fmtDate(c.decidedAt, tr.lang) })} {c.ledgerGroupId ? <>{tr('Differences posted to')} <a href={`/admin/inventory/ledger?location=${c.locationId}&reason=count`}>{tr('stock history')}</a>.</> : tr('No differences.')}</p>}
+      {c.status !== 'open' && c.status !== 'rejected' && <p className="adm-sub">{tr('Only the difference is posted: sales and other moves after an item was counted are kept, so “Now” can differ from “Counted”.')}</p>}
       {c.status === 'rejected' && <p className="adm-msg bad">{tr('Rejected by {name} on {date}', { name: count.decider ?? '', date: fmtDate(c.decidedAt, tr.lang) })}{c.decisionNote && `: ${c.decisionNote}`}. {tr('Stock was not changed.')}</p>}
 
       <div className="adm-table-wrap">
         <table className="adm-table">
-          <thead><tr><th>{tr('Item')}</th><th>{tr('Lot')}</th><th className="adm-num">{c.status === 'open' ? tr('In system') : tr('In system when submitted')}</th><th className="adm-num">{tr('Counted')}</th><th className="adm-num">{tr('Difference')}</th><th /></tr></thead>
+          <thead><tr><th>{tr('Item')}</th><th>{tr('Lot')}</th><th className="adm-num">{tr('In system when counted')}</th><th className="adm-num">{tr('Counted')}</th><th className="adm-num">{tr('Difference')}</th><th className="adm-num">{tr('Now')}</th><th /></tr></thead>
           <tbody>
             {lines.map(({ l, lot, expires, sku, variant, product, current }) => {
-              const base = c.status === 'open' ? current : (l.expected ?? 0);
+              // Expected is taken when the line is counted (29 Nov test, R2-M2); "Now" shows moves since
+              const base = l.expected ?? current;
               const d = diffOf(l.counted, base);
               return (
                 <tr key={l.id}>
@@ -90,6 +92,7 @@ export default async function CountPage({ params, searchParams }: { params: Prom
                   <td className="adm-num">{base}</td>
                   <td className="adm-num"><b>{l.counted}</b></td>
                   <td className={`adm-num ${d < 0 ? 'adm-neg' : d > 0 ? 'adm-pos' : ''}`}>{d > 0 ? '+' : ''}{d}</td>
+                  <td className="adm-num">{current}{c.status === 'submitted' && current + d < 0 && <div className="adm-sub adm-neg">{tr('Sold since counting: count again')}</div>}</td>
                   <td style={{ textAlign: 'right' }}>
                     {c.status === 'open' && canCount && (
                       <form action={removeCountLineAction} className="adm-inline">
@@ -101,7 +104,7 @@ export default async function CountPage({ params, searchParams }: { params: Prom
                 </tr>
               );
             })}
-            {!lines.length && <EmptyRows cols={6}>{tr('Nothing counted yet.')}</EmptyRows>}
+            {!lines.length && <EmptyRows cols={7}>{tr('Nothing counted yet.')}</EmptyRows>}
           </tbody>
         </table>
       </div>
@@ -124,6 +127,7 @@ export default async function CountPage({ params, searchParams }: { params: Prom
               </select>
               <input name="lotCode" placeholder={tr('New lot code (optional)')} style={{ minWidth: 150 }} aria-label={tr('New lot code')} />
               <input name="expiresOn" type="date" aria-label={tr('Expiry for a new lot')} style={{ minWidth: 140 }} />
+              <label className="adm-row" style={{ gap: 6, minHeight: 44 }}><input type="checkbox" name="expiredOk" value="1" /> {tr('It has expired')}</label>
               <input name="counted" type="number" min={0} step={1} placeholder={tr('Counted')} required style={{ minWidth: 100, width: 100 }} aria-label={tr('Counted')} />
               <button className="adm-btn">{tr('Save')}</button>
             </form>

@@ -5,7 +5,7 @@ import { clientIp, requireStaff } from '@/lib/auth/staff';
 import { PermissionDenied } from '@/lib/permissions';
 import { withOrg } from '@/lib/db/client';
 import { ApprovalError, requestApproval } from '@/modules/approvals/service';
-import { closePeriod, FinanceError, ignoreLine, importStatement, markReceived, matchLine, reopenPeriod } from '@/modules/finance/service';
+import { closePeriod, FinanceError, ignoreLine, importStatement, markReceived, matchLine, matchLineToSales, reopenPeriod, ReusedReference } from '@/modules/finance/service';
 
 const back = (path: string, p: Record<string, string>) => `${path}?${new URLSearchParams(p)}`;
 
@@ -40,12 +40,26 @@ export async function importStatementAction(f: FormData) {
 
 export async function matchAction(f: FormData) {
   const { actor } = await requireStaff();
-  await run('/admin/finance/bank', 'Matched.', () => matchLine(actor, Number(f.get('lineId')), Number(f.get('paymentId'))));
+  // A chosen transfer of the same amount, or sale numbers typed in (one transfer can pay several sales) (29 Nov test, R2-M7)
+  const sales = String(f.get('sales') ?? '').trim();
+  const lineId = Number(f.get('lineId'));
+  await run('/admin/finance/bank', 'Matched.', () => (sales ? matchLineToSales(actor, lineId, sales) : matchLine(actor, lineId, Number(f.get('paymentId')))));
 }
 
 export async function markReceivedAction(f: FormData) {
   const { actor } = await requireStaff();
-  await run('/admin/finance/bank', 'Marked as received.', () => markReceived(actor, Number(f.get('paymentId')), String(f.get('reference') ?? '')));
+  const paymentId = Number(f.get('paymentId')), reference = String(f.get('reference') ?? '');
+  let target = back('/admin/finance/bank', { ok: 'Marked as received.' });
+  try {
+    await markReceived(actor, paymentId, reference, { confirmReused: f.get('confirmReused') === '1' });
+  } catch (e) {
+    // A reused reference comes back to the same row with a box to confirm it (29 Nov test, R2-M7)
+    if (e instanceof ReusedReference) target = back('/admin/finance/bank', { error: e.message, confirm: String(paymentId), ref: reference.trim() });
+    else if (e instanceof PermissionDenied) target = back('/admin/finance/bank', { error: 'not_allowed' });
+    else if (e instanceof FinanceError) target = back('/admin/finance/bank', { error: e.message });
+    else throw e;
+  }
+  redirect(target);
 }
 
 export async function ignoreAction(f: FormData) {

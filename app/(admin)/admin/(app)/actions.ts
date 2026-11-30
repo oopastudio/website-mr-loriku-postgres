@@ -8,7 +8,7 @@ import { PermissionDenied } from '@/lib/permissions';
 import { ROLES, type RoleKey } from '@/lib/permissions/matrix';
 import { SETTING_KEYS, type SettingKey } from '@/lib/settings/defaults';
 import {
-  assignRole, createStaff, deactivateStaff, InputError, registerDevice, removeRole, resetCredentials, revokeDevice, setLanguage, updateSetting,
+  assignRole, createStaff, deactivateStaff, InputError, registerDevice, removeRole, resetCredentials, parseSetting, revokeDevice, setLanguage, updateSetting,
 } from '@/modules/identity/admin';
 
 // Thin wrappers: read the form, call the module (which checks permissions and writes the audit row),
@@ -100,7 +100,10 @@ export async function revokeDeviceAction(f: FormData) {
 export async function updateSettingsAction(f: FormData) {
   const { actor } = await requireStaff();
   await run('/admin/settings', 'Settings saved.', async (ip) => {
-    for (const key of SETTING_KEYS) if (f.has(key)) await updateSetting(actor, key as SettingKey, String(f.get(key)), { ip });
+    // Check every value before saving any, so a bad one doesn't leave the form half saved (29 Nov test)
+    const keys = SETTING_KEYS.filter((key) => f.has(key));
+    for (const key of keys) parseSetting(key as SettingKey, String(f.get(key)));
+    for (const key of keys) await updateSetting(actor, key as SettingKey, String(f.get(key)), { ip });
   });
 }
 

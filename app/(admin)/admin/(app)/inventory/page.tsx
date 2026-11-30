@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { variantIdFromCode } from '@/lib/barcode';
 import { staffTr } from '@/lib/i18n/server';
 import { and, asc, eq, like as likeOp, or, sql, type SQL } from 'drizzle-orm';
 import { requireStaff } from '@/lib/auth/staff';
@@ -33,7 +34,8 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
   const where: SQL[] = [eq(stockItems.tracked, true)];
   if (sp.q) {
     const like = `%${sp.q.replace(/[%_]/g, '')}%`;
-    where.push(or(likeOp(products.title, like), likeOp(variants.sku, like), likeOp(variants.barcode, like))!);
+    const labelId = variantIdFromCode(sp.q); // a scanned internal label code (29 Nov test, R2-M13)
+    where.push(labelId ? eq(variants.id, labelId) : or(likeOp(products.title, like), likeOp(variants.sku, like), likeOp(variants.barcode, like))!);
   }
   if (show === 'stocked') where.push(sql`(${stockLevels.available} + ${stockLevels.committed} + ${stockLevels.damaged} + ${stockLevels.onHold} + ${stockLevels.incoming}) <> 0`);
   if (show === 'negative') where.push(sql`${stockLevels.available} < 0`);

@@ -91,6 +91,8 @@ export async function createDocket(actor: Actor, input: DocketInput) {
   requirePermission(actor, 'order.pick_pack_dispatch');
   const want = input.lines.filter((l) => l.quantity > 0);
   if (!want.length) fail('Choose what goes on the docket.');
+  // A wrong package count is refused, not quietly saved as 1 (29 Nov test, R2-L4)
+  if (input.packages != null && (!Number.isInteger(input.packages) || input.packages < 1)) fail('Packages must be a whole number, 1 or more.');
   return withOrg(async (tx) => {
     const [o] = await tx.select().from(orders).where(eq(orders.id, input.orderId)).for('update');
     if (!o || o.status !== 'open') return fail('Only an open order can go out on a docket.');
@@ -170,6 +172,11 @@ export async function recordDelivery(actor: Actor, docketId: number, input: Deli
     if (d.status !== 'dispatched') fail(d.status.startsWith('delivered') ? 'This docket was already signed for on another device.' : 'Dispatch the docket before recording delivery.');
     const dl = await tx.select().from(docketLines).where(eq(docketLines.docketId, d.id));
     const ex = (input.exceptions ?? []).filter((e) => e.quantity > 0);
+    const perLine = new Map<number, number>();
+    for (const e of ex) perLine.set(e.docketLineId, (perLine.get(e.docketLineId) ?? 0) + e.quantity);
+    for (const [lineId, n] of perLine) if (n > (dl.find((x) => x.id === lineId)?.quantity ?? 0)) fail('Exceptions on an item can’t add up to more than was sent.');
+    if (new Set(ex.map((e) => e.docketLineId)).size !== ex.length) fail('Record one exception per item.');
+    if (input.deliveredAt && new Date(input.deliveredAt).getTime() > Date.now() + 10 * 60_000) fail('The delivery time is in the future. Check the phone’s clock.');
     for (const e of ex) {
       const line = dl.find((x) => x.id === e.docketLineId) ?? fail('That item isn’t on this docket.');
       if (e.quantity > line.quantity) fail('An exception can’t be more than was sent.');
@@ -193,10 +200,13 @@ export async function recordDelivery(actor: Actor, docketId: number, input: Deli
       // On account nothing is paid back: the invoice covers only what was accepted
       const onAccount = o.paymentMethod === 'terms' && !!o.companyId;
       let refundCents = 0;
+      // Nothing is paid back beyond what was actually paid (a bank transfer still awaiting pays nothing back)
+      let refundable = onAccount ? 0 : Math.max(0, o.paidCents);
       for (const e of ex) {
         const line = dl.find((x) => x.id === e.docketLineId)!;
         const [ol] = await tx.select().from(orderLines).where(eq(orderLines.id, line.orderLineId));
-        const cents = onAccount ? 0 : Math.round((ol.totalCents * e.quantity) / ol.quantity);
+        const cents = Math.min(refundable, Math.round((ol.totalCents * e.quantity) / ol.quantity));
+        refundable -= cents;
         refundCents += cents;
         await tx.insert(returnLines).values({ organisationId: actor.organisationId, returnId: r.id, orderLineId: ol.id, quantity: e.quantity, reason: EXCEPTION_REASON[e.type], lotId: line.lots[0]?.lotId ?? null, refundCents: cents });
       }

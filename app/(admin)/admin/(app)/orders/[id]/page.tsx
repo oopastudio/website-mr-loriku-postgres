@@ -11,15 +11,17 @@ import { staff } from '@/modules/identity/schema';
 import { PAYMENT_METHODS } from '@/modules/orders/checkout';
 import { deliveryDockets, docketLines } from '@/modules/orders/schema';
 import { orderView } from '@/modules/orders/storefront';
+import { lots } from '@/modules/inventory/schema';
 import { poLines, purchaseOrders } from '@/modules/purchasing/schema';
 import { cashSessions, orderLines, orders, payments, tills } from '@/modules/sales/schema';
 import { Flash } from '../../Flash';
 import { canAccounts, canDockets, canReturns } from '../../access';
 import { fmtDate, fmtDay } from '../../data';
 import { DOCKET_PILL, DOCKET_STATUS } from '../../dockets/data';
-import { cancelOrderAction, changeDepositAction, createDocketAction, handOverAction, markReadyAction, requestDepositApprovalAction, specialOrderAction, staffDecisionAction } from '../actions';
+import { cancelOrderAction, changeDepositAction, createDocketAction, handOverAction, markReadyAction, requestDepositApprovalAction, specialOrderAction, staffApproveOrderAction, staffDecisionAction, staffDeclineOrderAction } from '../actions';
 import { phone } from '@/lib/format';
 import { staffTr } from '@/lib/i18n/server';
+import { statusLabel } from '../../labels';
 
 export async function generateMetadata(): Promise<Metadata> { return { title: (await staffTr())('Sale') }; }
 const money = (c: number) => `${c < 0 ? '−' : ''}$${(Math.abs(c) / 100).toFixed(2)}`;
@@ -52,7 +54,10 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
         and(eq(approvalRequests.refType, 'order'), eq(approvalRequests.refId, String(id))),
       )),
     };
-    if (row.o.channel === 'till') return { ...base, extra: null };
+    // Lot codes for the lines, not ids (29 Nov test)
+    const lotIds = [...new Set(base.lines.flatMap((l) => (l.lots ?? []).map((u) => u.lotId)))];
+    const lotCodes = new Map((lotIds.length ? await tx.select({ id: lots.id, code: lots.code }).from(lots).where(inArray(lots.id, lotIds)) : []).map((r) => [r.id, r.code]));
+    if (row.o.channel === 'till') return { ...base, lotCodes, extra: null };
     const view = (await orderView(tx, id))!;
     const draftQty = await tx.select({ lineId: docketLines.orderLineId, q: docketLines.quantity }).from(docketLines).innerJoin(deliveryDockets, eq(deliveryDockets.id, docketLines.docketId))
       .where(and(eq(deliveryDockets.orderId, id), eq(deliveryDockets.status, 'draft')));
@@ -60,7 +65,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
     const pos = poIds.length ? await tx.select({ lineId: poLines.id, poId: purchaseOrders.id, number: purchaseOrders.number, status: purchaseOrders.status }).from(poLines).innerJoin(purchaseOrders, eq(purchaseOrders.id, poLines.poId)).where(inArray(poLines.id, poIds)) : [];
     const [company] = row.o.companyId ? await tx.select({ id: companies.id, name: companies.name }).from(companies).where(eq(companies.id, row.o.companyId)) : [];
     const sessions = await tx.select({ id: cashSessions.id, number: cashSessions.number }).from(cashSessions).where(and(eq(cashSessions.locationId, row.o.locationId), eq(cashSessions.status, 'open'), eq(cashSessions.training, false))).orderBy(asc(cashSessions.openedAt));
-    return { ...base, extra: { view, draftQty, pos, company: company ?? null, sessions } };
+    return { ...base, lotCodes, extra: { view, draftQty, pos, company: company ?? null, sessions } };
   }, s.actor.organisationId);
   if (!data) notFound();
   const o = data.o;
@@ -93,7 +98,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
           </div>
         </div>
         <div className="adm-row">
-          {o.flags.map((f) => <span key={f} className="adm-pill bad">{tr.msg(f.replace(/_/g, ' '))}</span>)}
+          {o.flags.map((f) => <span key={f} className="adm-pill bad">{statusLabel(tr, f)}</span>)}
           {x && open && <span className="adm-pill lim">{tr.msg(FULFIL[o.fulfilmentStatus] ?? label(o.fulfilmentStatus))}</span>}
           <span className={`adm-pill ${o.status === 'cancelled' ? 'bad' : 'ok'}`}>{o.status === 'cancelled' ? (o.channel === 'till' ? tr('voided') : tr('cancelled')) : tr.msg(o.status)}</span>
         </div>
@@ -107,11 +112,11 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
           <h2 style={{ marginTop: 0 }}>{tr('Waiting for approval')}</h2>
           <p className="adm-muted">{tr('The account is on credit hold, so the Owner or Accountant decides whether this order goes ahead. No stock is set aside until it is approved.')}</p>
           {can(s.actor, 'credit.release') ? (
-            <form action={staffDecisionAction} className="adm-filters" style={{ marginBottom: 0 }}>
+            <form action={staffDecisionAction} className="adm-filters" style={{ marginBottom: 0 }}><button type="submit" disabled hidden aria-hidden="true" tabIndex={-1} />{/* Enter in the note does nothing (29 Nov round 2) */}
               <input type="hidden" name="orderId" value={o.id} />
               <label className="grow">{tr('Note for the customer (optional)')} <input name="note" maxLength={300} placeholder={tr('For example: approved until the March invoice is paid')} /></label>
-              <button className="adm-btn" name="decision" value="approve">{tr('Approve order')}</button>
-              <button className="adm-btn danger" name="decision" value="reject">{tr('Decline and cancel')}</button>
+              <button className="adm-btn" name="decision" value="approve" formAction={staffApproveOrderAction}>{tr('Approve order')}</button>
+              <button className="adm-btn danger" name="decision" value="reject" formAction={staffDeclineOrderAction}>{tr('Decline and cancel')}</button>
             </form>
           ) : <p className="adm-muted" style={{ marginBottom: 0 }}>{tr('Your role can’t release credit holds.')}</p>}
         </section>
@@ -125,7 +130,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
               {data.lines.map((l) => (
                 <tr key={l.id}>
                   <td>
-                    {l.title}<div className="adm-sub">{l.sku}{l.custom && ` · ${tr('custom item')}`}{seesMoney && l.listPriceCents != null && l.listPriceCents !== l.unitPriceCents && ` · ${tr('list {price}', { price: money(l.listPriceCents) })}`}{l.lots?.length ? ` · ${tr('lot {lots}', { lots: l.lots.map((u) => u.lotId).join(', ') })}` : ''}</div>
+                    {l.title}<div className="adm-sub">{l.sku}{l.custom && ` · ${tr('custom item')}`}{seesMoney && l.listPriceCents != null && l.listPriceCents !== l.unitPriceCents && ` · ${tr('list {price}', { price: money(l.listPriceCents) })}`}{l.lots?.length ? ` · ${tr('lot {lots}', { lots: l.lots.map((u) => data.lotCodes.get(u.lotId) ?? u.lotId).join(', ') })}` : ''}</div>
                     {x && <div className="adm-sub">{[l.committed && tr('{n} set aside', { n: l.committed }), l.fulfilled && tr('{n} sent', { n: l.fulfilled }), l.backordered && tr('{n} on back order', { n: l.backordered }), l.returned && tr('{n} returned', { n: l.returned }), l.special && tr('special order')].filter(Boolean).join(' · ')}</div>}
                     {l.names?.length ? <div className="adm-sub">{tr('Names: {names}', { names: l.names.join(', ') })}</div> : null}
                   </td>
@@ -155,7 +160,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
           )}
           {data.pays.map((p) => <div key={p.id} className="adm-between" style={{ marginBottom: 8 }}><span>{TENDER[p.method] ? tr.msg(TENDER[p.method]) : p.method}{p.kind === 'deposit' && <span className="adm-sub"> · {tr('deposit')}</span>}{p.reference && <span className="adm-sub"> · {p.reference}</span>}{p.status !== 'captured' && <span className="adm-sub"> · {tr.msg(p.status)}</span>}</span><b>{money(p.amountCents)}</b></div>)}
           {!data.pays.length && <p className="adm-muted">{tr('Not paid yet.')}</p>}
-          <p><span className={`adm-pill ${o.paymentStatus === 'paid' ? 'ok' : 'warn'}`}>{tr.msg(o.paymentStatus.replace(/_/g, ' '))}</span></p>
+          <p><span className={`adm-pill ${o.paymentStatus === 'paid' ? 'ok' : 'warn'}`}>{statusLabel(tr, o.paymentStatus)}</span></p>
 
           {x && open && depositDecision !== 'deny' && (
             <details>
@@ -196,7 +201,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
               {contact.address && o.deliveryAddress && <p className="adm-sub" style={{ whiteSpace: 'pre-line' }}>{tr('Deliver to: {address}', { address: o.deliveryAddress })}</p>}
             </>
           )}
-          {data.approvals.length > 0 && <><h2>{tr('Approvals')}</h2>{data.approvals.map((a) => <p key={a.id} style={{ margin: '0 0 4px' }}><a href={`/admin/approvals/${a.id}`}>{a.number}</a> <span className="adm-sub">{tr.msg(a.type.replace(/_/g, ' '))} · {tr.msg(a.status.replace(/_/g, ' '))}{a.decidedOnTill && ` · ${tr('on till')}`}</span></p>)}</>}
+          {data.approvals.length > 0 && <><h2>{tr('Approvals')}</h2>{data.approvals.map((a) => <p key={a.id} style={{ margin: '0 0 4px' }}><a href={`/admin/approvals/${a.id}`}>{a.number}</a> <span className="adm-sub">{statusLabel(tr, a.type)} · {statusLabel(tr, a.status)}{a.decidedOnTill && ` · ${tr('on till')}`}</span></p>)}</>}
         </aside>
       </div>
 
@@ -218,9 +223,9 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
                             <td>{l.title}<div className="adm-sub">{l.sku}</div></td>
                             <td className="adm-num">{l.backordered}</td>
                             <td>
-                              {l.special ? <span>{tr('Special order')}{po && <> {tr('on')} <a href={`/admin/purchasing/orders/${po.poId}`}>{po.number}</a> <span className="adm-sub">{tr.msg(po.status.replace(/_/g, ' '))}</span></>}</span>
+                              {l.special ? <span>{tr('Special order')}{po && <> {tr('on')} <a href={`/admin/purchasing/orders/${po.poId}`}>{po.number}</a> <span className="adm-sub">{statusLabel(tr, po.status)}</span></>}</span>
                                 : open && l.stockItemId && can(s.actor, 'po.draft') ? (
-                                  <form action={specialOrderAction}><input type="hidden" name="orderId" value={o.id} /><input type="hidden" name="orderLineId" value={l.id} /><button className="adm-btn ghost small">{tr('Order from supplier')}</button></form>
+                                  <form action={specialOrderAction}><input type="hidden" name="orderId" value={o.id} /><input type="hidden" name="orderLineId" value={l.id} /><button className="adm-btn ghost small" style={{ whiteSpace: 'normal', minHeight: 44, maxWidth: '100%' }}>{tr('Order from supplier')}</button>{/* wraps at phone width (29 Nov round 2, R2-L9) */}</form>
                                 ) : null}
                             </td>
                           </tr>
@@ -288,8 +293,8 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
                 <div className="adm-between"><h2 style={{ margin: 0 }}>{tr('Customisation')}</h2>{can(s.actor, 'customisation.view') && <a href="/admin/customisation">{tr('All jobs')}</a>}</div>
                 {x.view.jobs.map((j) => (
                   <div key={j.id} className="adm-between" style={{ marginTop: 8 }}>
-                    <span>{j.number} <span className="adm-sub">{tr.msg(label(j.service))}{j.dueOn && ` · ${tr('due {date}', { date: fmtDay(j.dueOn, tr.lang) })}`}</span></span>
-                    <span className={`adm-pill ${JOB_PILL[j.status] ?? 'lim'}`}>{tr.msg(label(j.status))}</span>
+                    <span>{j.number} <span className="adm-sub">{statusLabel(tr, j.service)}{j.dueOn && ` · ${tr('due {date}', { date: fmtDay(j.dueOn, tr.lang) })}`}</span></span>
+                    <span className={`adm-pill ${JOB_PILL[j.status] ?? 'lim'}`}>{statusLabel(tr, j.status)}</span>
                   </div>
                 ))}
               </section>
@@ -301,7 +306,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
                 {x.view.returns.map((r) => (
                   <div key={r.id} className="adm-between" style={{ marginTop: 8 }}>
                     <span>{canReturns(s.actor) ? <a href={`/admin/customer-returns/${r.id}`}>{r.number}</a> : r.number} <span className="adm-sub">{fmtDate(r.createdAt, tr.lang)}{r.source === 'docket' && ` · ${tr('at delivery')}`}{seesMoney && r.refundCents ? ` · ${tr('refund {amount}', { amount: money(r.refundCents) })}` : ''}</span></span>
-                    <span className={`adm-pill ${RETURN_PILL[r.status] ?? ''}`}>{tr.msg(label(r.status))}</span>
+                    <span className={`adm-pill ${RETURN_PILL[r.status] ?? ''}`}>{statusLabel(tr, r.status)}</span>
                   </div>
                 ))}
               </section>

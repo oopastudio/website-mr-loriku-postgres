@@ -5,16 +5,18 @@ import { requireStaff } from '@/lib/auth/staff';
 import { staffTr } from '@/lib/i18n/server';
 import { withOrg } from '@/lib/db/client';
 import { can } from '@/lib/permissions';
-import { diliDay } from '@/modules/platform/fx';
+import { diliDay, rateOn, toUsd } from '@/modules/platform/fx';
+import { RATE_TOLERANCE } from '@/modules/purchasing/payables';
 import type { Variance } from '@/modules/purchasing/payables';
 import { poLines, purchaseOrders, supplierAllocations, supplierBillLines, supplierBills, supplierPayments, suppliers } from '@/modules/purchasing/schema';
 import { acceptVarianceAction, applyCreditAction, payBillAction, voidBillAction } from '../../actions';
 import { Flash } from '../../../Flash';
 import { NotAllowed } from '../../../NotAllowed';
-import { itemNames, label, money, plain } from '../../data';
+import { itemNames, money, plain } from '../../data';
 import { BILL_PILL, MATCH_PILL } from '../pills';
 import { canBills } from '../../../access';
 import { fmtDay } from '../../../data';
+import { statusLabel } from '../../../labels';
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await staffTr())('Supplier bill') };
@@ -41,10 +43,12 @@ export default async function BillPage({ params, searchParams }: { params: Promi
       ? await tx.select().from(supplierBills).where(and(eq(supplierBills.supplierId, b.supplierId), eq(supplierBills.kind, 'credit'), eq(supplierBills.currency, b.currency), inArray(supplierBills.status, ['open', 'part_paid']), sql`${supplierBills.total} > ${supplierBills.paid}`))
       : [];
     const items = await itemNames(tx, lines.map((x) => x.item).filter((x): x is number => x != null));
-    return { b, sup, po, lines, allocs, credits, items };
+    // Today's rate, to check the USD paid against (29 Nov test, R2-M8)
+    const todayRate = b.currency === 'USD' ? null : Number(await rateOn(tx, b.currency, diliDay()).catch(() => '0')) || null;
+    return { b, sup, po, lines, allocs, credits, items, todayRate };
   }, orgId);
   if (!data) notFound();
-  const { b, sup, po, lines, allocs, credits, items } = data;
+  const { b, sup, po, lines, allocs, credits, items, todayRate } = data;
   const pay = can(s.actor, 'supplier.bill_pay');
   const left = b.total - b.paid;
   const variances = (b.variances ?? []) as Variance[];
@@ -63,7 +67,7 @@ export default async function BillPage({ params, searchParams }: { params: Promi
         </div>
         <div className="adm-row">
           {b.kind === 'bill' && b.poId && <span className={`adm-pill ${MATCH_PILL[b.match]}`}>{tr.msg(b.match)}</span>}
-          <span className={`adm-pill ${BILL_PILL[b.status] ?? ''}`}>{tr.msg(label(b.status))}</span>
+          <span className={`adm-pill ${BILL_PILL[b.status] ?? ''}`}>{statusLabel(tr, b.status)}</span>
         </div>
       </div>
       <Flash ok={sp.ok} error={sp.error} />
@@ -136,8 +140,10 @@ export default async function BillPage({ params, searchParams }: { params: Promi
             {b.currency !== 'USD' && <label>{tr('USD that left the bank')} <input name="usd" inputMode="decimal" required style={{ width: 130 }} /></label>}
             <label>{tr('Method')} <select name="method"><option value="bank_transfer">{tr('Bank transfer')}</option><option value="cash">{tr('Cash')}</option><option value="card">{tr('Card')}</option></select></label>
             <label className="grow">{tr('Reference')} <input name="reference" placeholder={tr('Bank reference')} /></label>
+            {b.currency !== 'USD' && <label className="grow">{tr('Why the rate differs (only if over {n}% from the day’s rate)', { n: RATE_TOLERANCE * 100 })} <input name="rateNote" /></label>}
             <button className="adm-btn">{tr('Record payment')}</button>
           </form>
+          {b.currency !== 'USD' && <p className="adm-sub" style={{ marginBottom: 0 }}>{todayRate ? tr('Today’s rate: 1 {currency} = {rate} USD, so {amount} is about {usd}.', { currency: b.currency, rate: todayRate.toFixed(4), amount: money(left, b.currency), usd: money(toUsd(left, todayRate), 'USD') }) : tr('No {currency} rate is entered for today yet.', { currency: b.currency })}</p>}
         </section>
       )}
       {b.kind === 'bill' && pay && left > 0 && b.match !== 'variance' && credits.length > 0 && (

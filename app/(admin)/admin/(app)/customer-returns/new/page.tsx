@@ -110,16 +110,25 @@ export default async function NewReturnPage({ searchParams }: { searchParams: Pr
       {!anything ? <p className="adm-msg info">{o.status === 'cancelled' ? tr('This sale was voided: its payment and stock have already gone back, so there is nothing to return.') : tr('Nothing on this sale can be returned: items not handed over yet, already returned, or on an open return.')}</p> : (
         <form action={createReturnAction}>
           <input type="hidden" name="orderId" value={o.id} />
-          <div className="adm-table-wrap">
+          {/* At 390 px each line becomes a small card: item on top, quantity and reason side by side (29 Nov test, M7 / R2-L9) */}
+          <style>{`@media (max-width: 640px) {
+            .adm-ret-lines thead, .adm-ret-lines .adm-fit-wide { display: none; }
+            .adm-ret-lines tr { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 12px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+            .adm-ret-lines tr:last-child { border-bottom: 0; }
+            .adm-ret-lines td { display: block; padding: 0; border: 0; }
+            .adm-ret-lines td:first-child { grid-column: 1 / -1; white-space: normal; }
+            .adm-ret-lines select { width: 100%; min-width: 0; }
+          } @media (min-width: 641px) { .adm-ret-lines .adm-fit-narrow { display: none; } }`}</style>
+          <div className="adm-table-wrap adm-ret-lines">
             <table className="adm-table">
               <thead><tr><th>{tr('Item')}</th><th className="adm-num">{tr('Bought')}</th><th className="adm-num">{tr('Can return')}</th><th>{tr('Return')}</th><th>{tr('Reason')}</th></tr></thead>
               <tbody>
                 {lines.map(({ l, left }) => (
                   <tr key={l.id}>
-                    <td>{l.title}<div className="adm-sub">{l.sku}{(l.names?.length || l.jobId) ? ` · ${tr('personalised: faulty only')}` : ''} · {money(l.totalCents)}</div></td>
-                    <td className="adm-num">{l.quantity}</td>
-                    <td className="adm-num">{left}</td>
-                    <td>{left > 0 ? <><input type="hidden" name="lineId" value={l.id} /><input name={`qty_${l.id}`} type="number" min={0} max={left} defaultValue={0} aria-label={tr('Quantity to return')} style={{ width: 80 }} /></> : <span className="adm-muted">—</span>}</td>
+                    <td>{l.title}<div className="adm-sub">{l.sku}{(l.names?.length || l.jobId) ? ` · ${tr('personalised: faulty only')}` : ''} · {money(l.totalCents)}</div><div className="adm-sub adm-fit-narrow">{tr('Bought {n}, can return {left}', { n: l.quantity, left })}</div></td>
+                    <td className="adm-num adm-fit-wide">{l.quantity}</td>
+                    <td className="adm-num adm-fit-wide">{left}</td>
+                    <td>{left > 0 ? <><input type="hidden" name="lineId" value={l.id} /><input name={`qty_${l.id}`} type="number" min={0} max={left} defaultValue={0} aria-label={tr('Quantity to return')} style={{ width: 80, minWidth: 0 }} /></> : <span className="adm-muted">—</span>}</td>
                     <td>{left > 0 && <select name={`reason_${l.id}`} aria-label={tr('Reason')}>{Object.entries(RETURN_REASONS).map(([k, v]) => <option key={k} value={k}>{tr.msg(v)}</option>)}</select>}</td>
                   </tr>
                 ))}

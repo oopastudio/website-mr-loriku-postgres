@@ -9,11 +9,14 @@ import { purchaseOrders, supplierItems, suppliers } from '@/modules/purchasing/s
 import { setSupplierItemAction, updateSupplierAction } from '../../actions';
 import { Flash } from '../../../Flash';
 import { NotAllowed } from '../../../NotAllowed';
-import { canEditSuppliers, canPurchasing, findItems, itemNames, label, listCurrencies, money, PO_PILL, plain } from '../../data';
+import { canEditSuppliers, canPurchasing, findItems, itemNames, listCurrencies, money, PO_PILL, plain } from '../../data';
 import { SupplierFields } from '../SupplierFields';
 import { FindMore } from '../../../FindMore';
 import { fmtDay } from '../../../data';
 import { EmptyRows } from '../../../EmptyRows';
+import { statusLabel } from '../../../labels';
+
+/** Status pills in sentence case, not the stored key (29 Nov test, round-1 low). */
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await staffTr())('Supplier') };
@@ -113,7 +116,7 @@ export default async function SupplierPage({ params, searchParams }: { params: P
                 <td><a href={`/admin/purchasing/orders/${p.id}`}>{p.number}</a></td>
                 <td>{fmtDay(p.expectedOn, tr.lang)}</td>
                 {cost && <td className="adm-num">{money(p.goodsTotal, p.currency)}</td>}
-                <td><span className={`adm-pill ${PO_PILL[p.status] ?? ''}`}>{tr.msg(label(p.status))}</span></td>
+                <td><span className={`adm-pill ${PO_PILL[p.status] ?? ''}`}>{statusLabel(tr, p.status)}</span></td>
               </tr>
             ))}
             {!pos.length && <EmptyRows cols={4}>{tr('None yet.')}</EmptyRows>}

@@ -15,6 +15,7 @@ import { fmtDate } from '../../data';
 import { DOCKET_PILL, DOCKET_STATUS, EXCEPTION } from '../data';
 import { phone } from '@/lib/format';
 import { staffTr } from '@/lib/i18n/server';
+import { statusLabel } from '../../labels';
 
 export async function generateMetadata(): Promise<Metadata> { return { title: (await staffTr())('Delivery docket') }; }
 const CONDITION: Record<string, string> = { all_correct: 'Everything correct', short: 'Something missing or refused', damaged: 'Something damaged' };
@@ -99,7 +100,7 @@ export default async function DocketPage({ params, searchParams }: { params: Pro
               </form>
             </>
           )}
-          {data.rets.length > 0 && <><h2>{tr('Returns')}</h2>{data.rets.map((r) => <p key={r.id} style={{ margin: '0 0 4px' }}>{canReturns(s.actor) ? <a href={`/admin/customer-returns/${r.id}`}>{r.number}</a> : r.number} <span className="adm-sub">{tr.msg(r.status.replace(/_/g, ' '))}</span></p>)}</>}
+          {data.rets.length > 0 && <><h2>{tr('Returns')}</h2>{data.rets.map((r) => <p key={r.id} style={{ margin: '0 0 4px' }}>{canReturns(s.actor) ? <a href={`/admin/customer-returns/${r.id}`}>{r.number}</a> : r.number} <span className="adm-sub">{statusLabel(tr, r.status)}</span></p>)}</>}
         </aside>
       </div>
 

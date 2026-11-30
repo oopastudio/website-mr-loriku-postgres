@@ -143,6 +143,7 @@ export async function completeReturn(actor: Actor, returnId: number, input: Comp
       const disp = input.dispositions.find((x) => x.returnLineId === rl.id)?.disposition ?? fail('Say what happens to each item: back to stock, damaged or missing.');
       if (!(disp in DISPOSITIONS)) fail('Choose back to stock, damaged or missing.');
       const [ol] = await tx.select().from(orderLines).where(eq(orderLines.id, rl.orderLineId)).for('update');
+      if (ol.returned + rl.quantity > ol.quantity) fail(`${ol.title}: only ${Math.max(0, ol.quantity - ol.returned)} of ${ol.quantity} can still come back.`);
       if (ol.stockItemId && disp !== 'missing') {
         let lotId = rl.lotId;
         if (!lotId) {
@@ -158,7 +159,19 @@ export async function completeReturn(actor: Actor, returnId: number, input: Comp
     if (damaged.length) await applyMovement(tx, { organisationId: actor.organisationId, reason: 'return_damaged', staffId: actor.staffId, refType: 'return', refId: r.number }, damaged);
 
     // The money
+    const onTerms = o.paymentMethod === 'terms' && !!o.companyId;
+    // Off account, a refund pays back only what was paid for these goods, worked out now rather than when the
+    // return opened: a customer who paid after a refused delivery gets that money back. What was paid beyond the
+    // value of the goods kept is what can come back (29 Nov test, H6 and R2-M1).
     let refund = r.refundCents, exchangeOrderId: number | null = null;
+    if (!onTerms) {
+      const lines = await tx.select().from(orderLines).where(eq(orderLines.orderId, o.id));
+      const valueOf = (l: typeof lines[number], q: number) => Math.round((l.totalCents * q) / l.quantity);
+      const goods = rls.reduce((n, rl) => n + valueOf(lines.find((l) => l.id === rl.orderLineId)!, rl.quantity), 0);
+      const kept = Math.max(0, o.totalCents - lines.reduce((n, l) => n + valueOf(l, l.returned) + Math.round((l.taxCents * l.returned) / l.quantity), 0));
+      refund = Math.max(0, Math.min(goods, o.paidCents - kept));
+    }
+    const refundPaid = refund;
     if (r.refundTo === 'exchange') {
       const pay = input.exchangePayment?.method === 'cash' ? { ...input.exchangePayment, cashSessionId: await refundSession(tx, r.locationId, input.exchangePayment.cashSessionId ?? input.cashSessionId) } : input.exchangePayment ?? null;
       const ex = await exchangeOrder(tx, actor, o, r.number, input.exchange ?? [], refund, pay);
@@ -180,7 +193,8 @@ export async function completeReturn(actor: Actor, returnId: number, input: Comp
       const paid = o.paidCents - refund;
       await tx.update(orders).set({ paidCents: paid, paymentStatus: paid <= 0 ? 'refunded' : 'partially_refunded' }).where(eq(orders.id, o.id));
     }
-    await tx.update(returns).set({ status: 'closed', closedAt: new Date(), decidedBy: actor.staffId, exchangeOrderId }).where(eq(returns.id, r.id));
+    // The return keeps what it actually paid back (or put into the exchange), which the journal posts (29 Nov test, R2-M1)
+    await tx.update(returns).set({ status: 'closed', closedAt: new Date(), decidedBy: actor.staffId, exchangeOrderId, refundCents: refundPaid }).where(eq(returns.id, r.id));
     if (o.customerEmail && (refund > 0 || exchangeOrderId)) await enqueue(tx, actor.organisationId, 'email.send', { to: o.customerEmail, template: 'return_completed', params: { number: r.number, refund: (refund / 100).toFixed(2), to: r.refundTo } });
     await writeAudit(tx, { organisationId: actor.organisationId, action: 'return.complete', actorStaffId: actor.staffId, entityType: 'return', entityId: r.id, after: { dispositions: input.dispositions, refund, exchangeOrderId } });
     return { refund, exchangeOrderId };

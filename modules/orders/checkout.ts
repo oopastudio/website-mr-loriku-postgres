@@ -8,6 +8,7 @@
 
 import { randomInt } from 'node:crypto';
 import { and, asc, eq, gt, inArray, sql } from 'drizzle-orm';
+import { lotPickOrder } from '@/modules/inventory/picking';
 import { writeAudit } from '@/lib/audit';
 import { currentOrgId, withOrg, type Tx } from '@/lib/db/client';
 import { allocate } from '@/lib/numbering';
@@ -26,6 +27,7 @@ import { orderLines, orders, payments, type Order } from '@/modules/sales/schema
 import { evaluatePromotions, redeemPromotions } from './promotions';
 import { GUEST, portalLocationId, priceLines, type Buyer } from './pricing';
 import { customisationJobs, deliveryZones, depositRules, pickupSlots, quotes } from './schema';
+import { initialJobStatus } from './jobs';
 
 export class OrderError extends Error {
   readonly status = 400;
@@ -90,7 +92,7 @@ export async function depositFor(tx: Tx, accountType: string, totalCents: number
 export async function takeLots(tx: Tx, stockItemId: number, locationId: number, qty: number) {
   const rows = await tx.select({ lotId: lotLevels.lotId, available: lotLevels.available }).from(lotLevels).innerJoin(lots, eq(lots.id, lotLevels.lotId))
     .where(and(eq(lotLevels.stockItemId, stockItemId), eq(lotLevels.locationId, locationId), gt(lotLevels.available, 0)))
-    .orderBy(sql`${lots.expiresOn} is null`, asc(lots.expiresOn), asc(lots.id));
+    .orderBy(...lotPickOrder()); // unexpired first, expired last (29 Nov test, R2-M12)
   const used: { lotId: number; quantity: number }[] = [];
   let left = qty;
   for (const r of rows) {
@@ -255,12 +257,13 @@ export async function placeOrder(session: CustomerSession | null, input: Checkou
 
     if (approval === 'none') await commitOrder(tx, order, opts.staff?.staffId ?? null);
 
-    // Customisation: one job per order for the named items
+    // Customisation: one job per order for the named items. Names-only jobs start approved; a logo job would start
+    // waiting for artwork and a proof (initialJobStatus, 29 Nov test, R2-M10)
     const named = inserted.filter((l, i) => lines[i].names?.length);
     if (named.length) {
       const { number: jobNo } = await allocate(tx, orgId, 'job');
       const service = priced[inserted.indexOf(named[0])].service ?? 'embroidery';
-      const [job] = await tx.insert(customisationJobs).values({ organisationId: orgId, number: jobNo, orderId: order.id, service, status: 'approved', placement: 'Name', colours: null }).$returningId();
+      const [job] = await tx.insert(customisationJobs).values({ organisationId: orgId, number: jobNo, orderId: order.id, service, status: initialJobStatus({ names: true }), placement: 'Name', colours: null }).$returningId();
       await tx.update(orderLines).set({ jobId: job.id }).where(inArray(orderLines.id, named.map((l) => l.id)));
       await notify(tx, orgId, await staffWithRoles(tx, ['manager', 'logistics'], locationId), { type: 'job.new', title: `${jobNo}: names to ${service === 'printing' ? 'print' : 'embroider'} for ${number}`, href: `/admin/customisation`, refType: 'job', refId: job.id });
     }

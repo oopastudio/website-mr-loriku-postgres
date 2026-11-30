@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { headers } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { notFound } from 'next/navigation';
 import { asc, eq } from 'drizzle-orm';
 import { requireStaff } from '@/lib/auth/staff';
@@ -11,8 +11,8 @@ import { quoteLines, quotes } from '@/modules/orders/schema';
 import { diliDay } from '@/modules/platform/fx';
 import { orders } from '@/modules/sales/schema';
 import { REASONS } from '@/modules/approvals/service';
-import { concession, needsApproval, quoteApproval } from '@/modules/orders/quotes';
-import { convertQuoteAction, requestQuoteApprovalAction, reviseQuoteAction, sendQuoteAction } from '../actions';
+import { concession, needsApproval, quoteApprovalState } from '@/modules/orders/quotes';
+import { applyApprovedAmountAction, convertQuoteAction, requestQuoteApprovalAction, reviseQuoteAction, sendQuoteAction } from '../actions';
 import { Editor, FindItems } from '../Editor';
 import { findVariants, label, listCompanies, money, QUOTE_PILL, SERVICES } from '../data';
 import { Flash } from '../../Flash';
@@ -20,10 +20,11 @@ import { NotAllowed } from '../../NotAllowed';
 import { fmtDate, fmtDay } from '../../data';
 import { phone } from '@/lib/format';
 import { staffTr } from '@/lib/i18n/server';
+import { statusLabel } from '../../labels';
 
 export async function generateMetadata(): Promise<Metadata> { return { title: (await staffTr())('Quote') }; }
 
-export default async function QuotePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ find?: string; link?: string; ok?: string; error?: string }> }) {
+export default async function QuotePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ find?: string; ok?: string; error?: string }> }) {
   const s = await requireStaff();
   if (!can(s.actor, 'quote.create')) return <NotAllowed />;
   const id = Number((await params).id);
@@ -39,7 +40,7 @@ export default async function QuotePage({ params, searchParams }: { params: Prom
     return {
       ...row,
       given,
-      approval: row.q.status === 'draft' && needsApproval(s.actor, given) ? (await quoteApproval(tx, row.q, s.actor.staffId))?.status ?? 'none' : null,
+      approval: row.q.status === 'draft' && needsApproval(s.actor, given) ? await quoteApprovalState(tx, row.q, s.actor.staffId, given) : null,
       lines: await tx.select().from(quoteLines).where(eq(quoteLines.quoteId, id)).orderBy(asc(quoteLines.position)),
       versions: await tx.select({ id: quotes.id, version: quotes.version, status: quotes.status, totalCents: quotes.totalCents, createdAt: quotes.createdAt, sentAt: quotes.sentAt }).from(quotes).where(eq(quotes.number, row.q.number)).orderBy(asc(quotes.version)),
     };
@@ -50,14 +51,17 @@ export default async function QuotePage({ params, searchParams }: { params: Prom
   const isLatest = latest.id === q.id;
   const editable = isLatest && !['accepted', 'converted'].includes(q.status);
   const expired = q.validUntil < diliDay();
-  const canSend = isLatest && ['draft', 'sent'].includes(q.status);
+  // An expired quote isn't sent again: the customer couldn't use the link (29 Nov round 2, R2-L3)
+  const canSend = isLatest && ['draft', 'sent'].includes(q.status) && !expired;
   const canConvert = ['sent', 'accepted'].includes(q.status) && !expired;
   const [companyList, found] = editable ? await Promise.all([listCompanies(orgId), findVariants(orgId, sp.find)]) : [[], []];
   let fullLink: string | null = null;
-  if (sp.link?.startsWith('/quote/')) {
+  // Set by Send for five minutes, so the customer's token never sits in the address bar (29 Nov test, low)
+  const sentLink = (await cookies()).get(`quote_link_${q.id}`)?.value;
+  if (sentLink?.startsWith('/quote/')) {
     const h = await headers();
     const host = h.get('x-forwarded-host') ?? h.get('host');
-    fullLink = host ? `${h.get('x-forwarded-proto') ?? 'https'}://${host}${sp.link}` : sp.link;
+    fullLink = host ? `${h.get('x-forwarded-proto') ?? 'https'}://${host}${sentLink}` : sentLink;
   }
   const editor = editable && (
     <>
@@ -78,7 +82,7 @@ export default async function QuotePage({ params, searchParams }: { params: Prom
         <div className="adm-row">
           <a className="adm-btn ghost small" href={`/admin/quotes/${q.id}/pdf`} target="_blank" rel="noopener">{tr('Quote PDF')}</a>
           <a className="adm-btn ghost small" href={`/admin/quotes/${q.id}/pdf?as=proforma`} target="_blank" rel="noopener">{tr('Pro forma invoice PDF')}</a>
-          <span className={`adm-pill ${QUOTE_PILL[q.status] ?? ''}`}>{tr.msg(label(q.status))}</span>
+          <span className={`adm-pill ${QUOTE_PILL[q.status] ?? ''}`}>{statusLabel(tr, q.status)}</span>
         </div>
       </div>
       <Flash ok={sp.ok} error={sp.error} />
@@ -89,7 +93,7 @@ export default async function QuotePage({ params, searchParams }: { params: Prom
         </div>
       )}
       {!isLatest && <p className="adm-msg info">{tr('This is an older version.')} <a href={`/admin/quotes/${latest.id}`}>{tr('Open version {n}', { n: latest.version })}</a> {tr('to change or send it.')}</p>}
-      {q.status === 'sent' && expired && <p className="adm-msg info">{tr('This quote passed its date on {date}. Save a new version with a later date to send it again.', { date: fmtDay(q.validUntil, tr.lang) })}</p>}
+      {['draft', 'sent'].includes(q.status) && isLatest && expired && <p className="adm-msg info">{tr('This quote passed its date on {date}. Save a new version with a later date to send it again.', { date: fmtDay(q.validUntil, tr.lang) })}</p>}
       {q.orderId && <p className="adm-msg ok">{tr('Converted to order')} <a href={`/admin/orders/${q.orderId}`}>{data.order}</a>.</p>}
 
       <div className="adm-two">
@@ -116,18 +120,8 @@ export default async function QuotePage({ params, searchParams }: { params: Prom
           <h2>{tr('Terms')}</h2>
           <p>{q.termsDays ? tr('{n} days on account', { n: q.termsDays }) : tr('Pay on order')}<br />{tr('Valid until {date}', { date: fmtDay(q.validUntil, tr.lang) })}</p>
           {q.note && <p className="adm-sub" style={{ whiteSpace: 'pre-line' }}>{q.note}</p>}
-          {canSend && data.approval && !['approved', 'approved_with_changes'].includes(data.approval) && (
-            data.approval === 'pending' ? <p className="adm-msg info">{tr('Waiting for a Manager to approve {amount} off the list price. You can send it once it is approved.', { amount: money(data.given.total) })}</p> : (
-              <form action={requestQuoteApprovalAction} className="adm-form">
-                <input type="hidden" name="quoteId" value={q.id} />
-                <p className="adm-sub" style={{ margin: 0 }}>{data.approval === 'none' ? '' : `${tr('The last request was {status}.', { status: tr.msg(label(data.approval)) })} `}{tr('This quote gives {amount} off the list price', { amount: money(data.given.total) })}{data.given.below > 0 && data.given.discount > 0 ? ` ${tr('(discount and prices under list)')}` : data.given.below > 0 ? ` ${tr('(prices under list)')}` : ''}{tr(', so a Manager approves it before it is sent.')}</p>
-                <label>{tr('Reason')}<select name="reason" required defaultValue="">{[<option key="" value="" disabled>{tr('Choose…')}</option>, ...REASONS.discount.map((r) => <option key={r} value={r}>{tr.msg(r)}</option>)]}</select></label>
-                <label>{tr('Note')}<input name="note" /></label>
-                <button className="adm-btn">{tr('Ask for approval')}</button>
-              </form>
-            )
-          )}
-          {canSend && (!data.approval || ['approved', 'approved_with_changes'].includes(data.approval)) && (
+          {canSend && data.approval && <ApprovalBox a={data.approval} id={q.id} tr={tr} />}
+          {canSend && (!data.approval || data.approval.state === 'ready') && (
             <form action={sendQuoteAction}>
               <input type="hidden" name="quoteId" value={q.id} />
               <button className="adm-btn">{q.status === 'draft' ? tr('Send to the customer') : tr('Send again with a new link')}</button>
@@ -139,7 +133,7 @@ export default async function QuotePage({ params, searchParams }: { params: Prom
               {versions.map((v) => (
                 <p key={v.id} style={{ margin: '0 0 4px' }}>
                   {v.id === q.id ? <b>{tr('Version {n}', { n: v.version })}</b> : <a href={`/admin/quotes/${v.id}`}>{tr('Version {n}', { n: v.version })}</a>}
-                  <span className="adm-sub"> · {tr.msg(label(v.status))} · {money(v.totalCents)} · {fmtDate(v.sentAt ?? v.createdAt, tr.lang)}</span>
+                  <span className="adm-sub"> · {statusLabel(tr, v.status)} · {money(v.totalCents)} · {fmtDate(v.sentAt ?? v.createdAt, tr.lang)}</span>
                 </p>
               ))}
             </>
@@ -170,5 +164,42 @@ export default async function QuotePage({ params, searchParams }: { params: Prom
         </details>
       ))}
     </>
+  );
+}
+
+type Approval = NonNullable<Awaited<ReturnType<typeof quoteApprovalState>>>;
+
+/** Where the Manager's approval for this draft stands, and what to do next (29 Nov test, M5 and R2-L1). Send
+ *  is offered only when the approval covers the quote as it is now. */
+function ApprovalBox({ a, id, tr }: { a: Approval; id: number; tr: Awaited<ReturnType<typeof staffTr>> }) {
+  const g = a.given;
+  const ref = a.request && <a href={`/admin/approvals/${a.request.id}`}>{a.request.number}</a>;
+  if (a.state === 'pending') return <p className="adm-msg info">{g.total > 0 ? tr('Waiting for a Manager to approve {amount} off the list price. You can send it once it is approved.', { amount: money(g.total) }) : tr('Waiting for a Manager to approve the free-text items. You can send it once they are approved.')} {ref}</p>;
+  if (a.state === 'ready') return <p className="adm-msg ok">{g.total > 0 ? tr('A Manager approved {amount} off the list price.', { amount: money(a.approvedCents ?? g.total) }) : tr('A Manager approved the free-text items.')} {ref}{a.request?.decisionNote && <><br />{a.request.decisionNote}</>}</p>;
+  if (a.state === 'short') return (
+    <form action={applyApprovedAmountAction} className="adm-form">
+      <input type="hidden" name="quoteId" value={id} />
+      <p className="adm-msg info" style={{ margin: 0 }}>{tr('A Manager approved {approved} off the list price, not the {asked} you asked for.', { approved: money(a.approvedCents ?? 0), asked: money(g.total) })} {ref}{a.request?.decisionNote && <><br />{a.request.decisionNote}</>}</p>
+      <p className="adm-sub" style={{ margin: 0 }}>{tr('Apply it to lower the discount, then send. Or change the prices yourself; the same approval covers any version up to that amount.')}</p>
+      <button className="adm-btn">{tr('Apply the approved amount')}</button>
+    </form>
+  );
+  const last = a.state === 'changed' ? tr('The quote changed after it was approved, so it needs a new approval.')
+    : a.state === 'expired' ? tr('The approval expired before the quote was sent.')
+    : a.state === 'none' ? '' : tr('The last request was {status}.', { status: tr.msg(label(a.state)) });
+  return (
+    <form action={requestQuoteApprovalAction} className="adm-form">
+      <input type="hidden" name="quoteId" value={id} />
+      <p className="adm-sub" style={{ margin: 0 }}>
+        {last && <>{last} </>}
+        {g.customLines > 0 && <>{tr('It has {n} free-text items worth {amount}.', { n: String(g.customLines), amount: money(g.custom) })} </>}
+        {g.total > 0
+          ? <>{tr('This quote gives {amount} off the list price', { amount: money(g.total) })}{g.below > 0 && g.discount > 0 ? ` ${tr('(discount and prices under list)')}` : g.below > 0 ? ` ${tr('(prices under list)')}` : ''}{tr(', so a Manager approves it before it is sent.')}</>
+          : tr('A Manager approves free-text items before the quote is sent.')}
+      </p>
+      <label>{tr('Reason')}<select name="reason" required defaultValue="">{[<option key="" value="" disabled>{tr('Choose…')}</option>, ...REASONS.discount.map((r) => <option key={r} value={r}>{tr.msg(r)}</option>)]}</select></label>
+      <label>{tr('Note')}<input name="note" /></label>
+      <button className="adm-btn">{tr('Ask for approval')}</button>
+    </form>
   );
 }

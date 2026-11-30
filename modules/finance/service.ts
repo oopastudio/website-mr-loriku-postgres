@@ -6,9 +6,10 @@
 // listed for a manual match. Importing the same statement twice adds nothing.
 
 import { createHash } from 'node:crypto';
-import { and, asc, eq, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { affectedRows, withOrg, type Tx } from '@/lib/db/client';
 import { writeAudit } from '@/lib/audit';
+import { money } from '@/lib/format';
 import { enqueue } from '@/lib/outbox';
 import { normaliseNumber } from '@/lib/numbering';
 import { decide, requirePermission, PermissionDenied, type Actor } from '@/lib/permissions';
@@ -148,14 +149,28 @@ export async function autoMatch(tx: Tx, organisationId: number): Promise<number>
 
 /** Marks the line matched, the payment captured, and updates the order; tells the customer. */
 async function settle(tx: Tx, organisationId: number, lineId: number | null, paymentId: number, staffId: number | null, reference?: string) {
+  if (lineId) return settleLine(tx, organisationId, lineId, [paymentId], staffId);
+  return capture(tx, organisationId, null, paymentId, staffId, reference);
+}
+
+/** One bank line paying one or more waiting transfers: the amounts must add up exactly (29 Nov test, R2-M7). */
+async function settleLine(tx: Tx, organisationId: number, lineId: number, paymentIds: number[], staffId: number | null) {
+  const ids = [...new Set(paymentIds)];
+  if (!ids.length) throw new FinanceError('Choose the sale or sales this transfer pays.');
+  const [line] = await tx.select().from(bankLines).where(eq(bankLines.id, lineId)).for('update');
+  if (!line || line.status !== 'unmatched') throw new FinanceError('That bank line is already dealt with.');
+  const ps = await tx.select({ p: payments, number: orders.number }).from(payments).innerJoin(orders, eq(orders.id, payments.orderId)).where(inArray(payments.id, ids)).for('update');
+  if (ps.length !== ids.length || ps.some((x) => x.p.status !== 'awaiting')) throw new FinanceError('That payment isn’t waiting for a transfer.');
+  const total = ps.reduce((n, x) => n + x.p.amountCents, 0);
+  if (line.amountCents !== total) throw new FinanceError(`The amounts differ: bank ${money(line.amountCents / 100)}, ${ids.length > 1 ? `${ids.length} sales together` : 'payment'} ${money(total / 100)}.`);
+  const others = ps.slice(1).map((x) => x.number);
+  await tx.update(bankLines).set({ status: 'matched', paymentId: ps[0].p.id, matchedBy: staffId, matchedAt: new Date(), note: others.length ? `Also pays ${others.join(', ')}` : line.note }).where(eq(bankLines.id, lineId));
+  for (const x of ps) await capture(tx, organisationId, lineId, x.p.id, staffId);
+}
+
+async function capture(tx: Tx, organisationId: number, lineId: number | null, paymentId: number, staffId: number | null, reference?: string) {
   const [p] = await tx.select().from(payments).where(eq(payments.id, paymentId)).for('update');
   if (!p || p.status !== 'awaiting') throw new FinanceError('That payment isn’t waiting for a transfer.');
-  if (lineId) {
-    const [line] = await tx.select().from(bankLines).where(eq(bankLines.id, lineId)).for('update');
-    if (!line || line.status !== 'unmatched') throw new FinanceError('That bank line is already dealt with.');
-    if (line.amountCents !== p.amountCents) throw new FinanceError(`The amounts differ: bank ${(line.amountCents / 100).toFixed(2)}, payment ${(p.amountCents / 100).toFixed(2)}.`);
-    await tx.update(bankLines).set({ status: 'matched', paymentId, matchedBy: staffId, matchedAt: new Date() }).where(eq(bankLines.id, lineId));
-  }
   await tx.update(payments).set({ status: 'captured', reference: reference ?? p.reference }).where(eq(payments.id, paymentId));
   const [o] = await tx.select().from(orders).where(eq(orders.id, p.orderId)).for('update');
   const [{ paid }] = await tx.select({ paid: sql<number>`coalesce(sum(case when ${payments.status} <> 'awaiting' then ${payments.amountCents} else 0 end), 0)`.mapWith(Number) }).from(payments).where(eq(payments.orderId, o.id));
@@ -169,16 +184,46 @@ async function settle(tx: Tx, organisationId: number, lineId: number | null, pay
   if (o.staffId) await notify(tx, organisationId, [o.staffId], { type: 'bank.matched', title: `Transfer received for ${o.number}`, href: `/admin/orders/${o.id}`, refType: 'order', refId: o.id });
 }
 
-export async function matchLine(actor: Actor, lineId: number, paymentId: number) {
+/** Matches a bank line to one waiting transfer, or to several whose amounts add up to it (29 Nov test, R2-M7). */
+export async function matchLine(actor: Actor, lineId: number, paymentId: number | number[]) {
   requirePermission(actor, 'bank.match');
-  await withOrg((tx) => settle(tx, actor.organisationId, lineId, paymentId, actor.staffId), actor.organisationId);
+  await withOrg((tx) => settleLine(tx, actor.organisationId, lineId, Array.isArray(paymentId) ? paymentId : [paymentId], actor.staffId), actor.organisationId);
 }
 
-/** Received outside a statement (e.g. confirmed by phone with the bank). */
-export async function markReceived(actor: Actor, paymentId: number, reference: string) {
+/** Matches a bank line to the waiting transfers of the sales typed in (numbers separated by commas or spaces). */
+export async function matchLineToSales(actor: Actor, lineId: number, saleNumbers: string) {
   requirePermission(actor, 'bank.match');
-  if (!reference.trim()) throw new FinanceError('Add the bank reference.');
-  await withOrg((tx) => settle(tx, actor.organisationId, null, paymentId, actor.staffId, reference.trim()), actor.organisationId);
+  const typed = saleNumbers.split(/[\s,;]+/).map((n) => n.trim()).filter(Boolean);
+  const wanted = [...new Set(typed.map(normaliseNumber))];
+  if (!wanted.length) throw new FinanceError('Type the sale number, or several separated by commas.');
+  await withOrg(async (tx) => {
+    const waiting = await tx.select({ id: payments.id, number: orders.number }).from(payments).innerJoin(orders, eq(orders.id, payments.orderId))
+      .where(and(eq(payments.status, 'awaiting'), eq(payments.method, 'bank_transfer'), inArray(sql`replace(replace(upper(${orders.number}), '-', ''), ' ', '')`, wanted)));
+    const found = new Set(waiting.map((w) => normaliseNumber(w.number)));
+    const missing = typed.filter((n) => !found.has(normaliseNumber(n)));
+    if (missing.length) throw new FinanceError(`No transfer is waiting for ${missing.join(', ')}. Check the number.`);
+    await settleLine(tx, actor.organisationId, lineId, waiting.map((w) => w.id), actor.staffId);
+  }, actor.organisationId);
+}
+
+export class ReusedReference extends FinanceError {}
+
+/** Received outside a statement (e.g. confirmed by phone with the bank). A reference already used on another
+ *  transfer is refused unless confirmed: one bank payment can't settle two sales twice (29 Nov test, R2-M7). */
+export async function markReceived(actor: Actor, paymentId: number, reference: string, opts: { confirmReused?: boolean } = {}) {
+  requirePermission(actor, 'bank.match');
+  const ref = reference.trim();
+  if (!ref) throw new FinanceError('Add the bank reference.');
+  await withOrg(async (tx) => {
+    if (!opts.confirmReused) {
+      const [used] = await tx.select({ number: orders.number }).from(payments).innerJoin(orders, eq(orders.id, payments.orderId))
+        .where(and(eq(payments.method, 'bank_transfer'), eq(payments.status, 'captured'), sql`${payments.id} <> ${paymentId}`, sql`lower(trim(${payments.reference})) = ${ref.toLowerCase()}`)).limit(1);
+      const [line] = used ? [] : await tx.select({ id: bankLines.id }).from(bankLines).where(and(eq(bankLines.status, 'matched'), sql`lower(trim(${bankLines.reference})) = ${ref.toLowerCase()}`)).limit(1);
+      if (used) throw new ReusedReference(`Reference ${ref} was already used for ${used.number}. If one transfer paid both, match the bank line to both sales instead; if it really is another payment, confirm and save again.`);
+      if (line) throw new ReusedReference(`Reference ${ref} is on a bank line that is already matched. If it really is another payment, confirm and save again.`);
+    }
+    await settle(tx, actor.organisationId, null, paymentId, actor.staffId, ref);
+  }, actor.organisationId);
 }
 
 export async function ignoreLine(actor: Actor, lineId: number, note: string) {

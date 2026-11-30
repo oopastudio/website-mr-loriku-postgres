@@ -112,6 +112,9 @@ export async function applyMovement(tx: Tx, ctx: MoveContext, lines: MoveLine[])
 
 // ---- Lots ----
 
+/** Today in Dili (YYYY-MM-DD), for lot expiry. */
+export const todayInDili = (d = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dili' }).format(d);
+
 /** A lot code for stock without a supplier batch: L-{YYMMDD}-{nn} (spec section 12). */
 export async function newLotCode(tx: Tx, organisationId: number) {
   return (await allocate(tx, organisationId, 'internal_lot')).number;
@@ -150,13 +153,41 @@ export type AdjustKind = keyof typeof ADJUST_KINDS;
 export type AdjustInput = { stockItemId: number; locationId: number; lotId: number | null; newLot?: { code?: string; supplierLot?: string; expiresOn?: string | null }; kind: AdjustKind; quantity: number; note: string; expectedVersion: number; idempotencyKey: string; approvalId?: number | null };
 type AdjustDetails = Pick<AdjustInput, 'stockItemId' | 'locationId' | 'lotId' | 'newLot' | 'kind' | 'quantity' | 'note'>;
 
+/** What a change takes out of which state (the state it can't take more than is there). */
+const ADJUST_TAKES: Record<AdjustKind, { col: 'available' | 'damaged' | 'onHold'; word: string } | null> = {
+  correction: { col: 'available', word: 'available' }, shrinkage: { col: 'available', word: 'available' }, damaged: { col: 'available', word: 'available' },
+  on_hold: { col: 'available', word: 'available' }, release_hold: { col: 'onHold', word: 'on hold' }, write_off_damaged: { col: 'damaged', word: 'damaged' },
+};
+
+/**
+ * Refuses a change that can't be applied with the stock there now, with a message saying what is there
+ * (29 Nov test, R2-M11: "shrink 50 of 3" or "release from an empty hold" went to the Manager and failed later).
+ */
+async function checkAdjustPossible(tx: Tx, d: Pick<AdjustDetails, 'stockItemId' | 'locationId' | 'lotId' | 'kind' | 'quantity'>) {
+  const takes = ADJUST_TAKES[d.kind];
+  const out = d.kind === 'correction' ? -d.quantity : d.quantity; // how much leaves that state
+  if (!takes || out <= 0) return;
+  if (!d.lotId) throw new InventoryError('Choose the lot this stock belongs to.');
+  const [ll] = await tx.select().from(lotLevels).where(and(eq(lotLevels.lotId, d.lotId), eq(lotLevels.locationId, d.locationId)));
+  if (ll && ll.stockItemId !== d.stockItemId) throw new InventoryError('That lot belongs to a different item.');
+  const there = ll?.[takes.col] ?? 0;
+  if (out > there) {
+    throw new InventoryError(there
+      ? `Only ${there} ${takes.word} in that lot here, so ${out} can’t be taken out. Check the quantity and the lot.`
+      : `Nothing is ${takes.word} in that lot here, so this change can’t be made. Check the lot and the location.`);
+  }
+}
+
 /** Logistics ask for a stock change: the request carries the change, and applying it later uses exactly that. */
 export async function requestStockAdjust(actor: Actor, input: AdjustDetails & { reason: string }) {
   if (!(input.kind in ADJUST_KINDS)) throw new InventoryError('Choose what kind of change this is.');
   if (!Math.trunc(input.quantity) || (input.kind !== 'correction' && input.quantity < 0)) throw new InventoryError('Enter a quantity (negative only for corrections).');
   if (!input.note?.trim()) throw new InventoryError('Add a note saying why.');
   const details: AdjustDetails = { stockItemId: input.stockItemId, locationId: input.locationId, lotId: input.lotId, newLot: input.newLot, kind: input.kind, quantity: Math.trunc(input.quantity), note: input.note.trim() };
-  return withOrg((tx) => requestApproval(tx, actor, { type: 'stock_adjust', refType: 'stock_item', refId: String(input.stockItemId), details, reason: input.reason, note: input.note.trim(), locationId: input.locationId }), actor.organisationId);
+  return withOrg(async (tx) => {
+    await checkAdjustPossible(tx, details); // 29 Nov test, R2-M11
+    return requestApproval(tx, actor, { type: 'stock_adjust', refType: 'stock_item', refId: String(input.stockItemId), details, reason: input.reason, note: input.note.trim(), locationId: input.locationId });
+  }, actor.organisationId);
 }
 
 export async function adjustStock(actor: Actor, input: AdjustInput, ctx: { ip?: string | null; deviceId?: number | null } = {}) {
@@ -185,6 +216,7 @@ export async function adjustStock(actor: Actor, input: AdjustInput, ctx: { ip?: 
     const { result } = await idempotent(tx, actor.organisationId, 'stock.adjust', input.idempotencyKey, input, async () => {
       if (input.approvalId && d.outcome === 'approval') await consumeApproval(tx, actor.organisationId, input.approvalId, { type: 'stock_adjust', refType: 'stock_item', refId: String(input.stockItemId), staffId: actor.staffId });
       if (!input.lotId && !(input.kind === 'correction' && q > 0)) throw new InventoryError('Choose the lot this stock belongs to.');
+      await checkAdjustPossible(tx, { ...input, quantity: q }); // a clear message instead of "Not enough stock" (29 Nov test, R2-M11)
       const lotId = input.lotId ?? (await createLot(tx, actor, { stockItemId: input.stockItemId, ...input.newLot })).id;
       const groupId = await applyMovement(tx, { organisationId: actor.organisationId, reason, staffId: actor.staffId, deviceId: ctx.deviceId, refType: 'adjustment', note: input.note.trim() },
         [{ stockItemId: input.stockItemId, locationId: input.locationId, lotId, deltas, expectedVersion: input.expectedVersion }]);
@@ -216,17 +248,24 @@ async function openCount(tx: Tx, countId: number) {
 }
 
 /** Records the counted quantity for one lot (creating the lot when it's new, e.g. opening stock). */
-export async function setCountLine(actor: Actor, countId: number, input: { stockItemId: number; lotId?: number | null; newLot?: { code?: string; supplierLot?: string; expiresOn?: string | null }; counted: number }) {
+export async function setCountLine(actor: Actor, countId: number, input: { stockItemId: number; lotId?: number | null; newLot?: { code?: string; supplierLot?: string; expiresOn?: string | null }; counted: number; confirmExpired?: boolean }) {
   return withOrg(async (tx) => {
     const c = await openCount(tx, countId);
     requirePermission(actor, 'stock.count.submit', { locationId: c.locationId });
     if (c.status !== 'open') throw new InventoryError('This count is already submitted.');
     if (!Number.isInteger(input.counted) || input.counted < 0) throw new InventoryError('Counted quantity must be 0 or more.');
+    // A new lot that has already expired needs a tick to confirm it (29 Nov test, R2-M12)
+    const exp = input.lotId ? null : input.newLot?.expiresOn;
+    if (exp && exp < todayInDili() && !input.confirmExpired) throw new InventoryError(`That lot expired on ${exp}. Check the date, or tick “It has expired” to count it anyway, then move it to damaged or on hold.`);
     const lotId = input.lotId ?? (await createLot(tx, actor, { stockItemId: input.stockItemId, ...input.newLot })).id;
     const [lot] = await tx.select().from(lots).where(eq(lots.id, lotId));
     if (!lot || lot.stockItemId !== input.stockItemId) throw new InventoryError('That lot belongs to a different item.');
-    await tx.insert(stockCountLines).values({ organisationId: actor.organisationId, countId, stockItemId: input.stockItemId, lotId, counted: input.counted })
-      .onDuplicateKeyUpdate({ set: { counted: input.counted } });
+    // What the system expects is taken now, when the line is counted: a sale between counting and submitting
+    // is then kept instead of being added back by the count (29 Nov test, R2-M2).
+    const [ll] = await tx.select({ available: lotLevels.available }).from(lotLevels).where(and(eq(lotLevels.lotId, lotId), eq(lotLevels.locationId, c.locationId)));
+    const expected = ll?.available ?? 0;
+    await tx.insert(stockCountLines).values({ organisationId: actor.organisationId, countId, stockItemId: input.stockItemId, lotId, counted: input.counted, expected })
+      .onDuplicateKeyUpdate({ set: { counted: input.counted, expected } });
   }, actor.organisationId);
 }
 
@@ -246,8 +285,8 @@ export async function submitCount(actor: Actor, countId: number, ctx: { ip?: str
     if (c.status !== 'open') throw new InventoryError('This count is already submitted.');
     const lines = await tx.select().from(stockCountLines).where(eq(stockCountLines.countId, countId));
     if (!lines.length) throw new InventoryError('Count at least one item before submitting.');
-    // Snapshot what the system expected at submission, so the approver sees the differences
-    await tx.execute(sql`update stock_count_lines l set l.expected = coalesce((select ll.available from lot_levels ll where ll.lot_id = l.lot_id and ll.location_id = ${c.locationId}), 0) where l.count_id = ${countId}`);
+    // Each line's expected figure was taken when it was counted (29 Nov test, R2-M2); lines saved before that fix get it now
+    await tx.execute(sql`update stock_count_lines l set l.expected = coalesce((select ll.available from lot_levels ll where ll.lot_id = l.lot_id and ll.location_id = ${c.locationId}), 0) where l.count_id = ${countId} and l.expected is null`);
     await tx.update(stockCounts).set({ status: 'submitted', submittedBy: actor.staffId, submittedAt: new Date() }).where(eq(stockCounts.id, countId));
     await writeAudit(tx, { organisationId: actor.organisationId, action: 'stock_count.submit', actorStaffId: actor.staffId, locationId: c.locationId, entityType: 'stock_count', entityId: countId, after: { lines: lines.length }, ip: ctx.ip });
     const approvers = (await staffWithRoles(tx, ['owner', 'manager'], c.locationId)).filter((id) => id !== actor.staffId);
@@ -256,8 +295,9 @@ export async function submitCount(actor: Actor, countId: number, ctx: { ip?: str
 }
 
 /**
- * Approval posts one ledger group with the differences between counted and current available
- * (current, not expected: sales made since submission are respected). Nobody approves their own count.
+ * Approval posts one ledger group with the differences the approver saw: counted minus what the system
+ * expected at submission. Anything that moved since (sales, approved adjustments) stays applied on top,
+ * instead of being overwritten by the count (29 Nov test, H7). Nobody approves their own count.
  */
 export async function decideCount(actor: Actor, countId: number, decision: 'approve' | 'reject', note?: string, ctx: { ip?: string | null } = {}) {
   return withOrg(async (tx) => {
@@ -268,10 +308,18 @@ export async function decideCount(actor: Actor, countId: number, decision: 'appr
     let groupId: string | null = null;
     let changed = 0;
     if (decision === 'approve') {
-      const lines = await tx.select({ l: stockCountLines, current: sql<number>`coalesce((select ll.available from lot_levels ll where ll.lot_id = stock_count_lines.lot_id and ll.location_id = ${c.locationId}), 0)` })
-        .from(stockCountLines).where(eq(stockCountLines.countId, countId));
-      const moves = lines.filter(({ l, current }) => l.counted !== Number(current))
-        .map(({ l, current }) => ({ stockItemId: l.stockItemId, locationId: c.locationId, lotId: l.lotId, deltas: { available: l.counted - Number(current) } }));
+      const lines = await tx.select({ l: stockCountLines, current: sql<number>`coalesce((select ll.available from lot_levels ll where ll.lot_id = stock_count_lines.lot_id and ll.location_id = ${c.locationId}), 0)`, lot: lots.code, product: products.title, variant: variants.title })
+        .from(stockCountLines).innerJoin(lots, eq(lots.id, stockCountLines.lotId)).innerJoin(stockItems, eq(stockItems.id, stockCountLines.stockItemId))
+        .innerJoin(variants, eq(variants.id, stockItems.variantId)).innerJoin(products, eq(products.id, variants.productId)).where(eq(stockCountLines.countId, countId));
+      const diff = ({ l, current }: (typeof lines)[number]) => l.counted - (l.expected ?? Number(current)); // older counts without a snapshot fall back to current
+      // Stock that left after counting can make the difference impossible: say which line and what to do (29 Nov test, R2-M2)
+      const short = lines.find((x) => Number(x.current) + diff(x) < 0);
+      if (short) {
+        const name = [short.product, short.variant && short.variant !== 'Default Title' ? short.variant : null].filter(Boolean).join(' · ');
+        throw new InventoryError(`${name}, lot ${short.lot}: ${short.l.expected} were expected when it was counted and ${short.l.counted} counted, but only ${Number(short.current)} are there now, so the difference (${diff(short)}) would take stock below zero. Reject this count and count that item again.`);
+      }
+      const moves = lines.filter((x) => diff(x) !== 0)
+        .map((x) => ({ stockItemId: x.l.stockItemId, locationId: c.locationId, lotId: x.l.lotId, deltas: { available: diff(x) } }));
       changed = moves.length;
       if (moves.length) groupId = await applyMovement(tx, { organisationId: actor.organisationId, reason: 'count', staffId: actor.staffId, refType: 'stock_count', refId: c.number }, moves);
     }
