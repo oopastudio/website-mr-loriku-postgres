@@ -40,7 +40,7 @@
     "drizzle-kit": "^0.31.11",
     "drizzle-orm": "^0.45.4",
     "lucide-react": "^0.468.0",
-    "mysql2": "^3.24.6",
+    "mysql2": "^3.25.0",
     "next": "15.5.29",
     "otpauth": "^9.5.2",
     "qrcode": "^1.5.4",
@@ -62,8 +62,9 @@
   },
   "overrides": {
     "postcss": "^8.5.34",
-    "@esbuild-kit/core-utils": {
-      "esbuild": "^0.25.0"
+    "esbuild": "^0.28.2",
+    "@typescript-eslint/typescript-estree": {
+      "minimatch": "^11.0.1"
     }
   }
 }
