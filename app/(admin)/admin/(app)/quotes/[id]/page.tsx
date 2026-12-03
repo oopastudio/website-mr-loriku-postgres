@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { randomUUID } from 'node:crypto';
 import { cookies, headers } from 'next/headers';
 import { notFound } from 'next/navigation';
 import { asc, eq } from 'drizzle-orm';
@@ -103,7 +104,7 @@ export default async function QuotePage({ params, searchParams }: { params: Prom
             <tbody>
               {lines.map((l) => (
                 <tr key={l.id}>
-                  <td>{l.title}<div className="adm-sub">{[l.sku, l.service && (SERVICES[l.service as keyof typeof SERVICES] ? tr.msg(SERVICES[l.service as keyof typeof SERVICES]) : l.service), !l.variantId && tr('free text'), l.note].filter(Boolean).join(' · ')}</div></td>
+                  <td className="adm-wrap">{l.title}<div className="adm-sub">{/* wraps, so the Total column stays on screen at 1280 (QA loop 2026-12-03, L1 O-13) */}{[l.sku, l.service && (SERVICES[l.service as keyof typeof SERVICES] ? tr.msg(SERVICES[l.service as keyof typeof SERVICES]) : l.service), !l.variantId && tr('free text'), l.note].filter(Boolean).join(' · ')}</div></td>
                   <td className="adm-num">{l.quantity}</td><td className="adm-num">{money(l.unitPriceCents)}</td><td className="adm-num">{money(l.quantity * l.unitPriceCents)}</td>
                 </tr>
               ))}
@@ -146,7 +147,7 @@ export default async function QuotePage({ params, searchParams }: { params: Prom
           <h2 style={{ marginTop: 0 }}>{tr('Turn into an order')}</h2>
           <p className="adm-sub">{tr('When the customer accepted by phone or in person. The order uses the quoted prices and sets the stock aside.')}</p>
           <form action={convertQuoteAction} className="adm-filters" style={{ marginBottom: 0 }}>
-            <input type="hidden" name="quoteId" value={q.id} />
+            <input type="hidden" name="quoteId" value={q.id} /><input type="hidden" name="key" value={randomUUID()} />{/* a double-click makes one order (QA loop 2026-12-03, L1 O-11) */}
             <label>{tr('Fulfilment')} <select name="fulfilment" defaultValue="pickup"><option value="pickup">{tr('Pickup')}</option><option value="delivery">{tr('Delivery')}</option></select></label>
             <label className="grow">{tr('Delivery address')} <input name="deliveryAddress" placeholder={tr('Needed for delivery')} /></label>
             <label>{tr('Customer PO')} <input name="clientPo" /></label>
@@ -197,7 +198,10 @@ function ApprovalBox({ a, id, tr }: { a: Approval; id: number; tr: Awaited<Retur
           ? <>{tr('This quote gives {amount} off the list price', { amount: money(g.total) })}{g.below > 0 && g.discount > 0 ? ` ${tr('(discount and prices under list)')}` : g.below > 0 ? ` ${tr('(prices under list)')}` : ''}{tr(', so a Manager approves it before it is sent.')}</>
           : tr('A Manager approves free-text items before the quote is sent.')}
       </p>
-      <label>{tr('Reason')}<select name="reason" required defaultValue="">{[<option key="" value="" disabled>{tr('Choose…')}</option>, ...REASONS.discount.map((r) => <option key={r} value={r}>{tr.msg(r)}</option>)]}</select></label>
+      {/* Free-text items only: nothing is discounted, so no discount reason to pick (QA loop 2026-12-03, L1 O-12) */}
+      {g.total > 0
+        ? <label>{tr('Reason')}<select name="reason" required defaultValue="">{[<option key="" value="" disabled>{tr('Choose…')}</option>, ...REASONS.discount.filter((r) => r !== 'Free-text items to check').map((r) => <option key={r} value={r}>{tr.msg(r)}</option>)]}</select></label>
+        : <input type="hidden" name="reason" value="Free-text items to check" />}
       <label>{tr('Note')}<input name="note" /></label>
       <button className="adm-btn">{tr('Ask for approval')}</button>
     </form>

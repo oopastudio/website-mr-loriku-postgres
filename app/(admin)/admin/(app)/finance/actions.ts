@@ -5,7 +5,7 @@ import { clientIp, requireStaff } from '@/lib/auth/staff';
 import { PermissionDenied } from '@/lib/permissions';
 import { withOrg } from '@/lib/db/client';
 import { ApprovalError, requestApproval } from '@/modules/approvals/service';
-import { closePeriod, FinanceError, ignoreLine, importStatement, markReceived, matchLine, matchLineToSales, reopenPeriod, ReusedReference } from '@/modules/finance/service';
+import { closePeriod, FinanceError, ignoreLine, importStatement, isLockConflict, LOCK_CONFLICT_MESSAGE, markReceived, matchLine, matchLineToSales, reopenPeriod, ReusedReference } from '@/modules/finance/service';
 
 const back = (path: string, p: Record<string, string>) => `${path}?${new URLSearchParams(p)}`;
 
@@ -16,6 +16,7 @@ async function run(path: string, ok: string, fn: () => Promise<unknown>): Promis
   } catch (e) {
     if (e instanceof PermissionDenied) target = back(path, { error: 'not_allowed' });
     else if (e instanceof FinanceError) target = back(path, { error: e.message });
+    else if (isLockConflict(e)) target = back(path, { error: LOCK_CONFLICT_MESSAGE }); // (QA loop 2026-12-03, L1 F-5)
     else throw e;
   }
   redirect(target);
@@ -29,10 +30,12 @@ export async function importStatementAction(f: FormData) {
     if (!(file instanceof File) || !file.size) throw new FinanceError('Choose the CSV file from the bank.');
     if (file.size > 5_000_000) throw new FinanceError('That file is over 5 MB.');
     const r = await importStatement(actor, { account: String(f.get('account') ?? ''), fileName: file.name, csv: await file.text() }, { ip: await clientIp() });
-    target = back('/admin/finance/bank', { ok: `${r.lines} lines read, ${r.newLines} new, ${r.matched} matched automatically.` });
+    // Say how many lines were already there, so a re-import doesn't read as a doubled statement (QA loop 2026-12-03, L1 F-4)
+    target = back('/admin/finance/bank', { ok: r.newLines === 0 ? `Nothing new: all ${r.lines} lines in this file were imported before.` : `${r.lines} lines read: ${r.newLines} new, ${r.lines - r.newLines} already imported, ${r.matched} matched automatically.` });
   } catch (e) {
     if (e instanceof PermissionDenied) target = back('/admin/finance/bank', { error: 'not_allowed' });
     else if (e instanceof FinanceError) target = back('/admin/finance/bank', { error: e.message });
+    else if (isLockConflict(e)) target = back('/admin/finance/bank', { error: LOCK_CONFLICT_MESSAGE }); // (QA loop 2026-12-03, L1 F-5)
     else throw e;
   }
   redirect(target);
@@ -57,6 +60,7 @@ export async function markReceivedAction(f: FormData) {
     if (e instanceof ReusedReference) target = back('/admin/finance/bank', { error: e.message, confirm: String(paymentId), ref: reference.trim() });
     else if (e instanceof PermissionDenied) target = back('/admin/finance/bank', { error: 'not_allowed' });
     else if (e instanceof FinanceError) target = back('/admin/finance/bank', { error: e.message });
+    else if (isLockConflict(e)) target = back('/admin/finance/bank', { error: LOCK_CONFLICT_MESSAGE }); // (QA loop 2026-12-03, L1 F-5)
     else throw e;
   }
   redirect(target);

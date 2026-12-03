@@ -29,6 +29,9 @@ const eslintConfig = [
       "out/**",
       "build/**",
       "next-env.d.ts",
+      // Local copies of the Shopify theme (git-ignored), not part of this app (QA loop 2026-12-03, L1-lint)
+      "mr-loriku-theme/**",
+      "shopify-theme/**",
     ],
   },
 ];

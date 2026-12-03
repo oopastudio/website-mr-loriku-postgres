@@ -158,3 +158,39 @@ export const consents = mysqlTable(
 
 export type CustomerAccount = typeof customerAccounts.$inferSelect;
 export type CompanyUser = typeof companyUsers.$inferSelect;
+
+/** Saved items (heart buttons) kept with the account, so they follow the customer to any device.
+ * One row per account; `items` is the same list the browser keeps (newest first, at most 60). */
+export const savedLists = mysqlTable('saved_lists', {
+  accountId: bigint('account_id', { mode: 'number' }).primaryKey(),
+  organisationId: orgId(),
+  items: json('items').$type<{ handle: string; title: string; url: string; image: string; price: string }[]>().notNull(),
+  updatedAt: ts('updated_at').notNull().default(sql`CURRENT_TIMESTAMP(3)`),
+});
+
+/**
+ * Special prices: a price for one product (every size and colour) for one company or a whole group of accounts
+ * (business, reseller). Every proposal stays as a row, so the table is also the history: pending (Sales Staff
+ * proposed, waiting for a Manager or Owner), active (the price in use), rejected, replaced (a newer price took over)
+ * or removed. `priceCents` null on a proposal means "remove the special price".
+ */
+export const specialPrices = mysqlTable(
+  'special_prices',
+  {
+    id: bigint('id', { mode: 'number' }).autoincrement().primaryKey(),
+    organisationId: orgId(),
+    companyId: bigint('company_id', { mode: 'number' }), // set for one company
+    groupType: varchar('group_type', { length: 12 }), // business | reseller, for a whole group
+    productId: bigint('product_id', { mode: 'number' }).notNull(),
+    priceCents: int('price_cents'),
+    previousCents: int('previous_cents'), // the special price before this one (null: none)
+    status: varchar('status', { length: 12 }).notNull(), // pending | active | rejected | replaced | removed
+    reason: text('reason'),
+    proposedBy: bigint('proposed_by', { mode: 'number' }).notNull(),
+    proposedAt: ts('proposed_at').notNull().default(sql`CURRENT_TIMESTAMP(3)`),
+    decidedBy: bigint('decided_by', { mode: 'number' }),
+    decidedAt: ts('decided_at'),
+    note: text('note'),
+  },
+  (t) => [index('special_prices_target_idx').on(t.organisationId, t.productId, t.status), index('special_prices_company_idx').on(t.companyId)],
+);

@@ -611,4 +611,28 @@ export const purchasing: Record<string, string> = {
 
   // 29 Nov test, round 2
   'Quantities can’t be negative. Enter 0 or more.': 'Kuantidade la bele negativu. Hakerek 0 ka liu.',
+  // QA loop 2026-12-03, L1 (purchasing and supplier returns)
+  'Filled in with what was received and not billed yet. Change them to what the invoice says; differences from the order are flagged.': 'Prense ho saida mak simu ona no seidauk iha fatura. Troka tuir saida mak fatura hakerek; diferensa ho orden sei hetan marka.',
+  'Already billed': 'Iha fatura ona',
+  'Approved {date} by {name}. Estimate {estimate}.': 'Aprova {date} husi {name}. Estimativa {estimate}.',
+  'This order is already approved. Ask whoever approves purchase orders to add the cost.': 'Orden ida-ne’e aprova ona. Husu ema ne’ebé aprova orden kompra atu aumenta kustu.',
+  'Marked as sent. Receive the goods on this order when they arrive.': 'Marka ona katak haruka. Simu sasán iha orden ida-ne’e bainhira sira to’o.',
+  'Transfer closed: {damaged} damaged and {missing} not coming.': 'Transferénsia taka: {damaged} estraga no {missing} la mai.',
+  'Faulty, damaged or wrong goods going back. Units are put on hold when the return is created, leave stock when it is sent, and the supplier’s credit note closes it.': 'Sasán aat, estraga ka sala ne’ebé fila. Unidade sira rai hela bainhira kria fila, sai husi stok bainhira haruka, no nota kréditu fornesedór nian mak taka.',
+  'Waiting for the supplier’s credit note. The Owner or Accountant records it here when it arrives.': 'Hein nota kréditu fornesedór nian. Na’in ka Kontabilista rejista iha ne’e bainhira to’o.',
+  'When the supplier’s credit note arrives, record it here.': 'Bainhira nota kréditu fornesedór nian to’o, rejista iha ne’e.',
+  'Return from available': 'Fila husi disponivel',
+  'Return damaged': 'Fila sira ne’ebé estraga',
+  'Quantity to return from available': 'Kuantidade atu fila husi disponivel',
+  'Damaged quantity to return': 'Kuantidade estraga atu fila',
+  '{n} damaged': '{n} estraga',
+  'Nothing available or damaged at {location} matches “{find}”.': 'La iha buat disponivel ka estraga iha {location} ne’ebé hanesan “{find}”.',
+  'Return cancelled: the units are back in stock as they were, available or damaged.': 'Fila kansela ona: unidade sira fila ba stok hanesan uluk, disponivel ka estraga.',
+  // QA loop 2026-12-03, L1 (finance round)
+  'That date is more than a year ago. Check the year you typed.': 'Data ne’e liu tinan ida ona. Haree fali tinan ne’ebé ita hakerek.',
+  'The payment date {date} is before the date of {number} ({billDate}). Check the date.': 'Data pagamentu {date} molok data {number} ({billDate}). Haree fali data.',
+  'That bill comes to more than 10,000,000. Check the quantities and prices.': 'Fatura ne’e liu 10,000,000. Haree fali kuantidade no presu sira.',
+  'That payment is more than 10,000,000. Check the amounts.': 'Pagamentu ne’e liu 10,000,000. Haree fali montante sira.',
+  // QA loop 2026-12-03, L1 (leftovers)
+  'Choose a supplier on the Bills page': 'Hili fornesedór iha pájina Fatura sira',
 };

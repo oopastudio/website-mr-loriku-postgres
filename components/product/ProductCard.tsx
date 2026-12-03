@@ -226,6 +226,8 @@ function CardMeta({ p }: { p: Product }) {
       {sku ? <p className="ml-sku">SKU: {sku}</p> : <p className="ml-sku ml-line--empty" aria-hidden="true">&nbsp;</p>}
       <CardPrice p={p} />
       <p className={`ml-stock ml-stock--${stock.toLowerCase().replace(/\s+/g, '-')}`}>{stock}</p>
+      {/* Filled for signed-in business and reseller accounts only (components/layout/YourPrices.tsx) */}
+      <p className="ml-yourprice" data-ml-your-price={p.id} hidden />
       <button
         type="button"
         className="ml-save"

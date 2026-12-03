@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { headers } from 'next/headers';
-import { clearCustomerCookie, customerToken, setCustomerCookie } from '@/lib/auth/customer';
-import { applyForAccount, PortalError, requestCode, requestPasswordReset, resetPassword, signInWithPassword, signOutCustomer, verifyCode } from '@/modules/portal/auth';
+import { clearCustomerCookie, customerToken, setBusinessHint, setCustomerCookie } from '@/lib/auth/customer';
+import { applyForAccount, PortalError, requestCode, requestPasswordReset, resetPassword, signInMethod, signInWithPassword, signOutCustomer, verifyCode } from '@/modules/portal/auth';
 
 // Customer account endpoints for the storefront forms: sign in with a code by email (individuals) or
 // email and password (business users), apply for a business or reseller account, reset a password,
@@ -27,6 +27,13 @@ export async function POST(req: Request, { params }: { params: Promise<{ action:
   }
   try {
     switch (action) {
+      case 'start': {
+        // One sign-in form: business users get the password step, everyone else a code by email
+        const m = await signInMethod(str(body.email));
+        if (m.method === 'password') return NextResponse.json({ ok: true, method: 'password', email: m.email });
+        const { email, code } = await requestCode(m.email, await ctx());
+        return NextResponse.json({ ok: true, method: 'code', email, ...(DEV ? { devCode: code } : {}) });
+      }
       case 'code': {
         const { email, code } = await requestCode(str(body.email), await ctx());
         // Until an email provider is connected, development shows the code on screen
@@ -36,12 +43,14 @@ export async function POST(req: Request, { params }: { params: Promise<{ action:
         const r = await verifyCode(str(body.email), str(body.code), { name: str(body.name), language: str(body.language), emailOptIn: body.emailOptIn === true || body.emailOptIn === 'yes' }, await ctx());
         if (!r.ok) return bad({ code: 'That code isn’t right. Check the email and try again.' });
         await setCustomerCookie(r.token);
+        await setBusinessHint(r.account.type);
         return NextResponse.json({ ok: true, created: r.created });
       }
       case 'login': {
         const r = await signInWithPassword(str(body.email), str(body.password), await ctx());
         if (r.ok) {
           await setCustomerCookie(r.token);
+          await setBusinessHint(r.account.type);
           return NextResponse.json({ ok: true });
         }
         const msg = { invalid: 'That email and password don’t match.', locked: 'Too many tries. Wait 15 minutes and try again.', pending: 'Your application is waiting for us to approve it. We’ll email you.', closed: 'This account is closed. Call or WhatsApp us for help.' }[r.reason];
@@ -49,7 +58,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ action:
       }
       case 'register': {
         const type = str(body.type) === 'reseller' ? 'reseller' : 'business';
-        await applyForAccount({ type, companyName: str(body.companyName), taxNumber: str(body.taxNumber), contactName: str(body.contactName), email: str(body.email), phone: str(body.phone), password: str(body.password), address: str(body.address), expectedVolume: str(body.expectedVolume), language: str(body.language) }, await ctx());
+        // The form asks for the password twice; check it here too
+        if (str(body.password) !== str(body.confirmPassword)) return bad({ confirmPassword: 'The passwords don’t match.' });
+        await applyForAccount({ type, companyName: str(body.companyName), taxNumber: str(body.taxNumber), contactName: [str(body.firstName), str(body.lastName)].map((x) => x.trim()).filter(Boolean).join(' ') || str(body.contactName), email: str(body.email), phone: str(body.phone), password: str(body.password), address: str(body.address), expectedVolume: str(body.expectedVolume), language: str(body.language) }, await ctx());
         return NextResponse.json({ ok: true, notice: 'Thank you. We check new accounts within one working day and will email you when yours is ready.' });
       }
       case 'reset': {
@@ -70,7 +81,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ action:
     }
   } catch (e) {
     if (e instanceof PortalError) {
-      const field = ['phone', 'email', 'password', 'companyName', 'contactName', 'code'].includes(e.code) ? e.code : 'form';
+      const field = e.code === 'contactName' ? 'firstName' : ['phone', 'email', 'password', 'companyName', 'code'].includes(e.code) ? e.code : 'form';
       return bad({ [field]: e.message }, e.code === 'rate_limited' ? 429 : 400);
     }
     throw e;

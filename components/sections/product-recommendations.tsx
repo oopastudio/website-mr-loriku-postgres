@@ -1,5 +1,6 @@
 import { ProductCard } from '@/components/product/ProductCard';
 import { allCollections, allProducts } from '@/lib/catalog';
+import { pairsFor } from '@/lib/pairs';
 import { blocksOf } from '@/lib/theme';
 import type { Product } from '@/lib/types';
 import type { SectionProps } from './registry';
@@ -14,6 +15,9 @@ export default function ProductRecommendations({ section, context }: SectionProp
   const product = context.product;
   const max = Number(s.max_products ?? 4);
   const products = product ? related(product, max) : [];
+  // "Pairs well with" under the related products (Han, 2 Dec 2026)
+  const pairs = product && s.recommendation_type === 'related' ? pairsFor(product, max, products) : [];
+  const heading = blocksOf(section).find((b) => b.type === 'text');
   const custom = !!s.background_color;
   const colorClass = custom ? ` color-custom-${section.id}` : '';
 
@@ -52,6 +56,20 @@ export default function ProductRecommendations({ section, context }: SectionProp
             </div>
           ))}
         </div>
+        {pairs.length > 0 && (
+          <>
+            <div className="section-resource-list__content ml-pairs__heading">
+              <TextBlock id={`${heading?.id ?? section.id}-pairs`} settings={heading?.settings ?? {}} html="<h3>Pairs well with</h3>" />
+            </div>
+            <div className={listClass} data-testid="pairs-well-with">
+              {pairs.map((p) => (
+                <div key={p.id} className="resource-list__item">
+                  <ProductCard product={p} />
+                </div>
+              ))}
+            </div>
+          </>
+        )}
       </div>
     </product-recommendations>
   );

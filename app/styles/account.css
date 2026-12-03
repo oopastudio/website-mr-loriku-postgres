@@ -198,3 +198,55 @@ button.ml-acct__forgot { padding: 0; border: 0; background: none; font: inherit;
   .ml-portal__card { padding: 20px 16px; }
 }
 
+/* Signed-in business or reseller: the shop price struck through under their own price (lib/cart.tsx) */
+.ml-co__was { display: block; font-size: .8125rem; color: #6e6e73; }
+
+/* ---------- Create an account: split layout, form left and photo right (1 Dec 2026) ---------- */
+.ml-acct--split { padding: 32px 24px 96px; }
+/* One card: form and photo share a white rounded panel; the photo fills the right half to the top, bottom and right edges (Han, 1 Dec). */
+.ml-acct__split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0; max-width: 1200px; margin: 0 auto; padding: 0; overflow: hidden; align-items: stretch; border: 1px solid #e6e6e6; border-radius: 28px; background: #fff;
+  /* Height follows the screen: nearly the whole window below the header, within sensible limits */
+  min-height: clamp(560px, calc(100svh - 180px), 920px); }
+.ml-acct__splitform { width: 100%; max-width: 472px; margin: 0 auto; padding: 64px 32px; align-self: center; }
+.ml-acct--split .ml-acct__title { text-align: center; font-size: clamp(1.75rem, 2.6vw, 2.25rem); }
+.ml-acct__center { text-align: center; }
+.ml-acct--split .ml-acct__control input { height: 48px; padding: 0 20px; border-color: #dcdcdc; border-radius: 100px; }
+.ml-acct__photo { position: relative; min-height: 100%; background: #efebe6; }
+.ml-acct__photo img { object-fit: cover; object-position: 50% 40%; }
+@media (max-width: 899px) {
+  .ml-acct--split { padding: 24px 16px 72px; }
+  .ml-acct__split { grid-template-columns: 1fr; gap: 0; min-height: 0; padding: 24px 16px; border-radius: 20px; }
+  .ml-acct__splitform { padding: 0; }
+  .ml-acct__photo { display: none; }
+}
+/* Create an account: form-only card, no photo (Han, 1 Dec 2026) */
+.ml-acct__split--solo { grid-template-columns: 1fr; min-height: 0; } /* same width as the sign-in card; the form stays centred */
+/* Wide create-account cards (Han, 1 Dec 2026): the form uses the width, fields in two columns on desktop */
+@media (min-width: 900px) {
+  .ml-acct__split--solo .ml-acct__splitform { max-width: 880px; padding: 64px 48px; }
+  .ml-acct__split--solo .ml-acct__sub { max-width: 640px; margin-left: auto; margin-right: auto; }
+  .ml-acct__split--solo .ml-acct__form { display: grid; grid-template-columns: 1fr 1fr; gap: 20px 24px; align-items: start; }
+  /* Full-width rows: messages, the first/last name pair, company, the code step, ticks and buttons */
+  .ml-acct__split--solo .ml-acct__form > :is(.ml-acct__alert, .ml-acct__notice, .ml-acct__row, .ml-acct__check, .ml-acct__sub, .ml-acct__forgot),
+  .ml-acct__split--solo .ml-acct__form > .ml-acct__field:has(input[name='companyName']) { grid-column: 1 / -1; }
+  .ml-acct__split--solo .ml-acct__form > .ml-acct__row { gap: 24px; }
+  .ml-acct__split--solo .ml-acct__form > .ml-acct__field:has(input[name='code']) { grid-column: 1 / -1; width: 100%; max-width: 416px; justify-self: center; }
+  .ml-acct__split--solo .ml-acct__form > .ml-acct__submit { grid-column: 1 / -1; justify-self: center; max-width: 416px; }
+  .ml-acct__split--solo .ml-acct__form > .ml-acct__forgot { justify-self: center; }
+}
+
+/* Business application card (Han, 1 Dec 2026): heading and intro left-aligned, the button on the right,
+   the two links on one line */
+.ml-acct__split--biz .ml-acct__title,
+.ml-acct__split--biz .ml-acct__sub,
+.ml-acct__split--left .ml-acct__title,
+.ml-acct__split--left .ml-acct__splitform > .ml-acct__sub { text-align: left; }
+.ml-acct__split--biz .ml-acct__sub { margin-left: 0; margin-right: 0; }
+.ml-acct__split--biz .ml-acct__links { margin-top: 48px; text-align: center; }
+@media (min-width: 900px) {
+  .ml-acct__split--biz .ml-acct__splitform > .ml-acct__sub { max-width: 640px; margin-left: 0; }
+  .ml-acct__split--biz .ml-acct__form > .ml-acct__field:has(input[name='code']) { justify-self: start; }
+  /* Personal sign-up: email spans both columns under first and last name */
+  .ml-acct__split--biz .ml-acct__form:not(:has(input[name='phone'])) > .ml-acct__field:has(input[name='email']) { grid-column: 1 / -1; }
+  .ml-acct__split--biz .ml-acct__form > .ml-acct__submit { justify-self: end; width: auto; min-width: 240px; padding-left: 32px; padding-right: 32px; }
+}

@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { randomUUID } from 'node:crypto';
 import { notFound } from 'next/navigation';
 import { asc, eq, or, and, inArray } from 'drizzle-orm';
 import { requireStaff } from '@/lib/auth/staff';
@@ -73,7 +74,9 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
   const x = data.extra;
   const open = o.status === 'open';
   const approved = o.approval === 'none';
-  const owed = o.paymentMethod === 'terms' ? 0 : Math.max(0, o.totalCents - o.paidCents);
+  // Goods that came back (a return completed) aren't owed (QA loop 2026-12-03, L1 O-9)
+  const returnedValue = data.lines.reduce((n, l) => n + (l.returned ? Math.round(((l.totalCents + l.taxCents) * l.returned) / l.quantity) : 0), 0);
+  const owed = o.paymentMethod === 'terms' ? 0 : Math.max(0, o.totalCents - returnedValue - o.paidCents);
   const depositDecision = decide(s.actor, 'deposit.change').outcome;
   // Logistics pick, pack and deliver: no prices or payments, and only the delivery address and phone
   const seesMoney = ['sale.create', 'order.manage', 'credit.manage', 'invoice.create'].some((p) => can(s.actor, p as Parameters<typeof can>[1]));
@@ -84,6 +87,12 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
   const anyFulfilled = data.lines.some((l) => l.fulfilled > 0);
   const readyToSend = data.lines.map((l) => ({ l, ready: (l.stockItemId ? l.committed : l.quantity - l.fulfilled) - (x?.draftQty.filter((d) => d.lineId === l.id).reduce((n, d) => n + d.q, 0) ?? 0) })).filter((r) => r.ready > 0);
   const backordered = data.lines.filter((l) => l.backordered > 0);
+  // Pickup can't be marked ready while customisation is unfinished (QA loop 2026-12-03, L1 O-19)
+  const openJobs = x?.view.jobs.filter((j) => !['done', 'cancelled'].includes(j.status)) ?? [];
+  // A return still open on this order: its items still count as owed until it is completed (QA loop 2026-12-03, L1 O-9)
+  const openReturns = x?.view.returns.filter((r) => r.status === 'open' || r.status === 'requested') ?? [];
+  // Every docket delivered: say Delivered, not Sent (QA loop 2026-12-03, L1 O-20)
+  const delivered = o.fulfilment === 'delivery' && o.fulfilmentStatus === 'fulfilled' && !!x?.view.dockets.length && x.view.dockets.every((d) => d.status === 'cancelled' || d.status.startsWith('delivered')) && x.view.dockets.some((d) => d.status.startsWith('delivered'));
 
   return (
     <>
@@ -99,7 +108,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
         </div>
         <div className="adm-row">
           {o.flags.map((f) => <span key={f} className="adm-pill bad">{statusLabel(tr, f)}</span>)}
-          {x && open && <span className="adm-pill lim">{tr.msg(FULFIL[o.fulfilmentStatus] ?? label(o.fulfilmentStatus))}</span>}
+          {x && open && <span className="adm-pill lim">{delivered ? tr('Delivered') : tr.msg(FULFIL[o.fulfilmentStatus] ?? label(o.fulfilmentStatus))}</span>}
           <span className={`adm-pill ${o.status === 'cancelled' ? 'bad' : 'ok'}`}>{o.status === 'cancelled' ? (o.channel === 'till' ? tr('voided') : tr('cancelled')) : tr.msg(o.status)}</span>
         </div>
       </div>
@@ -155,11 +164,13 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
               <div className="adm-between" style={{ marginBottom: 8 }}><span>{tr('Method')}</span><b>{o.paymentMethod ? tr.msg(METHOD[o.paymentMethod] ?? label(o.paymentMethod)) : '—'}</b></div>
               <div className="adm-between" style={{ marginBottom: 8 }}><span>{tr('Deposit due')}</span><b>{o.depositDueCents ? money(o.depositDueCents) : tr('None')}</b></div>
               <div className="adm-between" style={{ marginBottom: 8 }}><span>{tr('Paid')}</span><b>{money(o.paidCents)}</b></div>
-              <div className="adm-between" style={{ marginBottom: 12 }}><span>{tr('Still owed')}</span><b>{o.paymentMethod === 'terms' ? tr('Invoiced') : money(owed)}</b></div>
+              <div className="adm-between" style={{ marginBottom: 12 }}><span>{tr('Still owed')}</span><b>{o.status === 'cancelled' && !o.paidCents ? tr('Nothing, order cancelled') : o.paymentMethod === 'terms' ? tr('Invoiced') : money(owed)}</b></div>
+              {returnedValue > 0 && o.paymentMethod !== 'terms' && <p className="adm-sub" style={{ marginTop: -8 }}>{tr('{amount} of goods came back, so it isn’t owed.', { amount: money(returnedValue) })}</p>}
+              {openReturns.length > 0 && o.paymentMethod !== 'terms' && o.status === 'open' && <p className="adm-msg info">{tr('Return {number} is still open. Complete it to take its items off what is owed, or to refund what was paid for them.', { number: openReturns.map((r) => r.number).join(', ') })}</p>}
             </>
           )}
           {data.pays.map((p) => <div key={p.id} className="adm-between" style={{ marginBottom: 8 }}><span>{TENDER[p.method] ? tr.msg(TENDER[p.method]) : p.method}{p.kind === 'deposit' && <span className="adm-sub"> · {tr('deposit')}</span>}{p.reference && <span className="adm-sub"> · {p.reference}</span>}{p.status !== 'captured' && <span className="adm-sub"> · {tr.msg(p.status)}</span>}</span><b>{money(p.amountCents)}</b></div>)}
-          {!data.pays.length && <p className="adm-muted">{tr('Not paid yet.')}</p>}
+          {!data.pays.length && o.status !== 'cancelled' && <p className="adm-muted">{tr('Not paid yet.')}</p>}
           <p><span className={`adm-pill ${o.paymentStatus === 'paid' ? 'ok' : 'warn'}`}>{statusLabel(tr, o.paymentStatus)}</span></p>
 
           {x && open && depositDecision !== 'deny' && (
@@ -214,20 +225,21 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
                 <p className="adm-muted">{tr('These units are filled oldest order first as stock arrives. Order from the supplier to add them to a draft purchase order.')}</p>
                 <div className="adm-table-wrap">
                   <table className="adm-table">
-                    <thead><tr><th>{tr('Item')}</th><th className="adm-num">{tr('Waiting')}</th><th /></tr></thead>
+                    <thead><tr><th>{tr('Item')}</th><th className="adm-num">{tr('Waiting')}</th></tr></thead>
                     <tbody>
                       {backordered.map((l) => {
                         const po = x.pos.find((p) => p.lineId === l.poLineId);
                         return (
                           <tr key={l.id}>
-                            <td>{l.title}<div className="adm-sub">{l.sku}</div></td>
-                            <td className="adm-num">{l.backordered}</td>
                             <td>
-                              {l.special ? <span>{tr('Special order')}{po && <> {tr('on')} <a href={`/admin/purchasing/orders/${po.poId}`}>{po.number}</a> <span className="adm-sub">{statusLabel(tr, po.status)}</span></>}</span>
+                              {l.title}<div className="adm-sub">{l.sku}</div>
+                              {/* The action sits under the item, so it is on screen at phone width (QA loop 2026-12-03, L1 O-33) */}
+                              {l.special ? <div>{tr('Special order')}{po && <> {tr('on')} <a href={`/admin/purchasing/orders/${po.poId}`}>{po.number}</a> <span className="adm-sub">{statusLabel(tr, po.status)}</span></>}</div>
                                 : open && l.stockItemId && can(s.actor, 'po.draft') ? (
-                                  <form action={specialOrderAction}><input type="hidden" name="orderId" value={o.id} /><input type="hidden" name="orderLineId" value={l.id} /><button className="adm-btn ghost small" style={{ whiteSpace: 'normal', minHeight: 44, maxWidth: '100%' }}>{tr('Order from supplier')}</button>{/* wraps at phone width (29 Nov round 2, R2-L9) */}</form>
+                                  <form action={specialOrderAction} style={{ marginTop: 8 }}><input type="hidden" name="orderId" value={o.id} /><input type="hidden" name="orderLineId" value={l.id} /><button className="adm-btn ghost small" style={{ whiteSpace: 'normal', minHeight: 44, maxWidth: '100%' }}>{tr('Order from supplier')}</button>{/* wraps at phone width (29 Nov round 2, R2-L9) */}</form>
                                 ) : null}
                             </td>
+                            <td className="adm-num">{l.backordered}</td>
                           </tr>
                         );
                       })}
@@ -262,7 +274,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
                   readyToSend.length > 0 ? (
                     <form action={createDocketAction} style={{ marginTop: 16 }}>
                       <h3 style={{ marginTop: 0 }}>{tr('New delivery docket')}</h3>
-                      <input type="hidden" name="orderId" value={o.id} />
+                      <input type="hidden" name="orderId" value={o.id} /><input type="hidden" name="key" value={randomUUID()} />{/* a double-click makes one docket (QA loop 2026-12-03, L1 O-11) */}
                       <div className="adm-table-wrap">
                         <table className="adm-table">
                           <thead><tr><th>{tr('Item')}</th><th className="adm-num">{tr('Ready to send')}</th><th>{tr('On this docket')}</th></tr></thead>
@@ -319,7 +331,10 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
                 <h2 style={{ marginTop: 0 }}>{tr('Pickup')}</h2>
                 {x.view.slot && <p>{tr('Booked for {when}', { when: fmtDate(x.view.slot.startsAt, tr.lang) })}</p>}
                 {o.fulfilmentStatus !== 'ready' ? (
-                  can(s.actor, 'order.pick_pack_dispatch') ? (
+                  // Not offered while something still has to happen first (QA loop 2026-12-03, L1 O-19 and O-33)
+                  backordered.length > 0 ? <p className="adm-muted">{tr('Waiting for back-ordered stock. It can be packed when everything is in.')}</p>
+                  : openJobs.length > 0 ? <p className="adm-muted">{tr('Waiting for customisation {jobs} to finish. Then it can be packed.', { jobs: openJobs.map((j) => j.number).join(', ') })}</p>
+                  : can(s.actor, 'order.pick_pack_dispatch') ? (
                     <form action={markReadyAction}>
                       <input type="hidden" name="orderId" value={o.id} />
                       <p className="adm-muted">{tr('When everything is packed, mark it ready. The customer gets a pickup code by email.')}</p>

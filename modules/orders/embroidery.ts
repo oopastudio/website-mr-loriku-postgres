@@ -1,0 +1,183 @@
+import { eq, inArray } from 'drizzle-orm';
+import { isLogoPath } from '@/app/api/embroidery/_logos';
+import { embroideryPrices, serviceVariants } from '@/lib/embroidery';
+import { MAX_ITEMS, MAX_LOGOS, MAX_POSITIONS, NAME_MAX, NOTE_MAX, TEXT_MAX, type EmbJob, type EmbLogo, type EmbName, type LogoSource } from '@/lib/embroidery-shared';
+import type { Tx } from '@/lib/db/client';
+import { allocate } from '@/lib/numbering';
+import { notify, staffWithRoles } from '@/modules/approvals/service';
+import { orderLines, orders } from '@/modules/sales/schema';
+import { customisationJobs } from './schema';
+import { initialJobStatus, LOGO_ON_FILE, LOGO_TO_FOLLOW } from './jobs';
+
+// Embroidery groups at checkout (Han, 3 Dec 2026). The /embroidery flow puts a group id on every cart line it
+// adds (the garments and the embroidery service lines) and the job details on one of them. Here each group is
+// checked against what the server prices (so a customer can't drop the setup fee or change quantities in the
+// cart and keep the embroidery) and becomes one customisation job, linked to its lines.
+
+export type EmbroideryRef = { group: string; job?: string | null; logo?: number | null }; // logo: which of the job's logos a logo or setup line is for
+export type EmbGroup = { group: string; job: EmbJob; lineIdx: number[]; variants: Record<number, number>; logoOf: Record<number, number | null> }; // line index -> variant id / logo index
+
+export class EmbroideryError extends Error {
+  readonly status = 400;
+}
+const fail = (m: string): never => { throw new EmbroideryError(m); };
+const CHANGED = 'Your embroidery order changed in the cart. Remove its lines and add it again from the embroidery page.';
+
+const str = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+const int = (v: unknown) => (Number.isInteger(v) ? (v as number) : null);
+
+const SOURCES: LogoSource[] = ['upload', 'on-file', 'email'];
+const positionsOf = (v: unknown) => (Array.isArray(v) ? v.map((p) => str(p, 30)).filter(Boolean).slice(0, MAX_POSITIONS) : []);
+
+function parseLogo(l: Record<string, unknown>): EmbLogo {
+  const source = SOURCES.includes(l?.source as LogoSource) ? (l.source as LogoSource) : fail(CHANGED);
+  const file = typeof l.file === 'string' && isLogoPath(l.file) ? l.file : null;
+  return { source, file: source === 'upload' ? file : null, size: int(l.size), positions: positionsOf(l.positions) };
+}
+
+function parseJob(raw: string | null | undefined): EmbJob {
+  let j: Record<string, unknown>;
+  try { j = JSON.parse(raw ?? ''); } catch { return fail(CHANGED); }
+  if (!j || typeof j !== 'object') fail(CHANGED);
+  // Carts from before several logos were possible carry one logo as logo / file / logoSize / positions
+  const raws: Record<string, unknown>[] = Array.isArray(j.logos)
+    ? j.logos
+    : j.logo && j.logo !== 'none' ? [{ source: j.logo, file: j.file, size: j.logoSize, positions: j.positions }] : [];
+  if (raws.length > MAX_LOGOS) fail(CHANGED);
+  const logos = raws.map(parseLogo);
+  const names: EmbName[] = Array.isArray(j.names)
+    ? j.names.slice(0, MAX_ITEMS).map((n: Record<string, unknown>) => ({ v: int(n?.v), item: str(n?.item, 60), name: str(n?.name, NAME_MAX) })).filter((n) => n.name)
+    : [];
+  return {
+    own: j.own === true, items: str(j.items, 300), count: int(j.count) ?? 0, logos,
+    text: names.length ? '' : str(j.text, TEXT_MAX), textSize: int(j.textSize), names, textPosition: str(j.textPosition, 30), note: str(j.note, NOTE_MAX),
+  };
+}
+
+/** Groups the checkout lines by embroidery group and checks each against the priced quantities. */
+export function embroideryGroups(lines: { variantId: number; quantity: number; embroidery?: EmbroideryRef | null }[]): EmbGroup[] {
+  const by = new Map<string, { job?: string | null; idx: number[] }>();
+  lines.forEach((l, i) => {
+    const g = l.embroidery?.group;
+    if (!g || typeof g !== 'string' || g.length > 40) return;
+    const e = by.get(g) ?? { idx: [] };
+    if (l.embroidery?.job) e.job = l.embroidery.job;
+    e.idx.push(i);
+    by.set(g, e);
+  });
+  if (!by.size) return [];
+  const sv = serviceVariants();
+  const out: EmbGroup[] = [];
+  for (const [group, e] of by) {
+    const job = parseJob(e.job);
+    const own = e.idx.filter((i) => !sv.logo.has(lines[i].variantId) && !sv.setup.has(lines[i].variantId) && !sv.text.has(lines[i].variantId));
+    const qtyOf = (set: Set<number>, id?: number | null) => e.idx.filter((i) => set.has(lines[i].variantId) && (id == null || lines[i].variantId === id)).reduce((n, i) => n + lines[i].quantity, 0);
+    const garments = own.reduce((n, i) => n + lines[i].quantity, 0);
+    const count = job.own ? job.count : garments;
+    if (job.own ? own.length > 0 : garments < 1) fail(CHANGED);
+    if (count < 1 || count > MAX_ITEMS || count !== job.count) fail(CHANGED);
+    const texts = job.names.length ? job.names.length : job.text ? count : 0; // one text per named item
+    if (!job.logos.length && !texts) fail(CHANGED);
+    // Names per item: never more than the items, and on store items each name sits on a garment of this group
+    if (job.names.length) {
+      if (job.names.length > count) fail(CHANGED);
+      if (!job.own) {
+        const per = new Map<number, number>();
+        for (const n of job.names) per.set(n.v ?? -1, (per.get(n.v ?? -1) ?? 0) + 1);
+        for (const [v, k] of per) if (k > own.filter((i) => lines[i].variantId === v).reduce((n, i) => n + lines[i].quantity, 0)) fail(CHANGED);
+      }
+    }
+    // Logos: each one per item per position at its size, no position used twice; every new logo has its
+    // own one-off setup fee at its size
+    const used = new Set<string>();
+    const logoQty = new Map<number, number>();
+    const setupQty = new Map<number, number>();
+    for (const l of job.logos) {
+      if (l.source === 'upload' && !l.file) fail('A logo for your embroidery order is missing. Add the embroidery again and upload the logo.');
+      const size = l.size;
+      if (!size || !sv.logo.has(size) || !l.positions.length) return fail(CHANGED);
+      for (const p of l.positions) {
+        if (used.has(p)) fail(CHANGED);
+        used.add(p);
+      }
+      logoQty.set(size, (logoQty.get(size) ?? 0) + count * l.positions.length);
+      const setup = sv.setupFor(size);
+      if (l.source !== 'on-file' && setup != null) setupQty.set(setup, (setupQty.get(setup) ?? 0) + 1);
+    }
+    const sum = (m: Map<number, number>) => [...m.values()].reduce((a, b) => a + b, 0);
+    for (const [id, n] of logoQty) if (qtyOf(sv.logo, id) !== n) fail(CHANGED);
+    if (qtyOf(sv.logo) !== sum(logoQty)) fail(CHANGED);
+    for (const [id, n] of setupQty) if (qtyOf(sv.setup, id) !== n) fail(CHANGED);
+    if (qtyOf(sv.setup) !== sum(setupQty)) fail(CHANGED);
+    // Text: one per item (same text), or one per named item
+    if (texts) {
+      if (!job.textSize || !sv.text.has(job.textSize) || qtyOf(sv.text, job.textSize) !== texts || qtyOf(sv.text) !== texts) fail(CHANGED);
+    } else if (qtyOf(sv.text)) fail(CHANGED);
+    const logoOf = Object.fromEntries(e.idx.map((i) => { const k = lines[i].embroidery?.logo; return [i, Number.isInteger(k) && k! >= 0 && k! < job.logos.length ? k! : job.logos.length === 1 ? 0 : null]; }));
+    out.push({ group, job, lineIdx: e.idx, variants: Object.fromEntries(e.idx.map((i) => [i, lines[i].variantId])), logoOf });
+  }
+  return out;
+}
+
+/** One customisation job per group, linked to the group's order lines; staff are told, and own items are noted. */
+export async function createEmbroideryJobs(tx: Tx, o: { orgId: number; orderId: number; number: string; locationId: number; note: string | null }, groups: EmbGroup[], lineIds: number[]) {
+  const extra: string[] = [];
+  for (const g of groups) {
+    const j = g.job;
+    const { number: jobNo } = await allocate(tx, o.orgId, 'job');
+    const at = j.textPosition ? ` (${j.textPosition})` : '';
+    const many = j.logos.length > 1;
+    const logoLabel = (k: number) => (many ? `Logo ${k + 1}` : 'Logo');
+    const placement = [
+      ...j.logos.map((l, k) => `${logoLabel(k)}: ${l.positions.join(', ')}`),
+      j.names.length ? `${j.names.length} names${at}` : j.text ? `Text: ${j.text}${at}` : '',
+    ].filter(Boolean).join(' · ');
+    // One line per logo: its file, or where it will come from
+    const artwork = j.logos
+      .map((l, k) => `${many ? `${logoLabel(k)} (${l.positions.join(', ')}): ` : ''}${l.source === 'upload' ? l.file : l.source === 'on-file' ? LOGO_ON_FILE : LOGO_TO_FOLLOW}`)
+      .join('\n') || null;
+    const [job] = await tx.insert(customisationJobs).values({
+      organisationId: o.orgId, number: jobNo, orderId: o.orderId, service: 'embroidery',
+      status: initialJobStatus({ names: !!j.text || j.names.length > 0, artwork: j.logos.length > 0 }), artwork, placement: placement.slice(0, 100) || null, colours: null,
+    }).$returningId();
+    await tx.update(orderLines).set({ jobId: job.id, service: 'embroidery' }).where(inArray(orderLines.id, g.lineIdx.map((i) => lineIds[i])));
+    // Service lines get the same plain titles as in the cart, with the logo number and positions, instead of the
+    // catalogue's staff shorthand ("Embroidery - Logo – Logo Small"), so the order page and staff tell them apart
+    {
+      const sv = serviceVariants();
+      const prices = embroideryPrices();
+      const sizeLabel = (id: number | null) => prices.logo.find((x) => x.id === id)?.label ?? 'Logo';
+      const textLabel = prices.text.find((x) => x.id === j.textSize)?.label ?? 'Text';
+      for (const i of g.lineIdx) {
+        const v = g.variants[i];
+        const k = g.logoOf[i];
+        const l = k != null ? j.logos[k] : null;
+        const who = many && k != null ? `${logoLabel(k)}: ` : '';
+        const title = sv.logo.has(v) ? (l ? `Embroidery – logo · ${who}${l.positions.join(', ')} · ${sizeLabel(l.size)}` : null)
+          : sv.setup.has(v) ? (l ? `Embroidery – logo setup · ${many ? `${logoLabel(k!)} · ` : ''}one-off, ${sizeLabel(l.size).toLowerCase()}` : null)
+          : sv.text.has(v) ? (j.names.length ? `Embroidery – names · one per item, ${j.textPosition} · ${textLabel}` : `Embroidery – text · “${j.text}”, ${j.textPosition} · ${textLabel}`)
+          : null;
+        if (title) await tx.update(orderLines).set({ title: title.slice(0, 500) }).where(eq(orderLines.id, lineIds[i]));
+      }
+    }
+    // Each name goes on its order line, so the packing list, the job and the customer's order all show who gets which
+    // size: store items on their garment line, own items on the text line
+    if (j.names.length) {
+      const sv = serviceVariants();
+      const byLine = new Map<number, string[]>();
+      for (const n of j.names) {
+        const i = j.own ? g.lineIdx.find((x) => sv.text.has(g.variants[x])) : g.lineIdx.find((x) => g.variants[x] === n.v);
+        if (i == null) continue;
+        byLine.set(lineIds[i], [...(byLine.get(lineIds[i]) ?? []), n.name]);
+      }
+      for (const [id, names] of byLine) await tx.update(orderLines).set({ names }).where(eq(orderLines.id, id));
+    }
+    extra.push(`Embroidery ${jobNo}: ${j.items}${j.own ? ' (customer drops off their own items at the shop)' : ''}. ${placement}${j.names.length ? `. Names: ${j.names.map((n) => `${n.item}: ${n.name}`).join(', ')}` : ''}${j.logos.some((l) => l.source === 'email') ? `. ${many ? 'A logo' : 'Logo'} to follow` : ''}${j.note ? `. Note: ${j.note}` : ''}`);
+    await notify(tx, o.orgId, await staffWithRoles(tx, ['manager', 'logistics'], o.locationId), {
+      type: 'job.new', title: `${jobNo}: embroidery for ${o.number}${j.own ? ', items to be dropped off' : ''}`, href: '/admin/customisation', refType: 'job', refId: job.id,
+    });
+  }
+  if (extra.length) {
+    await tx.update(orders).set({ note: [o.note, ...extra].filter(Boolean).join('\n').slice(0, 2000) }).where(eq(orders.id, o.orderId));
+  }
+}

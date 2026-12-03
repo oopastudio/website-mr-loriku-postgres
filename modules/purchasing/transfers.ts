@@ -104,7 +104,9 @@ export async function receiveTransfer(actor: Actor, id: number, input: { lines: 
     const done = tls.every((x) => x.accepted + x.rejected + x.cancelled >= x.quantity);
     await tx.update(transfers).set({ status: done ? 'received' : 'partially_received', receivedAt: done ? new Date() : null }).where(eq(transfers.id, id));
     await writeAudit(tx, { organisationId: actor.organisationId, action: 'transfer.receive', actorStaffId: actor.staffId, locationId: t.destinationId, entityType: 'transfer', entityId: id, after: input, ip: ctx.ip });
-    return { done };
+    // What didn't arrive whole, so the message doesn't say "in full" (QA loop 2026-12-03, L1 O-21)
+    const rejected = tls.reduce((n, x) => n + x.rejected, 0), cancelled = tls.reduce((n, x) => n + x.cancelled, 0);
+    return { done, rejected, cancelled };
   }, actor.organisationId);
 }
 

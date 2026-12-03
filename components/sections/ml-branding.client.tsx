@@ -2,6 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { BrandingConfig, BrandingSize } from './product-information.client';
+import { Outline, type View } from '@/components/embroidery/GarmentViews.client';
+import { LeaveConfirm } from '@/components/embroidery/LeaveConfirm.client';
 
 // Port of blocks/ml-branding.liquid (the <ml-branding> "Customize" studio), reworked so every part of a
 // decoration is optional: each decoration has a position, a logo and a text, and the customer fills in any
@@ -29,15 +31,25 @@ type Card = {
 };
 
 // Approximate marker spots (% of the product photo). Left chest is the wearer's left, so the viewer's right.
-const SPOTS: Record<string, { view: 'front' | 'back'; x: number; y: number; w: number }> = {
+// Arms sit on the left and right side views (Han, 3 Dec 2026), drawn as outlines since products have no side photos.
+const SPOTS: Record<string, { view: View; x: number; y: number; w: number }> = {
   'Left chest': { view: 'front', x: 62, y: 35, w: 12 },
   'Right chest': { view: 'front', x: 38, y: 35, w: 12 },
-  'Left arm': { view: 'front', x: 83, y: 37, w: 8 },
-  'Right arm': { view: 'front', x: 17, y: 37, w: 8 },
+  'Left arm': { view: 'left', x: 54, y: 27.3, w: 15 },
+  'Right arm': { view: 'right', x: 46, y: 27.3, w: 15 },
   Back: { view: 'back', x: 50, y: 32, w: 28 },
   Front: { view: 'front', x: 50, y: 42, w: 24 },
   Side: { view: 'front', x: 30, y: 45, w: 16 },
 };
+// The same spots on the polo drawing (GarmentViews' 200 × 220 outline), used for garments taking embroidery
+const DRAWN: Record<string, { x: number; y: number; w: number }> = {
+  'Left chest': { x: 62, y: 35.5, w: 12 },
+  'Right chest': { x: 38, y: 35.5, w: 12 },
+  Back: { x: 50, y: 47.7, w: 26 },
+  Front: { x: 50, y: 50, w: 22 },
+  Side: { x: 32, y: 55, w: 12 },
+};
+const NOT_A_TOP = /\b(cap|hat|beanie|bag|apron)s?\b/i;
 const SRC: Record<LogoSource, string> = { upload: 'uploaded', 'on-file': 'already with Mr. Loriku', email: 'customer will email it' };
 const NO_POSITION = 'Position to be advised';
 const money = (cents: number) => '$' + (cents / 100).toFixed(2);
@@ -76,7 +88,7 @@ export function MlBranding({
   const [cards, setCards] = useState<Card[]>([]);
   const [notes, setNotes] = useState('');
   const [tab, setTab] = useState<'method' | 'decorate' | 'review'>('method');
-  const [view, setView] = useState<'front' | 'back'>('front');
+  const [view, setView] = useState<View>('front');
   const [front, setFront] = useState(img1200(config.front));
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState('');
@@ -131,18 +143,18 @@ export function MlBranding({
     const { each, setup } = totals();
     const parts: string[] = [];
     if (each || setup) parts.push(`${money(each)} per item${setup ? ` + ${money(setup)} one-off setup` : ''}`);
-    if (toQuote) parts.push(`${toQuote} decoration${toQuote > 1 ? 's' : ''} priced on the proof`);
+    if (toQuote) parts.push(`${toQuote} embroidery spot${toQuote > 1 ? 's' : ''} priced on the proof`);
     return parts.join(' · ');
   };
   const summary = () => {
     const n = items.length;
-    return [method, n ? `${n} decoration${n > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ');
+    return [method === 'Embroidery' ? '' : method, n ? `${n} spot${n > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ');
   };
   const validate = () => {
     if (!method) return 'Choose a method first.';
-    if (!items.length) return 'Add at least one decoration.';
+    if (!items.length) return 'Add at least one embroidery.';
     for (const i of items) {
-      if (isEmpty(i)) return 'Each decoration needs at least a position, a logo or a text. Fill one in, or remove the empty one.';
+      if (isEmpty(i)) return 'Each embroidery needs at least a position, a logo or a text. Fill one in, or remove the empty one.';
       if (i.logo && i.logoSizes.length && !i.logoSizeObj) return 'Choose a size for each logo.';
       if (i.text && i.textSizes.length && !i.textSizeObj) return 'Choose a size for each text.';
       if (i.logo && i.src === 'upload' && !i.file) return 'Upload each logo, or pick "Already sent" or "I\'ll email it".';
@@ -155,12 +167,12 @@ export function MlBranding({
     const p: BrandingProperties = { Branding: method };
     items.forEach((i, idx) => {
       const n = idx + 1;
-      p[`Decoration ${n}`] = describe(i);
+      p[`Embroidery ${n}`] = describe(i);
       if (i.logoSizeObj) p[`_Decoration ${n} logo variant`] = String(i.logoSizeObj.id);
       if (i.textSizeObj) p[`_Decoration ${n} text variant`] = String(i.textSizeObj.id);
       const fee = setupFor(i);
       if (fee) p[`_Decoration ${n} setup variant`] = String(fee.id);
-      if (i.logo && i.src === 'upload' && i.file) p[`Decoration ${n} file`] = i.file.name; // TODO(backend): upload the file
+      if (i.logo && i.src === 'upload' && i.file) p[`Embroidery ${n} file`] = i.file.name; // TODO(backend): upload the file
     });
     if (notes.trim()) p['Branding notes'] = notes.trim();
     const price = priceText();
@@ -178,14 +190,26 @@ export function MlBranding({
   };
 
   const goto = (t: typeof tab) => setTab(t !== 'method' && !method ? 'method' : t);
-  const showView = (v: 'front' | 'back') => setView(v === 'back' && !back ? 'front' : v);
+  // Garments taking embroidery are shown on the polo drawing in every view (Han, 3 Dec 2026); stickers and
+  // caps or bags keep the product photo
+  const drawn = !!config.canEmb && method !== 'UV DTF sticker' && !NOT_A_TOP.test(productTitle);
+  const hasBack = drawn || !!back;
+  const showView = (v: View) => setView(v === 'back' && !hasBack ? 'front' : v);
+  const sideView = view === 'left' || view === 'right';
+  const outline = sideView || drawn;
+  // Side views only when the chosen method offers an arm position
+  const arms = (method ? config.positions[method] ?? [] : []).some((p) => SPOTS[p]?.view === 'left' || SPOTS[p]?.view === 'right');
 
   const open = () => {
     setFront(img1200((variantId && config.variantImages[variantId]) || config.front));
     setTab(saved ? 'review' : 'method');
     dialog.current?.showModal();
   };
+  // Closing an unsaved studio with decorations in it asks first (Han, 3 Dec 2026)
+  const [asking, setAsking] = useState(false);
+  const requestClose = () => (!saved && cards.some((c) => !isEmpty(c)) ? setAsking(true) : close());
   const close = () => {
+    setAsking(false);
     dialog.current?.close();
     // Never saved: drop the draft. Saved: keep what's valid as the cart-bound properties.
     if (!saved) reset();
@@ -235,13 +259,14 @@ export function MlBranding({
   useEffect(() => () => urls.forEach((u) => URL.revokeObjectURL(u)), [urls]);
 
   // Markers on the photo for decorations with a position; items sharing a spot stack downwards
-  const iw = Math.min(box.w, box.h * box.r);
-  const ih = iw / box.r;
+  const ratio = outline ? 200 / 220 : box.r; // the outline drawing is 200 × 220
+  const iw = Math.min(box.w, box.h * ratio);
+  const ih = iw / ratio;
   const ox = (box.w - iw) / 2;
   const oy = (box.h - ih) / 2;
   const stack: Record<string, number> = {};
   const marks = items.flatMap((i) => {
-    const spot = SPOTS[i.pos];
+    const spot = SPOTS[i.pos] && { ...SPOTS[i.pos], ...(drawn ? DRAWN[i.pos] : null) };
     if (!spot || spot.view !== view || !iw) return [];
     const k = (stack[i.pos] = (stack[i.pos] || 0) + 1);
     const sizes = i.logo ? i.logoSizes : i.textSizes;
@@ -297,8 +322,8 @@ export function MlBranding({
   const card = (i: Item, idx: number) => (
     <div className={`ml-card${isEmpty(i) ? ' ml-card--empty' : ''}`} key={i.n}>
       <div className="ml-card__head">
-        <strong>Decoration {idx + 1}</strong>
-        <button type="button" className="ml-card__remove" aria-label={`Remove decoration ${idx + 1}`} onClick={() => setCards((cs) => cs.filter((c) => c.n !== i.n))}>
+        <strong>Embroidery {idx + 1}</strong>
+        <button type="button" className="ml-card__remove" aria-label={`Remove embroidery ${idx + 1}`} onClick={() => setCards((cs) => cs.filter((c) => c.n !== i.n))}>
           ✕
         </button>
       </div>
@@ -323,10 +348,6 @@ export function MlBranding({
             <span>{p}</span>
           </label>
         ))}
-        <label className="ml-card__pill">
-          <input type="radio" name={`mlb-pos-${i.n}`} value="" checked={!i.pos} onChange={() => updateCard(i.n, { pos: '' })} />
-          <span>Not sure yet</span>
-        </label>
       </div>
 
       <div className="ml-card__label">Include</div>
@@ -407,12 +428,13 @@ export function MlBranding({
           ref={dialog}
           onCancel={(e) => {
             e.preventDefault();
-            close();
+            requestClose();
           }}
         >
+          <LeaveConfirm open={asking} title="Discard your customization?" onStay={() => setAsking(false)} onLeave={close} />
           <div className="ml-studio__top">
             <p className="ml-studio__title">Customize</p>
-            <button type="button" className="ml-studio__close" aria-label="Close" onClick={close}>
+            <button type="button" className="ml-studio__close" aria-label="Close" onClick={requestClose}>
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
                 <path d="M6 6l12 12M18 6L6 18" />
               </svg>
@@ -421,8 +443,14 @@ export function MlBranding({
           <div className="ml-studio__body">
             <div className="ml-studio__stage">
               <div className="ml-studio__canvas" ref={canvas}>
+                {outline && (
+                  <svg className="ml-studio__side-svg" viewBox="0 0 200 220" role="img" aria-label={`${productTitle}, ${view}${sideView ? ' side' : ''}`}>
+                    <Outline shape="top" view={view} />
+                  </svg>
+                )}
                 <img
                   alt={productTitle}
+                  hidden={outline}
                   src={stageSrc}
                   onLoad={(e) => {
                     const t = e.currentTarget;
@@ -436,9 +464,19 @@ export function MlBranding({
                 <button type="button" className={`ml-studio__view${view === 'front' ? ' is-active' : ''}`} onClick={() => showView('front')}>
                   Front
                 </button>
-                <button type="button" className={`ml-studio__view${view === 'back' ? ' is-active' : ''}`} disabled={!back} onClick={() => showView('back')}>
+                <button type="button" className={`ml-studio__view${view === 'back' ? ' is-active' : ''}`} disabled={!hasBack} onClick={() => showView('back')}>
                   Back
                 </button>
+                {arms && (
+                  <>
+                    <button type="button" className={`ml-studio__view${view === 'left' ? ' is-active' : ''}`} onClick={() => showView('left')}>
+                      Left side
+                    </button>
+                    <button type="button" className={`ml-studio__view${view === 'right' ? ' is-active' : ''}`} onClick={() => showView('right')}>
+                      Right side
+                    </button>
+                  </>
+                )}
               </div>
               <p className="ml-studio__approx">Preview is a guide. We send a proof before production.</p>
             </div>
@@ -449,7 +487,7 @@ export function MlBranding({
                     ['method', 'Method', <path key="p" d="M8 3 4 6v4h3v11h10V10h3V6l-4-3c0 2-2 3-4 3S8 5 8 3Z" />],
                     [
                       'decorate',
-                      'Decorations',
+                      'Embroidery',
                       <>
                         <rect x="3" y="6" width="18" height="14" rx="2" />
                         <circle cx="12" cy="13" r="3.5" fill="#fff" />
@@ -476,7 +514,7 @@ export function MlBranding({
 
               <div className="ml-studio__panel" hidden={tab !== 'method'}>
                 <h3 className="ml-studio__h">How should we brand it?</h3>
-                <p className="ml-studio__sub">Pick a decoration method for this item.</p>
+                <p className="ml-studio__sub">Pick how we brand this item.</p>
                 {config.canEmb && (
                   <label className="ml-studio__row">
                     <input
@@ -533,7 +571,7 @@ export function MlBranding({
               </div>
 
               <div className="ml-studio__panel" hidden={tab !== 'decorate'}>
-                <h3 className="ml-studio__h">Add decorations</h3>
+                <h3 className="ml-studio__h">Add embroidery</h3>
                 <p className="ml-studio__sub">
                   One per spot. Each can be a position, a logo, a text, or any mix of them. Only want a name? Just add text.
                 </p>
@@ -543,7 +581,7 @@ export function MlBranding({
                     +
                   </span>
                   <span className="ml-studio__row-txt">
-                    <strong>{items.length ? 'Add another decoration' : 'Add a decoration'}</strong>
+                    <strong>{items.length ? 'Add another embroidery' : 'Add embroidery'}</strong>
                     <small>{full ? `Up to ${config.max} per item` : 'Position, logo, text: pick what you need'}</small>
                   </span>
                   <span className="ml-studio__chev" aria-hidden="true">
@@ -609,7 +647,7 @@ export function MlBranding({
               <strong>Product:</strong> {productTitle}
             </span>
             <span>
-              <strong>Decoration:</strong> <span>{method ? (items.length ? summary() + (price ? ` · ${price}` : '') : method) : 'None yet'}</span>
+              <strong>Embroidery:</strong> <span>{method ? (items.length ? summary() + (price ? ` · ${price}` : '') : method) : 'None yet'}</span>
             </span>
           </div>
         </dialog>
@@ -620,7 +658,7 @@ export function MlBranding({
 }
 
 // The block's inline <style>, unchanged.
-const ML_BRANDING_CSS = ".ml-brand { --ml-orange: #e8501f; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; width: 100%; }\n.ml-brand__pill-btn { display: inline-flex; align-items: center; gap: 8px; padding: 10px 20px; border: 0; border-radius: 100px; background: var(--ml-orange); color: #fff; font: inherit; font-size: 0.9375rem; font-weight: 600; cursor: pointer; transition: filter .15s ease; }\n.ml-brand__pill-btn:hover { filter: brightness(0.94); }\n.ml-brand__summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; font-size: 0.875rem; }\n.ml-brand__summary[hidden] { display: none; }\n.ml-brand__link { padding: 0; border: 0; background: none; font: inherit; text-decoration: underline; cursor: pointer; color: inherit; }\n.ml-studio { width: min(1100px, calc(100vw - 32px)); max-width: none; height: min(720px, calc(100dvh - 32px)); max-height: none; padding: 0; border: 0; border-radius: 16px; overflow: hidden; color: #111; background: #fff; }\n.ml-studio[open] { display: flex; flex-direction: column; position: fixed; inset: auto; top: 50%; left: 50%; margin: 0; transform: translate(-50%, -50%); }\n.ml-studio::backdrop { background: rgb(0 0 0 / 0.45); }\n.ml-studio__top { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px 12px 24px; border-bottom: 1px solid #eee; }\n.ml-studio__title { margin: 0; font-weight: 700; font-size: 1rem; }\n.ml-studio__close { display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: 50%; background: #f2f2f2; cursor: pointer; color: #111; }\n.ml-studio__body { flex: 1; min-height: 0; display: grid; grid-template-columns: 1.15fr 1fr; }\n.ml-studio__stage { display: grid; grid-template-rows: minmax(0, 1fr) auto auto; justify-items: center; align-content: center; gap: 12px; padding: 24px; background: #fafafa; min-height: 0; }\n.ml-studio__canvas { position: relative; height: 100%; max-height: 480px; max-width: 100%; aspect-ratio: 1; }\n.ml-studio__canvas > img { width: 100%; height: 100%; object-fit: contain; display: block; }\n.ml-studio__mark { position: absolute; display: grid; place-items: center; border: 1.5px dashed #e8501f; border-radius: 4px; background: rgb(232 80 31 / 0.08); transform: translate(-50%, -50%); transition: left .25s ease, top .25s ease, width .25s ease; overflow: hidden; }\n.ml-studio__mark--logo { aspect-ratio: 1.6; }\n.ml-studio__mark--text { padding: 2px 4px; }\n.ml-studio__mark img { width: 100%; height: 100%; object-fit: contain; }\n.ml-studio__mark span { font-size: 0.625rem; font-weight: 700; letter-spacing: .06em; color: #e8501f; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }\n.ml-studio__views { display: flex; gap: 6px; }\n.ml-studio__view { padding: 6px 14px; border: 1px solid #ddd; border-radius: 100px; background: #fff; font: inherit; font-size: 0.8125rem; cursor: pointer; color: #111; }\n.ml-studio__view.is-active { background: #111; border-color: #111; color: #fff; }\n.ml-studio__view[disabled] { opacity: .4; cursor: default; }\n.ml-studio__approx { margin: 0; font-size: 0.75rem; color: #777; }\n.ml-studio__side { display: flex; flex-direction: column; min-height: 0; padding: 20px 24px; gap: 16px; overflow-y: auto; }\n.ml-studio__tabs { display: grid; grid-template-columns: repeat(4, 1fr); border: 1px solid #e3e3e3; border-radius: 10px; overflow: hidden; flex: none; }\n.ml-studio__tab { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 4px; border: 0; border-right: 1px solid #e3e3e3; background: #fff; font: inherit; font-size: 0.75rem; color: #333; cursor: pointer; }\n.ml-studio__tab:last-child { border-right: 0; }\n.ml-studio__tab svg { width: 22px; height: 22px; fill: currentColor; }\n.ml-studio__tab.is-active { background: #f4f4f4; color: #111; font-weight: 600; box-shadow: inset 0 -3px 0 #111; }\n.ml-studio__tab--done { background: #e8501f; color: #fff; }\n.ml-studio__tab--done.is-active { background: #c9411a; color: #fff; box-shadow: none; }\n.ml-studio__panel { display: flex; flex-direction: column; }\n.ml-studio__panel[hidden] { display: none; }\n.ml-studio__h { margin: 0 0 4px; font-size: 1.375rem; font-weight: 600; text-align: center; }\n.ml-studio__sub { margin: 0 0 12px; font-size: 0.875rem; color: #555; text-align: center; }\n.ml-studio__row { position: relative; display: flex; align-items: center; gap: 14px; width: 100%; padding: 16px 8px; border: 0; border-bottom: 1px solid #eee; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }\n.ml-studio__row input { position: absolute; opacity: 0; pointer-events: none; }\n.ml-studio__row:hover { background: #fafafa; }\n.ml-studio__row:has(input:checked) { background: #fff4ef; box-shadow: inset 3px 0 0 #e8501f; }\n.ml-studio__row:has(input:focus-visible) { outline: 2px solid #111; outline-offset: -2px; }\n.ml-studio__row[disabled] { opacity: .45; cursor: default; }\n.ml-studio__ico { width: 28px; height: 28px; flex: none; fill: #222; }\n.ml-studio__plus { display: grid; place-items: center; width: 28px; height: 28px; flex: none; border-radius: 50%; background: #e8501f; color: #fff; font-size: 1.25rem; line-height: 1; }\n.ml-studio__row-txt { flex: 1; display: flex; flex-direction: column; gap: 2px; }\n.ml-studio__row-txt strong { font-size: 1rem; font-weight: 600; }\n.ml-studio__row-txt small { font-size: 0.8125rem; color: #777; }\n.ml-studio__chev { font-size: 1.5rem; line-height: 1; color: #999; }\n.ml-studio__note { margin: 12px 0 0; font-size: 0.8125rem; color: #666; text-align: center; }\n.ml-studio__list { display: flex; flex-direction: column; gap: 10px; }\n.ml-studio__list:empty { display: none; }\n.ml-studio__next, .ml-studio__save { align-self: stretch; height: 46px; margin-top: 16px; border: 0; border-radius: 100px; background: #111; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }\n.ml-studio__save { margin-top: 0; background: #e8501f; }\n.ml-studio__field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; font-size: 0.875rem; font-weight: 600; }\n.ml-studio__field input { height: 44px; padding: 0 12px; border: 1px solid #ccc; border-radius: 8px; font: inherit; font-weight: 400; }\n.ml-studio__opt { font-weight: 400; color: #777; }\n.ml-studio__review { margin: 0 0 16px; padding: 14px 16px 14px 34px; border-radius: 10px; background: #f7f7f7; font-size: 0.875rem; }\n.ml-studio__review li { padding: 3px 0; word-break: break-word; }\n.ml-studio__review li b { font-weight: 600; }\n.ml-studio__review:empty { display: none; }\n.ml-studio__total { margin: 0 0 12px; font-weight: 700; text-align: center; }\n.ml-studio__total[hidden] { display: none; }\n.ml-studio__review small { color: #666; }\n[data-card-size-wrap][hidden] { display: none; }\n.ml-studio__error { margin: 0 0 12px; color: #c62828; font-size: 0.875rem; text-align: center; }\n.ml-studio__error[hidden] { display: none; }\n.ml-studio__team { margin: 14px 0 0; font-size: 0.8125rem; text-align: center; }\n.ml-studio__team a { text-decoration: underline; }\n.ml-studio__bar { display: flex; flex-wrap: wrap; gap: 4px 24px; padding: 10px 24px; border-top: 1px solid #eee; background: #f7f7f7; font-size: 0.8125rem; }\n.ml-card { padding: 12px 14px 14px; border: 1px solid #e3e3e3; border-radius: 12px; }\n.ml-card.is-focus { border-color: #e8501f; box-shadow: 0 0 0 1px #e8501f; }\n.ml-card__head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }\n.ml-card__remove { width: 28px; height: 28px; border: 0; border-radius: 50%; background: #f2f2f2; cursor: pointer; font-size: 0.75rem; color: #111; }\n.ml-card__label { margin: 8px 0 6px; font-size: 0.8125rem; font-weight: 600; color: #444; }\n.ml-card__pills { display: flex; flex-wrap: wrap; gap: 6px; }\n.ml-card__pill { position: relative; cursor: pointer; }\n.ml-card__pill input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }\n.ml-card__pill span { display: inline-block; padding: 6px 12px; border: 1px solid #d5d5d5; border-radius: 100px; font-size: 0.8125rem; line-height: 1.2; }\n.ml-card__pill input:checked + span { background: #111; border-color: #111; color: #fff; }\n.ml-card__pill input:focus-visible + span { outline: 2px solid #111; outline-offset: 2px; }\n.ml-card__file { margin-top: 10px; font: inherit; font-size: 0.8125rem; max-width: 100%; }\n.ml-card__file[hidden] { display: none; }\n.ml-card__file::file-selector-button { margin-right: 10px; padding: 7px 12px; border: 1px dashed #999; border-radius: 8px; background: #f5f5f7; font: inherit; font-weight: 600; cursor: pointer; }\n.ml-card__input { width: 100%; height: 42px; padding: 0 12px; border: 1px solid #ccc; border-radius: 8px; font: inherit; font-size: 0.875rem; }\n@media (max-width: 749px) {\n.ml-studio { width: 100vw; height: 100dvh; border-radius: 0; }\n.ml-studio__body { display: flex; flex-direction: column; overflow-y: auto; }\n.ml-studio__stage { position: sticky; top: 0; z-index: 1; grid-template-rows: auto auto; padding: 10px; gap: 6px; flex: none; border-bottom: 1px solid #eee; }\n.ml-studio__canvas { width: 180px; height: auto; }\n.ml-studio__approx { display: none; }\n.ml-studio__side { padding: 16px; overflow: visible; flex: none; }\n.ml-studio__tab { font-size: 0.6875rem; padding: 8px 2px; }\n.ml-studio__h { font-size: 1.125rem; }\n.ml-studio__bar { padding: 8px 16px; }\n}";
+const ML_BRANDING_CSS = ".ml-brand { --ml-orange: #e8501f; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; width: 100%; }\n.ml-brand__pill-btn { display: inline-flex; align-items: center; gap: 8px; padding: 10px 20px; border: 0; border-radius: 100px; background: var(--ml-orange); color: #fff; font: inherit; font-size: 0.9375rem; font-weight: 600; cursor: pointer; transition: filter .15s ease; }\n.ml-brand__pill-btn:hover { filter: brightness(0.94); }\n.ml-brand__summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; font-size: 0.875rem; }\n.ml-brand__summary[hidden] { display: none; }\n.ml-brand__link { padding: 0; border: 0; background: none; font: inherit; text-decoration: underline; cursor: pointer; color: inherit; }\n.ml-studio { width: min(var(--ml-emb-container, 80rem), calc(100vw - 32px)); max-width: none; height: min(720px, calc(100dvh - 32px)); max-height: none; padding: 0; border: 0; border-radius: 16px; overflow: hidden; color: #111; background: #fff; }\n.ml-studio[open] { display: flex; flex-direction: column; position: fixed; inset: auto; top: 50%; left: 50%; margin: 0; transform: translate(-50%, -50%); }\n.ml-studio::backdrop { background: rgb(0 0 0 / 0.45); }\n.ml-studio__top { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px 12px 24px; border-bottom: 1px solid #eee; }\n.ml-studio__title { margin: 0; font-weight: 700; font-size: 1rem; }\n.ml-studio__close { display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: 50%; background: #f2f2f2; cursor: pointer; color: #111; }\n.ml-studio__body { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1.15fr; }\n@media (min-width: 750px) { .ml-studio__stage { order: 2; } }\n.ml-studio__stage { display: grid; grid-template-rows: minmax(0, 1fr) auto auto; justify-items: center; align-content: center; gap: 12px; padding: 24px; background: #fafafa; min-height: 0; }\n.ml-studio__canvas { position: relative; height: 100%; max-height: 480px; max-width: 100%; aspect-ratio: 1; }\n.ml-studio__canvas > img { width: 100%; height: 100%; object-fit: contain; display: block; }\n.ml-studio__mark { position: absolute; display: grid; place-items: center; border: 1.5px dashed #e8501f; border-radius: 4px; background: rgb(232 80 31 / 0.08); transform: translate(-50%, -50%); transition: left .25s ease, top .25s ease, width .25s ease; overflow: hidden; }\n.ml-studio__mark--logo { aspect-ratio: 1.6; }\n.ml-studio__mark--text { padding: 2px 4px; }\n.ml-studio__mark--logo { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 2px; }\n.ml-studio__mark--logo { aspect-ratio: auto; }\n.ml-studio__mark img { flex: none; width: 100%; aspect-ratio: 1.6; object-fit: contain; }\n.ml-studio__mark--logo span { flex: none; }\n.ml-studio__mark span { font-size: 0.625rem; font-weight: 700; letter-spacing: .06em; color: #e8501f; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }\n.ml-studio__views { display: flex; gap: 6px; }\n.ml-studio__view { padding: 6px 14px; border: 1px solid #ddd; border-radius: 100px; background: #fff; font: inherit; font-size: 0.8125rem; cursor: pointer; color: #111; }\n.ml-studio__view.is-active { background: #111; border-color: #111; color: #fff; }\n.ml-studio__view[disabled] { opacity: .4; cursor: default; }\n.ml-studio__approx { margin: 0; font-size: 0.75rem; color: #777; }\n.ml-studio__side { display: flex; flex-direction: column; min-height: 0; padding: 20px 24px; gap: 16px; overflow-y: auto; }\n.ml-studio__tabs { display: grid; grid-template-columns: repeat(4, 1fr); border: 1px solid #e3e3e3; border-radius: 10px; overflow: hidden; flex: none; }\n.ml-studio__tab { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 4px; border: 0; border-right: 1px solid #e3e3e3; background: #fff; font: inherit; font-size: 0.75rem; color: #333; cursor: pointer; }\n.ml-studio__tab:last-child { border-right: 0; }\n.ml-studio__tab svg { width: 22px; height: 22px; fill: currentColor; }\n.ml-studio__tab.is-active { background: #f4f4f4; color: #111; font-weight: 600; box-shadow: inset 0 -3px 0 #111; }\n.ml-studio__tab--done { background: #e8501f; color: #fff; }\n.ml-studio__tab--done.is-active { background: #c9411a; color: #fff; box-shadow: none; }\n.ml-studio__panel { display: flex; flex-direction: column; }\n.ml-studio__panel[hidden] { display: none; }\n.ml-studio__h { margin: 0 0 4px; font-size: 1.375rem; font-weight: 600; text-align: center; }\n.ml-studio__sub { margin: 0 0 12px; font-size: 0.875rem; color: #555; text-align: center; }\n.ml-studio__row { position: relative; display: flex; align-items: center; gap: 14px; width: 100%; padding: 16px 8px; border: 0; border-bottom: 1px solid #eee; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }\n.ml-studio__row input { position: absolute; opacity: 0; pointer-events: none; }\n.ml-studio__row:hover { background: #fafafa; }\n.ml-studio__row:has(input:checked) { background: #fff4ef; box-shadow: inset 3px 0 0 #e8501f; }\n.ml-studio__row:has(input:focus-visible) { outline: 2px solid #111; outline-offset: -2px; }\n.ml-studio__row[disabled] { opacity: .45; cursor: default; }\n.ml-studio__ico { width: 28px; height: 28px; flex: none; fill: #222; }\n.ml-studio__plus { display: grid; place-items: center; width: 28px; height: 28px; flex: none; border-radius: 50%; background: #e8501f; color: #fff; font-size: 1.25rem; line-height: 1; }\n.ml-studio__row-txt { flex: 1; display: flex; flex-direction: column; gap: 2px; }\n.ml-studio__row-txt strong { font-size: 1rem; font-weight: 600; }\n.ml-studio__row-txt small { font-size: 0.8125rem; color: #777; }\n.ml-studio__chev { font-size: 1.5rem; line-height: 1; color: #999; }\n.ml-studio__note { margin: 12px 0 0; font-size: 0.8125rem; color: #666; text-align: center; }\n.ml-studio__list { display: flex; flex-direction: column; gap: 10px; }\n.ml-studio__list:empty { display: none; }\n.ml-studio__next, .ml-studio__save { align-self: stretch; height: 46px; margin-top: 16px; border: 0; border-radius: 100px; background: #111; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }\n.ml-studio__save { margin-top: 0; background: #e8501f; }\n.ml-studio__field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; font-size: 0.875rem; font-weight: 600; }\n.ml-studio__field input { height: 44px; padding: 0 12px; border: 1px solid #ccc; border-radius: 8px; font: inherit; font-weight: 400; }\n.ml-studio__opt { font-weight: 400; color: #777; }\n.ml-studio__review { margin: 0 0 16px; padding: 14px 16px 14px 34px; border-radius: 10px; background: #f7f7f7; font-size: 0.875rem; }\n.ml-studio__review li { padding: 3px 0; word-break: break-word; }\n.ml-studio__review li b { font-weight: 600; }\n.ml-studio__review:empty { display: none; }\n.ml-studio__total { margin: 0 0 12px; font-weight: 700; text-align: center; }\n.ml-studio__total[hidden] { display: none; }\n.ml-studio__review small { color: #666; }\n[data-card-size-wrap][hidden] { display: none; }\n.ml-studio__error { margin: 0 0 12px; color: #c62828; font-size: 0.875rem; text-align: center; }\n.ml-studio__error[hidden] { display: none; }\n.ml-studio__team { margin: 14px 0 0; font-size: 0.8125rem; text-align: center; }\n.ml-studio__team a { text-decoration: underline; }\n.ml-studio__bar { display: flex; flex-wrap: wrap; gap: 4px 24px; padding: 10px 24px; border-top: 1px solid #eee; background: #f7f7f7; font-size: 0.8125rem; }\n.ml-card { padding: 12px 14px 14px; border: 1px solid #e3e3e3; border-radius: 12px; }\n.ml-card.is-focus { border-color: #e8501f; box-shadow: 0 0 0 1px #e8501f; }\n.ml-card__head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }\n.ml-card__remove { width: 28px; height: 28px; border: 0; border-radius: 50%; background: #f2f2f2; cursor: pointer; font-size: 0.75rem; color: #111; }\n.ml-card__label { margin: 8px 0 6px; font-size: 0.8125rem; font-weight: 600; color: #444; }\n.ml-card__pills { display: flex; flex-wrap: wrap; gap: 6px; }\n.ml-card__pill { position: relative; cursor: pointer; }\n.ml-card__pill input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }\n.ml-card__pill span { display: inline-block; padding: 6px 12px; border: 1px solid #d5d5d5; border-radius: 100px; font-size: 0.8125rem; line-height: 1.2; }\n.ml-card__pill input:checked + span { background: #111; border-color: #111; color: #fff; }\n.ml-card__pill input:focus-visible + span { outline: 2px solid #111; outline-offset: 2px; }\n.ml-card__file { margin-top: 10px; font: inherit; font-size: 0.8125rem; max-width: 100%; }\n.ml-card__file[hidden] { display: none; }\n.ml-card__file::file-selector-button { margin-right: 10px; padding: 7px 12px; border: 1px dashed #999; border-radius: 8px; background: #f5f5f7; font: inherit; font-weight: 600; cursor: pointer; }\n.ml-card__input { width: 100%; height: 42px; padding: 0 12px; border: 1px solid #ccc; border-radius: 8px; font: inherit; font-size: 0.875rem; }\n@media (max-width: 749px) {\n.ml-studio { width: 100vw; height: 100dvh; border-radius: 0; }\n.ml-studio__body { display: flex; flex-direction: column; overflow-y: auto; }\n.ml-studio__stage { position: sticky; top: 0; z-index: 1; grid-template-rows: auto auto; padding: 10px; gap: 6px; flex: none; border-bottom: 1px solid #eee; }\n.ml-studio__canvas { width: 180px; height: auto; }\n.ml-studio__approx { display: none; }\n.ml-studio__side { padding: 16px; overflow: visible; flex: none; }\n.ml-studio__tab { font-size: 0.6875rem; padding: 8px 2px; }\n.ml-studio__h { font-size: 1.125rem; }\n.ml-studio__bar { padding: 8px 16px; }\n}";
 
 // Additions for optional position / logo / text in each decoration.
 const ML_BRANDING_EXTRA_CSS = ".ml-card__hint { margin: 0 0 4px; font-size: 0.75rem; color: #777; }\n.ml-card--empty { border-style: dashed; }\n.ml-card__part { margin-top: 10px; padding-top: 10px; border-top: 1px solid #eee; }\n.ml-card__pill--check span::before { content: '+ '; }\n.ml-card__pill--check input:checked + span::before { content: '\\2713  '; }\n.ml-studio__mark--spot { min-height: 22px; border-style: dotted; }";

@@ -108,7 +108,7 @@ export async function createDocketAction(f: FormData) {
   const { actor } = await requireStaff();
   const id = int(f, 'orderId');
   const lines = f.getAll('lineId').map(Number).map((lid) => ({ orderLineId: lid, quantity: int(f, `qty_${lid}`) })).filter((l) => l.quantity > 0);
-  await run(order(id), (r) => `Docket ${(r as { number: string }).number} drafted. Dispatch it when it leaves.`, () => createDocket(actor, { orderId: id, lines, packages: int(f, 'packages') || 1, deliveryAddress: str(f, 'address') || null }), (r) => `/admin/dockets/${(r as { id: number }).id}`);
+  await run(order(id), (r) => `Docket ${(r as { number: string }).number} drafted. Dispatch it when it leaves.`, () => createDocket(actor, { orderId: id, lines, packages: int(f, 'packages') || 1, deliveryAddress: str(f, 'address') || null, idempotencyKey: str(f, 'key') || undefined }), (r) => `/admin/dockets/${(r as { id: number }).id}`);
 }
 
 export async function cancelOrderAction(f: FormData) {

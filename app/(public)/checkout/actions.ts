@@ -4,7 +4,7 @@ import { headers } from 'next/headers';
 import { getCustomerSession } from '@/lib/auth/customer';
 import { portalLang, portalTr, sessionLang } from '@/lib/i18n/portal';
 import { orderLink } from '@/lib/order-link';
-import { OrderError, placeOrder, type CheckoutInput } from '@/modules/orders/checkout';
+import { OrderError, placeOrder, previewTotals, type CheckoutInput } from '@/modules/orders/checkout';
 import { PricingError } from '@/modules/orders/pricing';
 import { PromotionError } from '@/modules/orders/promotions';
 import { PortalError } from '@/modules/portal/auth';
@@ -23,6 +23,21 @@ export async function placeOrderAction(input: CheckoutInput): Promise<CheckoutRe
     const tr = portalTr(await portalLang(sessionLang(session)));
     if (e instanceof OrderError) return { ok: false, field: e.field, error: tr.msg(e.message) };
     if (e instanceof PricingError || e instanceof PromotionError || e instanceof PortalError) return { ok: false, error: tr.msg(e.message) };
+    throw e;
+  }
+}
+
+export type PreviewResult = { subtotalCents: number; discountCents: number; promotions: string[]; errors: string[] } | null;
+
+/** The checkout's totals with the buyer's prices and promotions, before placing (QA loop 2026-12-03, L1 S-5). */
+export async function previewTotalsAction(input: { lines: { variantId: number; quantity: number }[]; codes?: string[] }): Promise<PreviewResult> {
+  try {
+    const r = await previewTotals(await getCustomerSession(), input);
+    if (!r.errors.length) return r;
+    const tr = portalTr(await portalLang(sessionLang(await getCustomerSession())));
+    return { ...r, errors: r.errors.map((e) => tr.msg(e)) };
+  } catch (e) {
+    if (e instanceof PricingError || e instanceof PromotionError) return null; // the order itself will say what's wrong
     throw e;
   }
 }

@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { and, desc, eq, like, lt, type SQL } from 'drizzle-orm';
+import { and, desc, eq, inArray, like, lt, type SQL } from 'drizzle-orm';
 import { requireStaff } from '@/lib/auth/staff';
 import { withOrg } from '@/lib/db/client';
 import { auditEvents } from '@/lib/audit/schema';
@@ -26,6 +26,9 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
     (tx) => tx.select({ e: auditEvents, actor: staff.name }).from(auditEvents).leftJoin(staff, eq(staff.id, auditEvents.actorStaffId)).where(where.length ? and(...where) : undefined).orderBy(desc(auditEvents.id)).limit(PAGE),
     s.actor.organisationId,
   );
+  // Who approved, beside who asked: an approval entry's actor is the requester (QA loop 2026-12-03, L1 F-12)
+  const approverIds = [...new Set(rows.map((r) => r.e.approverStaffId).filter((x): x is number => !!x))];
+  const approvers = new Map(approverIds.length ? (await withOrg((tx) => tx.select({ id: staff.id, name: staff.name }).from(staff).where(inArray(staff.id, approverIds)), s.actor.organisationId)).map((x) => [x.id, x.name]) : []);
   const last = rows.at(-1)?.e.id;
   const tr = await staffTr();
 
@@ -46,7 +49,7 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
                 <td>{e.id}</td>
                 <td style={{ whiteSpace: 'nowrap' }}>{fmtDate(e.createdAt, tr.lang)}</td>
                 <td><code>{e.action}</code></td>
-                <td>{actor ?? '—'}</td>
+                <td>{actor ?? '—'}{e.approverStaffId && approvers.has(e.approverStaffId) && <div className="adm-sub">{e.action === 'approval.reject' ? tr('Declined by {name}', { name: approvers.get(e.approverStaffId)! }) : tr('Approved by {name}', { name: approvers.get(e.approverStaffId)! })}</div>}</td>
                 <td>{e.entityType} {e.entityId}</td>
                 <td><code className="adm-json">{e.before ? JSON.stringify(e.before) : ''}</code></td>
                 <td><code className="adm-json">{e.after ? JSON.stringify(e.after) : ''}</code></td>

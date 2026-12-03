@@ -6,7 +6,7 @@ import { portalLang, portalTr, sessionLang } from '@/lib/i18n/portal';
 import { withOrg } from '@/lib/db/client';
 import { RETURN_REASONS } from '@/modules/orders/returns';
 import { canSeeOrder, orderView } from '@/modules/orders/storefront';
-import { buyerApproveAction, buyerDecisionAction, buyerRejectAction, cancelOrderAction, requestReturnAction } from '../../actions';
+import { cancelOrderAction, requestReturnAction } from '../../actions';
 
 export const metadata = { title: 'Your order', robots: { index: false } };
 export const dynamic = 'force-dynamic';
@@ -31,17 +31,6 @@ export default async function AccountOrderPage({ params, searchParams }: { param
         {sp.error && <p className="ml-portal__msg ml-portal__msg--bad" role="alert">{tr.msg(sp.error)}</p>}
       </div>
       <OrderDetail v={v} tr={tr}>
-        {o.approval === 'buyer' && s.companyUser?.role === 'buyer_admin' && (
-          <section className="ml-portal__card ml-portal__card--tint">
-            <h2>{tr('Approve this order?')}</h2>
-            <p>{tr('It’s over the buyer’s approval limit. Nothing is set aside until you approve.')}</p>
-            <form action={buyerDecisionAction} className="ml-portal__actions"><button type="submit" disabled hidden aria-hidden="true" tabIndex={-1} />{/* Enter in the note does nothing (29 Nov round 2) */}
-              <input type="hidden" name="orderId" value={o.id} />
-              <button className="ml-portal__btn ml-portal__btn--dark" name="decision" value="approve" formAction={buyerApproveAction}>{tr('Approve')}</button>
-              <button className="ml-portal__btn" name="decision" value="reject" formAction={buyerRejectAction}>{tr('Reject')}</button>
-            </form>
-          </section>
-        )}
         {returnable.length > 0 && !pendingReturn && o.accountId === s.account.id && (
           <section className="ml-portal__card">
             <details>
@@ -64,10 +53,15 @@ export default async function AccountOrderPage({ params, searchParams }: { param
         )}
         {canCancel && (
           <section className="ml-portal__card">
-            <form action={cancelOrderAction} className="ml-portal__actions">
-              <input type="hidden" name="orderId" value={o.id} />
-              <button className="ml-portal__btn ml-portal__btn--danger">{tr('Cancel this order')}</button>
-            </form>
+            {/* Asks first: cancelling can't be undone (QA loop 2026-12-03, L1 S-4) */}
+            <details>
+              <summary className="ml-portal__btn ml-portal__btn--danger">{tr('Cancel this order')}</summary>
+              <form action={cancelOrderAction} className="ml-portal__form" style={{ padding: '16px 0 0' }}>
+                <input type="hidden" name="orderId" value={o.id} />
+                <p>{tr('Cancel {number}? This can’t be undone. If you’ve paid, we refund you the way you paid.', { number: o.number })}</p>
+                <button className="ml-portal__btn ml-portal__btn--danger">{tr('Yes, cancel the order')}</button>
+              </form>
+            </details>
           </section>
         )}
       </OrderDetail>

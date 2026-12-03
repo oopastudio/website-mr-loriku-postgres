@@ -12,9 +12,15 @@ const JOB = { awaiting_artwork: 'Waiting for your artwork', proof_sent: 'Proof s
 const RET = { requested: 'Requested', open: 'Accepted: bring the items in', closed: 'Done', declined: 'Declined', cancelled: 'Cancelled' } as const;
 
 /** `tr` gives the customer's language (29 Nov round 2, R2-L7); without it the page is in English. */
+// Every logo of the job is in: uploaded (a staff path) or already on file; none still to be sent by the customer
+const logoReceived = (artwork: string | null | undefined) =>
+  !!artwork?.includes('/admin/') && artwork.split('\n').every((l) => l.includes('/admin/') || /on file/i.test(l));
+
 export function OrderDetail({ v, children, tr = makeTrFrom('en', {}) }: { v: View; children?: React.ReactNode; tr?: Tr }) {
   const o = v.order;
-  const state = ORDER_STATE(o);
+  // Everything still on back order: say so instead of "Being prepared" (QA loop 2026-12-03, L1 S-3)
+  const waitingStock = v.lines.length > 0 && v.lines.every((l) => l.backordered >= l.quantity);
+  const state = ORDER_STATE(o) === 'Being prepared' && waitingStock ? 'Waiting for stock' : ORDER_STATE(o);
   const owed = o.totalCents - o.paidCents;
   const waitingTransfer = o.status === 'open' && o.paymentMethod === 'bank_transfer' && o.paidCents < (o.depositDueCents || o.totalCents);
   return (
@@ -54,7 +60,8 @@ export function OrderDetail({ v, children, tr = makeTrFrom('en', {}) }: { v: Vie
                     <tr key={l.id}>
                       <td>{l.title}{l.names?.length ? <><br /><small>{tr('Names: {names}', { names: l.names.join(', ') })}</small></> : null}{l.backordered > 0 && <><br /><small>{tr('{n} on back order: we message you when they arrive', { n: l.backordered })}</small></>}{l.returned > 0 && <><br /><small>{tr('{n} returned', { n: l.returned })}</small></>}</td>
                       <td className="num">{l.quantity}</td>
-                      <td className="num">{money(l.totalCents)}</td>
+                      {/* Before the promotion: the Discount row below takes it off once (QA loop 2026-12-03, L1 S-5) */}
+                      <td className="num">{money(l.totalCents + (l.discountCents ?? 0))}</td>
                     </tr>
                   ))}
                   {o.discountCents > 0 && <tr><td colSpan={2}>{tr('Discount')}{o.promotionCodes.length ? ` (${o.promotionCodes.join(', ')})` : ''}</td><td className="num">{money(-o.discountCents)}</td></tr>}
@@ -71,7 +78,7 @@ export function OrderDetail({ v, children, tr = makeTrFrom('en', {}) }: { v: Vie
         <div className="ml-portal__col">
           <section className="ml-portal__card" aria-labelledby="how-h">
             <h2 id="how-h">{o.fulfilment === 'delivery' ? tr('Delivery') : tr('Pickup')}</h2>
-            {o.fulfilment === 'delivery' ? <p>{o.deliveryAddress}</p> : <p>{v.slot ? tr('Your time: {when}', { when: when(v.slot.startsAt) }) : tr('We message you when it’s ready.')}</p>}
+            {o.fulfilment === 'delivery' ? <p>{o.deliveryAddress}</p> : <p>{v.slot ? tr('Your time: {when}', { when: when(v.slot.startsAt) }) : o.status === 'cancelled' ? tr('This order was cancelled.') : tr('We message you when it’s ready.')}</p>}
             {v.dockets.filter((d) => d.status !== 'cancelled').map((d) => (
               <p key={d.id}>{d.number}: {d.status === 'draft' ? tr('being packed') : d.status === 'dispatched' ? tr('on its way') : `${tr('delivered {when}', { when: d.deliveredAt ? when(d.deliveredAt) : '' })}${d.receivedByName ? `, ${tr('signed by {name}', { name: d.receivedByName })}` : ''}`}</p>
             ))}
@@ -79,7 +86,7 @@ export function OrderDetail({ v, children, tr = makeTrFrom('en', {}) }: { v: Vie
           {v.jobs.length > 0 && (
             <section className="ml-portal__card" aria-labelledby="job-h">
               <h2 id="job-h">{tr('Customisation')}</h2>
-              {v.jobs.map((j) => <p key={j.id}>{j.number}: {tr(JOB[j.status as keyof typeof JOB] ?? j.status)}</p>)}
+              {v.jobs.map((j) => <p key={j.id}>{j.number}: {tr(j.status === 'awaiting_artwork' && logoReceived(j.artwork) ? 'Logo received: we’re preparing your proof' : JOB[j.status as keyof typeof JOB] ?? j.status)}</p>)}
             </section>
           )}
           {v.returns.length > 0 && (

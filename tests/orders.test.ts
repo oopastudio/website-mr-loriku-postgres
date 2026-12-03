@@ -7,7 +7,7 @@ import { products, variants } from '@/modules/catalogue/schema';
 import { companies, invoices } from '@/modules/customers/schema';
 import { stockItems, stockLevels } from '@/modules/inventory/schema';
 import { applyMovement, createLot } from '@/modules/inventory/service';
-import { allocateBackorders, buyerDecision, cancelOrder, handOver, markReady, placeOrder, type CheckoutInput } from '@/modules/orders/checkout';
+import { allocateBackorders, cancelOrder, handOver, markReady, placeOrder, type CheckoutInput, previewTotals } from '@/modules/orders/checkout';
 import { createDocket, dispatchDocket, recordDelivery } from '@/modules/orders/fulfilment';
 import { discountFor, savePromotion } from '@/modules/orders/promotions';
 import { acceptQuote, convertQuote, createQuote, quoteByToken, reviseQuote, sendQuote } from '@/modules/orders/quotes';
@@ -15,14 +15,14 @@ import { decideRequest, requestApproval } from '@/modules/approvals/service';
 import { completeReturn, createReturn } from '@/modules/orders/returns';
 import { deliveryZones, docketLines, quoteLines, quotes, returnLines, returns } from '@/modules/orders/schema';
 import { locations, settings } from '@/modules/platform/schema';
-import { applyForAccount, decideApplication, normalisePhone, requestCode, resolveCustomerSession, setCompanyUser, signInWithPassword, verifyCode, type CustomerSession } from '@/modules/portal/auth';
+import { applyForAccount, decideApplication, normalisePhone, requestCode, resolveCustomerSession, signInMethod, signInWithPassword, verifyCode, type CustomerSession } from '@/modules/portal/auth';
 import { companyUsers, customerAccounts } from '@/modules/portal/schema';
 import { orderLines, orders, payments } from '@/modules/sales/schema';
 import { createTender, runTenderAlerts, setTenderDocument, updateTender } from '@/modules/tenders/service';
 import { ORG, seededActor, uid } from './helpers';
 
 // M6 acceptance (brief): end-to-end tests for checkout, quote to order, school order with names, and a
-// delivery docket signed offline. Plus the rules around them: back orders, promotions, buyer approval,
+// delivery docket signed offline. Plus the rules around them: back orders, promotions,
 // returns, customer sign-in, and tender alerts.
 
 let owner: Actor, manager: Actor, sales: Actor, logistics: Actor, cashier: Actor;
@@ -222,13 +222,16 @@ describe('names on items', () => {
 });
 
 describe('business accounts and delivery dockets (acceptance)', () => {
-  let company: typeof companies.$inferSelect, admin: CustomerSession, buyer: CustomerSession;
+  let company: typeof companies.$inferSelect, admin: CustomerSession;
   const area = `Area ${uid()}`;
 
   beforeAll(async () => {
     const email = `buyer-admin-${uid()}@test.invalid`;
     const app = await applyForAccount({ type: 'business', companyName: `Test Co ${uid()}`, contactName: 'Admin', email, phone: phone(), password: 'correct-horse-battery', address: 'Rua Test 1' });
     expect(app.company.code).toMatch(/^B-\d{4}$/);
+    // One sign-in form: business users get the password step, new addresses a code
+    expect((await signInMethod(email.toUpperCase())).method).toBe('password');
+    expect((await signInMethod(`new-${uid()}@test.invalid`)).method).toBe('code');
     expect((await signInWithPassword(email, 'correct-horse-battery')).ok).toBe(false);
     expect(await signInWithPassword(email, 'correct-horse-battery')).toMatchObject({ reason: 'pending' });
     await expect(decideApplication(sales, app.company.id, 'approve')).rejects.toThrow(PermissionDenied);
@@ -240,22 +243,13 @@ describe('business accounts and delivery dockets (acceptance)', () => {
     const r = await signInWithPassword(email, 'correct-horse-battery');
     if (!r.ok) throw new Error('admin sign-in failed');
     admin = (await resolveCustomerSession(r.token))!;
-    const buyerEmail = `buyer-${uid()}@test.invalid`;
-    await setCompanyUser(admin, { email: buyerEmail, name: 'Buyer', role: 'buyer', approvalLimitCents: priceA, password: 'another-good-password' });
-    const rb = await signInWithPassword(buyerEmail, 'another-good-password');
-    if (!rb.ok) throw new Error('buyer sign-in failed');
-    buyer = (await resolveCustomerSession(rb.token))!;
     await withOrg((tx) => tx.insert(deliveryZones).values({ organisationId: ORG, name: 'Test zone', areas: [area], feeCents: 500, freeFromCents: 100_000 }), ORG);
   });
 
-  it('holds an order over the buyer’s limit until the buyer admin approves it', async () => {
+  it('one login per company: its orders go ahead on account with no approval step', async () => {
     const before = await level(itemA);
-    const { order } = await placeOrder(buyer, checkout({ paymentMethod: 'terms', lines: [{ variantId: variantA, quantity: 2 }] }));
-    expect(order.approval).toBe('buyer');
-    expect((await level(itemA)).committed).toBe(before.committed);
-    await expect(buyerDecision(buyer, order.id, 'approve')).rejects.toThrow(/buyer admin/);
-    await buyerDecision(admin, order.id, 'approve');
-    expect((await orderRow(order.id)).approval).toBe('none');
+    const { order } = await placeOrder(admin, checkout({ paymentMethod: 'terms', lines: [{ variantId: variantA, quantity: 2 }] }));
+    expect(order.approval).toBe('none');
     expect((await level(itemA)).committed).toBe(before.committed + 2);
   });
 
@@ -312,16 +306,6 @@ describe('business accounts and delivery dockets (acceptance)', () => {
     expect((await level(itemA)).damaged).toBe(damagedBefore + 1);
   });
 
-  it('a viewer can’t order', async () => {
-    const email = `viewer-${uid()}@test.invalid`;
-    await setCompanyUser(admin, { email, name: 'Viewer', role: 'viewer', approvalLimitCents: null, password: 'viewer-password-ok' });
-    const r = await signInWithPassword(email, 'viewer-password-ok');
-    if (!r.ok) throw new Error('viewer sign-in failed');
-    await expect(placeOrder((await resolveCustomerSession(r.token))!, checkout())).rejects.toThrow(/view orders/);
-    await expect(setCompanyUser(buyer, { email: `x-${uid()}@test.invalid`, name: 'x', role: 'buyer', approvalLimitCents: 1, password: 'whatever-long-password' })).rejects.toThrow(/buyer admin/);
-    const [cu] = await withOrg((tx) => tx.select().from(companyUsers).where(eq(companyUsers.companyId, company.id)).limit(1), ORG);
-    expect(cu).toBeTruthy();
-  });
 });
 
 describe('returns', () => {
@@ -403,5 +387,38 @@ describe('quote guards found in the 29 Nov round-2 simulation', () => {
     await sendQuote(manager, v2.id);
     await convertQuote(manager, v2.id, { fulfilment: 'pickup' });
     await expect(convertQuote(manager, v1.id, { fulfilment: 'pickup' })).rejects.toThrow();
+  });
+});
+
+// QA loop 2026-12-03, L1: storefront findings
+describe('QA loop 2026-12-03 storefront', () => {
+  it('S-5: the checkout preview gives the same subtotal and promotion as the placed order', async () => {
+    await stockUp(itemA, 5);
+    const code = `QAP${uid().slice(0, 6).toUpperCase()}`;
+    await savePromotion(owner, { name: 'QA preview 10%', code, kind: 'percent', value: 10 });
+    const lines = [{ variantId: variantA, quantity: 2 }];
+    const preview = await previewTotals(null, { lines, codes: [code] });
+    const { order } = await placeOrder(null, checkout({ lines, codes: [code] }));
+    expect(preview.subtotalCents).toBe(order.subtotalCents);
+    expect(preview.discountCents).toBe(order.discountCents);
+    expect(preview.discountCents).toBeGreaterThan(0);
+    expect(preview.promotions).toContain(code);
+  });
+
+  it('S-5: an unknown code comes back as an error in the preview', async () => {
+    const r = await previewTotals(null, { lines: [{ variantId: variantA, quantity: 1 }], codes: ['NOPE-QA'] });
+    expect(r.errors[0]).toMatch(/isn’t valid/);
+    expect(r.discountCents).toBe(0);
+  });
+
+  it('S-6: over 9,999 of one item says to ask for a quote', async () => {
+    await expect(placeOrder(null, checkout({ lines: [{ variantId: variantA, quantity: 10000 }] }))).rejects.toThrow(/up to 9,999/);
+  });
+
+  it('S-8: a business applicant waiting for approval can’t sign in with an email code', async () => {
+    const email = `qa-pend-${uid()}@test.invalid`;
+    await applyForAccount({ type: 'business', companyName: `QA Pending ${uid()}`, contactName: 'Admin', email, phone: phone(), password: 'correct-horse-battery', address: 'Rua Test 1' });
+    const { code } = await requestCode(email);
+    await expect(verifyCode(email, code)).rejects.toThrow(/waiting for us to approve/);
   });
 });

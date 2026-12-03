@@ -8,7 +8,7 @@ import { xeroConfig } from '@/modules/finance/xero';
 import { Flash, type FlashParams } from '../../Flash';
 import { NotAllowed } from '../../NotAllowed';
 import { connectorAction, connectXeroAction } from './actions';
-import { fmtDay } from '../../data';
+import { fmtDate, fmtDay } from '../../data';
 import { staffTr } from '@/lib/i18n/server';
 import { EmptyRows } from '../../EmptyRows';
 import { statusLabel } from '../../labels';
@@ -19,7 +19,6 @@ export async function generateMetadata(): Promise<Metadata> {
 
 const ACCOUNT_LABELS: Record<string, string> = { sales: 'Sales', tax: 'Tax collected', cash: 'Cash', bank: 'Bank', wallet: 'Mobile wallet', store_credit: 'Store credit', receivables: 'Accounts receivable', inventory: 'Inventory', grni: 'Goods received not invoiced', payables: 'Accounts payable', cogs: 'Cost of goods sold', fx: 'Exchange differences', cash_over_short: 'Cash over and short' };
 const STATUS: Record<string, string> = { queued: 'Waiting to send', sent: 'Sent', failed: 'Failed' };
-const when = (d: Date | null) => (d ? d.toLocaleString('en-GB', { timeZone: 'Asia/Dili', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—');
 const money = (c: number) => `${c < 0 ? '−' : ''}$${(Math.abs(c) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`; // minus before the $ (29 Nov test, R2-L6)
 
 export default async function AccountingSyncPage({ searchParams }: { searchParams: FlashParams }) {
@@ -44,12 +43,12 @@ export default async function AccountingSyncPage({ searchParams }: { searchParam
           <div>
             <h2 style={{ margin: 0 }}>{connected ? tr('Connected to {name}', { name: c.tenantName ?? '' }) : c?.status === 'error' ? tr('Needs connecting again') : tr('Not connected')}</h2>
             <div className="adm-sub">
-              {connected ? `${tr('Last sent {when}', { when: when(c.lastSyncAt) })} · ${c.autoSync ? tr('sends yesterday’s entries every night') : tr('sends only when you press Send now')}` : c?.lastError != null ? tr.msg(c.lastError) : tr('Connect once; after that the worker sends new and changed entries.')}
+              {connected ? `${tr('Last sent {when}', { when: fmtDate(c.lastSyncAt, tr.lang) })} · ${c.autoSync ? tr('sends yesterday’s entries every night') : tr('sends only when you press Send now')}` : c?.lastError != null ? tr.msg(c.lastError) : tr('Connect once; after that the worker sends new and changed entries.')}
             </div>
           </div>
           {owner && configured && !connected && <form action={connectXeroAction}><button className="adm-btn">{tr('Connect to Xero')}</button></form>}
         </div>
-        {!configured && <p className="adm-neg" style={{ marginBottom: 0 }}>{tr('Xero isn’t set up on the server yet: add XERO_CLIENT_ID, XERO_CLIENT_SECRET and XERO_REDIRECT_URI from the app made at developer.xero.com.')}</p>}
+        {!configured && <p className="adm-neg" style={{ marginBottom: 0 }}>{tr('Xero isn’t set up on the server yet. Ask the developer to connect it; until then, use the CSV journal export.')}{/* plain words, no developer settings (QA loop 2026-12-03, L1 F-18) */}</p>}
         {connected && c.lastError && <p className="adm-neg" style={{ marginBottom: 0 }}>{tr('Last problem: {error}', { error: tr.msg(c.lastError) })}</p>}
 
         {c && owner && (
@@ -95,7 +94,7 @@ export default async function AccountingSyncPage({ searchParams }: { searchParam
                     <td className="adm-num">{money(l.debitCents)}</td>
                     <td><span className={`adm-pill${l.status === 'failed' ? ' bad' : l.status === 'sent' ? ' ok' : ''}`}>{tr.msg(STATUS[l.status] ?? l.status)}</span>{l.lastError && <div className="adm-sub">{tr.msg(l.lastError)}</div>}</td>
                     <td className="adm-num">{l.attempts}</td>
-                    <td style={{ whiteSpace: 'nowrap' }}>{when(l.updatedAt)}</td>
+                    <td style={{ whiteSpace: 'nowrap' }}>{fmtDate(l.updatedAt, tr.lang)}</td>{/* Tetun months (QA loop 2026-12-03, L1 F-20) */}
                   </tr>
                 ))}
                 {!log.length && <EmptyRows cols={6}>{tr('Nothing sent yet.')}</EmptyRows>}

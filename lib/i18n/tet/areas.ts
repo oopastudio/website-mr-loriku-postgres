@@ -9,3 +9,4 @@ export { sales } from './sales';
 export { system } from './system';
 export { till } from './till';
 
+export { prices } from './prices';

@@ -9,7 +9,7 @@ import { products, variants } from '@/modules/catalogue/schema';
 import { bySize, FIND_LIMIT, itemMatch } from '@/modules/catalogue/search';
 import { staff } from '@/modules/identity/schema';
 import { lotLevels, lots, stockCountLines, stockCounts, stockItems } from '@/modules/inventory/schema';
-import { decideCountAction, removeCountLineAction, setCountLineAction, submitCountAction } from '../../actions';
+import { decideCountAction, discardCountAction, removeCountLineAction, setCountLineAction, submitCountAction } from '../../actions';
 import { Flash } from '../../../Flash';
 import { NotAllowed } from '../../../NotAllowed';
 import { fmtDate, fmtDay, listLocations } from '../../../data';
@@ -20,7 +20,7 @@ import { EmptyRows } from '../../../EmptyRows';
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await staffTr())('Stock count') };
 }
-const PILL: Record<string, string> = { open: '', submitted: 'warn', approved: 'ok', rejected: 'bad' };
+const PILL: Record<string, string> = { open: '', submitted: 'warn', approved: 'ok', rejected: 'bad', discarded: '' };
 
 type Params = { find?: string; ok?: string; error?: string };
 
@@ -74,7 +74,8 @@ export default async function CountPage({ params, searchParams }: { params: Prom
       <Flash ok={sp.ok} error={sp.error} />
       {c.status === 'submitted' && <p className="adm-msg info">{tr('Submitted by {name} on {date}.', { name: count.by ?? '', date: fmtDate(c.submittedAt, tr.lang) })} {canApprove ? tr('Check the differences, then approve or reject.') : c.submittedBy === s.staff.id ? tr('A Manager or the Owner approves it; nobody approves their own count.') : tr('Waiting for a Manager or the Owner.')}</p>}
       {c.status === 'approved' && <p className="adm-msg ok">{tr('Approved by {name} on {date}.', { name: count.decider ?? '', date: fmtDate(c.decidedAt, tr.lang) })} {c.ledgerGroupId ? <>{tr('Differences posted to')} <a href={`/admin/inventory/ledger?location=${c.locationId}&reason=count`}>{tr('stock history')}</a>.</> : tr('No differences.')}</p>}
-      {c.status !== 'open' && c.status !== 'rejected' && <p className="adm-sub">{tr('Only the difference is posted: sales and other moves after an item was counted are kept, so “Now” can differ from “Counted”.')}</p>}
+      {c.status === 'discarded' && <p className="adm-msg info">{tr('Discarded on {date}. Stock was not changed.', { date: fmtDate(c.decidedAt, tr.lang) })}</p>}
+      {c.status !== 'open' && c.status !== 'rejected' && c.status !== 'discarded' && <p className="adm-sub">{tr('Only the difference is posted: sales and other moves after an item was counted are kept, so “Now” can differ from “Counted”.')}</p>}
       {c.status === 'rejected' && <p className="adm-msg bad">{tr('Rejected by {name} on {date}', { name: count.decider ?? '', date: fmtDate(c.decidedAt, tr.lang) })}{c.decisionNote && `: ${c.decisionNote}`}. {tr('Stock was not changed.')}</p>}
 
       <div className="adm-table-wrap">
@@ -140,6 +141,10 @@ export default async function CountPage({ params, searchParams }: { params: Prom
       <div className="adm-row" style={{ marginTop: 24 }}>
         {c.status === 'open' && canCount && lines.length > 0 && (
           <form action={submitCountAction}><input type="hidden" name="countId" value={id} /><button className="adm-btn">{tr('Submit for approval')}</button></form>
+        )}
+        {/* An open count started by mistake can go (QA loop 2026-12-03, L1 O-29) */}
+        {c.status === 'open' && canCount && (
+          <form action={discardCountAction}><input type="hidden" name="countId" value={id} /><button className="adm-btn ghost">{tr('Discard this count')}</button></form>
         )}
         {c.status === 'submitted' && canApprove && (
           <>

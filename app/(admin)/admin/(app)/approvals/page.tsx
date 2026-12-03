@@ -58,19 +58,20 @@ export default async function ApprovalsPage({ searchParams }: { searchParams: Pr
           <a key={k} className={`adm-btn small ${show === k ? '' : 'ghost'}`} href={withParams('/admin/approvals', { show: k })}>{label}</a>
         ))}
       </div>
-      <div className="adm-table-wrap">
+      {/* At 390 px Asked by, Reason, When and Status fold under the number so Amount and Status stay on screen (QA loop 2026-12-03, L1 T-22) */}
+      <div className="adm-table-wrap adm-appr">
         <table className="adm-table">
-          <thead><tr><th>{tr('Number')}</th><th>{tr('What')}</th><th>{tr('Asked by')}</th><th>{tr('Reason')}</th><th className="adm-num">{tr('Amount')}</th><th>{tr('When')}</th><th>{tr('Status')}</th></tr></thead>
+          <thead><tr><th>{tr('Number')}</th><th>{tr('What')}</th><th className="adm-wide-col">{tr('Asked by')}</th><th className="adm-wide-col">{tr('Reason')}</th><th className="adm-num">{tr('Amount')}</th><th className="adm-wide-col">{tr('When')}</th><th className="adm-wide-col">{tr('Status')}</th></tr></thead>
           <tbody>
             {rows.map(({ r, by }) => (
               <tr key={r.id}>
-                <td><a href={`/admin/approvals/${r.id}`}>{r.number}</a></td>
-                <td>{tr.msg(TYPES[r.type as keyof typeof TYPES]?.label ?? r.type)}{(() => { const w = what.get(r.id); return w && (w.text || w.quantity != null || w.rows != null) ? <div className="adm-sub">{[w.text, w.quantity != null && tr('quantity {n}', { n: w.quantity }), w.rows != null && tr('{n} rows', { n: w.rows.toLocaleString('en-AU') })].filter(Boolean).join(' · ')}</div> : null; })()}</td>
-                <td>{by}</td>
-                <td className="adm-wrap">{tr.msg(r.reason)}{r.note && <div className="adm-sub">{r.note}</div>}</td>
+                <td><a href={`/admin/approvals/${r.id}`}>{r.number}</a><div className="adm-sub adm-narrow-only">{by} · {tr.msg(r.reason)} · {fmtDate(r.createdAt, tr.lang)}</div><div className="adm-narrow-only"><span className={`adm-pill ${PILL[shownStatus(r)] ?? ''}`}>{statusLabel(tr, shownStatus(r))}</span></div></td>
+                <td>{headline(r).kind === 'free_text' ? tr('Quote free-text items') /* not "Discount" (QA loop 2026-12-03, L1 O-12) */ : tr.msg(TYPES[r.type as keyof typeof TYPES]?.label ?? r.type)}{(() => { const w = what.get(r.id); return w && (w.text || w.quantity != null || w.rows != null) ? <div className="adm-sub">{[w.text, w.quantity != null && tr('quantity {n}', { n: w.quantity }), w.rows != null && tr('{n} rows', { n: w.rows.toLocaleString('en-AU') })].filter(Boolean).join(' · ')}</div> : null; })()}</td>
+                <td className="adm-wide-col">{by}</td>
+                <td className="adm-wrap adm-wide-col">{tr.msg(r.reason)}{r.note && <div className="adm-sub">{r.note}</div>}</td>
                 <td className="adm-num">{(() => { const h = headline(r); return h.kind === 'free_text' ? <>{money(h.cents)}<div className="adm-sub">{tr('free-text items')}</div></> : h.kind === 'rows' ? '' : money(r.amountCents); })()}</td>
-                <td>{fmtDate(r.createdAt, tr.lang)}</td>
-                <td><span className={`adm-pill ${PILL[shownStatus(r)] ?? ''}`}>{statusLabel(tr, shownStatus(r))}</span></td>
+                <td className="adm-wide-col">{fmtDate(r.createdAt, tr.lang)}</td>
+                <td className="adm-wide-col"><span className={`adm-pill ${PILL[shownStatus(r)] ?? ''}`}>{statusLabel(tr, shownStatus(r))}</span></td>
               </tr>
             ))}
             {!rows.length && <EmptyRows cols={7}>{tr('Nothing here.')}</EmptyRows>}

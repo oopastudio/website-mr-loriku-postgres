@@ -1,4 +1,4 @@
-// Portal and staff-placed orders (spec sections 5, 6 and 12): checkout, buyer and staff approval, stock
+// Portal and staff-placed orders (spec sections 5, 6 and 12): checkout, staff approval, stock
 // commitment, back orders and special orders, deposits, pickup slots and handover by code.
 //
 // Stock: an order commits stock when it is placed (or when its approval comes through), earliest-expiry
@@ -20,7 +20,6 @@ import { companies } from '@/modules/customers/schema';
 import { applyMovement } from '@/modules/inventory/service';
 import { lotLevels, lots } from '@/modules/inventory/schema';
 import { normalisePhone, type CustomerSession } from '@/modules/portal/auth';
-import { customerAccounts } from '@/modules/portal/schema';
 import { poLines, purchaseOrders, supplierItems, suppliers } from '@/modules/purchasing/schema';
 import { settingNumber } from '@/modules/purchasing/service';
 import { orderLines, orders, payments, type Order } from '@/modules/sales/schema';
@@ -28,6 +27,8 @@ import { evaluatePromotions, redeemPromotions } from './promotions';
 import { GUEST, portalLocationId, priceLines, type Buyer } from './pricing';
 import { customisationJobs, deliveryZones, depositRules, pickupSlots, quotes } from './schema';
 import { initialJobStatus } from './jobs';
+import { createEmbroideryJobs, embroideryGroups, EmbroideryError, type EmbroideryRef } from './embroidery';
+import { serviceVariants } from '@/lib/embroidery';
 
 export class OrderError extends Error {
   readonly status = 400;
@@ -38,7 +39,7 @@ const fail = (m: string, field?: string): never => { throw new OrderError(m, fie
 export const PAYMENT_METHODS = { bank_transfer: 'Bank transfer', pay_at_pickup: 'Pay when you collect', terms: 'On account (invoice)' } as const;
 export type PaymentMethod = keyof typeof PAYMENT_METHODS;
 
-export type CheckoutLine = { variantId: number; quantity: number; names?: string[] | null };
+export type CheckoutLine = { variantId: number; quantity: number; names?: string[] | null; embroidery?: EmbroideryRef | null };
 export type CheckoutInput = {
   clientId: string;
   lines: CheckoutLine[];
@@ -131,7 +132,13 @@ async function releaseOrder(tx: Tx, order: Order, staffId: number | null, reason
   const lines = await tx.select().from(orderLines).where(eq(orderLines.orderId, order.id));
   const moves: Parameters<typeof applyMovement>[2] = [];
   for (const l of lines) {
-    if (!l.stockItemId || !l.committed) continue;
+    // A line waiting on back order has nothing set aside but still needs its back-order count cleared, or a
+    // cancelled order keeps saying "on back order"
+    if (!l.committed && !l.backordered) continue;
+    if (!l.stockItemId || !l.committed) {
+      await tx.update(orderLines).set({ backordered: 0 }).where(eq(orderLines.id, l.id));
+      continue;
+    }
     for (const u of l.lots ?? []) moves.push({ stockItemId: l.stockItemId, locationId: order.locationId, lotId: u.lotId, deltas: { committed: -u.quantity, available: u.quantity } });
     await tx.update(orderLines).set({ committed: 0, backordered: 0, lots: [] }).where(eq(orderLines.id, l.id));
   }
@@ -160,6 +167,31 @@ export async function allocateBackorders(tx: Tx, organisationId: number, stockIt
   }
 }
 
+// ---- Previewing the totals ----
+
+/**
+ * What the order will cost before it's placed: the buyer's own prices and any promotion, worked out the same way
+ * as placeOrder but without writing anything (QA loop 2026-12-03, L1 S-5: the checkout showed shop prices and no
+ * promotion, so the placed total came out lower than the one the customer agreed to).
+ */
+export async function previewTotals(session: CustomerSession | null, input: { lines: { variantId: number; quantity: number }[]; codes?: string[] }) {
+  const lines = input.lines.filter((l) => Number.isInteger(l.quantity) && l.quantity > 0 && l.quantity <= 9999);
+  if (!lines.length) return { subtotalCents: 0, discountCents: 0, promotions: [] as string[], errors: [] as string[] };
+  const buyer = buyerOf(session);
+  return withOrg(async (tx) => {
+    const priced = await priceLines(tx, buyer, lines);
+    const svc = serviceVariants();
+    const isService = (variantId: number) => svc.logo.has(variantId) || svc.setup.has(variantId) || svc.text.has(variantId);
+    const promo = await evaluatePromotions(tx, { lines: priced.filter((p) => !isService(p.variantId)), codes: input.codes ?? [], accountType: buyer.accountType, accountId: session?.account.id, channel: 'portal' });
+    return {
+      subtotalCents: priced.reduce((n, p) => n + p.quantity * p.unitPriceCents, 0),
+      discountCents: promo.discountCents,
+      promotions: promo.applied.map((a) => a.code ?? a.name),
+      errors: (input.codes ?? []).length ? promo.errors : [],
+    };
+  });
+}
+
 // ---- Placing an order ----
 
 /** Places a portal order (customer session or guest) or an order a staff member takes for a customer. Idempotent on clientId. */
@@ -169,10 +201,11 @@ export async function placeOrder(session: CustomerSession | null, input: Checkou
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.email?.trim() ?? '')) fail('Enter an email address like name@example.com. We send your order updates there.', 'email');
   const lines = input.lines.filter((l) => l.quantity > 0);
   if (!lines.length) fail('Your cart is empty.');
-  if (lines.some((l) => !Number.isInteger(l.quantity) || l.quantity > 9999)) fail('Quantities are whole numbers.');
+  if (lines.some((l) => !Number.isInteger(l.quantity))) fail('Quantities are whole numbers.');
+  // Says what to do instead of a wrong reason (QA loop 2026-12-03, L1 S-6)
+  if (lines.some((l) => l.quantity > 9999)) fail('You can order up to 9,999 of one item online. For more, ask us for a quote.');
   if (!(input.paymentMethod in PAYMENT_METHODS)) fail('Choose how you will pay.', 'paymentMethod');
   if (opts.staff) requirePermission(opts.staff, 'sale.create');
-  if (session?.companyUser?.role === 'viewer') fail('Your company account lets you view orders but not place them. Ask your buyer admin.');
   const buyer = buyerOf(session);
   const orgId = session?.account.organisationId ?? opts.staff?.organisationId ?? currentOrgId();
 
@@ -190,8 +223,14 @@ export async function placeOrder(session: CustomerSession | null, input: Checkou
       if (names.some((n) => n.length > p.nameMaxChars!)) fail(`${p.title}: names can be up to ${p.nameMaxChars} characters.`);
       lines[i].names = names;
     });
+    // Embroidery groups from the /embroidery flow: checked against the priced lines, one job each below
+    let embGroups: ReturnType<typeof embroideryGroups> = [];
+    try { embGroups = embroideryGroups(lines); } catch (e) { if (e instanceof EmbroideryError) fail(e.message); throw e; }
     const subtotal = priced.reduce((n, p) => n + p.quantity * p.unitPriceCents, 0);
-    const promo = await evaluatePromotions(tx, { lines: priced, codes: input.codes ?? [], accountType: buyer.accountType, accountId: session?.account.id, phone, channel: opts.staff ? 'staff' : 'portal' });
+    // Embroidery service lines (logo, setup, text) never take a promotion (Han, 3 Dec 2026: no discounts on embroidery)
+    const svc = serviceVariants();
+    const isService = (variantId: number) => svc.logo.has(variantId) || svc.setup.has(variantId) || svc.text.has(variantId);
+    const promo = await evaluatePromotions(tx, { lines: priced.filter((p) => !isService(p.variantId)), codes: input.codes ?? [], accountType: buyer.accountType, accountId: session?.account.id, phone, channel: opts.staff ? 'staff' : 'portal' });
     if (promo.errors.length && (input.codes ?? []).length) fail(promo.errors[0], 'codes');
 
     // Fulfilment
@@ -225,7 +264,6 @@ export async function placeOrder(session: CustomerSession | null, input: Checkou
       if (c.onHold || hold.held) approval = 'staff';
     }
     const cu = session?.companyUser;
-    if (cu?.role === 'buyer' && cu.approvalLimitCents != null && total > cu.approvalLimitCents) approval = 'buyer';
     if (cu?.addressIds?.length && input.addressId && !cu.addressIds.includes(input.addressId)) fail('You can order only for your own branch.', 'addressId');
 
     const { number } = await allocate(tx, orgId, 'order');
@@ -242,9 +280,11 @@ export async function placeOrder(session: CustomerSession | null, input: Checkou
 
     // Lines, with the promotion discount spread over them in proportion to their value
     let leftOff = promo.discountCents;
+    const goods = priced.reduce((n, p) => n + (isService(p.variantId) ? 0 : p.quantity * p.unitPriceCents), 0);
+    const lastGoods = priced.map((p) => isService(p.variantId)).lastIndexOf(false);
     const lineIds = await tx.insert(orderLines).values(priced.map((p, i) => {
       const value = p.quantity * p.unitPriceCents;
-      const off = i === priced.length - 1 ? leftOff : Math.min(leftOff, Math.round((promo.discountCents * value) / Math.max(1, subtotal)));
+      const off = isService(p.variantId) ? 0 : i === lastGoods ? leftOff : Math.min(leftOff, Math.round((promo.discountCents * value) / Math.max(1, goods)));
       leftOff -= off;
       return {
         organisationId: orgId, orderId: order.id, position: i + 1, variantId: p.variantId, stockItemId: p.tracked ? p.stockItemId : null, title: p.title, sku: p.sku, quantity: p.quantity,
@@ -268,6 +308,8 @@ export async function placeOrder(session: CustomerSession | null, input: Checkou
       await notify(tx, orgId, await staffWithRoles(tx, ['manager', 'logistics'], locationId), { type: 'job.new', title: `${jobNo}: names to ${service === 'printing' ? 'print' : 'embroider'} for ${number}`, href: `/admin/customisation`, refType: 'job', refId: job.id });
     }
 
+    if (embGroups.length) await createEmbroideryJobs(tx, { orgId, orderId: order.id, number, locationId, note: order.note }, embGroups, inserted.map((l) => l.id));
+
     // Bank transfer: a payment waits for the bank statement (the deposit first, when one is due)
     if (input.paymentMethod === 'bank_transfer') {
       await tx.insert(payments).values({ organisationId: orgId, orderId: order.id, method: 'bank_transfer', kind: deposit.cents ? 'deposit' : 'payment', amountCents: deposit.cents || total, status: 'awaiting', reference: number, staffId: opts.staff?.staffId ?? null, createdAt: new Date() });
@@ -276,10 +318,6 @@ export async function placeOrder(session: CustomerSession | null, input: Checkou
     if (input.quoteId) await tx.update(quotes).set({ status: 'converted', orderId: order.id, decidedAt: new Date() }).where(eq(quotes.id, input.quoteId));
 
     await enqueue(tx, orgId, 'email.send', { to: order.customerEmail, template: 'order_received', params: { number, total: (total / 100).toFixed(2), method: input.paymentMethod, deposit: (deposit.cents / 100).toFixed(2) } });
-    if (approval === 'buyer') {
-      const admins = await tx.select({ email: customerAccounts.email }).from(customerAccounts).where(sql`${customerAccounts.id} in (select account_id from company_users where company_id = ${buyer.companyId} and role = 'buyer_admin' and active)`);
-      for (const a of admins) if (a.email) await enqueue(tx, orgId, 'email.send', { to: a.email, template: 'order_needs_approval', params: { number } });
-    }
     await notify(tx, orgId, await staffWithRoles(tx, approval === 'staff' ? ['owner', 'accountant'] : ['manager', 'sales_staff'], locationId), {
       type: approval === 'staff' ? 'order.credit_hold' : 'order.new', title: approval === 'staff' ? `${number} waits: the account is on credit hold` : `New ${opts.staff ? 'staff' : 'website'} order ${number}`,
       body: `${input.name.trim()} · $${(total / 100).toFixed(2)}`, href: `/admin/orders/${order.id}`, refType: 'order', refId: order.id,
@@ -299,25 +337,6 @@ export async function afterOrderPaid(tx: Tx, organisationId: number, orderId: nu
 }
 
 // ---- Approval ----
-
-/** A buyer admin approves (or rejects) an order over a buyer's limit. */
-export async function buyerDecision(session: CustomerSession, orderId: number, decision: 'approve' | 'reject') {
-  if (session.companyUser?.role !== 'buyer_admin') fail('Only your buyer admin can approve orders.');
-  return withOrg(async (tx) => {
-    const [o] = await tx.select().from(orders).where(eq(orders.id, orderId)).for('update');
-    if (!o || o.companyId !== session.company?.id) return fail('Order not found.');
-    if (o.approval !== 'buyer') fail('This order isn’t waiting for your approval.');
-    if (decision === 'reject') {
-      await tx.update(orders).set({ approval: 'rejected', status: 'cancelled', cancelledAt: new Date() }).where(eq(orders.id, o.id));
-      await cancelSideEffects(tx, o, null);
-    } else {
-      await tx.update(orders).set({ approval: 'none' }).where(eq(orders.id, o.id));
-      await commitOrder(tx, { ...o, approval: 'none' }, null);
-    }
-    await writeAudit(tx, { organisationId: o.organisationId, action: `order.buyer_${decision}`, entityType: 'order', entityId: o.id, after: { by: session.account.code } });
-    return decision;
-  }, session.account.organisationId);
-}
 
 /** The Owner or Accountant lets an order on a held account go ahead (credit.release), or cancels it. */
 export async function staffDecision(actor: Actor, orderId: number, decision: 'approve' | 'reject', note?: string) {
@@ -462,7 +481,8 @@ export async function markSpecialOrder(actor: Actor, orderLineId: number) {
     const [o] = await tx.select().from(orders).where(eq(orders.id, l.orderId));
     const [si] = await tx.select({ s: supplierItems, sup: suppliers }).from(supplierItems).innerJoin(suppliers, eq(suppliers.id, supplierItems.supplierId))
       .where(eq(supplierItems.stockItemId, l.stockItemId)).orderBy(sql`${supplierItems.preferred} desc`, asc(supplierItems.id)).limit(1);
-    if (!si) fail('No supplier is set up for this item. Add one under Purchasing first.');
+    // Say where to set it up (QA loop 2026-12-03, L1 O-33)
+    if (!si) fail('No supplier is set up for this item. In Purchasing, open Suppliers, choose the supplier and add the item under “What we buy from them”, then try again.');
     let [po] = await tx.select().from(purchaseOrders).where(and(eq(purchaseOrders.supplierId, si.sup.id), eq(purchaseOrders.destinationId, o.locationId), eq(purchaseOrders.status, 'draft'))).orderBy(asc(purchaseOrders.id)).limit(1);
     if (!po) {
       const { number } = await allocate(tx, actor.organisationId, 'purchase_order');

@@ -113,3 +113,161 @@ body:is([data-page='product'], [data-page='account']) .ml-foot__news { display: 
 @media (max-width: 749px) {
   .page-width-normal, .page-width-narrow, .page-width-content { --page-margin: max(20px, var(--safe-area-inset-left, 0px), var(--safe-area-inset-right, 0px)); }
 }
+
+/* "Your price" line for signed-in business and reseller accounts (components/layout/YourPrices.tsx). It sits
+   last on every card so cards in a row stay level; N/A in grey, a special price in a darker brand orange (readable at small size). */
+.ml-yourprice { order: 5; margin: 4px 0 0; font-size: .8125rem; line-height: 1.3; font-weight: 600; color: #6e6e73; }
+.ml-yourprice--special { color: #b83a12; }
+.ml-yourprice--page { order: 0; margin-top: 8px; font-size: 1rem; }
+
+/* Short pages (account, sign in, empty cart, search with few results...): the content area is at least one
+   screen tall, so the footer starts below the first screen instead of filling the bottom of it (Han, 30 Nov). */
+/* flex: 1 0 auto — the theme's 1 1 0% let an explicit min-height cap long pages at one screen (footer overlap). */
+#MainContent { flex: 1 0 auto; min-height: 100vh; min-height: 100svh; }
+
+/* Header icons (Han, 2 Dec 2026): every icon sits in the same 44px box so the spacing is even */
+#header-component header-actions { display: flex; align-items: center; gap: 4px; }
+#header-component header-actions > .header-actions__action { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; min-width: 44px; margin: 0; padding: 0; position: relative; }
+#header-component header-actions > .account-button > a { width: 44px; }
+
+/* Favorites drawer (Han, 2 Dec 2026): same panel as the cart drawer */
+.ml-fav-drawer__inner { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.ml-fav-drawer__list { list-style: none; margin: 0; padding: 0 var(--drawer-padding, 24px); flex: 1 1 auto; overflow-y: auto; }
+.ml-fav-drawer__item { display: grid; grid-template-columns: 88px 1fr 44px; gap: 16px; align-items: center; padding: 16px 0; border-bottom: 1px solid #eee; }
+.ml-fav-drawer__media { display: block; width: 88px; height: 88px; border-radius: 12px; overflow: hidden; background: #f4f4f4; }
+.ml-fav-drawer__media img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ml-fav-drawer__info { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.ml-fav-drawer__title { color: inherit; text-decoration: none; font-weight: 500; line-height: 1.35; }
+.ml-fav-drawer__title:hover { color: #e8501f; }
+.ml-fav-drawer__price { color: #555; font-size: 0.875rem; }
+.ml-fav-drawer__remove { width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; border: 0; background: none; color: #777; cursor: pointer; border-radius: 50%; }
+.ml-fav-drawer__remove:hover { color: #111; }
+.ml-fav-drawer__footer { padding: 16px var(--drawer-padding, 24px) 24px; border-top: 1px solid #eee; }
+.ml-fav-drawer__all { width: 100%; display: flex; justify-content: center; }
+
+/* Colour swatches on the product page (Han, 2 Dec 2026), like Uniqlo's */
+.ml-swatches { border: 0; margin: 0; padding: 0; min-width: 0; }
+.ml-swatches legend { padding: 0; margin-bottom: 12px; font-size: 0.9375rem; color: #111; }
+.ml-swatches__value { color: #555; }
+.ml-swatches__list { display: flex; flex-wrap: wrap; gap: 8px; }
+.ml-swatch { position: relative; width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; cursor: pointer; }
+.ml-swatch input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.ml-swatch__dot { width: 36px; height: 36px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12); transition: box-shadow 0.15s; }
+.ml-swatch[data-light] .ml-swatch__dot { box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.22); }
+.ml-swatch:hover .ml-swatch__dot { box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12), 0 0 0 2px #fff, 0 0 0 3px #bbb; }
+.ml-swatch:has(input:checked) .ml-swatch__dot { box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12), 0 0 0 2px #fff, 0 0 0 4px #111; }
+.ml-swatch:has(input:focus-visible) .ml-swatch__dot { outline: 2px solid #e8501f; outline-offset: 5px; }
+.ml-swatch[data-soldout] .ml-swatch__dot { opacity: 0.45; }
+.ml-swatch[data-soldout]::after { content: ''; position: absolute; width: 40px; height: 1.5px; background: #555; transform: rotate(-45deg); pointer-events: none; }
+
+/* Discounted price on the product page (Han, 2 Dec 2026): sale price red and larger, old price after it */
+.ml-pdp-price--sale { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; }
+.ml-pdp-price--sale .ml-pdp-sale { color: #d0021b; font-size: 1.375em; font-weight: 700; }
+.ml-pdp-price--sale .compare-at-price { color: #777; }
+
+/* Size guide (Han, 2 Dec 2026): link under the sizes, chart in a side panel */
+.ml-sizeguide__row { display: flex; justify-content: flex-end; margin-top: 8px; }
+.ml-sizeguide__link { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 4px; border: 0; background: none; color: #111; font: inherit; font-size: 0.9375rem; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.ml-sizeguide__link:hover { color: #e8501f; }
+.ml-sizeguide__inner { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.ml-sizeguide__body { flex: 1 1 auto; overflow-y: auto; padding: 0 var(--drawer-padding, 24px) 32px; }
+.ml-sizeguide__brand { margin: 0 0 16px; color: #555; }
+.ml-sizeguide__tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+.ml-sizeguide__tab { min-height: 40px; padding: 0 16px; border: 1px solid #ddd; border-radius: 999px; background: #fff; color: #111; font: inherit; font-size: 0.875rem; cursor: pointer; }
+.ml-sizeguide__tab[aria-selected='true'] { background: #111; border-color: #111; color: #fff; }
+.ml-sizeguide__tablewrap { overflow-x: auto; max-width: 100%; min-width: 0; border: 1px solid #e6e6e6; border-radius: 12px; } /* min-width: wide charts scroll inside instead of widening the phone page (QA loop 2026-12-03, L1 S-1) */
+.ml-sizeguide__inner, .ml-sizeguide__body { min-width: 0; max-width: 100%; }
+.ml-sizeguide__table { width: 100%; border-collapse: collapse; font-size: 0.875rem; font-variant-numeric: tabular-nums; }
+.ml-sizeguide__table caption { text-align: left; padding: 12px 16px; font-weight: 600; border-bottom: 1px solid #e6e6e6; }
+.ml-sizeguide__table th, .ml-sizeguide__table td { padding: 10px 12px; text-align: center; white-space: nowrap; border-bottom: 1px solid #f0f0f0; }
+.ml-sizeguide__table thead th { background: #f7f7f7; font-weight: 600; }
+.ml-sizeguide__table tbody th { font-weight: 600; text-align: left; position: sticky; left: 0; background: #fff; }
+.ml-sizeguide__table tbody tr:last-child > * { border-bottom: 0; }
+.ml-sizeguide__note { margin: 12px 0 0; color: #555; font-size: 0.875rem; }
+.ml-sizeguide__h { margin: 32px 0 12px; font-size: 1rem; }
+.ml-sizeguide__measure { margin: 0; display: grid; gap: 12px; }
+.ml-sizeguide__measure dt { font-weight: 600; }
+.ml-sizeguide__measure dd { margin: 4px 0 0; color: #555; font-size: 0.9375rem; line-height: 1.5; }
+.ml-sizeguide__help { margin: 32px 0 0; padding: 16px; border-radius: 12px; background: #f6f6f6; font-size: 0.9375rem; }
+.ml-sizeguide__help a { color: #111; text-decoration: underline; text-underline-offset: 3px; }
+.ml-sizeguide__source { margin: 12px 0 0; color: #777; font-size: 0.8125rem; }
+@media (min-width: 750px) { #size-guide-drawer .theme-drawer__dialog { width: min(640px, 100vw); max-width: 640px; } }
+.ml-pairs__heading { margin-top: 48px; }
+
+/* Christmas decor (Han, 2 Dec 2026; on 1 Dec to 6 Jan via lib/seasonal.ts, which adds body.ml-xmas):
+   a photo-real Santa hat on the logo, a pine branch reaching in from the right above "On sale now",
+   (baubles dropped: with nothing to hang from they looked like they were floating). Decorations sit in the margins and never take a click. */
+.ml-xmas-logo { position: relative; display: inline-block; }
+.ml-xmas-hat {
+  position: absolute;
+  width: 31px;
+  height: auto;
+  top: -11px;
+  left: -8px;
+  transform: rotate(-12deg);
+  pointer-events: none;
+  filter: drop-shadow(0 1px 1.5px rgb(0 0 0 / 0.4));
+}
+.ml-xmas #shopify-section-ml_deal_tiles {
+  position: relative;
+  padding-top: 72px; /* headroom so the decoration sits beside the heading, above the cards */
+}
+.ml-xmas #shopify-section-ml_deal_tiles::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  pointer-events: none;
+  background: no-repeat top right / contain;
+  z-index: 2;
+}
+/* Pine branch reaching in from the right edge, beside "On sale now" */
+.ml-xmas #shopify-section-ml_deal_tiles::after {
+  background-image: url('/decor/pine-right.webp');
+  right: 0;
+  width: 171px;
+  height: 100px;
+}
+@media (max-width: 749px) {
+  .ml-xmas-hat { width: 24px; top: -8px; left: -6px; }
+  .ml-xmas #shopify-section-ml_deal_tiles { padding-top: 56px; }
+  .ml-xmas #shopify-section-ml_deal_tiles::after { width: 128px; height: 75px; }
+}
+/* Snow piles in the footer's bottom corners (Han, 2 Dec 2026). Backgrounds sit behind the text and links,
+   sized so they stay clear of the centred logo and copyright line at every width. */
+.ml-xmas .ml-foot__main {
+  background:
+    url('/decor/snow-left.webp') left bottom / min(600px, 40vw) calc(min(600px, 40vw) * 0.25) no-repeat,
+    url('/decor/snow-right.webp') right bottom / min(600px, 40vw) calc(min(600px, 40vw) * 0.225) no-repeat;
+}
+@media (max-width: 749px) {
+  .ml-xmas .ml-foot__main {
+    padding-bottom: max(56px, 13vw); /* room under the copyright line so the snow never sits behind text */
+    background-size: 50vw 12.5vw, 50vw 11.25vw;
+  }
+}
+/* Offer panels (Han, 3 Dec 2026): the Embroidery photo swaps to a Christmas edit with baubles hanging from the
+   machine (original kept, back after 6 Jan); a big candy cane hangs on the top edge of the UV DTF stickers
+   photo, its hook's tip behind the photo and its shadow cast onto it. Sizes are % of the panel width. */
+.ml-xmas #shopify-section-ml_offers_branding { overflow-x: clip; }
+.ml-xmas #shopify-section-ml_offers_branding .ml-offers__item { position: relative; }
+.ml-xmas #shopify-section-ml_offers_branding .ml-offers__item:nth-child(1) .ml-offers__media img {
+  content: url('/decor/embroidery-xmas.webp');
+}
+.ml-xmas #shopify-section-ml_offers_branding .ml-offers__item:nth-child(2)::after {
+  content: ''; position: absolute; top: 0; z-index: 2; pointer-events: none;
+  background: url('/decor/candy-cane-big.webp') no-repeat 0 0 / 100% 100%;
+  /* image is 420x796: the cane plus 30px of baked shadow on the left and below */
+  left: 61.5%; width: 49%; aspect-ratio: 420 / 796;
+  margin-top: -8.1%; /* the inside of the hook rests exactly on the photo's top edge */
+  /* the hook's tip drops behind the photo: hide the left part of the cane below that edge */
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 35.5% 100%, 35.5% 8.7%, 0 8.7%);
+}
+
+/* Tables pasted into product descriptions scroll inside themselves on phones instead of widening the page (QA loop 2026-12-03, L1 S-1) */
+.rte table { display: block; max-width: 100%; overflow-x: auto; }
+
+/* Stock line on the product page (QA loop 2026-12-03, L1 S-3) */
+.ml-stock { margin: 0 0 12px; font-size: 0.875rem; display: flex; align-items: center; gap: 8px; }
+.ml-stock::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #2e7d32; flex: none; }
+.ml-stock--low::before { background: #e8a317; }
+.ml-stock--back_order::before { background: #8a8a8a; }

@@ -4,6 +4,7 @@ import { requireStaff } from '@/lib/auth/staff';
 import { withOrg } from '@/lib/db/client';
 import { can } from '@/lib/permissions';
 import { periodLocks } from '@/modules/finance/schema';
+import { olderMonthsWithPostings } from '@/modules/finance/periods';
 import { closePeriodAction, reopenPeriodAction } from '../actions';
 import { Flash, type FlashParams } from '../../Flash';
 import { NotAllowed } from '../../NotAllowed';
@@ -18,10 +19,14 @@ const TET_MONTHS = ['Janeiru', 'Fevereiru', 'Marsu', 'Abríl', 'Maiu', 'Juñu', 
 export default async function PeriodsPage({ searchParams }: { searchParams: FlashParams }) {
   const s = await requireStaff();
   if (!can(s.actor, 'period.close')) return <NotAllowed />;
-  const rows = await withOrg((tx) => tx.select().from(periodLocks).orderBy(desc(periodLocks.period)), s.actor.organisationId);
-  const byPeriod = new Map(rows.map((r) => [r.period, r]));
   const now = new Date(new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dili' }).format(new Date()));
-  const months = Array.from({ length: 12 }, (_, i) => { const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1 - i, 1)); return d.toISOString().slice(0, 7); });
+  // 13 months covers every date an entry may take (a year back), and older months that still hold postings are
+  // listed too, so any month with money in it can be closed (QA loop 2026-12-03, L1 F-1)
+  const recent = Array.from({ length: 13 }, (_, i) => { const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1 - i, 1)); return d.toISOString().slice(0, 7); });
+  const [rows, older] = await withOrg(async (tx) => [await tx.select().from(periodLocks).orderBy(desc(periodLocks.period)), await olderMonthsWithPostings(tx, recent[recent.length - 1])] as const, s.actor.organisationId);
+  const byPeriod = new Map(rows.map((r) => [r.period, r]));
+  const oldLocked = rows.filter((r) => r.period < recent[recent.length - 1]).map((r) => r.period);
+  const months = [...recent, ...[...new Set([...older, ...oldLocked])].sort().reverse()];
   const owner = s.actor.roles.some((r) => r.role === 'owner');
   const tr = await staffTr();
   const label = (p: string) => tr.lang === 'tet' ? `${TET_MONTHS[Number(p.slice(5, 7)) - 1]} ${p.slice(0, 4)}` : new Date(`${p}-01T00:00:00Z`).toLocaleDateString('en-AU', { month: 'long', year: 'numeric', timeZone: 'UTC' });

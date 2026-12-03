@@ -7,7 +7,7 @@ import { phone as fmtPhone } from '@/lib/format';
 import { can } from '@/lib/permissions';
 import { companyWithDocs, statement } from '@/modules/customers/service';
 import { addDays, diliDay } from '@/modules/platform/fx';
-import { createInvoiceAction, creditNoteAction, customerPaymentAction, releaseHoldAction, updateCompanyAction, voidInvoiceAction } from '../../purchasing/actions';
+import { applyAccountCreditAction, createInvoiceAction, creditNoteAction, customerPaymentAction, releaseHoldAction, updateCompanyAction, voidInvoiceAction } from '../../purchasing/actions';
 import { label, money } from '../../purchasing/data';
 import { Flash } from '../../Flash';
 import { NotAllowed } from '../../NotAllowed';
@@ -91,6 +91,14 @@ export default async function AccountPage({ params, searchParams }: { params: Pr
           </tbody>
         </table>
       </div>
+      {/* Credit on the account can settle open invoices (QA loop 2026-12-03, L1 F-7) */}
+      {canInvoice && openInvoices.length > 0 && owedOnInvoices > balance && (
+        <form action={applyAccountCreditAction} className="adm-row" style={{ marginTop: 8 }}>
+          <input type="hidden" name="companyId" value={id} />
+          <span className="adm-sub">{tr('{amount} of credit is on the account and not yet used against these invoices.', { amount: money(owedOnInvoices - balance) })}</span>
+          <button className="adm-btn small">{tr('Apply credit to open invoices')}</button>
+        </form>
+      )}
 
       {canInvoice && (
         <section className="adm-card" style={{ marginTop: 16 }}>

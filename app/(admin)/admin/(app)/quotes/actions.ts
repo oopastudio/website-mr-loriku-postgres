@@ -45,15 +45,17 @@ function quoteInput(f: FormData): QuoteInput {
   const companyId = str(f, 'companyId') ? int(f, 'companyId') : null;
   return {
     companyId, customerName: str(f, 'customerName') || undefined, customerPhone: str(f, 'customerPhone') || undefined, customerEmail: str(f, 'customerEmail') || undefined, lines,
-    termsDays: str(f, 'termsDays') ? int(f, 'termsDays') : null, validUntil: str(f, 'validUntil') || undefined, discountCents: str(f, 'discount') ? cents(f, 'discount') : 0, depositDueCents: str(f, 'deposit') ? cents(f, 'deposit') : undefined, // blank: the deposit rule (29 Nov test, low) note: str(f, 'note'),
+    termsDays: str(f, 'termsDays') ? int(f, 'termsDays') : null, validUntil: str(f, 'validUntil') || undefined, discountCents: str(f, 'discount') ? cents(f, 'discount') : 0, depositDueCents: str(f, 'deposit') ? cents(f, 'deposit') : undefined, // blank: the deposit rule (29 Nov test, low)
+    note: str(f, 'note'), // was inside the comment above, so the note to the customer was never saved (QA loop 2026-12-03, L1)
   };
 }
 
 const quote = (id: number) => `/admin/quotes/${id}`;
 
+/** The new-quote form carries a key, so a double-click saves one draft (QA loop 2026-12-03, L1 O-2). */
 export async function createQuoteAction(f: FormData) {
   const { actor } = await requireStaff();
-  await run('/admin/quotes/new', 'Draft saved. Send it when it’s ready.', () => createQuote(actor, quoteInput(f)), (r) => quote((r as { id: number }).id));
+  await run('/admin/quotes/new', 'Draft saved. Send it when it’s ready.', () => createQuote(actor, quoteInput(f), { idempotencyKey: str(f, 'key') || undefined }), (r) => quote((r as { id: number }).id));
 }
 
 export async function reviseQuoteAction(f: FormData) {
@@ -81,7 +83,7 @@ export async function convertQuoteAction(f: FormData) {
   const { actor } = await requireStaff();
   const id = int(f, 'quoteId');
   const fulfilment = str(f, 'fulfilment') === 'delivery' ? 'delivery' : 'pickup';
-  await run(quote(id), 'Order created from the quote.', () => convertQuote(actor, id, { fulfilment, deliveryAddress: str(f, 'deliveryAddress'), clientPo: str(f, 'clientPo') }), (r) => `/admin/orders/${(r as { id: number }).id}`);
+  await run(quote(id), 'Order created from the quote.', () => convertQuote(actor, id, { fulfilment, deliveryAddress: str(f, 'deliveryAddress'), clientPo: str(f, 'clientPo') }, { idempotencyKey: str(f, 'key') || undefined }), (r) => `/admin/orders/${(r as { id: number }).id}`);
 }
 
 /** Asks a Manager to approve what this version gives away (its discount and prices under list). */

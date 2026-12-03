@@ -7,7 +7,7 @@ import { companies } from '@/modules/customers/schema';
 import { SETTINGS } from '@/lib/settings/defaults';
 import { settings } from '@/modules/platform/schema';
 import type { CustomerSession } from '@/modules/portal/auth';
-import { companyAddresses, companyUsers, customerAccounts } from '@/modules/portal/schema';
+import { companyAddresses, customerAccounts } from '@/modules/portal/schema';
 import { orderLines, orders, payments } from '@/modules/sales/schema';
 import { buyerOf } from './checkout';
 import { portalLocationId } from './pricing';
@@ -91,17 +91,9 @@ export function canSeeOrder(session: CustomerSession, o: { accountId: number | n
   return !!session.companyUser && !!session.company && o.companyId === session.company.id;
 }
 
-/** The company's users and addresses, for the buyer admin. */
-export async function companyPeople(companyId: number) {
-  return withOrg(async (tx) => ({
-    users: await tx.select({ cu: companyUsers, name: customerAccounts.name, email: customerAccounts.email, status: customerAccounts.status }).from(companyUsers).innerJoin(customerAccounts, eq(customerAccounts.id, companyUsers.accountId)).where(eq(companyUsers.companyId, companyId)).orderBy(asc(customerAccounts.name)),
-    addresses: await tx.select().from(companyAddresses).where(and(eq(companyAddresses.companyId, companyId), eq(companyAddresses.active, true))).orderBy(asc(companyAddresses.label)),
-  }));
-}
-
-/** Orders waiting for the buyer admin. */
-export async function waitingForBuyer(companyId: number) {
-  return withOrg((tx) => tx.select().from(orders).where(and(eq(orders.companyId, companyId), eq(orders.approval, 'buyer'), eq(orders.status, 'open'))).orderBy(asc(orders.createdAt)));
+/** The company's saved delivery addresses, shown on the account page. */
+export async function companyAddressList(companyId: number) {
+  return withOrg((tx) => tx.select().from(companyAddresses).where(and(eq(companyAddresses.companyId, companyId), eq(companyAddresses.active, true))).orderBy(asc(companyAddresses.label)));
 }
 
 export const ORDER_STATE = (o: { status: string; approval: string; fulfilmentStatus: string; paymentStatus: string; paymentMethod: string | null; depositDueCents: number; paidCents: number; totalCents: number }) => {

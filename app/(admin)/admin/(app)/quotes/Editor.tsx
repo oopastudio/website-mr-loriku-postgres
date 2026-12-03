@@ -2,6 +2,7 @@ import { diliDay } from '@/modules/platform/fx';
 import { plain, SERVICES, type FoundVariant } from './data';
 import { FindMore } from '../FindMore';
 import { staffTr } from '@/lib/i18n/server';
+import { KeepTyped } from './KeepTyped.client';
 
 type Line = { variantId: number | null; title: string; sku: string | null; quantity: number; unitPriceCents: number; service: string | null; note: string | null };
 type Values = { companyId: number | null; customerName: string | null; customerPhone: string | null; customerEmail: string | null; termsDays: number | null; validUntil: string | null; discountCents: number; depositDueCents: number; note: string | null };
@@ -14,7 +15,7 @@ const variantTitle = (v: FoundVariant) => (v.variant && v.variant !== 'Default T
 export async function FindItems({ path, find }: { path: string; find?: string }) {
   const tr = await staffTr();
   return (
-    <form className="adm-filters" action={path}>
+    <form className="adm-filters" action={path} id="quote-find">
       <input className="grow" name="find" placeholder={tr('Find an item to add: scan a barcode, or type a SKU or name')} defaultValue={find} aria-label={tr('Find an item')} autoFocus={!!find} />
       <button className="adm-btn ghost">{tr('Find')}</button>
     </form>
@@ -32,7 +33,8 @@ export async function Editor({ action, hidden, companies, values, lines, found, 
     ...Array.from({ length: BLANK_ROWS }, () => ({ variantId: null, title: '', sku: null, quantity: 0, unitPriceCents: 0, service: null, note: null })),
   ];
   return (
-    <form action={action}>
+    <form action={action} id="quote-editor">
+      <KeepTyped formId="quote-editor" findId="quote-find" lines={lines.length} found={found.length} />{/* Find keeps what was typed (QA loop 2026-12-03, L1 O-7) */}
       {Object.entries(hidden).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
       <section className="adm-card">
         <h2 style={{ marginTop: 0 }}>{tr('Customer')}</h2>
@@ -62,8 +64,9 @@ export async function Editor({ action, hidden, companies, values, lines, found, 
                   <input type="hidden" name="row" value={i} />
                   <input type="hidden" name={`variant_${i}`} value={l.variantId ?? ''} />
                   <input type="hidden" name={`sku_${i}`} value={l.sku ?? ''} />
-                  <input name={`title_${i}`} defaultValue={l.title} placeholder={l.variantId ? '' : tr('Free-text line, e.g. Logo set-up')} aria-label={tr('Item')} style={{ minWidth: 240 }} />
-                  <div className="adm-sub">{l.variantId ? `${l.sku ?? tr('No SKU')}${l.found ? ` · ${tr('found: set a quantity to add it')}` : ''}` : tr('Not from the catalogue')}</div>
+                  {/* A catalogue line keeps the catalogue's name when saved, so it isn't editable here (QA loop 2026-12-03, L1 O-30) */}
+                  <input name={`title_${i}`} defaultValue={l.title} readOnly={!!l.variantId} placeholder={l.variantId ? '' : tr('Free-text line, e.g. Logo set-up')} aria-label={tr('Item')} style={{ minWidth: 240 }} />
+                  <div className="adm-sub">{l.variantId ? `${l.sku ?? tr('No SKU')} · ${l.found ? tr('found: set a quantity to add it') : tr('catalogue name: add details in the note')}` : tr('Not from the catalogue')}</div>
                 </td>
                 <td className="adm-num"><input name={`qty_${i}`} type="number" min={0} defaultValue={l.quantity} aria-label={tr('Quantity')} style={{ width: 80 }} /></td>
                 <td className="adm-num"><input name={`price_${i}`} inputMode="decimal" defaultValue={plain(l.unitPriceCents)} aria-label={tr('Unit price')} style={{ width: 100 }} /></td>

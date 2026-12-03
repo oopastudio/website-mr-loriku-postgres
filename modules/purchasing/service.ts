@@ -133,7 +133,7 @@ async function recalc(tx: Tx, poId: number) {
 export type PoLineInput = { stockItemId: number; quantity: number; unitCost: number };
 
 /** A draft purchase order, with its first lines when the form sends them (all in one transaction). */
-export async function createPo(actor: Actor, input: { supplierId: number; destinationId: number; currency?: string; reference?: string; expectedOn?: string | null; note?: string; lines?: PoLineInput[] }, ctx: { ip?: string | null } = {}) {
+export async function createPo(actor: Actor, input: { supplierId: number; destinationId: number; currency?: string; reference?: string; expectedOn?: string | null; note?: string; lines?: PoLineInput[] }, ctx: { ip?: string | null; idempotencyKey?: string } = {}) {
   requirePermission(actor, 'po.draft');
   const lines = [...new Map((input.lines ?? []).map((l) => [l.stockItemId, l])).values()];
   for (const l of lines) {
@@ -141,6 +141,14 @@ export async function createPo(actor: Actor, input: { supplierId: number; destin
     if (!Number.isInteger(l.unitCost) || l.unitCost < 0) fail('Enter the unit cost for each product.');
   }
   return withOrg(async (tx) => {
+    // The form's key makes a double-click create one order; the second click gets the first one back (QA loop 2026-12-03, L1 O-2)
+    if (ctx.idempotencyKey) return (await idempotent(tx, actor.organisationId, 'po.create', ctx.idempotencyKey, input, () => insertPo(tx, actor, input, lines, ctx))).result;
+    return insertPo(tx, actor, input, lines, ctx);
+  }, actor.organisationId);
+}
+
+async function insertPo(tx: Tx, actor: Actor, input: Parameters<typeof createPo>[1], lines: PoLineInput[], ctx: { ip?: string | null }) {
+  {
     const [s] = await tx.select().from(suppliers).where(eq(suppliers.id, input.supplierId));
     if (!s || !s.active) fail('Choose an active supplier.');
     const [loc] = await tx.select().from(locations).where(eq(locations.id, input.destinationId));
@@ -161,7 +169,7 @@ export async function createPo(actor: Actor, input: { supplierId: number; destin
     }
     await writeAudit(tx, { organisationId: actor.organisationId, action: 'po.create', actorStaffId: actor.staffId, entityType: 'purchase_order', entityId: po.id, after: { number, supplier: s.code, currency, lines: lines.length }, ip: ctx.ip });
     return po;
-  }, actor.organisationId);
+  }
 }
 
 function draftOnly(po: PurchaseOrder) {

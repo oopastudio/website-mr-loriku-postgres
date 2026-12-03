@@ -162,5 +162,7 @@ export async function journal(tx: Tx, from: string, to: string): Promise<Journal
   return out.sort((a, b) => a.date.localeCompare(b.date) || a.journal.localeCompare(b.journal) || a.reference.localeCompare(b.reference));
 }
 
-export const JOURNAL_HEADER = ['date', 'journal', 'reference', 'account', 'account_code', 'debit', 'credit', 'currency', 'original_amount', 'description'];
+// Debit and credit are always US dollars; the currency column belongs to original_amount, so the names say so
+// and an importer won't read a USD amount as AUD (QA loop 2026-12-03, L1 F-18)
+export const JOURNAL_HEADER = ['date', 'journal', 'reference', 'account', 'account_code', 'debit_usd', 'credit_usd', 'original_currency', 'original_amount', 'description'];
 export const journalRow = (l: JournalLine) => [l.date, l.journal, l.reference, l.account, l.code, (l.debit / 100).toFixed(2), (l.credit / 100).toFixed(2), l.currency, l.original == null ? '' : (l.original / 100).toFixed(2), l.description];

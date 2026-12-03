@@ -56,6 +56,10 @@ export default async function CustomerReturnPage({ params, searchParams }: { par
   const complete = canCompleteReturn(s.actor);
   const isExchange = r.refundTo === 'exchange';
   const found = r.status === 'open' && complete && isExchange ? await findVariants(orgId, sp.find) : [];
+  // Nothing paid (and not an exchange or account): no money moves, so no drawer and no "refund" button (QA loop 2026-12-03, L1 O-9)
+  const onTerms = o.paymentMethod === 'terms' && !!o.companyId;
+  const nothingPaid = !isExchange && !onTerms && r.refundTo !== 'store_credit' && o.paidCents <= 0;
+  const cashMayMove = isExchange || (!onTerms && r.refundTo !== 'store_credit' && o.paidCents > 0 && (data.firstPay?.method ?? 'cash') === 'cash');
   // Where the money goes when the return is completed (the same order of checks as the service)
   const destination = r.refundTo === 'store_credit' ? tr('Store credit on the customer’s account')
     : r.refundTo === 'exchange' ? tr('Exchange: the refund pays for the replacement items; anything left goes back to the original payment')
@@ -132,6 +136,8 @@ export default async function CustomerReturnPage({ params, searchParams }: { par
           )}
           <form action={completeReturnAction}>
             <input type="hidden" name="returnId" value={r.id} />
+            {/* The search comes back with an error, so the replacement needn't be found again (QA loop 2026-12-03, L1 T-21) */}
+            {sp.find && <input type="hidden" name="find" value={sp.find} />}
             <div className="adm-table-wrap">
               <table className="adm-table">
                 <thead><tr><th>{tr('Item')}</th><th className="adm-num">{tr('Qty')}</th><th>{tr('What happens to it')}</th></tr></thead>
@@ -179,7 +185,8 @@ export default async function CustomerReturnPage({ params, searchParams }: { par
                 </div>
               </>
             )}
-            {data.drawers.length > 1 && (
+            {nothingPaid && <p className="adm-msg info">{tr('Nothing has been paid on this order, so nothing is refunded. Completing the return takes these items off what the customer owes.')}</p>}
+            {data.drawers.length > 1 && cashMayMove && (
               <div className="adm-filters">
                 <label>{tr('Cash comes from or goes into')}
                   {/* No silent default: the wrong drawer comes up short at close (29 Nov test, H4). Preselect only the one this person opened. */}
@@ -190,7 +197,7 @@ export default async function CustomerReturnPage({ params, searchParams }: { par
                 </label>
               </div>
             )}
-            <p><button className="adm-btn">{isExchange ? tr('Complete the exchange') : tr('Complete and refund')}</button></p>
+            <p><button className="adm-btn">{isExchange ? tr('Complete the exchange') : nothingPaid ? tr('Complete the return') : tr('Complete and refund')}</button></p>
           </form>
         </section>
       )}

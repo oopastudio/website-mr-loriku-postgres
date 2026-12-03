@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { randomUUID } from 'node:crypto';
 import { requireStaff } from '@/lib/auth/staff';
 import { staffTr } from '@/lib/i18n/server';
 import { can } from '@/lib/permissions';
@@ -47,6 +48,7 @@ export default async function NewPoPage({ searchParams }: { searchParams: FlashP
           locations={locations.map((l) => ({ id: l.id, code: l.code, name: l.name }))}
           currencies={currencies.map((c) => c.code)}
           t={t}
+          formKey={randomUUID()}
         />
       )}
     </div>

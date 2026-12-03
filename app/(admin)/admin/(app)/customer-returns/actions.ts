@@ -3,12 +3,14 @@
 import { redirect } from 'next/navigation';
 import { requireStaff } from '@/lib/auth/staff';
 import { withOrg } from '@/lib/db/client';
+import { eq } from 'drizzle-orm';
+import { returns } from '@/modules/orders/schema';
 import { PermissionDenied } from '@/lib/permissions';
 import { ApprovalError, requestApproval } from '@/modules/approvals/service';
 import { InventoryError } from '@/modules/inventory/service';
 import { OrderError } from '@/modules/orders/checkout';
 import { PricingError } from '@/modules/orders/pricing';
-import { completeReturn, createReturn, DISPOSITIONS, ReturnError, reviewReturn, type CompleteInput, type ReturnInput, type ReturnReason } from '@/modules/orders/returns';
+import { completeReturn, createReturn, DISPOSITIONS, ReturnError, returnableCents, reviewReturn, type CompleteInput, type ReturnInput, type ReturnReason } from '@/modules/orders/returns';
 
 // Server actions for customer returns. The module checks the permission (return.create, order.manage)
 // and writes the audit rows; errors come back as ?error= on the page.
@@ -48,7 +50,14 @@ export async function requestReturnApprovalAction(f: FormData) {
   const { actor } = await requireStaff();
   const orderId = int(f, 'orderId');
   await run(`/admin/customer-returns/new?order=${orderId}`, 'Approval requested. A Manager has been notified; come back here once it is approved.',
-    () => withOrg((tx) => requestApproval(tx, actor, { type: 'return', refType: 'order', refId: String(orderId), amountCents: cents(f, 'amount') || null, details: { order: str(f, 'orderNumber') }, reason: str(f, 'reason'), note: str(f, 'note'), locationId: int(f, 'locationId') || null }), actor.organisationId));
+    () => withOrg(async (tx) => {
+      // A $99 approval on a $19.90 sale is refused: the most is what can still come back (QA loop 2026-12-03, L1 T-20)
+      const amount = cents(f, 'amount');
+      const max = await returnableCents(tx, orderId);
+      if (!Number.isFinite(amount) || amount <= 0) throw new ReturnError('Enter the refund amount to approve.');
+      if (amount > max) throw new ReturnError(`The most this sale can refund is ${dollars(max)}. Ask for that much or less.`);
+      return requestApproval(tx, actor, { type: 'return', refType: 'order', refId: String(orderId), amountCents: amount, details: { order: str(f, 'orderNumber') }, reason: str(f, 'reason'), note: str(f, 'note'), locationId: int(f, 'locationId') || null });
+    }, actor.organisationId));
 }
 
 export async function acceptReturnAction(f: FormData) {
@@ -77,5 +86,17 @@ export async function completeReturnAction(f: FormData) {
   const exchange = f.getAll('exVariant').map(Number).map((v) => ({ variantId: v, quantity: int(f, `exQty_${v}`) })).filter((x) => x.quantity > 0);
   const method = str(f, 'payMethod') as 'cash' | 'bank_transfer' | 'wallet' | '';
   const input: CompleteInput = { dispositions, exchange, exchangePayment: method && str(f, 'payAmount') ? { method, amountCents: cents(f, 'payAmount') } : null, cashSessionId: str(f, 'cashSessionId') ? int(f, 'cashSessionId') : null };
-  await run(ret(id), (r) => { const x = r as { refund: number; exchangeOrderId: number | null }; return `Return completed.${x.exchangeOrderId ? ' Exchange order made.' : ''}${x.refund > 0 ? ` ${dollars(x.refund)} refunded.` : ''}`; }, () => completeReturn(actor, id, input));
+  // An error keeps the replacement search; a second click after the first one completed says it's done, not
+  // "Only an open return can be completed." (QA loop 2026-12-03, L1 T-21)
+  const find = str(f, 'find');
+  const path = find ? `${ret(id)}?${new URLSearchParams({ find })}` : ret(id);
+  await run(path, (r) => { const x = r as { refund: number; exchangeOrderId: number | null; already?: boolean }; return x.already ? 'This return is already completed.' : `Return completed.${x.exchangeOrderId ? ' Exchange order made.' : ''}${x.refund > 0 ? ` ${dollars(x.refund)} refunded.` : ''}`; }, async () => {
+    try {
+      return await completeReturn(actor, id, input);
+    } catch (e) {
+      const [now] = e instanceof ReturnError ? await withOrg((tx) => tx.select({ status: returns.status }).from(returns).where(eq(returns.id, id)), actor.organisationId) : [];
+      if (now?.status === 'closed') return { refund: 0, exchangeOrderId: null, already: true };
+      throw e;
+    }
+  }, () => ret(id));
 }

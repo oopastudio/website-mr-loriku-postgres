@@ -69,9 +69,10 @@ const BRANDS: [string, string, number, number][] = [
   ['yes-chef', 'Yes!Chef', 34, 124],
 ];
 
-// Logos that link to the brand's products (vendor name exactly as in the store)
+// Logos that link to the brand's products. The vendor name must match the catalogue exactly
+// (the filter is case-sensitive); brands with no products in the shop stay unlinked.
 const VENDORS: Record<string, string> = {
-  '5-11': '5.11',
+  '5-11': '5.11 Tactical',
   bisley: 'Bisley',
   'biz-care': 'Biz Care',
   'biz-collection': 'Biz Collection',
@@ -86,9 +87,7 @@ const VENDORS: Record<string, string> = {
   'pro-choice': 'ProChoice',
   ritemate: 'Ritemate',
   'steel-blue': 'Steel Blue',
-  syzmik: 'SYZMIK',
-  thorzt: 'Thorzt',
-  uvex: 'Uvex',
+  syzmik: 'Syzmik',
 };
 
 function Logos({ list }: { list: typeof BRANDS }) {
@@ -110,7 +109,7 @@ function Logos({ list }: { list: typeof BRANDS }) {
         return (
           <li key={file} className="ml-brands__logo">
             {vendor ? (
-              <a href={`/collections/vendors?q=${encodeURIComponent(vendor).replace(/%20/g, '+')}`} aria-label={`Shop ${name}`}>
+              <a href={`/collections/all?${new URLSearchParams({ 'filter.p.vendor': vendor })}`} aria-label={`Shop ${name}`}>
                 {img}
               </a>
             ) : (

@@ -2,8 +2,10 @@ import { headers } from 'next/headers';
 import { themeSettings } from '@/lib/theme';
 import { catalogue } from './catalogue';
 import { CartDrawer } from './CartDrawer';
+import { FavoritesDrawer } from './FavoritesDrawer';
 import { MlSearch } from './MlSearch';
 import { SavedItems } from './SavedItems';
+import { YourPrices } from './YourPrices';
 
 // Overlays rendered once after the page, like the end of layout/theme.liquid:
 // cart drawer (snippets/cart-drawer.liquid), WhatsApp button + saved items (snippets/ml-commerce.liquid),
@@ -12,7 +14,7 @@ import { SavedItems } from './SavedItems';
 
 const POPULAR = 'Hi-vis vest,Safety boots,Polo shirt,Scrubs,Work pants,Hard hat,Gloves,Coveralls'.split(',');
 const BRANDS =
-  'KingGee,Hard Yakka,Steel Blue,Bisley,Ritemate,Portwest,ProChoice,Maxisafe,Biz Collection,Biz Corporate,Biz Care,SYZMIK,Uvex,Bolle Safety,3M,MSA,Magnum,MediQ,Chef Works,5.11,Thorzt,Haix,Altama,CAT'.split(
+  'KingGee,Hard Yakka,Steel Blue,Bisley,Ritemate,Portwest,ProChoice,Maxisafe,Biz Collection,Biz Corporate,Biz Care,Syzmik,Bolle Safety,3M,MSA,Magnum,MediQ,Chef Works,5.11 Tactical,Altama,CAT'.split(
     ',',
   );
 
@@ -49,6 +51,8 @@ export async function GlobalOverlays() {
         </a>
       ) : null}
       <SavedItems />
+      <FavoritesDrawer />
+      <YourPrices />
       <MlSearch brands={BRANDS} categories={categories} popular={POPULAR} />
     </>
   );

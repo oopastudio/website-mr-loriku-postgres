@@ -15,6 +15,10 @@ import { mlSignup, SUBSCRIBED_EVENT } from './ml-newsletter.client';
 
 const KEY = 'ml-newsletter-popup-closed';
 const VISIT_KEY = 'ml-newsletter-popup-closed-visit';
+// Never over sign in, sign up, checkout or an order, quote or proof link (same pages as the sale popup);
+// it waits and opens on the next page they visit instead.
+// cart and embroidery added: popups blocked the embroidery steps (QA loop 2026-12-03, L1 S-11 / O-32)
+const quietPage = () => /^\/(checkout|cart|embroidery|account|order|quote|proof)(\/|$)/.test(window.location.pathname);
 
 type Props = { days: number; delay: number; scroll: number; repeat: number; sectionId: string; children: ReactNode };
 
@@ -37,7 +41,7 @@ export function MlNewsletterPopupClient({ days, delay, scroll, repeat, sectionId
   // Wait until no other popup, drawer or dialog is open, then show
   const showWhenFree = useCallback(() => {
     if (mlSignup.subscribed()) return;
-    if (anotherModalOpen(dialogRef.current) || document.hidden) {
+    if (anotherModalOpen(dialogRef.current) || document.hidden || quietPage()) {
       repeatTimer.current = window.setTimeout(showWhenFree, 4000);
       return;
     }
@@ -105,7 +109,7 @@ export function MlNewsletterPopupClient({ days, delay, scroll, repeat, sectionId
       const tryOpen = () => {
         if (fired) return;
         if (mlSignup.subscribed()) return cleanup();
-        if (!saleDone() || anotherModalOpen(dialogRef.current)) return;
+        if (!saleDone() || anotherModalOpen(dialogRef.current) || quietPage()) return;
         fired = true;
         cleanup();
         showModal();

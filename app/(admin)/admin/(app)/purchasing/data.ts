@@ -6,7 +6,7 @@ import { productImages, products, variants } from '@/modules/catalogue/schema';
 import { bySize, FIND_LIMIT, itemMatch } from '@/modules/catalogue/search';
 import { lotLevels, lots, stockItems, stockLevels } from '@/modules/inventory/schema';
 import { currencies } from '@/modules/platform/schema';
-import { supplierItems, suppliers } from '@/modules/purchasing/schema';
+import { purchaseOrders, receiptLines, receipts, supplierItems, suppliers } from '@/modules/purchasing/schema';
 
 /** 12345 → "$123.45" for USD, "123.45 AUD" for anything else. */
 export const money = (minor: number | string | null | undefined, currency = 'USD') => {
@@ -54,6 +54,28 @@ export function findLots(orgId: number, locationId: number, q: string | undefine
     .innerJoin(variants, eq(variants.id, stockItems.variantId)).innerJoin(products, eq(products.id, variants.productId))
     .where(and(eq(lotLevels.locationId, locationId), gt(lotLevels.available, 0), itemMatch(q, [lots.code])))
     .orderBy(asc(products.title), asc(variants.position), asc(lots.code)).limit(FIND_LIMIT), orgId);
+}
+
+/** Lots that can go back to a supplier: available and damaged units, with the supplier the lot came from
+ *  (its receipt's order, else the item's preferred supplier). Damaged stock is the usual return, so it is
+ *  offered too (QA loop 2026-12-03, L1 O-4 and O-26). */
+export function findReturnLots(orgId: number, locationId: number, q: string | undefined) {
+  if (!q || !locationId) return Promise.resolve([]);
+  return withOrg(async (tx) => {
+    const rows = await tx.select({ lotId: lots.id, code: lots.code, expires: lots.expiresOn, available: lotLevels.available, damaged: lotLevels.damaged, stockItemId: stockItems.id, product: products.title, variant: variants.title, sku: variants.sku })
+      .from(lotLevels).innerJoin(lots, eq(lots.id, lotLevels.lotId)).innerJoin(stockItems, eq(stockItems.id, lots.stockItemId))
+      .innerJoin(variants, eq(variants.id, stockItems.variantId)).innerJoin(products, eq(products.id, variants.productId))
+      .where(and(eq(lotLevels.locationId, locationId), sql`(${lotLevels.available} > 0 or ${lotLevels.damaged} > 0)`, itemMatch(q, [lots.code])))
+      .orderBy(asc(products.title), asc(variants.position), asc(lots.code)).limit(FIND_LIMIT);
+    if (!rows.length) return [];
+    const fromPo = await tx.select({ lotId: receiptLines.lotId, supplierId: purchaseOrders.supplierId }).from(receiptLines).innerJoin(receipts, eq(receipts.id, receiptLines.receiptId))
+      .innerJoin(purchaseOrders, eq(purchaseOrders.id, receipts.poId)).where(inArray(receiptLines.lotId, rows.map((r) => r.lotId)));
+    const preferred = await tx.select({ stockItemId: supplierItems.stockItemId, supplierId: supplierItems.supplierId, preferred: supplierItems.preferred }).from(supplierItems).where(inArray(supplierItems.stockItemId, rows.map((r) => r.stockItemId)));
+    return rows.map((r) => ({
+      ...r,
+      supplierId: fromPo.find((x) => x.lotId === r.lotId)?.supplierId ?? preferred.filter((x) => x.stockItemId === r.stockItemId).sort((a, b) => Number(b.preferred) - Number(a.preferred))[0]?.supplierId ?? null,
+    }));
+  }, orgId);
 }
 
 export type PoPickRow = { stockItemId: number; productId: number; product: string; variant: string | null; sku: string | null; image: string | null; available: number; supplierSku: string | null; lastCost: number | null; avgCostCents: number };

@@ -136,7 +136,8 @@ export function MlPromoPopupClient(props: Props) {
 
   useEffect(() => {
     // Never interrupt checkout, the account pages, or an order, quote or proof link
-    if (/^\/(checkout|account|order|quote|proof)(\/|$)/.test(window.location.pathname)) return;
+    // cart and embroidery added (QA loop 2026-12-03, L1 S-11 / O-32)
+    if (/^\/(checkout|cart|embroidery|account|order|quote|proof)(\/|$)/.test(window.location.pathname)) return;
     if (seenRecently()) return;
     const timer = window.setTimeout(open, delay * 1000);
     return () => window.clearTimeout(timer);

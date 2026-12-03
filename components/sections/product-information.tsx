@@ -1,5 +1,7 @@
-import { allCollections, getProduct } from '@/lib/catalog';
-import { blocksOf } from '@/lib/theme';
+import { getProduct } from '@/lib/catalog';
+import { brandingMethods, findBlock } from '@/lib/embroidery';
+import { sizeGuideFor } from '@/lib/size-guide';
+import { blocksOf, themeSettings } from '@/lib/theme';
 import type { Block, Product, Settings } from '@/lib/types';
 import type { SectionProps } from './registry';
 import { ProductInformationClient, type BrandingConfig, type DetailBlock } from './product-information.client';
@@ -31,6 +33,10 @@ export default function ProductInformation({ section, context }: SectionProps) {
   if (brandingBlock) branding = brandingConfig(brandingBlock, product);
 
   const sectionBlocks = blocksOf(section);
+  const sizeGuide = sizeGuideFor(product);
+  const ts = themeSettings();
+  const wa = String(ts.ml_whatsapp || '67074077799').replace(/[+ ]/g, '');
+  const waHref = `https://wa.me/${wa}?${new URLSearchParams({ text: `Hi Mr. Loriku, I need help choosing a size for ${product.title}` })}`;
 
   return (
     <ProductInformationClient
@@ -43,6 +49,8 @@ export default function ProductInformation({ section, context }: SectionProps) {
       details={details}
       texts={texts}
       branding={branding}
+      sizeGuide={sizeGuide}
+      waHref={waHref}
       hasDisclosures={sectionBlocks.some((b) => b.type === 'disclosures')}
     />
   );
@@ -65,32 +73,12 @@ function toDetailBlocks(b: Block, product: Product, texts: Record<string, string
   });
 }
 
-function findBlock(b: Block, type: string): (Block & { id: string }) | null {
-  for (const child of blocksOf(b)) {
-    if (child.type === type) return child;
-    const nested = findBlock(child, type);
-    if (nested) return nested;
-  }
-  return null;
-}
-
 const escapeHtml = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
 /** blocks/ml-branding.liquid: which decoration methods apply to this product, and their sizes/prices. */
 function brandingConfig(block: Block & { id: string }, product: Product): BrandingConfig | null {
   const bs: Settings = block.settings ?? {};
-  const handles = new Set(allCollections().filter((c) => c.product_handles.includes(product.handle)).map((c) => c.handle));
-  const inAny = (list: unknown) => Array.isArray(list) && list.some((h) => handles.has(String(h)));
-  let canEmb = inAny(bs.embroidery_collections);
-  let canStk = inAny(bs.sticker_collections);
-  const excluded = inAny(bs.exclude_collections);
-  // Hard goods (helmets, kits) can sit in clothing collections too; stickers win there
-  if (canStk) canEmb = false;
-  if (excluded) canEmb = canStk = false;
-  // Tags override the collection rules
-  if (product.tags.includes('branding-embroidery')) canEmb = true;
-  if (product.tags.includes('branding-sticker')) canStk = true;
-  if (product.tags.includes('no-branding')) canEmb = canStk = false;
+  const { canEmb, canStk } = brandingMethods(bs, product);
   if (!canEmb && !canStk) return null;
 
   const cents = (p: string) => Math.round(parseFloat(p) * 100);

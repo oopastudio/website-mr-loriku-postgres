@@ -1,0 +1,183 @@
+/* ---------- Embroidery order flow (/embroidery) ---------- */
+.ml-emb { padding-block: 48px 128px; }
+/* One wide container for every step and the Customize studio (Han, 3 Dec 2026): 80rem, the widest named size */
+:root { --ml-emb-container: 80rem; }
+.ml-emb__wrap { max-width: var(--ml-emb-container); }
+.ml-emb__title { margin: 0 0 32px; }
+.ml-emb__steps { display: flex; gap: 8px; margin: 0 0 24px; padding: 0; list-style: none; counter-reset: s; }
+.ml-emb__steps li { display: flex; align-items: center; gap: 8px; flex: 1; padding-bottom: 12px; border-bottom: 2px solid #e6e6e6; color: #777; font-size: 0.875rem; font-weight: 600; }
+.ml-emb__steps li span { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: #e6e6e6; color: #555; font-size: 0.75rem; }
+.ml-emb__steps li[aria-current] { border-color: #111; color: #111; }
+.ml-emb__steps li[aria-current] span { background: #111; color: #fff; }
+.ml-emb__steps li.is-done { border-color: #111; color: #111; }
+.ml-emb__steps li.is-done span { background: #e8501f; color: #fff; }
+.ml-emb__panel { display: flex; flex-direction: column; gap: 24px; padding: 32px; border: 1px solid #e6e6e6; border-radius: var(--ml-radius, 12px); background: #fff; }
+.ml-emb__panel h2 { margin: 0; font-size: 1.5rem; font-weight: 600; }
+.ml-emb__kinds { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.ml-emb__kind { display: flex; flex-direction: column; gap: 4px; padding: 16px; border: 1px solid #c9c9c9; border-radius: 12px; background: #fff; color: #111; font: inherit; text-align: left; cursor: pointer; }
+.ml-emb__kind span { color: #555; font-size: 0.875rem; }
+.ml-emb__kind:hover { border-color: #111; }
+.ml-emb__kind[aria-checked="true"] { border-color: #111; box-shadow: 0 0 0 1px #111; background: var(--ml-beige, #efebe6); }
+.ml-emb__store, .ml-emb__own { display: flex; flex-direction: column; gap: 16px; }
+.ml-emb__hits { display: flex; flex-direction: column; gap: 4px; margin: -8px 0 0; padding: 4px; border: 1px solid #e6e6e6; border-radius: 12px; list-style: none; }
+.ml-emb__hits button { display: grid; grid-template-columns: 48px 1fr auto; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 4px 8px; border: 0; border-radius: 8px; background: none; color: #111; font: inherit; text-align: left; cursor: pointer; }
+.ml-emb__hits button:hover, .ml-emb__hits button:focus-visible { background: var(--ml-beige, #efebe6); }
+.ml-emb__hits button:disabled { opacity: .5; cursor: default; }
+.ml-emb__hits img, .ml-emb__item header img { object-fit: contain; border-radius: 8px; background: var(--ml-beige, #efebe6); mix-blend-mode: multiply; }
+.ml-emb__hits small { color: #555; }
+.ml-emb__item { display: flex; flex-direction: column; gap: 16px; padding: 16px; border-radius: 12px; background: var(--ml-beige, #efebe6); }
+.ml-emb__item header { display: grid; grid-template-columns: 64px 1fr auto; align-items: center; gap: 12px; }
+.ml-emb__item h3 { margin: 0; font-size: 1rem; font-weight: 600; }
+.ml-emb__select, .ml-emb__textarea { width: 100%; padding: 12px 14px; border: 1px solid #c9c9c9; border-radius: 8px; background: #fff; color: #111; font: inherit; font-size: 1rem; }
+.ml-emb__select { height: 48px; padding-block: 0; padding-right: 44px; appearance: none; -webkit-appearance: none; cursor: pointer;
+  background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23111' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 16px center / 16px; }
+.ml-emb__select:focus, .ml-emb__textarea:focus { outline: none; border-color: #111; box-shadow: 0 0 0 1px #111; }
+.ml-emb__sizes { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+.ml-emb__sizes label { display: flex; flex-direction: column; gap: 4px; font-size: 0.8125rem; font-weight: 600; }
+.ml-emb__sizes input { width: 100%; height: 44px; padding: 0 10px; border: 1px solid #c9c9c9; border-radius: 8px; background: #fff; font: inherit; font-size: 1rem; }
+.ml-emb__sizes input:focus { outline: none; border-color: #111; box-shadow: 0 0 0 1px #111; }
+.ml-emb__sizes small { color: #555; font-weight: 400; }
+.ml-emb__sizes .is-off { opacity: .45; }
+.ml-emb__group { display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 0; border: 0; }
+.ml-emb__group legend { margin-bottom: 12px; padding: 0; font-size: 1.125rem; font-weight: 600; }
+.ml-emb__choices { display: flex; flex-direction: column; gap: 4px; }
+.ml-emb__choices .ml-acct__check { min-height: 40px; }
+.ml-emb__label { margin: 8px 0 0; font-size: 0.875rem; font-weight: 600; }
+.ml-emb__chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.ml-emb__chip { min-height: 44px; padding: 0 16px; border: 1px solid #c9c9c9; border-radius: 100px; background: #fff; color: #111; font: inherit; font-size: 0.9375rem; cursor: pointer; }
+.ml-emb__chip:hover { border-color: #111; }
+.ml-emb__chip[aria-pressed="true"] { border-color: #111; background: #111; color: #fff; }
+.ml-emb__chip:disabled { opacity: .4; cursor: default; }
+.ml-emb__sizeopts { display: flex; flex-direction: column; gap: 8px; }
+.ml-emb__sizeopt { display: flex; align-items: flex-start; gap: 12px; padding: 12px 16px; border: 1px solid #c9c9c9; border-radius: 8px; cursor: pointer; font-size: 0.875rem; color: #555; }
+.ml-emb__sizeopt:has(input:checked) { border-color: #111; box-shadow: 0 0 0 1px #111; }
+.ml-emb__sizeopt input { width: 18px; height: 18px; margin-top: 2px; accent-color: #111; }
+.ml-emb__sizeopt strong { display: block; color: #111; font-size: 0.9375rem; }
+.ml-emb__nav { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.ml-emb__nav .ml-acct__submit { width: auto; padding: 0 32px; margin: 0; }
+.ml-emb__count { color: #555; font-size: 0.875rem; }
+.ml-emb__link { min-height: 44px; padding: 0 4px; border: 0; background: none; color: #111; font: inherit; font-size: 0.875rem; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.ml-emb__table { width: 100%; border-collapse: collapse; font-size: 0.9375rem; }
+.ml-emb__table th, .ml-emb__table td { padding: 12px 0; border-bottom: 1px solid #e6e6e6; text-align: left; vertical-align: top; }
+.ml-emb__table td { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; padding-left: 16px; color: #555; }
+.ml-emb__table td:last-child { color: #111; }
+.ml-emb__table th small { display: block; color: #555; font-weight: 400; }
+.ml-emb__table tfoot th, .ml-emb__table tfoot td { border-bottom: 0; font-size: 1.125rem; font-weight: 600; color: #111; }
+.ml-emb__notes { display: flex; flex-direction: column; gap: 8px; margin: 0; padding-left: 20px; color: #555; font-size: 0.875rem; }
+.ml-emb__done { display: flex; flex-direction: column; gap: 16px; padding: 32px; border-radius: var(--ml-radius, 12px); background: var(--ml-beige, #efebe6); }
+.ml-emb__done h2 { margin: 0; font-size: 1.5rem; }
+.ml-emb__done p { margin: 0; color: #333; }
+.ml-emb__actions { display: flex; flex-wrap: wrap; gap: 12px; }
+.ml-emb__actions .ml-acct__submit { width: auto; padding: 0 32px; margin: 0; }
+@media (max-width: 749px) {
+  .ml-emb { padding-block: 32px 96px; }
+  .ml-emb__panel { padding: 24px 16px; }
+  .ml-emb__kinds { grid-template-columns: 1fr; }
+  .ml-emb__steps li { font-size: 0.75rem; }
+  .ml-emb__nav { flex-wrap: wrap; }
+  .ml-emb__nav .ml-acct__submit { flex: 1; }
+}
+
+/* Product page shortcut into the flow */
+.ml-emb-cta { display: flex; flex-direction: column; gap: 2px; margin-top: 12px; padding: 12px 16px; border: 1px solid #c9c9c9; border-radius: 12px; color: #111; text-decoration: none; }
+.ml-emb-cta:hover { border-color: #111; }
+.ml-emb-cta strong { font-size: 0.9375rem; }
+.ml-emb-cta span { color: #555; font-size: 0.8125rem; }
+
+/* Names per item */
+.ml-emb__names { display: flex; flex-direction: column; gap: 16px; }
+.ml-emb__paste summary { min-height: 44px; display: flex; align-items: center; font-size: 0.875rem; font-weight: 600; cursor: pointer; }
+.ml-emb__paste[open] { display: flex; flex-direction: column; gap: 8px; }
+.ml-emb__paste .ml-acct__submit { width: auto; align-self: flex-start; padding: 0 24px; min-height: 44px; }
+.ml-emb__namegroup { display: flex; flex-direction: column; gap: 8px; }
+.ml-emb__namegroup .ml-emb__label { margin: 0; }
+.ml-emb__namegrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); gap: 8px; }
+.ml-emb__namegrid label { display: grid; grid-template-columns: 24px 1fr; align-items: center; gap: 8px; }
+.ml-emb__namegrid span { color: #777; font-size: 0.8125rem; text-align: right; font-variant-numeric: tabular-nums; }
+.ml-emb__namegrid input { width: 100%; height: 44px; padding: 0 12px; border: 1px solid #c9c9c9; border-radius: 8px; background: #fff; font: inherit; font-size: 1rem; }
+.ml-emb__namegrid input:focus { outline: none; border-color: #111; box-shadow: 0 0 0 1px #111; }
+
+/* Garment views: front, back, left side, right side (arms on the side views) */
+.ml-emb__preview { display: flex; flex-direction: column; gap: 8px; }
+.ml-emb__views { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.ml-emb__view { margin: 0; padding: 8px 8px 12px; border-radius: 12px; background: var(--ml-beige, #efebe6); text-align: center; }
+.ml-emb__view svg { display: block; width: 100%; height: auto; max-height: 180px; }
+.ml-emb__view svg path { fill: #fff; stroke: #8a8a8a; stroke-width: 1.5; stroke-linejoin: round; }
+.ml-emb__view svg path.is-shade { fill: #f6f4f1; }
+.ml-emb__view svg path.is-cut { fill: var(--ml-beige, #efebe6); }
+.ml-emb__view svg path.is-line { fill: none; }
+.ml-emb__view figcaption { margin-top: 4px; font-size: 0.8125rem; font-weight: 600; }
+.ml-emb__spot { cursor: pointer; }
+.ml-emb__spot rect { fill: transparent; stroke: #b5b5b5; stroke-width: 1.5; stroke-dasharray: 4 3; }
+.ml-emb__spot:hover rect { stroke: #111; }
+.ml-emb__spot.is-on rect { fill: #e8501f; stroke: #e8501f; stroke-dasharray: none; }
+.ml-emb__spot text { fill: #111; font-size: 13px; font-weight: 700; pointer-events: none; }
+.ml-emb__key { display: inline-grid; place-items: center; width: 22px; height: 16px; margin: 0 4px 0 8px; border-radius: 4px; vertical-align: -3px; font-size: 10px; font-weight: 700; color: #111; }
+.ml-emb__key:first-child { margin-left: 0; }
+.ml-emb__key.is-on { background: #e8501f; }
+.ml-emb__key.is-text { border: 1px solid #b5b5b5; }
+@media (max-width: 749px) { .ml-emb__views { grid-template-columns: repeat(2, 1fr); } }
+.ml-emb__view svg path.is-arm { fill: #e9e2d8; }
+
+/* Customize studio: side views (arms) drawn as outlines */
+.ml-studio__side-svg { width: 100%; height: 100%; display: block; }
+.ml-studio__side-svg path { fill: #fff; stroke: #8a8a8a; stroke-width: 1.5; stroke-linejoin: round; }
+.ml-studio__side-svg path.is-shade { fill: #f6f4f1; }
+.ml-studio__side-svg path.is-arm { fill: #e9e2d8; }
+.ml-studio__side-svg path.is-line { fill: none; }
+.ml-studio__canvas > img[hidden] { display: none; }
+.ml-emb__view svg path.is-sleeve, .ml-studio__side-svg path.is-sleeve { fill: #fbfaf8; }
+.ml-emb__view svg path.is-soft, .ml-studio__side-svg path.is-soft { stroke: #c4c4c4; stroke-width: 1.2; }
+
+.ml-emb__view svg path.is-btn, .ml-studio__side-svg path.is-btn { fill: #c4c4c4; stroke: none; }
+
+/* Design step: choices on the left, the garment preview on the right and kept in view while scrolling (Han, 3 Dec 2026) */
+@media (min-width: 990px) {
+  .ml-emb__panel--design { display: grid; grid-template-columns: minmax(0, 1fr) 400px; column-gap: 48px; row-gap: 24px; align-items: start; }
+  .ml-emb__panel--design > * { grid-column: 1; }
+  .ml-emb__panel--design > .ml-emb__preview { grid-column: 2; grid-row: 1 / span 20; position: sticky; top: 96px; }
+  .ml-emb__panel--design .ml-emb__views { grid-template-columns: repeat(2, 1fr); }
+}
+
+/* Leave confirmation (embroidery order flow and Customize studio) */
+.ml-leave { position: fixed; inset: 0; height: fit-content; max-height: calc(100dvh - 32px); margin: auto; width: min(400px, calc(100vw - 32px)); padding: 24px; border: 0; border-radius: 16px; background: #fff; color: #111; box-shadow: 0 24px 48px rgb(0 0 0 / 0.2); }
+.ml-leave::backdrop { background: rgb(0 0 0 / 0.45); }
+.ml-leave__title { margin: 0 0 8px; font-size: 1.25rem; font-weight: 600; }
+.ml-leave__text { margin: 0 0 24px; color: #555; font-size: 0.9375rem; }
+.ml-leave__actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+.ml-leave__btn { min-height: 44px; padding: 0 20px; border: 1px solid #c9c9c9; border-radius: 100px; background: #fff; color: #111; font: inherit; font-weight: 600; cursor: pointer; }
+.ml-leave__btn:hover { border-color: #111; }
+.ml-leave__btn--stay { order: 2; border-color: #111; background: #111; color: #fff; }
+
+/* Several logos (Han, 3 Dec 2026): one card per logo, with an upload button and a preview */
+.ml-emb__logo { display: flex; flex-direction: column; gap: 12px; padding: 16px; border: 1px solid #e6e6e6; border-radius: 12px; }
+.ml-emb__logo.is-active { border-color: #111; box-shadow: 0 0 0 1px #111; }
+.ml-emb__logo-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; }
+.ml-emb__logo-head strong { font-size: 1rem; }
+.ml-emb__upload { display: flex; align-items: center; gap: 16px; }
+.ml-emb__logo-preview { display: grid; place-items: center; flex: none; width: 96px; height: 96px; padding: 8px; border: 1px solid #e6e6e6; border-radius: 8px; background: #fafafa; overflow: hidden; }
+.ml-emb__logo-preview img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.ml-emb__logo-preview span { color: #777; font-size: 0.75rem; font-weight: 600; text-align: center; }
+.ml-emb__upload-side { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.ml-emb__upload-side .ml-acct__hint { margin: 0; overflow-wrap: anywhere; }
+.ml-emb__file-btn { position: relative; width: auto; align-self: flex-start; min-height: 44px; margin: 0; padding: 0 24px; }
+.ml-emb__file-btn:focus-within { outline: 2px solid #111; outline-offset: 2px; }
+.ml-emb__file-input { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
+.ml-emb__add-logo { width: auto; align-self: flex-start; min-height: 44px; margin: 0; padding: 0 24px; }
+.ml-emb__chip small { font-size: 0.75rem; opacity: .7; }
+.ml-emb__spot.is-on:has(image) rect { fill: #fff; stroke: #e8501f; }
+.ml-emb__spot text.ml-emb__spot-n { fill: #fff; stroke: #e8501f; stroke-width: 5px; paint-order: stroke; font-size: 11px; }
+
+/* Embroidery order lines in the cart: fixed quantity instead of +/− (Han, 3 Dec 2026) */
+.ml-fixed-qty { display: inline-flex; flex-direction: column; justify-content: center; min-height: 44px; padding: 0 4px; font-weight: 600; line-height: 1.2; }
+.ml-fixed-qty small { color: #777; font-size: 0.75rem; font-weight: 400; }
+
+/* Embroidery on a store product, shown as an add-on under its garment in the cart and checkout */
+.cart-items__table-row--addon td { padding-top: 0; }
+.cart-items__table-row--addon .cart-items__details { border-left: 2px solid #e3e3e3; padding-left: 12px; }
+.ml-addon { display: flex; flex-direction: column; gap: 2px; margin: 0; font-size: 0.8125rem; line-height: 1.4; }
+.ml-addon__tag { align-self: flex-start; padding: 2px 8px; border-radius: 100px; background: #f2f2f2; font-size: 0.6875rem; font-weight: 600; color: #444; }
+.ml-addon__name { font-weight: 600; }
+.ml-addon__detail { color: #666; }
+.ml-co__addon { padding-left: 16px; font-size: 0.875rem; }
+.ml-co__addon .ml-addon__tag { margin-right: 4px; }

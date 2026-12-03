@@ -6,6 +6,7 @@
 
 import { and, asc, eq, inArray, ne, sql } from 'drizzle-orm';
 import { writeAudit } from '@/lib/audit';
+import { idempotent } from '@/lib/idempotency';
 import { withOrg, type Tx } from '@/lib/db/client';
 import { allocate } from '@/lib/numbering';
 import { enqueue } from '@/lib/outbox';
@@ -84,7 +85,7 @@ export async function invoiceOrder(tx: Tx, order: Order, staffId: number, docket
 
 // ---- Dockets ----
 
-export type DocketInput = { orderId: number; lines: { orderLineId: number; quantity: number }[]; packages?: number; deliveryAddress?: string | null };
+export type DocketInput = { orderId: number; lines: { orderLineId: number; quantity: number }[]; packages?: number; deliveryAddress?: string | null; idempotencyKey?: string };
 
 /** Packs part or all of an order's committed stock onto a draft docket. */
 export async function createDocket(actor: Actor, input: DocketInput) {
@@ -94,6 +95,15 @@ export async function createDocket(actor: Actor, input: DocketInput) {
   // A wrong package count is refused, not quietly saved as 1 (29 Nov test, R2-L4)
   if (input.packages != null && (!Number.isInteger(input.packages) || input.packages < 1)) fail('Packages must be a whole number, 1 or more.');
   return withOrg(async (tx) => {
+    // A second click of Create docket gets the docket the first one made, not an error (QA loop 2026-12-03, L1 O-11)
+    const { idempotencyKey, ...request } = input;
+    if (idempotencyKey) return (await idempotent(tx, actor.organisationId, 'docket.create', idempotencyKey, request, () => insertDocket(tx, actor, input, want))).result;
+    return insertDocket(tx, actor, input, want);
+  }, actor.organisationId);
+}
+
+async function insertDocket(tx: Tx, actor: Actor, input: DocketInput, want: DocketInput['lines']) {
+  {
     const [o] = await tx.select().from(orders).where(eq(orders.id, input.orderId)).for('update');
     if (!o || o.status !== 'open') return fail('Only an open order can go out on a docket.');
     if (o.approval !== 'none') fail('This order is still waiting for approval.');
@@ -114,7 +124,7 @@ export async function createDocket(actor: Actor, input: DocketInput) {
     await tx.insert(docketLines).values(want.map((w) => ({ organisationId: actor.organisationId, docketId: d.id, orderLineId: w.orderLineId, quantity: w.quantity })));
     await writeAudit(tx, { organisationId: actor.organisationId, action: 'docket.create', actorStaffId: actor.staffId, entityType: 'docket', entityId: d.id, after: { number, order: o.number, lines: want } });
     return d;
-  }, actor.organisationId);
+  }
 }
 
 /** The docket leaves: its stock moves out of committed, lot by lot, and the customer is told. */

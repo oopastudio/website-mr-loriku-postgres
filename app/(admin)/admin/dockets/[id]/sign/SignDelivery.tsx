@@ -6,6 +6,7 @@ import { common } from '@/lib/i18n/tet/common';
 import { inventory } from '@/lib/i18n/tet/inventory';
 import { sales } from '@/lib/i18n/tet/sales';
 import { makeTrFrom } from '@/lib/i18n/tr-core';
+import { phone as fmtPhone } from '@/lib/format';
 
 // Proof of delivery on the driver's phone. A signed record goes into a queue kept on the phone
 // (localStorage) and is posted to /api/dockets/<id>/deliver whenever there is signal: on load, when the
@@ -346,7 +347,7 @@ export function SignDelivery({ docket, lines, lang }: { docket: Docket; lines: L
       <div className="adm-muted">{docket.number} · {tr('order {number}', { number: docket.orderNumber })} · {docket.packages === 1 ? tr('{n} package', { n: docket.packages }) : tr('{n} packages', { n: docket.packages })}</div>
       <div className="sg-card">
         <b>{docket.customer}</b>
-        {docket.phone && <div><a href={`tel:${docket.phone}`}>{docket.phone}</a></div>}
+        {docket.phone && <div><a href={`tel:${docket.phone}`}>{fmtPhone(docket.phone)}</a></div>}{/* +670 7723 4567 (QA loop 2026-12-03, L1 O-22) */}
         {docket.address && <div style={{ whiteSpace: 'pre-line' }}>{docket.address}</div>}
       </div>
 
@@ -356,12 +357,12 @@ export function SignDelivery({ docket, lines, lang }: { docket: Docket; lines: L
         <div className="sg-status wait">
           {sending ? tr('Sending…') : tr('Saved on this phone, will send when online.')}
           <p>{tr('Received by {name}', { name: mine.record.receivedByName })}{mine.record.exceptions.length ? ` · ${mine.record.exceptions.length === 1 ? tr('{n} item with a problem', { n: 1 }) : tr('{n} items with a problem', { n: mine.record.exceptions.length })}` : ''}. {tr('Keep this page or come back to it later; it sends by itself.')}</p>
-          {!stored && <p><b>{tr('This phone couldn’t store it.')}</b> {tr('Keep this page open until it says Sent.')}</p>}
+          {!stored && <p><b>{tr('This phone couldn’t store it.')}</b> {tr('Keep this page open until it says Delivery recorded.')}</p>}
           {problem && <p>{tr.msg(problem)}</p>}
           {!sending && online && <button type="button" className="sg-btn ghost" style={{ marginTop: 12 }} onClick={() => void flush()}>{tr('Try sending now')}</button>}
         </div>
       )}
-      {sentHere && !mine && <div className="sg-status ok">{tr('Sent.')}<p>{tr('The delivery is recorded and the customer is told.')}</p></div>}
+      {sentHere && !mine && <div className="sg-status ok">{tr('Delivery recorded.')}<p>{/* not "Sent.", which read like dispatch (QA loop 2026-12-03, L1 O-22) */}{tr('The delivery is recorded and the customer is told.')}</p></div>}
       {myDrop && <div className="sg-status bad">{tr('Not accepted: {error}', { error: tr.msg(myDrop.error) })}<p>{tr('Nothing was recorded for this docket. Check with the shop, then sign again if needed.')}</p></div>}
       {dropped.filter((d) => d.docketId !== docket.id).map((d, i) => <div key={i} className="sg-status bad">{tr('{number} was not accepted: {error}', { number: d.docketNumber, error: tr.msg(d.error) })}</div>)}
       {others.length > 0 && <div className="sg-status wait">{others.length === 1 ? tr('{n} other delivery saved on this phone: {numbers}.', { n: 1, numbers: others.map((q) => q.docketNumber).join(', ') }) : tr('{n} other deliveries saved on this phone: {numbers}.', { n: others.length, numbers: others.map((q) => q.docketNumber).join(', ') })}{problem && !mine && <p>{tr.msg(problem)}</p>}</div>}

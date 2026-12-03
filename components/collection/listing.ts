@@ -231,8 +231,8 @@ export type ListingOptions = {
 };
 
 // No Style filter: its values (Slim, Regular, Long Sleeve…) overlapped Product type and Size.
-const OPTION_FILTERS: { name: string; label: string; order: 'use' | 'size' }[] = [
-  { name: 'color', label: 'Color', order: 'use' },
+const OPTION_FILTERS: { name: string; label: string; order: 'az' | 'size' }[] = [
+  { name: 'color', label: 'Color', order: 'az' },
   { name: 'size', label: 'Size', order: 'size' },
   { name: 'waist', label: 'Waist', order: 'size' },
   { name: 'shoe_size', label: 'Shoe size', order: 'size' },
@@ -279,18 +279,13 @@ export function buildListing(source: Product[], sp: SearchParams, o: ListingOpti
     urlToRemove: withQuery(o.path, without(sp, (k) => k.startsWith('filter.v.price'))),
   });
 
-  const sortedSet = (xs: string[]) => [...new Set(xs.filter(Boolean))].sort((a, b) => a.localeCompare(b, 'en', { sensitivity: 'base' }));
-  // Product types most-used first (the long tail sits behind "Show more"); brands and options A–Z.
-  const byUse = (xs: string[]) => {
-    const n = new Map<string, number>();
-    for (const x of xs) if (x) n.set(x, (n.get(x) ?? 0) + 1);
-    return [...n.keys()].sort((a, b) => n.get(b)! - n.get(a)! || a.localeCompare(b, 'en', { sensitivity: 'base' }));
-  };
-  listFilter('filter.p.product_type', 'Product type', 'type', byUse(source.map((p) => p.product_type)), q.types, (p, v) => p.product_type === v);
+  const sortedSet = (xs: string[]) => [...new Set(xs.filter(Boolean))].sort((a, b) => Number(a === 'Other') - Number(b === 'Other') || a.localeCompare(b, 'en', { sensitivity: 'base' })); // "Other" last
+  // Product type, Brand and Color A–Z (Han, 30 Nov 2026); sizes keep their size order (XS, S, M, L…).
+  listFilter('filter.p.product_type', 'Product type', 'type', sortedSet(source.map((p) => p.product_type)), q.types, (p, v) => p.product_type === v);
   listFilter('filter.p.vendor', 'Brand', 'vendor', sortedSet(source.map((p) => p.vendor)), q.vendors, (p, v) => p.vendor === v);
   for (const { name, label, order } of OPTION_FILTERS) {
     const seen = source.flatMap((p) => optionValues(p, name));
-    const values = order === 'use' ? byUse(seen) : [...new Set(seen)].sort(bySize);
+    const values = order === 'az' ? sortedSet(seen) : [...new Set(seen)].sort(bySize);
     listFilter(`filter.v.option.${name}`, label, `option:${name}`, values, q.options[name] ?? [], (p, v) => optionValues(p, name).includes(v));
   }
 

@@ -7,7 +7,7 @@ import { CatalogueError, setBarcode, setProductCategory } from '@/modules/catalo
 import { ApprovalError, requestApproval } from '@/modules/approvals/service';
 import { withOrg } from '@/lib/db/client';
 import { ledgerExportRef, ledgerFilters } from './queries';
-import { ADJUST_KINDS, adjustStock, createCount, requestStockAdjust, decideCount, InventoryError, removeCountLine, setCountLine, submitCount, type AdjustKind } from '@/modules/inventory/service';
+import { ADJUST_KINDS, adjustStock, createCount, requestStockAdjust, decideCount, discardCount, InventoryError, removeCountLine, setCountLine, submitCount, type AdjustKind } from '@/modules/inventory/service';
 import { IdempotencyConflict } from '@/lib/idempotency';
 
 // Thin wrappers: read the form, call the service (which checks permissions, writes ledger and audit),
@@ -92,6 +92,13 @@ export async function submitCountAction(f: FormData) {
   const { actor } = await requireStaff();
   const countId = Number(str(f, 'countId'));
   await run(`/admin/inventory/counts/${countId}`, 'Submitted for approval.', (ip) => submitCount(actor, countId, { ip }));
+}
+
+/** Discards an open count (QA loop 2026-12-03, L1 O-29). */
+export async function discardCountAction(f: FormData) {
+  const { actor } = await requireStaff();
+  const countId = Number(str(f, 'countId'));
+  await run(`/admin/inventory/counts/${countId}`, 'Count discarded. Stock was not changed.', (ip) => discardCount(actor, countId, { ip }));
 }
 
 export async function decideCountAction(f: FormData) {

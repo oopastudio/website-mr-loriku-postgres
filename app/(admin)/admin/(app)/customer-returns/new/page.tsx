@@ -7,7 +7,7 @@ import { decide } from '@/lib/permissions';
 import { approvalRequests } from '@/modules/approvals/schema';
 import { REASONS } from '@/modules/approvals/service';
 import { returnLines, returns } from '@/modules/orders/schema';
-import { RETURN_REASONS } from '@/modules/orders/returns';
+import { reasonFromApproval, RETURN_REASONS } from '@/modules/orders/returns';
 import { orderLines, orders } from '@/modules/sales/schema';
 import { createReturnAction, requestReturnApprovalAction } from '../actions';
 import { label, money } from '../../quotes/data';
@@ -129,7 +129,7 @@ export default async function NewReturnPage({ searchParams }: { searchParams: Pr
                     <td className="adm-num adm-fit-wide">{l.quantity}</td>
                     <td className="adm-num adm-fit-wide">{left}</td>
                     <td>{left > 0 ? <><input type="hidden" name="lineId" value={l.id} /><input name={`qty_${l.id}`} type="number" min={0} max={left} defaultValue={0} aria-label={tr('Quantity to return')} style={{ width: 80, minWidth: 0 }} /></> : <span className="adm-muted">—</span>}</td>
-                    <td>{left > 0 && <select name={`reason_${l.id}`} aria-label={tr('Reason')}>{Object.entries(RETURN_REASONS).map(([k, v]) => <option key={k} value={k}>{tr.msg(v)}</option>)}</select>}</td>
+                    <td>{left > 0 && <select name={`reason_${l.id}`} aria-label={tr('Reason')} defaultValue={reasonFromApproval(usable[0]?.reason)}>{Object.entries(RETURN_REASONS).map(([k, v]) => <option key={k} value={k}>{tr.msg(v)}</option>)}</select>}</td>
                   </tr>
                 ))}
               </tbody>

@@ -447,4 +447,7 @@ export const system: Record<string, string> = {
   'Nothing to send again.': 'Laiha buat atu haruka fali.',
   '1 message queued to send again.': 'Mensajen 1 hein atu haruka fali.',
   '{n} messages queued to send again.': 'Mensajen {n} hein atu haruka fali.',
+  // QA loop 2026-12-03, L1 (finance round)
+  'They already have that role there.': 'Sira iha ona knaar ne’e iha ne’ebá.',
+  'This person has been deactivated, so they can’t be given a new PIN or password.': 'Ema ne’e dezativa tiha ona, ne’e duni labele fó PIN ka liafuan-pasee foun.',
 };

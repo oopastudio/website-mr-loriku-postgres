@@ -140,7 +140,7 @@ function AddProducts({ open, initialQuery, supplierId, already, t, onClose, onAd
   );
 }
 
-export function NewPoForm({ suppliers, locations, currencies, t }: { suppliers: Supplier[]; locations: Location[]; currencies: string[]; t: NewPoLabels }) {
+export function NewPoForm({ suppliers, locations, currencies, t, formKey }: { suppliers: Supplier[]; locations: Location[]; currencies: string[]; t: NewPoLabels; formKey: string }) {
   const [supplierId, setSupplierId] = useState<number | null>(null);
   const [destinationId, setDestinationId] = useState<number | null>(locations.length === 1 ? locations[0].id : null);
   const [currency, setCurrency] = useState('');
@@ -161,6 +161,7 @@ export function NewPoForm({ suppliers, locations, currencies, t }: { suppliers: 
       const why = !supplierId ? t.needSupplier : !destinationId ? t.needDestination : '';
       if (why) { e.preventDefault(); setMissing(why); }
     }}>
+      <input type="hidden" name="key" value={formKey} />{/* a double-click creates one order (QA loop 2026-12-03, L1 O-2) */}
       <input type="hidden" name="lines" value={JSON.stringify(lines.map((l) => ({ stockItemId: l.stockItemId, quantity: Number(l.quantity) || 0, unitCost: l.cost })))} />
       <div className="adm-po-main">
         <div className="adm-po-card">

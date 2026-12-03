@@ -13,6 +13,7 @@ import { allocate, dateParts, formatTillSale } from '@/lib/numbering';
 import { decide, PermissionDenied, type Actor } from '@/lib/permissions';
 import type { Permission } from '@/lib/permissions/matrix';
 import { ApprovalError, consumeApproval, expireForSession, notify, recordOfflineApproval, staffWithRoles, type ApprovalType } from '@/modules/approvals/service';
+import { notifications } from '@/modules/approvals/schema';
 import { products, variants } from '@/modules/catalogue/schema';
 import { devices, loginAttempts, staff, type Staff } from '@/modules/identity/schema';
 import { loadActor, LOCKOUT } from '@/modules/identity/service';
@@ -189,11 +190,49 @@ export async function syncOps(ctx: TillContext, raw: unknown[]): Promise<OpResul
       const code = e instanceof PermissionDenied ? 'not_allowed' : e instanceof SaleError || e instanceof ApprovalError || e instanceof IdempotencyConflict ? 'rejected' : 'error';
       if (code === 'error') console.error('[till sync]', e);
       out.push({ id, ok: false, code, error: code === 'error' ? 'Server error; it will retry.' : (e as Error).message });
+      // A refused sale, cash movement or void has already happened at the counter: Managers hear about it in the back
+      // office, so it can't be dismissed on the till into nothing (QA loop 2026-12-03, L1 T-4)
+      if (code !== 'error') await reportRefused(ctx, parsed.data, (e as Error).message).catch((err) => console.error('[till sync] report', err));
     }
   }
   // Bookkeeping that can't fail the sync (29 Nov test, R2-M4: parallel requests from one device)
   await withOrg((tx) => tx.update(tills).set({ lastSyncAt: new Date() }).where(eq(tills.id, ctx.till.id)), ctx.organisationId).catch(() => undefined);
   return out;
+}
+
+const usd = (c: number) => `$${(c / 100).toFixed(2)}`;
+
+/**
+ * Tells the Managers and the Owner (once per operation) about till work the server refused, and keeps the whole
+ * operation in the audit log, so the money already taken or paid out can be put right (QA loop 2026-12-03, L1 T-4).
+ */
+export async function reportRefused(ctx: TillContext, op: ParsedOp, error: string) {
+  if (op.kind !== 'sale' && op.kind !== 'cash_move' && op.kind !== 'void') return;
+  await withOrg(async (tx) => {
+    const [seen] = await tx.select({ id: notifications.id }).from(notifications).where(and(eq(notifications.refType, 'till_op'), eq(notifications.refId, op.id))).limit(1);
+    if (seen) return;
+    const [s] = await tx.select({ id: cashSessions.id, number: cashSessions.number }).from(cashSessions).where(and(eq(cashSessions.clientId, op.sessionId), eq(cashSessions.tillId, ctx.till.id)));
+    const [who] = await tx.select({ name: staff.name }).from(staff).where(eq(staff.id, op.staffId));
+    let title: string;
+    let body: string;
+    if (op.kind === 'sale') {
+      const paid = op.payments.reduce((n, p) => n + p.amountCents, 0);
+      const cash = op.payments.filter((p) => p.method === 'cash').reduce((n, p) => n + p.amountCents, 0);
+      title = `Till sale ${op.number} was refused`;
+      body = `${error} Paid ${usd(paid)} (cash ${usd(cash)}), ${op.lines.length} line${op.lines.length === 1 ? '' : 's'}, by ${who?.name ?? `staff ${op.staffId}`} on ${ctx.till.code}${s ? `, session ${s.number}` : ''}. The receipt was given; check the drawer and record the sale again.`;
+    } else if (op.kind === 'cash_move') {
+      title = `Cash ${op.direction} of ${usd(op.amountCents)} on ${ctx.till.code} was refused`;
+      body = `${error} Note: ${op.note}. By ${who?.name ?? `staff ${op.staffId}`}${s ? `, session ${s.number}` : ''}. Check the drawer.`;
+    } else {
+      title = `A void on ${ctx.till.code} was refused`;
+      body = `${error} Reason: ${op.reason}. By ${who?.name ?? `staff ${op.staffId}`}. Check whether money was handed back.`;
+    }
+    const recipients = await staffWithRoles(tx, ['owner', 'manager'], ctx.till.locationId);
+    await notify(tx, ctx.organisationId, recipients, { type: 'till.refused', title, body, href: s ? `/admin/cash-sessions/${s.id}` : undefined, refType: 'till_op', refId: op.id });
+    const { staffToken: _t, ...kept } = op;
+    void _t;
+    await writeAudit(tx, { organisationId: ctx.organisationId, action: 'till.refused', actorStaffId: op.staffId, locationId: ctx.till.locationId, deviceId: ctx.deviceId, entityType: 'cash_session', entityId: s?.id ?? null, after: { error, op: kept } });
+  }, ctx.organisationId);
 }
 
 async function actorFor(tx: Tx, staffId: number): Promise<{ actor: Actor; staff: Staff }> {
@@ -385,6 +424,10 @@ async function recordSale(tx: Tx, ctx: TillContext, op: z.infer<typeof Sale>, ve
   const captured = op.payments.filter((p) => !awaiting(p)).reduce((n, p) => n + p.amountCents, 0);
   if (op.offline && op.payments.some((p) => p.method === 'wallet')) throw new SaleError('Mobile wallets can’t be taken offline.');
   for (const p of op.payments) if (p.method === 'cash' && p.tenderedCents != null && p.tenderedCents < p.amountCents) throw new SaleError('Cash handed over is less than the amount.');
+  // Goods leave with a balance owing only against a name or phone to collect it from; a sale already made offline
+  // is kept and flagged (QA loop 2026-12-03, L1 T-8)
+  const nameless = paid < total && !op.customer?.name?.trim() && !op.customer?.phone?.trim();
+  if (nameless && !op.offline && !op.training) throw new SaleError('A part-paid sale needs the customer’s name or phone, so the balance can be collected. Add one, or take the full amount.');
 
   // Store credit is a customer's balance: it needs their account, enough credit, and a live check (29 Nov test, H2)
   const creditCents = op.payments.filter((p) => p.method === 'store_credit').reduce((n, p) => n + p.amountCents, 0);
@@ -429,6 +472,7 @@ async function recordSale(tx: Tx, ctx: TillContext, op: z.infer<typeof Sale>, ve
   if (!verified) flags.push('staff_unverified');
   // A sale for nothing (price 0 or a 100% discount) is worth a look (29 Nov test, R2-L8)
   if (total === 0 && !op.training) flags.push('zero_total');
+  if (nameless && !op.training) flags.push('part_paid_no_customer');
   const [{ id: orderId }] = await tx.insert(orders).values({
     organisationId: ctx.organisationId, clientId: op.id, number: op.number, channel: 'till', locationId: loc, tillId: ctx.till.id, cashSessionId: s.id, staffId: op.staffId,
     accountId: creditAccount?.id ?? null, customerName: op.customer?.name?.trim() || null, customerPhone: op.customer?.phone?.trim() || null, status: paid >= total ? 'completed' : 'open',

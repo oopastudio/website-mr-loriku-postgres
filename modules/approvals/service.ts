@@ -32,14 +32,14 @@ export const TYPES = {
 export type ApprovalType = keyof typeof TYPES;
 
 export const REASONS: Record<ApprovalType, string[]> = {
-  discount: ['Loyal customer', 'Bulk purchase', 'Damaged packaging', 'Price match', 'Staff purchase', 'Other'],
+  discount: ['Loyal customer', 'Bulk purchase', 'Damaged packaging', 'Price match', 'Staff purchase', 'Free-text items to check', 'Other'], // the last but one for quotes with only free-text items (QA loop 2026-12-03, L1 O-12)
   custom_item: ['Item not in system', 'Special price agreed', 'Price error on label', 'Other'],
   void: ['Wrong items', 'Customer changed mind', 'Payment problem', 'Duplicate sale', 'Other'],
   cash_movement: ['Change float top-up', 'Banking', 'Petty cash purchase', 'Other'],
   stock_adjust: ['Count was wrong', 'Damaged', 'Lost or stolen', 'Other'],
   export: ['Month-end close', 'Auditor request', 'Tax return', 'Other'],
   deposit_change: ['Regular customer', 'School or government order', 'Paid in person', 'Other'],
-  return: ['Wrong size', 'Faulty', 'Wrong item', 'Changed mind', 'Other'],
+  return: ['Wrong size', 'Faulty', 'Wrong item', 'Changed mind', 'Warranty', 'Other'], // same words as a return line's reasons (QA loop 2026-12-03, L1 T-20)
 };
 
 // ---- Notifications ----
@@ -95,7 +95,14 @@ export async function requestApproval(tx: Tx, actor: Actor, input: RequestInput)
   if (!REASONS[input.type].includes(input.reason)) throw new ApprovalError('Choose a reason from the list.');
   if (input.clientId) {
     const [existing] = await tx.select().from(approvalRequests).where(eq(approvalRequests.clientId, input.clientId));
-    if (existing) return existing;
+    // A replay of the same request returns it; the same id for another amount, action or sale is a new request
+    // and must not come back as the old (perhaps approved, perhaps rejected) one (QA loop 2026-12-03, L1 T-1, T-6)
+    if (existing) {
+      if (existing.type !== input.type || existing.refType !== input.refType || existing.refId !== input.refId || (existing.amountCents ?? null) !== (input.amountCents ?? null)) {
+        throw new ApprovalError('That request was already sent for a different amount. Ask again.');
+      }
+      return existing;
+    }
   }
   const { number } = await allocate(tx, actor.organisationId, 'approval');
   const [{ id: newId }] = await tx.insert(approvalRequests).values({

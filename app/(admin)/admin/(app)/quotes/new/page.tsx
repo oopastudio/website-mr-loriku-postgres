@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { randomUUID } from 'node:crypto';
 import { requireStaff } from '@/lib/auth/staff';
 import { can } from '@/lib/permissions';
 import { createQuoteAction } from '../actions';
@@ -23,7 +24,7 @@ export default async function NewQuotePage({ searchParams }: { searchParams: Pro
       <h1>{tr('New quote')}</h1>
       <Flash ok={sp.ok} error={sp.error} />
       <FindItems path="/admin/quotes/new" find={sp.find} />
-      <Editor action={createQuoteAction} hidden={{}} companies={companies} lines={[]} found={found} find={sp.find} submit={tr('Save draft')} />
+      <Editor action={createQuoteAction} hidden={{ key: randomUUID() }} companies={companies} lines={[]} found={found} find={sp.find} submit={tr('Save draft')} />
     </>
   );
 }

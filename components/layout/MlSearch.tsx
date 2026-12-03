@@ -268,7 +268,7 @@ export function MlSearch({ brands, categories, popular }: { brands: string[]; ca
               <ul className="ml-srch__list list-unstyled" role="list">
                 {brands.slice(0, 6).map((b) => (
                   <li key={b}>
-                    <a className="ml-srch__row" href={`/collections/vendors?q=${encodeURIComponent(b).replace(/%20/g, '+')}`}>
+                    <a className="ml-srch__row" href={`/collections/all?${new URLSearchParams({ 'filter.p.vendor': b })}`}>
                       {b}
                     </a>
                   </li>
@@ -306,7 +306,7 @@ export function MlSearch({ brands, categories, popular }: { brands: string[]; ca
               <ul className="ml-srch__list list-unstyled" role="list" data-brands="">
                 {brandHits.map((b) => (
                   <li key={b}>
-                    <a className="ml-srch__row" href={`/collections/vendors?q=${encodeURIComponent(b)}`}>
+                    <a className="ml-srch__row" href={`/collections/all?${new URLSearchParams({ 'filter.p.vendor': b })}`}>
                       {mark(b, query)}
                     </a>
                   </li>

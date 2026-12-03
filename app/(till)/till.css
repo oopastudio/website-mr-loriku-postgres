@@ -134,6 +134,11 @@ select.till-input, .till-cart-head select {
   .till-price, .till-cart .till-link, .till-menu .till-link { min-height: 44px; }
   .till-cart-head select, select.till-input.small { min-height: 44px; }
   .till-cat { max-height: 50dvh; }
+  /* On a phone the page scrolls instead of squeezing the cart: the lines keep their height and Pay stays reachable,
+     with a parked sale making the header two rows (QA loop 2026-12-03, L1 T-5) */
+  .till-main { grid-auto-rows: max-content; align-content: start; }
+  .till-cart { min-height: auto; overflow: visible; }
+  .till-lines { flex: none; overflow: visible; }
   .till-pay, .till-menu { grid-template-columns: 1fr; }
 }
 

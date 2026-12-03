@@ -179,9 +179,14 @@ async function checkAdjustPossible(tx: Tx, d: Pick<AdjustDetails, 'stockItemId' 
 }
 
 /** Logistics ask for a stock change: the request carries the change, and applying it later uses exactly that. */
+/** No single stock change is this big: a typo, not a delivery (QA loop 2026-12-03, L1 O-27). */
+export const MAX_ADJUST_QTY = 100_000;
+const checkSize = (q: number) => { if (Math.abs(Math.trunc(q)) > MAX_ADJUST_QTY) throw new InventoryError('That is more than 100,000 units in one change. Check the quantity; for a large delivery, receive it on a purchase order.'); };
+
 export async function requestStockAdjust(actor: Actor, input: AdjustDetails & { reason: string }) {
   if (!(input.kind in ADJUST_KINDS)) throw new InventoryError('Choose what kind of change this is.');
   if (!Math.trunc(input.quantity) || (input.kind !== 'correction' && input.quantity < 0)) throw new InventoryError('Enter a quantity (negative only for corrections).');
+  checkSize(input.quantity);
   if (!input.note?.trim()) throw new InventoryError('Add a note saying why.');
   const details: AdjustDetails = { stockItemId: input.stockItemId, locationId: input.locationId, lotId: input.lotId, newLot: input.newLot, kind: input.kind, quantity: Math.trunc(input.quantity), note: input.note.trim() };
   return withOrg(async (tx) => {
@@ -202,6 +207,7 @@ export async function adjustStock(actor: Actor, input: AdjustInput, ctx: { ip?: 
   }
   const q = Math.trunc(input.quantity);
   if (!q || (input.kind !== 'correction' && q < 0)) throw new InventoryError('Enter a quantity (negative only for corrections).');
+  checkSize(q);
   if (!input.note?.trim()) throw new InventoryError('Add a note saying why.');
   const deltas: Partial<Record<StockState, number>> = {
     correction: { available: q },
@@ -269,6 +275,20 @@ export async function setCountLine(actor: Actor, countId: number, input: { stock
   }, actor.organisationId);
 }
 
+/** An open count that isn't wanted (started by mistake, or started again): its lines go and it is marked
+ *  discarded. Stock never changed, so nothing else moves (QA loop 2026-12-03, L1 O-29). */
+export async function discardCount(actor: Actor, countId: number, ctx: { ip?: string | null } = {}) {
+  return withOrg(async (tx) => {
+    const c = await openCount(tx, countId);
+    requirePermission(actor, 'stock.count.submit', { locationId: c.locationId });
+    if (c.status === 'discarded') return;
+    if (c.status !== 'open') throw new InventoryError('Only an open count can be discarded. A submitted count is approved or rejected.');
+    await tx.delete(stockCountLines).where(eq(stockCountLines.countId, countId));
+    await tx.update(stockCounts).set({ status: 'discarded', decidedBy: actor.staffId, decidedAt: new Date() }).where(eq(stockCounts.id, countId));
+    await writeAudit(tx, { organisationId: actor.organisationId, action: 'stock_count.discard', actorStaffId: actor.staffId, locationId: c.locationId, entityType: 'stock_count', entityId: countId, ip: ctx.ip });
+  }, actor.organisationId);
+}
+
 export async function removeCountLine(actor: Actor, countId: number, lineId: number) {
   return withOrg(async (tx) => {
     const c = await openCount(tx, countId);
@@ -282,6 +302,8 @@ export async function submitCount(actor: Actor, countId: number, ctx: { ip?: str
   return withOrg(async (tx) => {
     const c = await openCount(tx, countId);
     requirePermission(actor, 'stock.count.submit', { locationId: c.locationId });
+    // A double-click: the first click submitted it, so the second is not an error (QA loop 2026-12-03, L1 O-11)
+    if (c.status === 'submitted' && c.submittedBy === actor.staffId) return;
     if (c.status !== 'open') throw new InventoryError('This count is already submitted.');
     const lines = await tx.select().from(stockCountLines).where(eq(stockCountLines.countId, countId));
     if (!lines.length) throw new InventoryError('Count at least one item before submitting.');
@@ -303,6 +325,8 @@ export async function decideCount(actor: Actor, countId: number, decision: 'appr
   return withOrg(async (tx) => {
     const c = await openCount(tx, countId);
     requirePermission(actor, 'stock.count.approve', { locationId: c.locationId });
+    // A double-click: the same person already made the same decision, so the second click changes nothing (QA loop 2026-12-03, L1 O-11)
+    if (c.status === (decision === 'approve' ? 'approved' : 'rejected') && c.decidedBy === actor.staffId) return { changed: 0, groupId: c.ledgerGroupId };
     if (c.status !== 'submitted') throw new InventoryError('Only a submitted count can be approved or rejected.');
     if (c.submittedBy === actor.staffId) throw new PermissionDenied('stock.count.approve');
     let groupId: string | null = null;

@@ -17,7 +17,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: (await staffTr())('Stock counts') };
 }
 
-const STATUS_PILL: Record<string, string> = { open: '', submitted: 'warn', approved: 'ok', rejected: 'bad' };
+const STATUS_PILL: Record<string, string> = { open: '', submitted: 'warn', approved: 'ok', rejected: 'bad', discarded: '' }; // discarded: QA loop 2026-12-03, L1 O-29
 
 export default async function CountsPage({ searchParams }: { searchParams: FlashParams }) {
   const s = await requireStaff();

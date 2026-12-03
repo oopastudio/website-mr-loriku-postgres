@@ -62,7 +62,7 @@ const SECTIONS: { key: Key | null; icon: IconName; items: Entry[] }[] = [
       { href: '/admin/tenders', key: 'nav.tenders', icon: 'tenders', permission: 'tender.manage' },
     ],
   },
-  { key: 'nav.sec.discounts', icon: 'promotions', items: [{ href: '/admin/promotions', key: 'nav.promotions', icon: 'promotions', permission: 'promotion.manage' }] },
+  { key: 'nav.sec.discounts', icon: 'promotions', items: [{ href: '/admin/promotions', key: 'nav.promotions', icon: 'promotions', permission: 'promotion.manage' }, { href: '/admin/special-prices', key: 'nav.special_prices', icon: 'rates', permission: 'price.special.propose' }] },
   {
     key: 'nav.sec.analytics',
     icon: 'reports',

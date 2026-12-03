@@ -30,11 +30,11 @@ export default async function CustomisationPage({ searchParams }: { searchParams
   return (
     <>
       <h1>{tr('Customisation')}</h1>
-      <p className="adm-muted">{tr('Embroidery, printing and alterations from paid orders. A logo job waits for artwork, then the customer approves a proof before it is scheduled. Finished jobs stay here for a week.')}</p>
+      <p className="adm-muted">{/* Jobs start when the order is placed, paid or not (QA loop 2026-12-03, L1 O-14) */}{tr('Embroidery, printing and alterations from orders, as soon as they are placed, paid or not. A logo job waits for artwork, then the customer approves a proof before it is scheduled. Finished jobs stay here for a week.')}</p>
       <Flash {...sp} />
       {!jobs.length && (
         <EmptyTable headers={[tr('Job'), tr('Service'), tr('Sale'), tr('Due'), tr('Machine and operator')]}>
-          {tr('No customisation jobs right now. They appear here when an order with customisation is paid.')}
+          {tr('No customisation jobs right now. They appear here when an order with customisation is placed.')}
         </EmptyTable>
       )}
       {jobs.length > 0 && (

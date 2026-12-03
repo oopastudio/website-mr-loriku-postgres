@@ -6,8 +6,8 @@ import { portal } from './tet/portal';
 import { makeTrFrom, type Tr } from './tr-core';
 
 // The customer portal's language (29 Nov round 2, R2-L7): /account, /checkout, /quote, /proof and the order
-// page. A choice made with the language link (cookie ml_lang) wins; otherwise the company's or account's
-// language (new ones default to Tetun); otherwise English, like the rest of the public site.
+// page. English for every account, like the rest of the public site; a customer can switch to Tetun with
+// the language link (cookie ml_lang).
 
 export const PORTAL_LANG_COOKIE = 'ml_lang';
 const DICT: Record<string, string> = { ...TET, ...portal };
@@ -15,7 +15,8 @@ const DICT: Record<string, string> = { ...TET, ...portal };
 export async function portalLang(recordLang?: string | null): Promise<Lang> {
   const chosen = (await cookies()).get(PORTAL_LANG_COOKIE)?.value;
   if (isLang(chosen)) return chosen;
-  return isLang(recordLang) ? recordLang : 'en';
+  void recordLang; // English for everyone unless they pick Tetun with the language link (Han, 30 Nov)
+  return 'en';
 }
 
 /** The translator for portal pages; tr.msg() also translates the services' finished messages. */

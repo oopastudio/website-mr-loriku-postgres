@@ -47,7 +47,8 @@ export async function POST(req: Request) {
         const [session] = a.sessionId ? await tx.select({ id: cashSessions.id }).from(cashSessions).where(and(eq(cashSessions.clientId, a.sessionId), eq(cashSessions.tillId, ctx.till.id))) : [];
         return requestApproval(tx, actor, { type: a.type, refType: a.refType, refId: a.refId, amountCents: a.amountCents, details: a.details, reason: a.reason, note: a.note, locationId: ctx.till.locationId, tillId: ctx.till.id, cashSessionId: session?.id ?? null, clientId: a.clientId });
       }, ctx.organisationId);
-      return json({ id: r.id, number: r.number, status: r.status });
+      // The amounts come back too, so the till never takes an old request as approval for a new amount (QA loop 2026-12-03, L1 T-1)
+      return json({ id: r.id, number: r.number, status: r.status, amountCents: r.amountCents, approvedAmountCents: r.approvedAmountCents, decisionNote: r.decisionNote, expiresAt: r.expiresAt });
     }
     const on = OnTill.safeParse(body);
     if (on.success) {
@@ -57,9 +58,12 @@ export async function POST(req: Request) {
         const [s] = /^\d{4}$/.test(d.pin) ? await tx.select().from(staff).where(eq(staff.pinLookup, pinLookup(d.pin, ctx.organisationId))) : [];
         if (!s || s.status !== 'active' || !(await verifySecret(s.pinHash, d.pin))) throw new ApprovalError('That PIN didn’t match a Manager or the Owner.');
         const approver = await loadActor(tx, s);
+        // Say why the asker's own PIN doesn't work (QA loop 2026-12-03, L1 T-22)
+        const [own] = await tx.select({ by: approvalRequests.requestedBy }).from(approvalRequests).where(eq(approvalRequests.id, d.approvalId));
+        if (own?.by === s.id) throw new ApprovalError('Nobody approves their own request. A Manager or the Owner enters their PIN.');
         return decideRequest(tx, approver, d.approvalId, { decision: d.decision, approvedAmountCents: d.approvedAmountCents, note: d.note }, { onTill: true });
       }, ctx.organisationId);
-      return json({ id: r.id, status: r.status, approvedAmountCents: r.approvedAmountCents });
+      return json({ id: r.id, status: r.status, amountCents: r.amountCents, approvedAmountCents: r.approvedAmountCents, expiresAt: r.expiresAt });
     }
     return json({ error: 'Invalid request' }, 400);
   } catch (e) {

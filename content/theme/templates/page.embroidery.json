@@ -48,7 +48,9 @@
     "style": "white",
     "anchor": "branding",
     "side_image": "shopify://shop_images/ml-embroidery-machine.jpg",
-    "side_position": "right"
+    "side_position": "right",
+    "button_label": "Start an embroidery order",
+    "button_link": "/embroidery"
    }
   },
   "ml_process": {
@@ -100,9 +102,9 @@
     "heading_alignment": "left",
     "columns": 4,
     "style": "list",
-    "footnote": "Ready to brand your kit? Send your logo with your quote request.",
-    "button_label": "Get a quote",
-    "button_link": "/pages/request-for-quote",
+    "footnote": "Ready to brand your kit? Order online in three steps: choose the items, add your logo, approve the proof.",
+    "button_label": "Start an embroidery order",
+    "button_link": "/embroidery",
     "anchor": "embroidery-process",
     "side_image": "shopify://shop_images/ml-embroidery-digitising-ohs.jpg",
     "side_position": "left"

@@ -51,7 +51,7 @@ export default async function ApprovalPage({ params, searchParams }: { params: P
       <p><a className="adm-back" href="/admin/approvals">{tr('Back')}</a></p>
       <div className="adm-between">
         <div>
-          <h1 style={{ margin: 0 }}>{tr.msg(TYPES[r.type as keyof typeof TYPES]?.label ?? r.type)} · {r.number}</h1>
+          <h1 style={{ margin: 0 }}>{head.kind === 'free_text' ? tr('Quote free-text items') : tr.msg(TYPES[r.type as keyof typeof TYPES]?.label ?? r.type)} · {r.number}</h1>
           <div className="adm-sub">{tr('Asked by {name}', { name: data.by ?? '' })} {data.till && tr('on {till}', { till: data.till })} · {fmtDate(r.createdAt, tr.lang)}</div>
         </div>
         <span className={`adm-pill ${PILL[status] ?? ''}`}>{statusLabel(tr, status)}</span>
@@ -73,7 +73,7 @@ export default async function ApprovalPage({ params, searchParams }: { params: P
               <h2 style={{ marginTop: 0 }}>{tr('Decide')}</h2>
               <form className="adm-form" action={decideAction}><button type="submit" disabled hidden aria-hidden="true" tabIndex={-1} />{/* Enter in the note does nothing (29 Nov round 2) */}
                 <input type="hidden" name="id" value={r.id} />
-                {r.amountCents != null && r.amountCents > 0 && !isDeposit && <label>{tr('Approve a lower amount')} <small>{tr('Optional. Leave blank to approve as asked.')}</small><input name="approvedAmount" inputMode="decimal" placeholder={(r.amountCents / 100).toFixed(2)} /></label>}
+                {r.amountCents != null && r.amountCents > 0 && !isDeposit && r.type !== 'void' /* a void is all or nothing (QA loop 2026-12-03, L1 T-22) */ && <label>{tr('Approve a lower amount')} <small>{tr('Optional. Leave blank to approve as asked.')}</small><input name="approvedAmount" inputMode="decimal" placeholder={(r.amountCents / 100).toFixed(2)} /></label>}
                 <label>{tr('Note')} <small>{tr('Needed when rejecting.')}</small><input name="note" /></label>
                 <div className="adm-row">
                   <button className="adm-btn" name="decision" value="approve" formAction={approveRequestAction}>{tr('Approve')}</button>
@@ -83,7 +83,7 @@ export default async function ApprovalPage({ params, searchParams }: { params: P
             </>
           ) : <p className="adm-muted">{r.status === 'pending' ? tr('Waiting for a Manager or the Owner.') : tr('Decided.')}</p>}
           <h2>{tr('{name}’s recent requests', { name: data.by ?? '' })}</h2>
-          {data.recent.map((x) => <div key={x.id} className="adm-between" style={{ marginBottom: 4 }}><a href={`/admin/approvals/${x.id}`}>{x.number}</a><span className="adm-sub">{tr.msg(TYPES[x.type as keyof typeof TYPES]?.label ?? x.type)} · {money(x.amountCents)} · {statusLabel(tr, shownStatus(x))}</span></div>)}
+          {data.recent.map((x) => <div key={x.id} className="adm-between" style={{ marginBottom: 4 }}><a href={`/admin/approvals/${x.id}`}>{x.number}</a><span className="adm-sub">{(() => { const h = headline(x); return <>{h.kind === 'free_text' ? tr('Quote free-text items') : tr.msg(TYPES[x.type as keyof typeof TYPES]?.label ?? x.type)}{h.kind === 'rows' ? '' : ` · ${money(h.cents)}`}</>; })()} · {statusLabel(tr, shownStatus(x))}</span>{/* not $0.00 for free-text items (QA loop 2026-12-03, L1 O-12) */}</div>)}
           {!data.recent.length && <p className="adm-muted">{tr('None before this.')}</p>}
         </aside>
       </div>
@@ -116,6 +116,7 @@ function What({ r, details, facts: f, tr, n }: { r: { type: string; refType: str
     </tbody></table>
   );
   if (r.type === 'discount' && r.refType === 'quote') return (
+    <>
     <table className="adm-table" style={{ margin: '8px 0 12px' }}><tbody>
       <tr><th scope="row" style={{ textAlign: 'left', width: '40%' }}>{tr('Quote')}</th><td><a href={`/admin/quotes/${r.refId}`}>{String(details.number ?? r.refId)}</a></td></tr>
       {n('subtotalCents') != null && <><tr><th scope="row" style={{ textAlign: 'left', width: '40%' }}>{tr('Subtotal')}</th><td>{money(n('subtotalCents'))}</td></tr></>}
@@ -123,6 +124,16 @@ function What({ r, details, facts: f, tr, n }: { r: { type: string; refType: str
       <tr><th scope="row" style={{ textAlign: 'left', width: '40%' }}>{tr('Prices under list')}</th><td>{money(n('belowListCents') ?? 0)}</td></tr>
       {(n('freeTextLines') ?? 0) > 0 && <><tr><th scope="row" style={{ textAlign: 'left', width: '40%' }}>{tr('Free-text items')}</th><td>{tr('{n} lines worth {amount}', { n: n('freeTextLines')!, amount: money(n('freeTextCents') ?? 0) })}</td></tr></>}
     </tbody></table>
+    {/* The lines themselves, so the approver can judge the free-text items and prices (QA loop 2026-12-03, L1 O-12) */}
+    {!!f.quoteLines?.length && (
+      <div className="adm-table-wrap" style={{ marginBottom: 12 }}>
+        <table className="adm-table">
+          <thead><tr><th>{tr('Lines on the quote now')}</th><th className="adm-num">{tr('Qty')}</th><th className="adm-num">{tr('Price')}</th><th className="adm-num">{tr('List price')}</th></tr></thead>
+          <tbody>{f.quoteLines.map((l, i) => <tr key={i}><td className="adm-wrap">{l.title}<div className="adm-sub">{l.freeText ? tr('free-text item') : l.sku}</div></td><td className="adm-num">{l.quantity}</td><td className="adm-num">{money(l.unitPriceCents)}</td><td className="adm-num">{l.listCents == null ? '—' : money(l.listCents)}</td></tr>)}</tbody>
+        </table>
+      </div>
+    )}
+    </>
   );
   if (r.type === 'deposit_change') return (
     <table className="adm-table" style={{ margin: '8px 0 12px' }}><tbody>
@@ -132,5 +143,28 @@ function What({ r, details, facts: f, tr, n }: { r: { type: string; refType: str
       <tr><th scope="row" style={{ textAlign: 'left', width: '40%' }}>{tr('New deposit asked for')}</th><td>{money(r.amountCents)}</td></tr>
     </tbody></table>
   );
-  return <p className="adm-sub">{tr('For {ref} {number}', { ref: tr.msg(label(r.refType)), number: String(details.number ?? r.refId) })}{details.subtotalCents != null && ` · ${tr('sale subtotal {amount}', { amount: money(Number(details.subtotalCents)) })}`}{details.direction ? ` · ${details.direction === 'out' ? tr('cash out') : details.direction === 'in' ? tr('cash in') : `cash ${String(details.direction)}`}` : ''}</p>;
+  // A till sale: the items with their prices (was/now), the totals and the customer, not the cart's id (QA loop 2026-12-03, L1 T-9)
+  if (r.refType === 'cart' && Array.isArray(details.items)) {
+    const items = details.items as { title?: string; sku?: string | null; quantity?: number; unitPriceCents?: number; listPriceCents?: number | null; discountCents?: number }[];
+    return (
+      <table className="adm-table" style={{ margin: '8px 0 12px' }}>
+        <thead><tr><th style={{ textAlign: 'left' }}>{tr('Item')}</th><th>{tr('Quantity')}</th><th>{tr('Price')}</th></tr></thead>
+        <tbody>
+          {items.map((l, i) => (
+            <tr key={i}>
+              <td>{l.title ?? ''}{l.listPriceCents == null ? <span className="adm-sub"> · {tr('custom item')}</span> : l.sku ? <span className="adm-sub"> · {l.sku}</span> : null}</td>
+              <td>{l.quantity ?? ''}</td>
+              <td>{money(l.unitPriceCents)}{l.listPriceCents != null && l.listPriceCents !== l.unitPriceCents && <span className="adm-sub"> ({tr('was {price}', { price: money(l.listPriceCents) })})</span>}</td>
+            </tr>
+          ))}
+          {n('subtotalCents') != null && <tr><th scope="row" style={{ textAlign: 'left' }} colSpan={2}>{tr('Subtotal')}</th><td>{money(n('subtotalCents'))}</td></tr>}
+          {(n('discountCents') ?? 0) > 0 && <tr><th scope="row" style={{ textAlign: 'left' }} colSpan={2}>{tr('Discount')}</th><td>−{money(n('discountCents'))}</td></tr>}
+          {n('totalCents') != null && <tr><th scope="row" style={{ textAlign: 'left' }} colSpan={2}>{tr('Total')}</th><td>{money(n('totalCents'))}</td></tr>}
+          {typeof details.customer === 'string' && details.customer && <tr><th scope="row" style={{ textAlign: 'left' }} colSpan={2}>{tr('Customer')}</th><td>{details.customer}</td></tr>}
+        </tbody>
+      </table>
+    );
+  }
+  // A return stores the sale number as details.order (QA loop 2026-12-03, L1 T-9)
+  return <p className="adm-sub">{tr('For {ref} {number}', { ref: tr.msg(label(r.refType)), number: String(details.number ?? details.order ?? r.refId) })}{details.subtotalCents != null && ` · ${tr('sale subtotal {amount}', { amount: money(Number(details.subtotalCents)) })}`}{details.direction ? ` · ${details.direction === 'out' ? tr('cash out') : details.direction === 'in' ? tr('cash in') : `cash ${String(details.direction)}`}` : ''}</p>;
 }

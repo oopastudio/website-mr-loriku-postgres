@@ -11,6 +11,7 @@ import { enqueue } from '@/lib/outbox';
 import { can, PermissionDenied, requirePermission, type Actor } from '@/lib/permissions';
 import { notify, staffWithRoles } from '@/modules/approvals/service';
 import { settingNumber } from '@/modules/purchasing/service';
+import { diliDay } from '@/modules/platform/fx';
 import { orderLines, orders } from '@/modules/sales/schema';
 import { customisationJobs, type CustomisationJob } from './schema';
 
@@ -45,14 +46,25 @@ export function initialJobStatus(job: { names: boolean; artwork?: boolean }): Jo
 
 export const jobCost = (j: Pick<CustomisationJob, 'machineMinutes' | 'materialsCents'>, hourlyRateCents: number) => Math.round((j.machineMinutes * hourlyRateCents) / 60) + j.materialsCents;
 
+/** What an embroidery job's artwork says for a logo that isn't a file yet (shown in the staff member's language). */
+export const LOGO_TO_FOLLOW = 'Customer will send the logo';
+export const LOGO_ON_FILE = 'Logo on file from an earlier order';
+
+/** A proof or artwork is a link: a web address, or a path on this site such as an uploaded logo. */
+export const isLink = (v: string) => /^(https?:\/\/\S+|\/\S+)$/.test(v.trim());
+
 /** Artwork arrives, then the proof goes out; returns the approval link path. */
 export async function sendProof(actor: Actor, jobId: number, input: { artwork?: string; proof: string; placement?: string; colours?: string; stitchCount?: number | null }) {
   requirePermission(actor, 'customisation.update_status');
   if (!input.proof.trim()) fail('Attach the proof.');
+  // The customer approves what the link shows, so it has to be a link; and not while a logo is still to come (QA loop 2026-12-03, L1 O-3)
+  if (!isLink(input.proof)) fail('Enter the proof as a link, starting with https:// or /, so the customer can open it.');
   return withOrg(async (tx) => {
     const [j] = await tx.select().from(customisationJobs).where(eq(customisationJobs.id, jobId)).for('update');
     // An approved job that isn't scheduled yet can still get a proof, e.g. when the customer adds a logo (29 Nov test, R2-M10)
     if (!j || !PROOF_STATUSES.includes(j.status as JobStatus)) return fail('A proof can be sent only before the job is scheduled.');
+    const artwork = input.artwork?.trim() || j.artwork || '';
+    if (artwork.includes(LOGO_TO_FOLLOW)) fail('The customer’s logo hasn’t arrived yet. Replace “Customer will send the logo” in Artwork with a link to their file, then send the proof.');
     const token = randomToken();
     await tx.update(customisationJobs).set({ status: 'proof_sent', artwork: input.artwork?.trim() || j.artwork, proof: input.proof.trim(), placement: input.placement?.trim() || j.placement, colours: input.colours?.trim() || j.colours, stitchCount: input.stitchCount ?? j.stitchCount, proofToken: sha256(token), proofDecision: null, proofDecidedAt: null }).where(eq(customisationJobs.id, j.id));
     const [o] = await tx.select({ email: orders.customerEmail, number: orders.number }).from(orders).where(eq(orders.id, j.orderId));
@@ -77,7 +89,10 @@ export async function decideProof(token: string, decision: 'approved' | 'rejecte
   if (decision === 'rejected' && !note?.trim()) fail('Tell us what to change.');
   return withOrg(async (tx) => {
     const [j] = await tx.select().from(customisationJobs).where(eq(customisationJobs.proofToken, sha256(token))).for('update');
-    if (!j || j.status !== 'proof_sent') return fail('This proof has already been answered.');
+    if (!j) return fail('This proof has already been answered.');
+    // A double tap on Approve: the first one answered it the same way, so the second is not an error (QA loop 2026-12-03, L1 O-11)
+    if (j.status !== 'proof_sent' && j.proofDecision === decision) return;
+    if (j.status !== 'proof_sent') return fail('This proof has already been answered.');
     await tx.update(customisationJobs).set({ status: decision === 'approved' ? 'approved' : 'awaiting_artwork', proofDecision: decision, proofDecidedAt: new Date(), proofNote: note?.trim() || null }).where(eq(customisationJobs.id, j.id));
     await notify(tx, j.organisationId, await staffWithRoles(tx, ['manager', 'logistics']), { type: 'job.proof', title: `${j.number}: proof ${decision === 'approved' ? 'approved' : 'needs changes'}`, body: note, href: `/admin/customisation`, refType: 'job', refId: j.id });
     await writeAudit(tx, { organisationId: j.organisationId, action: `job.proof_${decision}`, entityType: 'job', entityId: j.id, after: { note } });
@@ -94,6 +109,8 @@ export async function updateJob(actor: Actor, jobId: number, input: JobUpdate) {
     if (!j) return fail('Job not found.');
     if (input.status && input.status !== j.status && !nextStatuses(j.status).includes(input.status)) fail(`A job that is ${JOB_LABELS[j.status as JobStatus].toLowerCase()} can’t go to ${JOB_LABELS[input.status].toLowerCase()}.`);
     if (input.status === 'scheduled' && !(input.scheduledOn ?? j.scheduledOn)) fail('Choose the day it is scheduled for.');
+    // A new schedule day is today or later (QA loop 2026-12-03, L1 O-15); an old one can stay as it is
+    if (input.scheduledOn && input.scheduledOn !== j.scheduledOn && input.scheduledOn < diliDay()) fail('Choose today or a later day to schedule the job.');
     if ((input.machineMinutes ?? 0) < 0 || (input.materialsCents ?? 0) < 0) fail('Time and materials can’t be negative.');
     // Materials are a cost: only a role with cost.edit may change them (29 Nov test, M8)
     if (input.materialsCents !== undefined && input.materialsCents !== j.materialsCents && !can(actor, 'cost.edit')) throw new PermissionDenied('cost.edit');

@@ -118,7 +118,7 @@ export default async function BillPage({ params, searchParams }: { params: Promi
                 {allocs.map(({ a, pay: p, paidOn, credit }) => (
                   <tr key={a.id}>
                     <td>{p ?? credit}</td>
-                    <td>{paidOn ?? a.createdAt.toISOString().slice(0, 10)}</td>
+                    <td>{fmtDay(paidOn ?? a.createdAt.toISOString().slice(0, 10), tr.lang)}</td>{/* dates as on other pages (QA loop 2026-12-03, L1 F-20) */}
                     <td className="adm-num">{money(a.amount, b.currency)}</td>
                     <td className="adm-num">{money(a.usdCents)}</td>
                     <td className={`adm-num ${a.fxGainCents < 0 ? 'adm-neg' : a.fxGainCents > 0 ? 'adm-pos' : ''}`}>{a.fxGainCents ? money(a.fxGainCents) : ''}</td>

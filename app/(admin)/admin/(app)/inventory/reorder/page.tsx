@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { staffTr } from '@/lib/i18n/server';
-import { desc, eq } from 'drizzle-orm';
+import { and, desc, eq } from 'drizzle-orm';
+import { Fragment } from 'react';
 import { requireStaff } from '@/lib/auth/staff';
 import { withOrg } from '@/lib/db/client';
 import { can } from '@/lib/permissions';
@@ -20,16 +21,18 @@ export async function generateMetadata(): Promise<Metadata> {
 
 const STATUSES = ['open', 'accepted', 'dismissed'] as const;
 
-export default async function ReorderPage({ searchParams }: { searchParams: Promise<{ status?: string; ok?: string; error?: string }> }) {
+export default async function ReorderPage({ searchParams }: { searchParams: Promise<{ status?: string; location?: string; ok?: string; error?: string }> }) {
   const s = await requireStaff();
   if (!canReorder(s.actor)) return <NotAllowed />;
   const tr = await staffTr();
   const sp = await searchParams;
   const status = STATUSES.find((x) => x === sp.status) ?? 'open';
   const orgId = s.actor.organisationId;
+  // A location filter (QA loop 2026-12-03, L1 O-10)
+  const locationId = Number(sp.location) || null;
   const [{ rows, names, setup }, locations] = await Promise.all([
     withOrg(async (tx) => {
-      const rows = await tx.select().from(reorderSuggestions).where(eq(reorderSuggestions.status, status)).orderBy(desc(reorderSuggestions.perDay)).limit(300);
+      const rows = await tx.select().from(reorderSuggestions).where(and(eq(reorderSuggestions.status, status), ...(locationId ? [eq(reorderSuggestions.locationId, locationId)] : []))).orderBy(desc(reorderSuggestions.perDay)).limit(300);
       const setup = { lookback: await settingNumber(tx, 'reorder_lookback_days', 90), safety: await settingNumber(tx, 'reorder_safety_days', 7), cover: await settingNumber(tx, 'reorder_cover_days', 30) };
       return { rows, setup, names: await itemNames(tx, rows.map((r) => r.stockItemId)) };
     }, orgId),
@@ -59,13 +62,15 @@ export default async function ReorderPage({ searchParams }: { searchParams: Prom
       <Flash ok={sp.ok} error={sp.error} />
       <form className="adm-filters">
         <select name="status" defaultValue={status} aria-label={tr('Status')}>{STATUSES.map((x) => <option key={x} value={x}>{STATUS_LABEL[x]}</option>)}</select>
+        <select name="location" defaultValue={locationId ?? ''} aria-label={tr('Location')}><option value="">{tr('All locations')}</option>{locations.map((l) => <option key={l.id} value={l.id}>{l.code} · {l.name}</option>)}</select>
         <button className="adm-btn ghost">{tr('Show')}</button>
       </form>
+      {/* Fewer columns, and Accept and Dismiss on their own row under each item, so they are on screen at 1280 and at phone width (QA loop 2026-12-03, L1 O-10) */}
       <div className="adm-table-wrap">
         <table className="adm-table">
           <thead>
             <tr>
-              <th>{tr('Item')}</th><th>{tr('Location')}</th><th className="adm-num">{tr('Sells per day')}</th><th className="adm-num">{tr('Lead time')}</th><th className="adm-num">{tr('Available')}</th><th className="adm-num">{tr('Days of cover')}</th><th className="adm-num">{tr('Now')}</th><th>{status === 'open' ? tr('Suggested minimum and maximum') : tr('Suggested')}</th>
+              <th>{tr('Item')}</th><th>{tr('Location')}</th><th className="adm-num">{tr('Sells per day')}</th><th className="adm-num">{tr('Available')}</th><th className="adm-num">{tr('Now')}</th><th className="adm-num">{tr('Suggested')}</th>
             </tr>
           </thead>
           <tbody>
@@ -74,32 +79,34 @@ export default async function ReorderPage({ searchParams }: { searchParams: Prom
               const perDay = Number(r.perDay);
               const days = cover(r.available, perDay);
               const short = days !== null && days < r.leadTimeDays;
+              const act = status === 'open' && canAct;
               return (
-                <tr key={r.id}>
-                  <td>{n?.product}<div className="adm-sub">{n?.variant} · {n?.sku}</div></td>
-                  <td>{code(r.locationId)}</td>
-                  <td className="adm-num">{perDay.toFixed(perDay < 1 ? 2 : 1)}<div className="adm-sub">{tr('{n} in {days} days', { n: r.unitsSold, days: r.days })}</div></td>
-                  <td className="adm-num">{tr('{n} days', { n: r.leadTimeDays })}</td>
-                  <td className="adm-num">{r.available}</td>
-                  <td className={`adm-num${short ? ' adm-neg' : ''}`}>{days ?? '—'}{short && <div className="adm-sub">{tr('Less than the lead time')}</div>}</td>
-                  <td className="adm-num">{r.currentMin === null ? <span className="adm-muted">{tr('Not set')}</span> : `${r.currentMin}–${r.currentMax}`}</td>
-                  <td>
-                    {status === 'open' && canAct ? (
-                      <form action={reorderAction} className="adm-filters" style={{ margin: 0, flexWrap: 'nowrap' }}>
-                        <input type="hidden" name="id" value={r.id} />
-                        <input name="minQty" type="number" min={0} defaultValue={r.suggestedMin} aria-label={tr('Minimum')} style={{ width: 76 }} />
-                        <input name="maxQty" type="number" min={0} defaultValue={r.suggestedMax} aria-label={tr('Maximum')} style={{ width: 76 }} />
-                        <button className="adm-btn">{tr('Accept')}</button>
-                        <button className="adm-btn ghost" name="step" value="dismiss">{tr('Dismiss')}</button>
-                      </form>
-                    ) : (
-                      <>{r.suggestedMin}–{r.suggestedMax}{r.decidedAt && <div className="adm-sub">{status === 'accepted' ? tr('Accepted') : tr('Dismissed')} {decidedDay(r.decidedAt)}</div>}</>
-                    )}
-                  </td>
-                </tr>
+                <Fragment key={r.id}>
+                  <tr style={act ? { borderBottom: 0 } : undefined}>
+                    <td className="adm-wrap" style={act ? { borderBottom: 0 } : undefined}>{n?.product}<div className="adm-sub">{n?.variant} · {n?.sku}</div></td>
+                    <td style={act ? { borderBottom: 0 } : undefined}>{code(r.locationId)}</td>
+                    <td className="adm-num" style={act ? { borderBottom: 0 } : undefined}>{perDay.toFixed(perDay < 1 ? 2 : 1)}<div className="adm-sub">{tr('{n} in {days} days', { n: r.unitsSold, days: r.days })}</div><div className="adm-sub">{tr('Lead time {n} days', { n: r.leadTimeDays })}</div></td>
+                    <td className={`adm-num${short ? ' adm-neg' : ''}`} style={act ? { borderBottom: 0 } : undefined}>{r.available}<div className="adm-sub">{days === null ? '—' : tr('{n} days of cover', { n: days })}</div>{short && <div className="adm-sub">{tr('Less than the lead time')}</div>}</td>
+                    <td className="adm-num" style={act ? { borderBottom: 0 } : undefined}>{r.currentMin === null ? <span className="adm-muted">{tr('Not set')}</span> : `${r.currentMin}–${r.currentMax}`}</td>
+                    <td className="adm-num" style={act ? { borderBottom: 0 } : undefined}>{r.suggestedMin}–{r.suggestedMax}{!act && r.decidedAt && <div className="adm-sub">{status === 'accepted' ? tr('Accepted') : tr('Dismissed')} {decidedDay(r.decidedAt)}</div>}</td>
+                  </tr>
+                  {act && (
+                    <tr>
+                      <td colSpan={6} style={{ paddingTop: 0 }}>
+                        <form action={reorderAction} className="adm-filters" style={{ margin: 0, flexWrap: 'wrap', alignItems: 'center' }}>
+                          <input type="hidden" name="id" value={r.id} />
+                          <label className="adm-row" style={{ gap: 8 }}>{tr('Minimum')} <input name="minQty" type="number" min={0} defaultValue={r.suggestedMin} style={{ width: 76 }} /></label>
+                          <label className="adm-row" style={{ gap: 8 }}>{tr('Maximum')} <input name="maxQty" type="number" min={0} defaultValue={r.suggestedMax} style={{ width: 76 }} /></label>
+                          <button className="adm-btn">{tr('Accept')}</button>
+                          <button className="adm-btn ghost" name="step" value="dismiss">{tr('Dismiss')}</button>
+                        </form>
+                      </td>
+                    </tr>
+                  )}
+                </Fragment>
               );
             })}
-            {!rows.length && <EmptyRows cols={8}>{status === 'open' ? tr('Nothing to change: every selling item’s levels match its sales.') : status === 'accepted' ? tr('No accepted suggestions.') : tr('No dismissed suggestions.')}</EmptyRows>}
+            {!rows.length && <EmptyRows cols={6}>{status === 'open' ? tr('Nothing to change: every selling item’s levels match its sales.') : status === 'accepted' ? tr('No accepted suggestions.') : tr('No dismissed suggestions.')}</EmptyRows>}
           </tbody>
         </table>
       </div>

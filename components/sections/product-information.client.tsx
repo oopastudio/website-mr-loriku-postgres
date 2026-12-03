@@ -1,5 +1,8 @@
 'use client';
 
+import { isLight, swatchBackground } from '@/lib/color-swatch';
+import type { SizeGuide } from '@/lib/size-guide';
+import { SizeGuideLink } from '@/components/product/SizeGuide.client';
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import { useCart, type CartLine } from '@/lib/cart';
 import { hasPrice, imageUrl, money, PRICE_ON_REQUEST, priceText, srcSet } from '@/lib/format';
@@ -50,11 +53,15 @@ type Props = {
   texts: Record<string, string>;
   branding: BrandingConfig | null;
   hasDisclosures: boolean;
+  sizeGuide?: SizeGuide | null;
+  waHref?: string;
 };
 
 const MEDIA_SIZES = '(min-width: 95rem) calc((65rem) / 2 - 2px), (min-width: 750px) calc((100vw - 25rem) / 2 - 40px - 12px - 2px), 100vw';
 const MEDIA_WIDTHS = [240, 352, 832, 1200, 1600, 1920, 2560, 3840];
 
+// "Color", "Colour", "Lens color": shown as round swatches
+const isColorOption = (name: string) => /(^|\s)colou?rs?$/i.test(name.trim());
 const isDefaultOnly = (p: Product) => p.variants.length === 1 && p.variants[0].title === 'Default Title';
 const optionValues = (v: Variant) => [v.option1, v.option2, v.option3].slice(0, 3);
 const ratioOf = (img: ProductImage) => (img.width && img.height ? img.width / img.height : 1);
@@ -257,6 +264,8 @@ export function ProductInformationClient(props: Props) {
     setBrandingProps,
     liveText,
     defaultOnly,
+    sizeGuide: props.sizeGuide ?? null,
+    waHref: props.waHref ?? '',
   };
 
   const mediaGallery = <MediaGallery key={media.map((m) => m.id).join('-')} sectionId={sectionId} product={product} media={media} s={gallery} />;
@@ -382,7 +391,7 @@ function PriceMarkup({ variant, product, saleFirst }: { variant: Variant | null;
   const compare = v.compare_at_price ? parseFloat(v.compare_at_price) : 0;
   if (price > 0 && compare > price) {
     const sale = (
-      <span className="price-item__group price" key="sale">
+      <span className="price-item__group price ml-pdp-sale" key="sale">
         <span className="visually-hidden">Sale price&nbsp;</span>
         {money(price)}
       </span>
@@ -393,7 +402,7 @@ function PriceMarkup({ variant, product, saleFirst }: { variant: Variant | null;
         {money(compare)}
       </span>
     );
-    return <div>{saleFirst ? [sale, regular] : [regular, sale]}</div>;
+    return <div className="ml-pdp-price--sale">{saleFirst ? [sale, regular] : [regular, sale]}</div>;
   }
   return (
     <div>
@@ -725,6 +734,8 @@ type DetailsCtx = {
   setBrandingProps: (p: BrandingProperties | null) => void;
   liveText: string;
   defaultOnly: boolean;
+  sizeGuide: SizeGuide | null;
+  waHref: string;
 };
 
 function ProductDetails({ ctx, s, blocks }: { ctx: DetailsCtx; s: Settings; blocks: DetailBlock[] }) {
@@ -812,6 +823,12 @@ function DetailBlocks({ ctx, blocks }: { ctx: DetailsCtx; blocks: DetailBlock[] 
                     onChange={ctx.setBrandingProps}
                   />
                 )}
+                {ctx.branding?.canEmb && (
+                  <a className="ml-emb-cta" href={`/embroidery?product=${encodeURIComponent(ctx.product.handle)}${ctx.variant ? `&variant=${ctx.variant.id}` : ''}`}>
+                    <strong>Add embroidery</strong>
+                    <span>Your logo or name on several sizes and colours in one order</span>
+                  </a>
+                )}
               </div>
             );
           case 'sku':
@@ -851,6 +868,8 @@ function PriceBlock({ ctx, b }: { ctx: DetailsCtx; b: DetailBlock }) {
       style={cssVars(`${spacingStyle(s)}${s.text_color ? `--color: ${s.text_color};` : ''}--width: ${s.width};`)}
     >
       <PriceMarkup variant={ctx.variant} product={ctx.product} saleFirst={s.show_sale_price_first !== false} />
+      {/* Business and reseller accounts: their special price or N/A (components/layout/YourPrices.tsx) */}
+      <p className="ml-yourprice ml-yourprice--page" data-ml-your-price={ctx.product.id} hidden />
     </product-price>
   );
 }
@@ -919,9 +938,13 @@ function VariantPicker({ ctx, b }: { ctx: DetailsCtx; b: DetailBlock }) {
       data-template-product-match="true"
     >
       <form className="variant-picker__form" onSubmit={(e) => e.preventDefault()}>
-        {product.options.map((option, oi) => {
+        {/* Colour first, like Uniqlo (Han, 2 Dec 2026); oi stays the option's real index */}
+        {product.options
+          .map((option, oi) => ({ option, oi }))
+          .sort((x, y) => Number(isColorOption(y.option.name)) - Number(isColorOption(x.option.name)))
+          .map(({ option, oi }) => {
           const selected = selectedOptions[oi];
-          if (option.values.length === 1) {
+          if (option.values.length === 1 && !(style === 'buttons' && isColorOption(option.name))) {
             return (
               <div key={option.name} className="variant-option" data-testid="variant-option-single">
                 {option.name}
@@ -929,6 +952,45 @@ function VariantPicker({ ctx, b }: { ctx: DetailsCtx; b: DetailBlock }) {
                   {selected}
                 </span>
               </div>
+            );
+          }
+          if (style === 'buttons' && isColorOption(option.name)) {
+            // Colour swatches like Uniqlo's (Han, 2 Dec 2026): "Color: Navy" above round swatches
+            const fsIndex = fieldsetIndex++;
+            return (
+              <fieldset key={option.name} className="variant-option ml-swatches" data-fieldset-index={fsIndex}>
+                <legend>
+                  {option.name}: <span className="ml-swatches__value">{selected}</span>
+                </legend>
+                <div className="ml-swatches__list">
+                  {option.values.map((value, vi) => {
+                    const avail = valueAvailable(product, selectedOptions, oi, value);
+                    const target = variantFor(product, selectedOptions, oi, value);
+                    const checked = value === selected;
+                    const bg = swatchBackground(value) ?? '#d9d9d9';
+                    return (
+                      <label key={value} className="ml-swatch" title={value} data-light={isLight(bg) ? '' : undefined} data-soldout={avail ? undefined : ''}>
+                        <input
+                          type="radio"
+                          name={`${option.name}-${b.id}-${product.id}`}
+                          value={value}
+                          aria-label={`${value}${avail ? '' : ' - Sold out'}`}
+                          aria-disabled={avail ? undefined : 'true'}
+                          data-fieldset-index={fsIndex}
+                          data-input-index={vi}
+                          data-input-id={`${option.position}-${vi}`}
+                          data-option-name={option.name}
+                          data-option-available={String(avail)}
+                          data-variant-id={target?.id}
+                          checked={checked}
+                          onChange={() => ctx.selectValue(oi, value)}
+                        />
+                        <span className="ml-swatch__dot" style={{ background: bg }} aria-hidden="true" />
+                      </label>
+                    );
+                  })}
+                </div>
+              </fieldset>
             );
           }
           if (style === 'buttons') {
@@ -1013,6 +1075,11 @@ function VariantPicker({ ctx, b }: { ctx: DetailsCtx; b: DetailBlock }) {
           );
         })}
       </form>
+      {ctx.sizeGuide && (
+        <div className="ml-sizeguide__row">
+          <SizeGuideLink guide={ctx.sizeGuide} waHref={ctx.waHref} />
+        </div>
+      )}
     </variant-picker>
   );
 }
@@ -1020,6 +1087,28 @@ function VariantPicker({ ctx, b }: { ctx: DetailsCtx; b: DetailBlock }) {
 const handleizeId = (s: string) => s.toLowerCase().replace(/['"]/g, '').replace(/[^a-z0-9_]+/g, '-').replace(/^-|-$/g, '');
 
 // ---------- Buy buttons (blocks/buy-buttons.liquid, quantity, add-to-cart) ----------
+
+// Stock for the chosen size and colour, before the customer orders (QA loop 2026-12-03, L1 S-3)
+type Badge = 'in_stock' | 'low' | 'back_order';
+const STOCK_TEXT: Record<Badge, string> = {
+  in_stock: 'In stock',
+  low: 'Only a few left',
+  back_order: 'On back order: we order it in for you and message you when it arrives.',
+};
+function StockLine({ product, variant }: { product: Product; variant: Variant | null }) {
+  const [badges, setBadges] = useState<Record<string, Badge> | null>(null);
+  useEffect(() => {
+    let live = true;
+    fetch(`/api/products/stock?v=${product.variants.map((v) => v.id).join(',')}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((b) => { if (live && b) setBadges(b); })
+      .catch(() => {});
+    return () => { live = false; };
+  }, [product]);
+  const badge = variant && variant.available ? badges?.[String(variant.id)] : undefined;
+  if (!badge) return null;
+  return <p className={`ml-stock ml-stock--${badge}`}>{STOCK_TEXT[badge]}</p>;
+}
 
 function BuyButtons({ ctx, b }: { ctx: DetailsCtx; b: DetailBlock }) {
   const s = b.settings;
@@ -1030,6 +1119,7 @@ function BuyButtons({ ctx, b }: { ctx: DetailsCtx; b: DetailBlock }) {
       ref={ctx.buyButtonsRef}
       style={s.text_color ? cssVars(`--color: ${s.text_color};`) : undefined}
     >
+      {!ctx.onRequest && <StockLine product={product} variant={variant} />}
       <product-form-component
         data-section-id={ctx.sectionId}
         data-product-id={product.id}

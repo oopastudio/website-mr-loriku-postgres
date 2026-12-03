@@ -58,7 +58,7 @@ export default async function BankPage({ searchParams }: { searchParams: Promise
         <button className="adm-btn">{tr('Import')}</button>
       </form>
 
-      <div className="adm-two">
+      <div className="adm-two adm-two-wide">
         <section>
           <h2>{tr('Unmatched bank lines ({n})', { n: counts.lines.toLocaleString() })}</h2>
           {counts.lines > lines.length && <p className="adm-sub">{tr('Showing the newest {n}.', { n: lines.length })}</p>}

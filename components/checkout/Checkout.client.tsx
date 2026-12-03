@@ -1,8 +1,10 @@
 'use client';
 
-import { useId, useMemo, useState, type FormEvent } from 'react';
-import { useCart } from '@/lib/cart';
-import { placeOrderAction } from '@/app/(public)/checkout/actions';
+import { useEffect, useId, useMemo, useState, type FormEvent } from 'react';
+import { arrangeLines, useCart } from '@/lib/cart';
+import { placeOrderAction, previewTotalsAction, type PreviewResult } from '@/app/(public)/checkout/actions';
+
+const CHECKOUT_ID = 'ml-checkout-id';
 import type { Lang } from '@/lib/i18n';
 import { portal } from '@/lib/i18n/tet/portal';
 import { makeTrFrom } from '@/lib/i18n/tr-core';
@@ -38,12 +40,41 @@ export function Checkout({ options, customer, lang = 'en' }: { options: Options;
   const [method, setMethod] = useState<'bank_transfer' | 'pay_at_pickup' | 'terms'>(options.terms ? 'terms' : 'bank_transfer');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
-  const [clientId] = useState(() => crypto.randomUUID());
+  // One order id per cart, shared by every tab with the same cart, so two tabs can't place it twice
+  // (QA loop 2026-12-03, L1 S-2); a new cart gets a new id
+  const cartSig = useMemo(() => JSON.stringify(lines.map((l) => [l.key, l.quantity])), [lines]);
+  const clientId = useMemo(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(CHECKOUT_ID) || 'null');
+      if (saved?.sig === cartSig && typeof saved.id === 'string') return saved.id as string;
+      const fresh = { sig: cartSig, id: crypto.randomUUID() };
+      localStorage.setItem(CHECKOUT_ID, JSON.stringify(fresh));
+      return fresh.id;
+    } catch {
+      return crypto.randomUUID();
+    }
+  }, [cartSig]);
   const id = useId();
+
+  // The totals with the buyer's own prices and any promotion, from the server (QA loop 2026-12-03, L1 S-5)
+  const [code, setCode] = useState('');
+  const [preview, setPreview] = useState<PreviewResult>(null);
+  useEffect(() => {
+    if (!lines.length) return;
+    let live = true;
+    const t = setTimeout(() => {
+      previewTotalsAction({ lines: lines.map((l) => ({ variantId: l.variantId, quantity: l.quantity })), codes: code.trim() ? [code.trim()] : [] })
+        .then((r) => { if (live) setPreview(r); })
+        .catch(() => {});
+    }, code ? 500 : 0);
+    return () => { live = false; clearTimeout(t); };
+  }, [cartSig, code]); // eslint-disable-line react-hooks/exhaustive-deps
+  const goods = preview ? preview.subtotalCents / 100 : subtotal;
+  const discount = preview ? preview.discountCents / 100 : 0;
 
   const areas = useMemo(() => options.zones.flatMap((z) => z.areas.map((a) => ({ area: a, zone: z }))).sort((a, b) => a.area.localeCompare(b.area)), [options.zones]);
   const zone = areas.find((a) => a.area === area)?.zone;
-  const fee = fulfilment === 'delivery' && zone ? (zone.freeFromCents != null && subtotal * 100 >= zone.freeFromCents ? 0 : zone.feeCents / 100) : 0;
+  const fee = fulfilment === 'delivery' && zone ? (zone.freeFromCents != null && (goods - discount) * 100 >= zone.freeFromCents ? 0 : zone.feeCents / 100) : 0;
 
   if (!lines.length) {
     return (
@@ -71,9 +102,10 @@ export function Checkout({ options, customer, lang = 'en' }: { options: Options;
         clientId, fulfilment, paymentMethod: method, name: v('name'), phone: v('phone'), email: v('email') || null,
         pickupSlotId: fulfilment === 'pickup' && v('slot') ? Number(v('slot')) : null, deliveryAddress: v('deliveryAddress') || null, area: area || null,
         addressId: v('addressId') ? Number(v('addressId')) : null, codes: v('code') ? [v('code')] : [], clientPo: v('clientPo') || null, note: [note, v('note')].filter(Boolean).join('\n') || null,
-        lines: lines.map((l) => ({ variantId: l.variantId, quantity: l.quantity, names: namesOf(l.properties) })),
+        lines: lines.map((l) => ({ variantId: l.variantId, quantity: l.quantity, names: namesOf(l.properties), embroidery: l.properties?._Embroidery ? { group: l.properties._Embroidery, job: l.properties._Job ?? null, logo: l.properties._Logo != null ? Number(l.properties._Logo) : null } : null })),
       });
       if (r.ok) {
+        try { localStorage.removeItem(CHECKOUT_ID); } catch {}
         clear();
         window.location.assign(r.href);
         return;
@@ -154,7 +186,7 @@ export function Checkout({ options, customer, lang = 'en' }: { options: Options;
           </section>
 
           <section className="ml-co__step">
-            <label className="ml-co__field">{tr('Promotion code')} <span className="ml-acct__opt">{tr('(optional)')}</span><input name="code" autoCapitalize="characters" {...aria('codes')} />{err('codes')}</label>
+            <label className="ml-co__field">{tr('Promotion code')} <span className="ml-acct__opt">{tr('(optional)')}</span><input name="code" autoCapitalize="characters" value={code} onChange={(e) => setCode(e.target.value)} {...aria('codes')} />{err('codes')}{!errors.codes && code.trim() && preview?.errors[0] && <p className="ml-acct__error">{preview.errors[0]}</p>}</label>
             <label className="ml-co__field">{tr('Note for us')} <span className="ml-acct__opt">{tr('(optional)')}</span><textarea name="note" rows={2} /></label>
           </section>
         </div>
@@ -162,18 +194,28 @@ export function Checkout({ options, customer, lang = 'en' }: { options: Options;
         <aside className="ml-co__summary" aria-label={tr('Order summary')}>
           <h2 className="ml-co__h">{tr('Your order')}</h2>
           <ul className="ml-co__lines">
-            {lines.map((l) => (
+            {arrangeLines(lines).map(({ line: l, addon }) => addon ? (
+              <li key={l.key} className="ml-co__addon">
+                <span className="ml-co__qty" />
+                <span className="ml-co__name"><span className="ml-addon__tag">{tr('Add-on')}</span> {l.productTitle}{l.variantTitle && <small>{l.variantTitle}</small>}<small>{l.quantity} × {money(l.price)}</small></span>
+                <span className="ml-co__amt">{money(l.price * l.quantity)}</span>
+              </li>
+            ) : (
               <li key={l.key}>
                 <span className="ml-co__qty">{l.quantity}×</span>
-                <span className="ml-co__name">{l.productTitle}{l.variantTitle && <small>{l.variantTitle}</small>}{namesOf(l.properties).length > 0 && <small>{tr('Names: {names}', { names: namesOf(l.properties).join(', ') })}</small>}</span>
-                <span className="ml-co__amt">{money(l.price * l.quantity)}</span>
+                <span className="ml-co__name">{l.productTitle}{l.variantTitle && <small>{l.variantTitle}</small>}{namesOf(l.properties).length > 0 && <small>{tr('Names: {names}', { names: namesOf(l.properties).join(', ') })}</small>}{l.properties?.Embroidery && <small>{l.properties.Embroidery}</small>}{l.properties?.Logo && <small>{l.properties.Logo}</small>}{l.properties?.For && <small>{l.properties.For}</small>}{l.properties?.['Crew names'] && <small>{tr('Names: {names}', { names: l.properties['Crew names'] })}</small>}</span>
+                <span className="ml-co__amt">
+                  {money(l.price * l.quantity)}
+                  {l.accountPrice && l.compareAtPrice != null && <s className="ml-co__was"><span className="visually-hidden">{tr('Shop price')} </span>{money(l.compareAtPrice * l.quantity)}</s>}
+                </span>
               </li>
             ))}
           </ul>
           <dl className="ml-co__totals">
-            <div><dt>{tr('Subtotal')}</dt><dd>{money(subtotal)}</dd></div>
+            <div><dt>{tr('Subtotal')}</dt><dd>{money(goods)}</dd></div>
+            {discount > 0 && <div><dt>{tr('Discount')}{preview?.promotions.length ? ` (${preview.promotions.join(', ')})` : ''}</dt><dd>{money(-discount)}</dd></div>}
             {fulfilment === 'delivery' && <div><dt>{tr('Delivery')}</dt><dd>{zone ? (fee ? money(fee) : tr('Free')) : '—'}</dd></div>}
-            <div className="ml-co__total"><dt>{tr('Total')}</dt><dd>{money(subtotal + fee)}</dd></div>
+            <div className="ml-co__total"><dt>{tr('Total')}</dt><dd>{money(goods - discount + fee)}</dd></div>
           </dl>
           <p className="ml-co__muted">{tr('Your account prices and any promotion are applied when you place the order.')}</p>
           <button type="submit" className="ml-acct__submit" disabled={busy}>{busy ? tr('Placing your order…') : tr('Place order')}</button>

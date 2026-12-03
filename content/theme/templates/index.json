@@ -1295,14 +1295,15 @@
      "settings": {
       "tab": "Sale",
       "tone": "sale",
-      "title": "Up to 30% off workwear and polo shirts",
-      "text": "Hi-vis, corporate shirts and chef whites, while stock lasts.",
+      "title": "Christmas sale: up to 30% off workwear and polos",
+      "text": "Polos, work shirts and pants, while stock lasts.",
       "figure": "−30%",
       "button_label": "Shop the sale",
       "link": "shopify://collections/fast-sale",
-      "image": "/hero/sale",
-      "image_mobile": "/hero/sale-m",
-         "ink": "light"
+      "image": "/hero/xmas-sale",
+      "image_mobile": "/hero/xmas-sale-m",
+      "ink": "light",
+      "ink_mobile": "light"
      }
     },
     "s2": {
@@ -1310,30 +1311,31 @@
      "settings": {
       "tab": "Coming soon",
       "tone": "ink",
-      "title": "School uniforms for 2027 arrive in December",
-      "text": "Order early for your school and we hold the sizes you need.",
+      "title": "School uniforms for 2027",
+      "text": "Order before the holidays and we hold the sizes you need.",
       "figure": "Dec",
       "button_label": "See school uniforms",
       "link": "shopify://collections/school-uniforms",
-      "image": "/hero/school",
-      "image_mobile": "/hero/school-m",
-      "ink": "light",
+      "image": "/hero/xmas-school",
+      "image_mobile": "/hero/xmas-school-m",
+      "ink": "dark",
       "ink_mobile": "dark"
      }
     },
     "s3": {
      "type": "slide",
      "settings": {
-      "tab": "New in",
+      "tab": "Gifts",
       "tone": "light",
-      "title": "New arrivals this month",
-      "text": "Fresh stock across safety, hospitality and office wear.",
-      "figure": "New",
-      "button_label": "Shop new arrivals",
+      "title": "Christmas gifts for people who work hard",
+      "text": "Boots, caps, socks and belts from the brands crews trust.",
+      "figure": "Gifts",
+      "button_label": "Shop gifts",
       "link": "shopify://collections/newest-products",
-      "image": "/hero/new-in",
-      "image_position_mobile": "75% center",
-      "ink": "dark"
+      "image": "/hero/xmas-gifts",
+      "ink": "dark",
+      "image_mobile": "/hero/xmas-gifts-m",
+      "ink_mobile": "dark"
      }
     },
     "s4": {
@@ -1341,14 +1343,15 @@
      "settings": {
       "tab": "Featured",
       "tone": "ink",
-      "title": "Hi-vis for every site crew",
-      "text": "Vests, shirts and jackets that meet site rules, in stock in Dili.",
+      "title": "Hi-vis for the crews lighting up Dili",
+      "text": "Shirts, hard hats, glasses and harnesses, in stock in Dili.",
       "figure": "Hi-vis",
       "button_label": "Shop hi-vis",
       "link": "shopify://collections/hi-vis",
-      "image": "/hero/hi-vis",
-      "image_position_mobile": "58% center",
-      "ink": "light"
+      "image": "/hero/xmas-hivis",
+      "ink": "light",
+      "image_mobile": "/hero/xmas-hivis-m",
+      "ink_mobile": "light"
      }
     },
     "s5": {
@@ -1356,14 +1359,15 @@
      "settings": {
       "tab": "Bulk orders",
       "tone": "light",
-      "title": "Uniforms for your whole team",
-      "text": "Schools, ministries and businesses: send your list and get a quote within a day.",
+      "title": "Matching shirts for your year-end party",
+      "text": "Send your list for the whole team and get a quote within a day.",
       "figure": "Quote",
       "button_label": "Request a quote",
       "link": "shopify://pages/request-for-quote",
-      "image": "/hero/team",
-      "image_mobile": "/hero/team-m",
-      "ink": "dark"
+      "image": "/hero/xmas-team",
+      "image_mobile": "/hero/xmas-team-m",
+      "ink": "light",
+      "ink_mobile": "light"
      }
     }
    },

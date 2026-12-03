@@ -418,6 +418,8 @@ a.adm-stat-card:hover { border-color: var(--line-ctl); }
 .adm-pos { color: var(--ok); font-weight: 700; }
 .adm-two { display: grid; gap: var(--s5); grid-template-columns: minmax(0, 1.4fr) minmax(320px, 1fr); align-items: start; }
 @media (max-width: 1100px) { .adm-two { grid-template-columns: minmax(0, 1fr); } }
+/* Bank transfers: the two tables carry forms, so they only sit side by side on very wide screens (QA loop 2026-12-03, L1 F-13) */
+@media (max-width: 1600px) { .adm-two.adm-two-wide { grid-template-columns: minmax(0, 1fr); } }
 .adm-sub { color: var(--ink-2); font-size: var(--t-small); font-weight: 400; }
 .adm-badge { margin-left: auto; min-width: 20px; height: 20px; padding: 0 4px; border-radius: 999px; background: var(--badge); color: var(--on-badge); font-size: var(--t-small); font-weight: 700; display: inline-grid; place-items: center; }
 .is-collapsed .adm-badge { position: absolute; margin: -24px 0 0 20px; min-width: 20px; height: 20px; font-size: var(--t-small); padding: 0 4px; }
@@ -677,3 +679,17 @@ a.adm-stat-card:hover { border-color: var(--line-ctl); }
   .adm-table td a, .adm-sub a, .adm-msg a, .adm-muted a, .adm-pager a { position: relative; }
   .adm-table td a::after, .adm-sub a::after, .adm-msg a::after, .adm-muted a::after { content: ''; position: absolute; left: -4px; right: -4px; top: 50%; height: 44px; transform: translateY(-50%); }
 }
+
+/* Confirm pop-up (special prices: every change asks first) */
+.adm-confirm { width: min(520px, calc(100vw - 32px)); }
+.adm-confirm header { display: flex; align-items: center; justify-content: space-between; padding: var(--s4) var(--s5) 0; }
+.adm-confirm header h2 { margin: 0; font-size: var(--t-h2); }
+.adm-confirm-body { padding: var(--s3) var(--s5); }
+.adm-confirm-body p { margin: 0 0 var(--s2); }
+.adm-confirm footer { display: flex; justify-content: flex-end; gap: var(--s3); padding: var(--s3) var(--s5) var(--s5); }
+.adm-list { margin: 0; padding-left: var(--s5); }
+.adm-list li { padding: var(--s1) 0; }
+
+/* Approvals list at phone width: fold the long columns under the number (QA loop 2026-12-03, L1 T-22) */
+@media (max-width: 640px) { .adm-appr .adm-wide-col { display: none; } .adm-appr td:first-child { min-width: 120px; } .adm-appr th, .adm-appr td { padding-left: var(--s2); padding-right: var(--s2); } .adm-appr .adm-narrow-only { white-space: normal; margin-top: var(--s1); } }
+@media (min-width: 641px) { .adm-appr .adm-narrow-only { display: none; } }

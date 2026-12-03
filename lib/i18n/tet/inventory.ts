@@ -465,4 +465,13 @@ export const inventory: Record<string, string> = {
   'Received by (name)': 'Simu husi (naran)',
   'Date and time': 'Data no oras',
   'Driver': 'Motorista',
+  // QA loop 2026-12-03, L1 (stock counts, reorder, adjustments)
+  'Discard this count': 'Hasai kontajen ida-ne’e',
+  'Discarded on {date}. Stock was not changed.': 'Hasai iha {date}. Stok la muda.',
+  'Count discarded. Stock was not changed.': 'Kontajen hasai ona. Stok la muda.',
+  'Only an open count can be discarded. A submitted count is approved or rejected.': 'Kontajen loke de’it mak bele hasai. Kontajen ne’ebé haruka ona tenke aprova ka rejeita.',
+  discarded: 'hasai ona',
+  'That is more than 100,000 units in one change. Check the quantity; for a large delivery, receive it on a purchase order.': 'Ne’e liu unidade 100,000 iha mudansa ida. Haree kuantidade; ba entrega boot, simu iha orden kompra.',
+  'Lead time {n} days': 'Tempu entrega loron {n}',
+  '{n} days of cover': 'Loron kobertura {n}',
 };

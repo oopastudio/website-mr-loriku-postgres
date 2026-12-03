@@ -7,6 +7,7 @@ import { lots, stockItems, stockLevels } from '@/modules/inventory/schema';
 import { ADJUST_KINDS } from '@/modules/inventory/service';
 import { locations } from '@/modules/platform/schema';
 import { orders } from '@/modules/sales/schema';
+import { quoteLines } from '@/modules/orders/schema';
 
 // What an approval request is for, from its `details`, so the approver sees the item, quantities and amounts
 // rather than "For stock item 41" (29 Nov test, M4 and round 2 R2-L1).
@@ -29,9 +30,10 @@ export function headline(r: ApprovalRequest): { cents: number | null; kind: 'amo
 
 export type StockFacts = { item: string; sku: string | null; location: string | null; lot: string | null; onHand: { available: number; damaged: number; onHold: number } | null };
 export type DepositFacts = { number: string; totalCents: number; depositCents: number; status: string };
+export type QuoteLineFacts = { title: string; sku: string | null; quantity: number; unitPriceCents: number; listCents: number | null; freeText: boolean };
 
 /** The records a request points at, for the detail page. */
-export async function facts(tx: Tx, r: ApprovalRequest): Promise<{ stock?: StockFacts; deposit?: DepositFacts }> {
+export async function facts(tx: Tx, r: ApprovalRequest): Promise<{ stock?: StockFacts; deposit?: DepositFacts; quoteLines?: QuoteLineFacts[] }> {
   const x = d(r);
   if (r.type === 'stock_adjust') {
     const stockItemId = num(x.stockItemId) ?? num(r.refId);
@@ -49,6 +51,12 @@ export async function facts(tx: Tx, r: ApprovalRequest): Promise<{ stock?: Stock
         location: loc ? `${loc.name} (${loc.code})` : null, lot: lot?.code ?? (newLot ? `${newLot.code || 'new lot'}` : null), onHand: lvl ?? (locationId != null ? { available: 0, damaged: 0, onHold: 0 } : null),
       },
     };
+  }
+  // The quote's lines, so the approver sees what the free-text items and prices are (QA loop 2026-12-03, L1 O-12)
+  if (r.type === 'discount' && r.refType === 'quote' && num(r.refId) != null) {
+    const rows = await tx.select({ title: quoteLines.title, sku: quoteLines.sku, quantity: quoteLines.quantity, unitPriceCents: quoteLines.unitPriceCents, variantId: quoteLines.variantId, listCents: variants.priceCents })
+      .from(quoteLines).leftJoin(variants, eq(variants.id, quoteLines.variantId)).where(eq(quoteLines.quoteId, num(r.refId)!)).orderBy(quoteLines.position);
+    return { quoteLines: rows.map((l) => ({ title: l.title, sku: l.sku, quantity: l.quantity, unitPriceCents: l.unitPriceCents, listCents: l.listCents ?? null, freeText: l.variantId == null })) };
   }
   if (r.type === 'deposit_change' && r.refType === 'order') {
     const [o] = await tx.select({ number: orders.number, totalCents: orders.totalCents, depositCents: orders.depositDueCents, status: orders.status }).from(orders).where(eq(orders.id, Number(r.refId)));
@@ -74,6 +82,9 @@ export async function summaries(tx: Tx, rows: ApprovalRequest[]): Promise<Map<nu
     } else if (r.type === 'deposit_change') out.set(r.id, { text: ords.find((o) => o.id === Number(r.refId))?.number ?? String(x.number ?? '') });
     else if (r.type === 'export') out.set(r.id, { text: x.kind === 'journal' ? `${x.from ?? ''} – ${x.to ?? ''}` : String(x.number ?? x.kind ?? ''), rows: num(x.rows) });
     else if (x.number != null) out.set(r.id, { text: String(x.number) });
+    // A return's sale number is details.order; a till sale shows its items (QA loop 2026-12-03, L1 T-9)
+    else if (x.order != null) out.set(r.id, { text: String(x.order) });
+    else if (r.refType === 'cart' && Array.isArray(x.items)) out.set(r.id, { text: (x.items as { title?: string }[]).map((l) => l.title ?? '').filter(Boolean).slice(0, 3).join(', ') + ((x.items as unknown[]).length > 3 ? '…' : '') });
   }
   return out;
 }

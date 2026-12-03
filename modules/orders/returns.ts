@@ -46,6 +46,15 @@ export async function returnable(tx: Tx, orderId: number) {
   return lines.map((l) => ({ line: l, left: l.fulfilled - l.returned - (pending.find((p) => p.id === l.id)?.q ?? 0) }));
 }
 
+/** The most a return on this sale can refund now: the value of the units still returnable. An approval
+ *  for a return can't ask for more (QA loop 2026-12-03, L1 T-20). */
+export async function returnableCents(tx: Tx, orderId: number) {
+  return (await returnable(tx, orderId)).reduce((n, x) => n + (x.left > 0 && x.line.quantity > 0 ? Math.round((x.line.totalCents * x.left) / x.line.quantity) : 0), 0);
+}
+
+/** The line reason that matches an approval's reason, so what the Manager approved carries to the return (QA loop 2026-12-03, L1 T-20). */
+export const reasonFromApproval = (r?: string | null): ReturnReason | undefined => (Object.entries(RETURN_REASONS).find(([, v]) => v === r)?.[0] as ReturnReason | undefined);
+
 /** Opens a return: staff at the counter or in the back office (open), or the customer in the portal (requested). */
 export async function createReturn(who: { staff: Actor; source: 'till' | 'back_office' } | { customer: CustomerSession }, input: ReturnInput) {
   const want = input.lines.filter((l) => l.quantity > 0);

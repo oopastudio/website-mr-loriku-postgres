@@ -2,7 +2,9 @@
 
 import Link from 'next/link';
 import { useState, type CSSProperties, type FormEvent } from 'react';
-import { useCart, type CartLine } from '@/lib/cart';
+import { LeaveConfirm } from '@/components/embroidery/LeaveConfirm.client';
+import { arrangeLines, embroideryGroupOf, useCart, type CartLine } from '@/lib/cart';
+import { AddonRow, FixedQuantity } from '@/components/layout/CartDrawer';
 import { imageUrl, money } from '@/lib/format';
 import type { Settings } from '@/lib/types';
 import { ContrastOverride, IconDelete, IconError, IconPlus, QuantitySelector, cssVars, resolveColor, spacingStyle } from './product-shared';
@@ -127,9 +129,9 @@ function CartProducts({ s, lines }: { s: Settings; lines: Line[] }) {
               </tr>
             </thead>
             <tbody role="rowgroup">
-              {lines.map((line, index) => (
-                <CartRow key={line.key} line={line} index={index} ratio={s.image_ratio === 'adapt' ? 1 : ratio} vendor={false} />
-              ))}
+              {arrangeLines(lines).map(({ line, addon }, index) =>
+                addon ? <AddonRow key={line.key} line={line} /> : <CartRow key={line.key} line={line} index={index} ratio={s.image_ratio === 'adapt' ? 1 : ratio} vendor={false} />,
+              )}
             </tbody>
           </table>
         </div>
@@ -140,6 +142,7 @@ function CartProducts({ s, lines }: { s: Settings; lines: Line[] }) {
 
 function CartRow({ line, index, ratio }: { line: Line; index: number; ratio: number; vendor: boolean }) {
   const cart = useCart();
+  const [asking, setAsking] = useState(false); // removing an embroidery order asks first
   const [qty, setQty] = useState(String(line.quantity));
   const [prevQty, setPrevQty] = useState(line.quantity);
   if (prevQty !== line.quantity) {
@@ -205,11 +208,11 @@ function CartRow({ line, index, ratio }: { line: Line; index: number; ratio: num
         </div>
         <div className="cart-items__unit-price-wrapper">
           <div>
-            <span className="visually-hidden">{onSale ? 'Sale price' : 'Price'}</span>
+            <span className="visually-hidden">{line.accountPrice ? 'Your price' : onSale ? 'Sale price' : 'Price'}</span>
             <span>{money(line.price)}</span>
             {onSale && (
               <>
-                <span className="visually-hidden">Regular price</span>
+                <span className="visually-hidden">{line.accountPrice ? 'Shop price' : 'Regular price'}</span>
                 <s className="compare-at-price">{money(line.compareAtPrice)}</s>
               </>
             )}
@@ -218,7 +221,7 @@ function CartRow({ line, index, ratio }: { line: Line; index: number; ratio: num
       </td>
       <td className="cart-items__quantity" role="cell" headers="quantity">
         <div className="cart-items__quantity-controls">
-          <QuantitySelector
+          {embroideryGroupOf(line) ? <FixedQuantity n={line.quantity} /> : <QuantitySelector
             tag="cart-quantity-selector-component"
             className="cart-primary-typography"
             value={qty}
@@ -231,11 +234,13 @@ function CartRow({ line, index, ratio }: { line: Line; index: number; ratio: num
             variantId={line.variantId}
             inputName="updates[]"
             cartLine={index + 1}
-          />
-          <button className="button cart-items__remove" type="button" aria-label={`Remove ${line.productTitle}`} onClick={() => cart.remove(line.key)}>
+          />}
+          <button className="button cart-items__remove" type="button" aria-label={embroideryGroupOf(line) ? 'Remove the whole embroidery order' : `Remove ${line.productTitle}`} onClick={() => (embroideryGroupOf(line) ? setAsking(true) : cart.remove(line.key))}>
             <IconDelete />
             <span className="visually-hidden">Remove</span>
           </button>
+        <LeaveConfirm open={asking} title="Remove this embroidery order?" text="All its lines come out of your cart together: the items, logos, setup and names." stayLabel="Keep it" leaveLabel="Remove" onStay={() => setAsking(false)} onLeave={() => { setAsking(false); cart.remove(line.key); }} />
+
         </div>
       </td>
       <td className="cart-items__error hidden" role="cell" headers="quantity">

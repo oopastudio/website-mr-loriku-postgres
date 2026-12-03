@@ -4,6 +4,8 @@ import { catalogue, industries as industryList, shopFile } from '@/components/la
 import { colorBrightness, contrastOverrideCss } from '@/components/layout/contrast';
 import { imageUrl, settingImage, srcSet } from '@/lib/format';
 import { themeSettings } from '@/lib/theme';
+import { christmasDecorOn } from '@/lib/seasonal';
+import { SantaHat } from '@/components/layout/ChristmasDecor';
 import type { SectionProps } from './registry';
 import { CartButton, CatalogueDrawer, CatalogueNav, HeaderComponent, type NavImage, type NavIndustry, type NavTop } from './header.client';
 
@@ -165,6 +167,7 @@ export default async function Header({ section, context }: SectionProps) {
     },
   };
   const submenuStyle = '.header__underlay { --color-submenu: rgb(255 255 255); }';
+  const xmas = christmasDecorOn();
 
   return (
     <>
@@ -196,7 +199,7 @@ export default async function Header({ section, context }: SectionProps) {
                   } as CSSProperties
                 }
               >
-                <span data-testid="header-logo">
+                <span data-testid="header-logo" className={xmas ? 'ml-xmas-logo' : undefined}>
                   {logo ? (
                     <img
                       src={logo}
@@ -209,12 +212,21 @@ export default async function Header({ section, context }: SectionProps) {
                   ) : (
                     'Mr. Loriku'
                   )}
+                  {xmas ? <SantaHat /> : null}
                 </span>
               </a>
             </div>
             <div className="header__column header__column--right" data-testid="header-top-right">
               {s.show_search ? <SearchAction className="search-action--hidden-on-drawer" /> : null}
               <header-actions>
+                <a href="/favorites" className="header-actions__action ml-saved-link" aria-label="Favorites">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z" />
+                  </svg>
+                  <span className="ml-saved-link__count" data-ml-saved-count="" hidden suppressHydrationWarning />
+                </a>
+                <CartButton asLink={theme.cart_type !== 'drawer'} />
+                {/* Account last, on the far right (Han, 1 Dec 2026) */}
                 <div className="account-button header-actions__action color-custom-popover">
                   {/* Shopify's <shopify-account> web component is replaced by a plain link */}
                   <a
@@ -236,13 +248,6 @@ export default async function Header({ section, context }: SectionProps) {
                     </span>
                   </a>
                 </div>
-                <a href="/favorites" className="header-actions__action ml-saved-link" aria-label="Favorites">
-                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" aria-hidden="true">
-                    <path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z" />
-                  </svg>
-                  <span className="ml-saved-link__count" data-ml-saved-count="" hidden suppressHydrationWarning />
-                </a>
-                <CartButton asLink={theme.cart_type !== 'drawer'} />
               </header-actions>
             </div>
           </div>

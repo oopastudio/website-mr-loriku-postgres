@@ -27,7 +27,7 @@ const Heart = () => (
   </svg>
 );
 
-export function FavoritesList({ waNumber }: { waNumber: string }) {
+export function FavoritesList({ waNumber, signedIn = false }: { waNumber: string; signedIn?: boolean }) {
   const list = useSavedItems();
   const cart = useCart();
   const [ready, setReady] = useState(false);
@@ -68,7 +68,7 @@ export function FavoritesList({ waNumber }: { waNumber: string }) {
           <Heart />
         </span>
         <h2>No favorites yet</h2>
-        <p>Tap the heart on any product to keep it here. Your list stays on this device.</p>
+        <p>Tap the heart on any product to keep it here.{signedIn ? ' Your list follows you to any device you sign in on.' : ' Sign in to keep your list on every device.'}</p>
         <a className="ml-fav__btn ml-fav__btn--solid" href="/collections/all">
           Browse products
         </a>
@@ -164,7 +164,7 @@ export function FavoritesList({ waNumber }: { waNumber: string }) {
           );
         })}
       </ul>
-      <p className="ml-fav__note">Favorites are saved on this device. Sign in support is coming, so they&apos;ll follow you across devices.</p>
+      {signedIn ? <p className="ml-fav__note">Your favorites follow you to any device you sign in on.</p> : <p className="ml-fav__note">Signed in, your favorites follow you to any device. Otherwise they stay on this one. <a href="/account/login?next=/favorites">Sign in</a></p>}
     </>
   );
 }

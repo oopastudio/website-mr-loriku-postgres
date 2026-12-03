@@ -1,0 +1,10363 @@
+{
+ "note": "Copied from each brand's own published size chart (see source on every chart). Do not estimate or edit numbers without the brand source.",
+ "brands": [
+  {
+   "brand": "5.11",
+   "charts": [
+    {
+     "id": "511-mens-tops",
+     "title": "Men's tops",
+     "applies_to": "shirts, polos, tees, jackets, outerwear",
+     "gender": "mens",
+     "measure": "body",
+     "unit": "in",
+     "columns": [
+      "Size",
+      "Neck",
+      "Chest",
+      "Arm length"
+     ],
+     "rows": [
+      [
+       "XS",
+       "13-13.5",
+       "30-32",
+       "32.25-32.5"
+      ],
+      [
+       "Small",
+       "14-14.5",
+       "34-36",
+       "33-33.5"
+      ],
+      [
+       "Medium",
+       "15-15.5",
+       "38-40",
+       "33.75-34.25"
+      ],
+      [
+       "Large",
+       "16-16.5",
+       "42-44",
+       "34.5-35"
+      ],
+      [
+       "XL",
+       "17-17.5",
+       "46-48",
+       "35.25-35.75"
+      ],
+      [
+       "2XL",
+       "18-18.5",
+       "50-52",
+       "36-36.5"
+      ],
+      [
+       "3XL",
+       "19-19.5",
+       "54-56",
+       "36.75-37.25"
+      ],
+      [
+       "4XL",
+       "20-20.5",
+       "58-60",
+       "37.5-38"
+      ],
+      [
+       "5XL",
+       "21-21.5",
+       "62-64",
+       "38.25-38.75"
+      ],
+      [
+       "6XL",
+       "22-22.5",
+       "66-68",
+       "39-39.5"
+      ]
+     ],
+     "source": "https://www.511tactical.com/customer-service/size-charts",
+     "source_note": "Arm length = your actual arm (centre back neck over shoulder to wrist), not sleeve length. Short = 5'3\"-5'7 1/2\", Regular = 5'8\"-6'1/2\", Tall = 6'1\"-6'3\"; Tall sizes add 2\" to body and sleeve length. Between sizes: smaller for tighter, larger for looser."
+    },
+    {
+     "id": "511-mens-tops-cm",
+     "title": "Men's tops (cm)",
+     "applies_to": "shirts, polos, tees, jackets, outerwear",
+     "gender": "mens",
+     "measure": "body",
+     "unit": "cm",
+     "columns": [
+      "Size",
+      "Neck",
+      "Chest",
+      "Arm length"
+     ],
+     "rows": [
+      [
+       "XS",
+       "33-34.3",
+       "76.2-81.3",
+       "81.9-83.2"
+      ],
+      [
+       "Small",
+       "35.6-36.8",
+       "86.4-91.4",
+       "83.8-85"
+      ],
+      [
+       "Medium",
+       "38.1-39.3",
+       "96.5-101.6",
+       "85.7-87"
+      ],
+      [
+       "Large",
+       "40.6-41.9",
+       "106.7-111.8",
+       "87.6-88.9"
+      ],
+      [
+       "XL",
+       "43.1-44.4",
+       "116.8-121.9",
+       "89.5-90.8"
+      ],
+      [
+       "2XL",
+       "45.7-47",
+       "127-132",
+       "91.4-92.7"
+      ],
+      [
+       "3XL",
+       "48.3-49.5",
+       "137.1-142.2",
+       "93.3-94.6"
+      ],
+      [
+       "4XL",
+       "50.8-52",
+       "147.3-152.4",
+       "95.3-96.5"
+      ],
+      [
+       "5XL",
+       "53.3-54.6",
+       "157.5-162.6",
+       "97.2-98.4"
+      ],
+      [
+       "6XL",
+       "55.8-57.1",
+       "167.6-172.7",
+       "99-100"
+      ]
+     ],
+     "source": "https://www.511tactical.com/customer-service/size-charts",
+     "source_note": "Brand's own centimetre tab of the same chart."
+    },
+    {
+     "id": "511-mens-pants",
+     "title": "Men's pants",
+     "applies_to": "pants, shorts",
+     "gender": "mens",
+     "measure": "body",
+     "unit": "in",
+     "columns": [
+      "Numeric size",
+      "Alpha size",
+      "Pant waist",
+      "Hip"
+     ],
+     "rows": [
+      [
+       "28",
+       "S",
+       "30",
+       "36 1/2"
+      ],
+      [
+       "30",
+       "M",
+       "32",
+       "38 1/2"
+      ],
+      [
+       "32",
+       "M",
+       "34",
+       "40 1/2"
+      ],
+      [
+       "34",
+       "L",
+       "36",
+       "42 1/2"
+      ],
+      [
+       "36",
+       "L",
+       "38",
+       "44 1/2"
+      ],
+      [
+       "38",
+       "XL",
+       "40",
+       "46 1/2"
+      ],
+      [
+       "40",
+       "XL",
+       "42",
+       "48 1/2"
+      ],
+      [
+       "42",
+       "2XL",
+       "44",
+       "50 1/2"
+      ],
+      [
+       "44",
+       "2XL",
+       "46",
+       "52 1/2"
+      ],
+      [
+       "46",
+       "3XL",
+       "48",
+       "54 1/2"
+      ],
+      [
+       "48",
+       "3XL",
+       "50",
+       "56 1/2"
+      ],
+      [
+       "50",
+       "4XL",
+       "52",
+       "58 1/2"
+      ],
+      [
+       "52",
+       "4XL",
+       "54",
+       "60 1/2"
+      ],
+      [
+       "54",
+       "5XL",
+       "56",
+       "62 1/2"
+      ],
+      [
+       "56",
+       "5XL",
+       "58",
+       "64 1/2"
+      ],
+      [
+       "58",
+       "6XL",
+       "60",
+       "66 1/2"
+      ],
+      [
+       "60",
+       "6XL",
+       "62",
+       "68 1/2"
+      ]
+     ],
+     "source": "https://www.511tactical.com/customer-service/size-charts",
+     "source_note": "Pant waist = measured where you wear your pants. Alpha sizes span two numeric sizes on the brand table (S = 28 only). No inseam table is published: inseam is chosen per product (e.g. 30/32/34/36), measured crotch to ankle. Short = 5'3\"-5'7 1/2\", Regular = 5'8\"-6'1/2\", Tall = 6'1\"-6'3\"."
+    },
+    {
+     "id": "511-mens-pants-cm",
+     "title": "Men's pants (cm)",
+     "applies_to": "pants, shorts",
+     "gender": "mens",
+     "measure": "body",
+     "unit": "cm",
+     "columns": [
+      "Numeric size",
+      "Alpha size",
+      "Pant waist",
+      "Hip"
+     ],
+     "rows": [
+      [
+       "28",
+       "S",
+       "76.2",
+       "92.7"
+      ],
+      [
+       "30",
+       "M",
+       "81.3",
+       "97.8"
+      ],
+      [
+       "32",
+       "M",
+       "86.4",
+       "102.9"
+      ],
+      [
+       "34",
+       "L",
+       "91.4",
+       "108.0"
+      ],
+      [
+       "36",
+       "L",
+       "96.5",
+       "113.0"
+      ],
+      [
+       "38",
+       "XL",
+       "101.6",
+       "118.1"
+      ],
+      [
+       "40",
+       "XL",
+       "106.7",
+       "123.2"
+      ],
+      [
+       "42",
+       "2XL",
+       "111.8",
+       "128.3"
+      ],
+      [
+       "44",
+       "2XL",
+       "116.8",
+       "133.4"
+      ],
+      [
+       "46",
+       "3XL",
+       "122.6",
+       "138.4"
+      ],
+      [
+       "48",
+       "3XL",
+       "127.6",
+       "143.5"
+      ],
+      [
+       "50",
+       "4XL",
+       "132.7",
+       "148.6"
+      ],
+      [
+       "52",
+       "4XL",
+       "137.8",
+       "153.7"
+      ],
+      [
+       "54",
+       "5XL",
+       "142.9",
+       "158.8"
+      ],
+      [
+       "56",
+       "5XL",
+       "148.0",
+       "163.8"
+      ],
+      [
+       "58",
+       "6XL",
+       "153.0",
+       "168.9"
+      ],
+      [
+       "60",
+       "6XL",
+       "158.1",
+       "174.0"
+      ]
+     ],
+     "source": "https://www.511tactical.com/customer-service/size-charts",
+     "source_note": "Brand's own centimetre tab."
+    },
+    {
+     "id": "511-womens-tops",
+     "title": "Women's tops",
+     "applies_to": "shirts, polos, tees, jackets, outerwear",
+     "gender": "womens",
+     "measure": "body",
+     "unit": "in",
+     "columns": [
+      "Numeric size",
+      "Alpha size",
+      "Chest",
+      "Arm length"
+     ],
+     "rows": [
+      [
+       "0",
+       "XS",
+       "32.5",
+       "29.5"
+      ],
+      [
+       "2",
+       "XS",
+       "33.5",
+       "29.75"
+      ],
+      [
+       "4",
+       "Small",
+       "34.5",
+       "30.25"
+      ],
+      [
+       "6",
+       "Small",
+       "35.5",
+       "30.5"
+      ],
+      [
+       "8",
+       "Medium",
+       "36.5",
+       "31"
+      ],
+      [
+       "10",
+       "Medium",
+       "37.5",
+       "31.25"
+      ],
+      [
+       "12",
+       "Large",
+       "39",
+       "31.75"
+      ],
+      [
+       "14",
+       "Large",
+       "40.5",
+       "32"
+      ],
+      [
+       "16",
+       "XL",
+       "42.5",
+       "32.5"
+      ],
+      [
+       "18",
+       "XL",
+       "44.5",
+       "32.75"
+      ],
+      [
+       "20",
+       "Extended",
+       "46.5",
+       "33"
+      ]
+     ],
+     "source": "https://www.511tactical.com/customer-service/size-charts",
+     "source_note": "Regular = 5'5\"-5'7\", Tall = 5'8\"-5'11\"; Tall adds 2\" body length and 1 1/2\" sleeve. Arm length is actual arm, not sleeve. The brand's cm tab stops at size 18 (no 20/Extended)."
+    },
+    {
+     "id": "511-womens-tops-cm",
+     "title": "Women's tops (cm)",
+     "applies_to": "shirts, polos, tees, jackets, outerwear",
+     "gender": "womens",
+     "measure": "body",
+     "unit": "cm",
+     "columns": [
+      "Numeric size",
+      "Alpha size",
+      "Chest",
+      "Arm length"
+     ],
+     "rows": [
+      [
+       "0",
+       "XS",
+       "83",
+       "74.9"
+      ],
+      [
+       "2",
+       "XS",
+       "85.1",
+       "75.6"
+      ],
+      [
+       "4",
+       "Small",
+       "87.6",
+       "76.8"
+      ],
+      [
+       "6",
+       "Small",
+       "90.2",
+       "77.5"
+      ],
+      [
+       "8",
+       "Medium",
+       "92.7",
+       "78.7"
+      ],
+      [
+       "10",
+       "Medium",
+       "95.3",
+       "79.4"
+      ],
+      [
+       "12",
+       "Large",
+       "99.1",
+       "80.6"
+      ],
+      [
+       "14",
+       "Large",
+       "102.9",
+       "81.3"
+      ],
+      [
+       "16",
+       "XL",
+       "108",
+       "82.6"
+      ],
+      [
+       "18",
+       "XL",
+       "113",
+       "83.2"
+      ]
+     ],
+     "source": "https://www.511tactical.com/customer-service/size-charts",
+     "source_note": "Brand's own centimetre tab (published only to size 18)."
+    },
+    {
+     "id": "511-womens-pants",
+     "title": "Women's pants",
+     "applies_to": "pants, shorts",
+     "gender": "womens",
+     "measure": "body",
+     "unit": "in",
+     "columns": [
+      "Numeric size",
+      "Alpha size",
+      "Waist (mid-torso)",
+      "Pant waist",
+      "Hip"
+     ],
+     "rows": [
+      [
+       "0",
+       "XS",
+       "25",
+       "31",
+       "35.5"
+      ],
+      [
+       "2",
+       "XS",
+       "26",
+       "32",
+       "36.5"
+      ],
+      [
+       "4",
+       "Small",
+       "27",
+       "33",
+       "37.5"
+      ],
+      [
+       "6",
+       "Small",
+       "28",
+       "34",
+       "38.5"
+      ],
+      [
+       "8",
+       "Medium",
+       "29",
+       "35",
+       "39.5"
+      ],
+      [
+       "10",
+       "Medium",
+       "30",
+       "36",
+       "40.5"
+      ],
+      [
+       "12",
+       "Large",
+       "31.5",
+       "37.5",
+       "42"
+      ],
+      [
+       "14",
+       "Large",
+       "33.5",
+       "38.5",
+       "43.5"
+      ],
+      [
+       "16",
+       "XL",
+       "35.5",
+       "40.5",
+       "45.5"
+      ],
+      [
+       "18",
+       "XL",
+       "37.5",
+       "42.5",
+       "47.5"
+      ],
+      [
+       "20",
+       "2XL",
+       "40",
+       "44.5",
+       "49.5"
+      ],
+      [
+       "22",
+       "2XL",
+       "42",
+       "46.5",
+       "51.5"
+      ],
+      [
+       "24",
+       "3XL",
+       "44",
+       "48.5",
+       "53.5"
+      ],
+      [
+       "26",
+       "3XL",
+       "46",
+       "50.5",
+       "55.5"
+      ]
+     ],
+     "source": "https://www.511tactical.com/customer-service/size-charts",
+     "source_note": "Regular = 5'5\"-5'7\", Tall = 5'8\"-5'11\". No inseam table published; inseam is chosen per product."
+    },
+    {
+     "id": "511-womens-pants-cm",
+     "title": "Women's pants (cm)",
+     "applies_to": "pants, shorts",
+     "gender": "womens",
+     "measure": "body",
+     "unit": "cm",
+     "columns": [
+      "Numeric size",
+      "Alpha size",
+      "Waist (mid-torso)",
+      "Pant waist",
+      "Hip"
+     ],
+     "rows": [
+      [
+       "0",
+       "XS",
+       "63.5",
+       "78.7",
+       "90.2"
+      ],
+      [
+       "2",
+       "XS",
+       "66",
+       "81.3",
+       "92.7"
+      ],
+      [
+       "4",
+       "Small",
+       "68.6",
+       "83.8",
+       "95.3"
+      ],
+      [
+       "6",
+       "Small",
+       "71.1",
+       "86.4",
+       "97.8"
+      ],
+      [
+       "8",
+       "Medium",
+       "73.7",
+       "88.9",
+       "100.3"
+      ],
+      [
+       "10",
+       "Medium",
+       "76.2",
+       "91.4",
+       "102.9"
+      ],
+      [
+       "12",
+       "Large",
+       "80",
+       "95.3",
+       "106.7"
+      ],
+      [
+       "14",
+       "Large",
+       "85.1",
+       "97.8",
+       "110.5"
+      ],
+      [
+       "16",
+       "XL",
+       "90.2",
+       "102.9",
+       "115.6"
+      ],
+      [
+       "18",
+       "XL",
+       "95.3",
+       "108",
+       "120.7"
+      ],
+      [
+       "20",
+       "2XL",
+       "101.6",
+       "113",
+       "124.5"
+      ],
+      [
+       "22",
+       "2XL",
+       "106.7",
+       "118.1",
+       "128.9"
+      ],
+      [
+       "24",
+       "3XL",
+       "111.8",
+       "123.2",
+       "135.9"
+      ],
+      [
+       "26",
+       "3XL",
+       "116.8",
+       "128.3",
+       "141"
+      ]
+     ],
+     "source": "https://www.511tactical.com/customer-service/size-charts",
+     "source_note": "Brand's own centimetre tab."
+    },
+    {
+     "id": "511-belts",
+     "title": "Belts",
+     "applies_to": "belts",
+     "gender": "unisex",
+     "measure": "body",
+     "unit": "in",
+     "columns": [
+      "Size",
+      "Measurement"
+     ],
+     "rows": [
+      [
+       "XS",
+       "24 - 26"
+      ],
+      [
+       "S",
+       "28 - 30"
+      ],
+      [
+       "M",
+       "32 - 34"
+      ],
+      [
+       "L",
+       "36 - 38"
+      ],
+      [
+       "XL",
+       "40 - 42"
+      ],
+      [
+       "2XL",
+       "44 - 46"
+      ],
+      [
+       "3XL",
+       "48 - 50"
+      ],
+      [
+       "4XL",
+       "52 - 54"
+      ]
+     ],
+     "source": "https://www.511tactical.com/customer-service/size-charts",
+     "source_note": "Use pant-waist measurement (where you wear your pants)."
+    }
+   ]
+  },
+  {
+   "brand": "SYZMIK",
+   "charts": [
+    {
+     "id": "syzmik-mens-tops",
+     "title": "Men's shirts, jackets, outerwear",
+     "applies_to": "shirts, polos, tees, jackets, outerwear",
+     "gender": "mens",
+     "measure": "body",
+     "unit": "cm+in",
+     "columns": [
+      "Size",
+      "Neck (cm)",
+      "Neck (in)",
+      "Chest (cm)",
+      "Chest (in)",
+      "Waist (cm)",
+      "Waist (in)"
+     ],
+     "rows": [
+      [
+       "XXS",
+       "34",
+       "13.4",
+       "87",
+       "34.3",
+       "72",
+       "28"
+      ],
+      [
+       "XS",
+       "36",
+       "14.2",
+       "92",
+       "36.2",
+       "77",
+       "30"
+      ],
+      [
+       "S",
+       "38",
+       "15",
+       "97",
+       "38.2",
+       "82",
+       "32"
+      ],
+      [
+       "M",
+       "40",
+       "15.7",
+       "102",
+       "40.2",
+       "87",
+       "34"
+      ],
+      [
+       "L",
+       "42",
+       "16.5",
+       "107",
+       "42.1",
+       "92",
+       "36"
+      ],
+      [
+       "XL",
+       "44",
+       "17.3",
+       "112",
+       "44.1",
+       "97",
+       "38"
+      ],
+      [
+       "2XL",
+       "46",
+       "18.1",
+       "117",
+       "46.1",
+       "102",
+       "40"
+      ],
+      [
+       "3XL",
+       "48",
+       "19.7",
+       "122",
+       "50",
+       "107",
+       "42"
+      ],
+      [
+       "4XL",
+       "50",
+       "21.2",
+       "127",
+       "54",
+       "112",
+       "44"
+      ],
+      [
+       "5XL",
+       "52",
+       "22",
+       "132",
+       "57.8",
+       "117",
+       "46"
+      ],
+      [
+       "6XL",
+       "54",
+       "22.8",
+       "137",
+       "61.8",
+       "-",
+       "-"
+      ]
+     ],
+     "source": "https://www.syzmik.com/size-guide",
+     "source_note": "Fashion Biz body chart shared across its brands. Values copied as published, including the brand's own cm/in inconsistency from 3XL up (e.g. 3XL chest 122 cm published as 50 in; 122 cm is about 48 in). Prefer the cm columns. Chest measured with one finger between body and tape."
+    },
+    {
+     "id": "syzmik-mens-pants",
+     "title": "Men's trousers",
+     "applies_to": "pants, shorts",
+     "gender": "mens",
+     "measure": "body",
+     "unit": "cm+in",
+     "columns": [
+      "Size",
+      "Waist (cm)",
+      "Waist (in)",
+      "Inseam Reg (cm)",
+      "Inseam Reg (in)",
+      "Inseam Stout (cm)",
+      "Inseam Stout (in)"
+     ],
+     "rows": [
+      [
+       "72/XXS",
+       "72",
+       "28",
+       "80",
+       "31",
+       "-",
+       "-"
+      ],
+      [
+       "77/XS",
+       "77",
+       "30",
+       "81",
+       "32",
+       "-",
+       "-"
+      ],
+      [
+       "82/S",
+       "82",
+       "32",
+       "81",
+       "32",
+       "-",
+       "-"
+      ],
+      [
+       "87/M",
+       "87",
+       "34",
+       "82",
+       "32",
+       "-",
+       "-"
+      ],
+      [
+       "92/L",
+       "92",
+       "36",
+       "82",
+       "32",
+       "-",
+       "-"
+      ],
+      [
+       "97/XL",
+       "97",
+       "38",
+       "83",
+       "33",
+       "-",
+       "-"
+      ],
+      [
+       "102/2XL",
+       "102",
+       "40",
+       "83",
+       "33",
+       "-",
+       "-"
+      ],
+      [
+       "107/2XL",
+       "107",
+       "42",
+       "83",
+       "33",
+       "-",
+       "-"
+      ],
+      [
+       "112/3XL",
+       "112",
+       "44",
+       "84",
+       "33",
+       "81",
+       "32"
+      ],
+      [
+       "117/3XL",
+       "117",
+       "46",
+       "84",
+       "33",
+       "81",
+       "32"
+      ],
+      [
+       "122/4XL",
+       "122",
+       "48",
+       "84",
+       "33",
+       "81",
+       "32"
+      ],
+      [
+       "127/4XL",
+       "127",
+       "50",
+       "84",
+       "33",
+       "81",
+       "32"
+      ],
+      [
+       "132/5XL",
+       "132",
+       "52",
+       "84",
+       "33",
+       "82",
+       "32"
+      ],
+      [
+       "137/5XL",
+       "137",
+       "54",
+       "84",
+       "33",
+       "82",
+       "32"
+      ],
+      [
+       "142/6XL",
+       "142",
+       "56",
+       "-",
+       "-",
+       "-",
+       "-"
+      ],
+      [
+       "147/6XL",
+       "147",
+       "58",
+       "-",
+       "-",
+       "-",
+       "-"
+      ],
+      [
+       "152/7XL",
+       "152",
+       "60",
+       "-",
+       "-",
+       "-",
+       "-"
+      ],
+      [
+       "157/7XL",
+       "157",
+       "62",
+       "-",
+       "-",
+       "-",
+       "-"
+      ]
+     ],
+     "source": "https://www.syzmik.com/size-guide",
+     "source_note": "Waist measured at natural waist (garments generally sit lower). Inseam columns are the brand's 'In Seam - Reg' and 'In Seam - Stout' values; '-' = not offered."
+    },
+    {
+     "id": "syzmik-overalls",
+     "title": "Men's overalls",
+     "applies_to": "overalls, coveralls",
+     "gender": "mens",
+     "measure": "body",
+     "unit": "cm+in",
+     "columns": [
+      "Size",
+      "Chest (cm)",
+      "Chest (in)",
+      "Waist (cm)",
+      "Waist (in)"
+     ],
+     "rows": [
+      [
+       "3/77",
+       "87",
+       "34",
+       "77",
+       "30"
+      ],
+      [
+       "4/82",
+       "92",
+       "36",
+       "82",
+       "32"
+      ],
+      [
+       "5/87",
+       "97",
+       "38",
+       "87",
+       "34"
+      ],
+      [
+       "6/92",
+       "102",
+       "40",
+       "92",
+       "36"
+      ],
+      [
+       "7/97",
+       "107",
+       "42",
+       "97",
+       "38"
+      ],
+      [
+       "8/102",
+       "112",
+       "44",
+       "102",
+       "40"
+      ],
+      [
+       "9/107",
+       "117",
+       "46",
+       "107",
+       "42"
+      ],
+      [
+       "10/112",
+       "122",
+       "48",
+       "112",
+       "44"
+      ],
+      [
+       "11/112",
+       "127",
+       "50",
+       "117",
+       "46"
+      ],
+      [
+       "12/122",
+       "132",
+       "52",
+       "122",
+       "48"
+      ]
+     ],
+     "source": "https://www.syzmik.com/size-guide",
+     "source_note": "Size labels as published (note '11/112' is printed by the brand where the sequence suggests 117)."
+    },
+    {
+     "id": "syzmik-womens",
+     "title": "Women's (tops and pants)",
+     "applies_to": "all women's garments: shirts, polos, jackets, pants",
+     "gender": "womens",
+     "measure": "body",
+     "unit": "cm+in",
+     "columns": [
+      "Alpha",
+      "AUS/NZ",
+      "CA/US",
+      "Bust (cm)",
+      "Bust (in)",
+      "Waist (cm)",
+      "Waist (in)",
+      "Hip (cm)",
+      "Hip (in)"
+     ],
+     "rows": [
+      [
+       "XXS",
+       "4",
+       "0",
+       "75-77",
+       "29.5-30.3",
+       "57-59",
+       "22.4-23.2",
+       "84-86",
+       "33.1-33.9"
+      ],
+      [
+       "XXS",
+       "6",
+       "2",
+       "78-82",
+       "30.7-32.3",
+       "60-64",
+       "23.6-25.2",
+       "87-91",
+       "34.2-35.8"
+      ],
+      [
+       "XS",
+       "8",
+       "4",
+       "83-87",
+       "32.6-34.2",
+       "65-69",
+       "25.6-27.2",
+       "92-96",
+       "36.2-37.8"
+      ],
+      [
+       "S",
+       "10",
+       "6",
+       "88-92",
+       "34.6-36.2",
+       "70-74",
+       "27.5-29.1",
+       "97-101",
+       "38.1-39"
+      ],
+      [
+       "M",
+       "12",
+       "8",
+       "93-97",
+       "36.6-38.2",
+       "75-79",
+       "29.5-31.1",
+       "102-106",
+       "40.1-41.7"
+      ],
+      [
+       "L",
+       "14",
+       "10",
+       "98-102",
+       "38.6-40.2",
+       "80-84",
+       "31.5-33.1",
+       "107-111",
+       "42.1-43.7"
+      ],
+      [
+       "XL",
+       "16",
+       "12",
+       "103-108",
+       "40.6-42.5",
+       "85-90",
+       "33.5-35.4",
+       "112-117",
+       "44.1-46.1"
+      ],
+      [
+       "2XL",
+       "18",
+       "14",
+       "109-114",
+       "43-44.9",
+       "91-96",
+       "35.8-37.8",
+       "118-123",
+       "46.5-48.4"
+      ],
+      [
+       "2XL",
+       "20",
+       "16",
+       "115-119",
+       "45.3-46.9",
+       "97-101",
+       "38.1-39.8",
+       "124-128",
+       "48.8-50.4"
+      ],
+      [
+       "3XL",
+       "22",
+       "18",
+       "120-124",
+       "47.2-48.8",
+       "102-106",
+       "40.2-41.7",
+       "129-133",
+       "50.7-52.4"
+      ],
+      [
+       "3XL",
+       "24",
+       "20",
+       "125-129",
+       "49.2-50.8",
+       "107-111",
+       "42.1-43.7",
+       "134-138",
+       "52.7-54.3"
+      ],
+      [
+       "4XL",
+       "26",
+       "22",
+       "130-134",
+       "51.2-52",
+       "112-116",
+       "44.1-45.7",
+       "139-143",
+       "54.7-56.3"
+      ],
+      [
+       "4XL",
+       "28",
+       "24",
+       "135-139",
+       "53-54.7",
+       "117-121",
+       "46.1-47.6",
+       "144-148",
+       "56.7-58.3"
+      ],
+      [
+       "5XL",
+       "30",
+       "26",
+       "140-144",
+       "55.1-56.7",
+       "122-126",
+       "48-49.6",
+       "149-153",
+       "58.7-60.2"
+      ],
+      [
+       "5XL",
+       "32",
+       "28",
+       "-",
+       "-",
+       "127-131",
+       "50-51.6",
+       "154-158",
+       "60.2-62.2"
+      ]
+     ],
+     "source": "https://www.syzmik.com/size-guide",
+     "source_note": "Single women's body chart. Alpha labels XXS, 2XL, 3XL, 4XL and 5XL each span two AU sizes on the brand table (repeated here per row). If waist and hip suggest different sizes, the brand says go by hip. Size 32 bust is '-' on the brand page."
+    },
+    {
+     "id": "syzmik-kids",
+     "title": "Kids",
+     "applies_to": "kids garments",
+     "gender": "kids",
+     "measure": "body",
+     "unit": "cm+in",
+     "columns": [
+      "Alpha",
+      "AUS/NZ",
+      "CA/US",
+      "Height (cm)",
+      "Height (in)",
+      "Chest (cm)",
+      "Chest (in)",
+      "Waist (cm)",
+      "Waist (in)"
+     ],
+     "rows": [
+      [
+       "XS",
+       "2",
+       "2",
+       "99-104",
+       "39.0-49.9",
+       "55.5-57",
+       "21.9-22.4",
+       "53-54",
+       "20.9-21.3"
+      ],
+      [
+       "XS",
+       "4",
+       "4",
+       "105-110",
+       "41.3-43.3",
+       "57.5-59",
+       "22.6-23.2",
+       "54.5-55.5",
+       "21.5-21.9"
+      ],
+      [
+       "S",
+       "6",
+       "6",
+       "111-122",
+       "43.7-48.0",
+       "59.5-63",
+       "23.4-24.8",
+       "56-58.5",
+       "22.0-23.0"
+      ],
+      [
+       "S",
+       "8",
+       "8",
+       "123-128",
+       "48.4-50.4",
+       "63.5-66",
+       "25.0-26.0",
+       "59-61",
+       "23.2-24.0"
+      ],
+      [
+       "M",
+       "10",
+       "10",
+       "129-140",
+       "50.8-55.1",
+       "66.5-72",
+       "26.2-28.3",
+       "61.5-66",
+       "24.2-26.0"
+      ],
+      [
+       "M",
+       "12",
+       "12",
+       "141-152",
+       "55.5-59.8",
+       "72.5-78",
+       "28.5-30.7",
+       "66.5-71",
+       "26.2-28.0"
+      ],
+      [
+       "L",
+       "14",
+       "14",
+       "153-158",
+       "60.2-62.2",
+       "78.5-82",
+       "30.9-32.3",
+       "71.5-73.5",
+       "28.1-28.9"
+      ],
+      [
+       "L",
+       "16",
+       "16",
+       "159-170",
+       "62.6-66.9",
+       "82.5-89",
+       "32.5-35.0",
+       "74-77.5",
+       "29.1-30.5"
+      ]
+     ],
+     "source": "https://www.syzmik.com/size-guide",
+     "source_note": "Fashion Biz kids chart shown on syzmik.com. Brand typo kept: size 2 height '39.0-49.9 in' (99-104 cm is about 39.0-40.9 in). Prefer cm."
+    }
+   ]
+  },
+  {
+   "brand": "Chef Works",
+   "charts": [
+    {
+     "id": "chefworks-mens-coats-alpha",
+     "title": "Men's / unisex chef coats (alpha)",
+     "applies_to": "chef jackets/coats, also men's shirts (identical chart)",
+     "gender": "unisex",
+     "measure": "body",
+     "unit": "in",
+     "columns": [
+      "Size",
+      "Chest",
+      "Waist",
+      "Hip"
+     ],
+     "rows": [
+      [
+       "XXS",
+       "32 / 34",
+       "26.5 / 28.5",
+       "31.5 / 33.5"
+      ],
+      [
+       "XS",
+       "34 / 36",
+       "28.5 / 30.5",
+       "33.5 / 35.5"
+      ],
+      [
+       "S",
+       "37 / 39",
+       "31.5 / 33.5",
+       "36.5 / 38.5"
+      ],
+      [
+       "M",
+       "40 / 42",
+       "34.5 / 36.5",
+       "39.5 / 41.5"
+      ],
+      [
+       "L",
+       "44 / 46",
+       "38.5 / 40.5",
+       "43.5 / 45.5"
+      ],
+      [
+       "XL",
+       "48 / 50",
+       "42.5 / 44.5",
+       "47.5 / 49.5"
+      ],
+      [
+       "2XL",
+       "52 / 54",
+       "46.5 / 48.5",
+       "51.5 / 53.5"
+      ],
+      [
+       "3XL",
+       "56 / 58",
+       "50.5 / 52.5",
+       "55.5 / 57.5"
+      ],
+      [
+       "4XL",
+       "60 / 62",
+       "54.5 / 56.5",
+       "59.5 / 61.5"
+      ],
+      [
+       "5XL",
+       "64 / 66",
+       "58.5 / 60.5",
+       "63.5 / 65.5"
+      ],
+      [
+       "6XL",
+       "68 / 70",
+       "62.5 / 64.5",
+       "67.5 / 69.5"
+      ],
+      [
+       "7XL",
+       "72 / 74",
+       "66.5 / 68.5",
+       "71.5 / 73.5"
+      ],
+      [
+       "8XL",
+       "76 / 78",
+       "70.5 / 72.5",
+       "67.5 / 77.5"
+      ]
+     ],
+     "source": "https://www.chefworks.com/media/cms/pdf/size_chart.pdf",
+     "source_note": "Chef Works US Sizing & Fit Guide PDF (body measurements). Same values appear as images on chefworks.com.au/pages/mens-sizing (checked men's jackets). If between sizes, Chef Works says fit varies by cut (Form/Slim/Modern/Classic/Generous). Men's shirts (alpha) use the identical chart. 8XL hip printed by the brand as '67.5 / 77.5' in and '171 / 197' cm (sequence suggests 75.5 / 77.5 in and 192 / 197 cm); kept as published."
+    },
+    {
+     "id": "chefworks-mens-coats-alpha-cm",
+     "title": "Men's / unisex chef coats (alpha, cm)",
+     "applies_to": "chef jackets/coats, men's shirts",
+     "gender": "unisex",
+     "measure": "body",
+     "unit": "cm",
+     "columns": [
+      "Size",
+      "Chest",
+      "Waist",
+      "Hip"
+     ],
+     "rows": [
+      [
+       "XXS",
+       "81 / 86",
+       "67 / 72",
+       "80 / 85"
+      ],
+      [
+       "XS",
+       "86 / 91",
+       "72 / 77",
+       "85 / 90"
+      ],
+      [
+       "S",
+       "94 / 99",
+       "80 / 85",
+       "93 / 98"
+      ],
+      [
+       "M",
+       "102 / 107",
+       "88 / 93",
+       "100 / 105"
+      ],
+      [
+       "L",
+       "112 / 117",
+       "98 / 103",
+       "110 / 116"
+      ],
+      [
+       "XL",
+       "122 / 127",
+       "108 / 113",
+       "121 / 126"
+      ],
+      [
+       "2XL",
+       "132 / 137",
+       "118 / 123",
+       "131 / 136"
+      ],
+      [
+       "3XL",
+       "142 / 147",
+       "128 / 133",
+       "141 / 146"
+      ],
+      [
+       "4XL",
+       "152 / 157",
+       "138 / 144",
+       "151 / 156"
+      ],
+      [
+       "5XL",
+       "163 / 168",
+       "149 / 154",
+       "161 / 166"
+      ],
+      [
+       "6XL",
+       "173 / 178",
+       "159 / 164",
+       "171 / 177"
+      ],
+      [
+       "7XL",
+       "183 / 188",
+       "169 / 174",
+       "182 / 187"
+      ],
+      [
+       "8XL",
+       "193 / 198",
+       "179 / 184",
+       "171 / 197"
+      ]
+     ],
+     "source": "https://www.chefworks.com/media/cms/pdf/size_chart.pdf",
+     "source_note": "Brand's own cm rows. 8XL hip printed by the brand as '67.5 / 77.5' in and '171 / 197' cm (sequence suggests 75.5 / 77.5 in and 192 / 197 cm); kept as published."
+    },
+    {
+     "id": "chefworks-mens-coats-numeric",
+     "title": "Men's / unisex chef coats (numeric)",
+     "applies_to": "chef jackets/coats sold in numeric sizes",
+     "gender": "unisex",
+     "measure": "body",
+     "unit": "in+cm",
+     "columns": [
+      "Size",
+      "Chest (in)",
+      "Waist (in)",
+      "Hip (in)",
+      "Chest (cm)",
+      "Waist (cm)",
+      "Hip (cm)"
+     ],
+     "rows": [
+      [
+       "28",
+       "28",
+       "22.5",
+       "27.5",
+       "71",
+       "57",
+       "70"
+      ],
+      [
+       "30",
+       "30",
+       "24.5",
+       "29.5",
+       "76",
+       "62",
+       "75"
+      ],
+      [
+       "32",
+       "32",
+       "26.5",
+       "31.5",
+       "81",
+       "67",
+       "80"
+      ],
+      [
+       "34",
+       "34",
+       "28.5",
+       "33.5",
+       "86",
+       "72",
+       "85"
+      ],
+      [
+       "36",
+       "36",
+       "30.5",
+       "35.5",
+       "91",
+       "77",
+       "90"
+      ],
+      [
+       "38",
+       "38",
+       "32.5",
+       "37.5",
+       "97",
+       "83",
+       "95"
+      ],
+      [
+       "40",
+       "40",
+       "34.5",
+       "39.5",
+       "102",
+       "88",
+       "100"
+      ],
+      [
+       "42",
+       "42",
+       "36.5",
+       "41.5",
+       "107",
+       "93",
+       "105"
+      ],
+      [
+       "44",
+       "44",
+       "38.5",
+       "43.5",
+       "112",
+       "98",
+       "110"
+      ],
+      [
+       "46",
+       "46",
+       "40.5",
+       "45.5",
+       "117",
+       "103",
+       "116"
+      ],
+      [
+       "48",
+       "48",
+       "42.5",
+       "47.5",
+       "122",
+       "108",
+       "121"
+      ],
+      [
+       "50",
+       "50",
+       "44.5",
+       "49.5",
+       "127",
+       "113",
+       "126"
+      ],
+      [
+       "52",
+       "52",
+       "46.5",
+       "51.5",
+       "132",
+       "118",
+       "131"
+      ],
+      [
+       "54",
+       "54",
+       "48.5",
+       "53.5",
+       "137",
+       "123",
+       "136"
+      ],
+      [
+       "56",
+       "56",
+       "50.5",
+       "55.5",
+       "142",
+       "128",
+       "141"
+      ],
+      [
+       "58",
+       "58",
+       "52.5",
+       "57.5",
+       "147",
+       "133",
+       "146"
+      ],
+      [
+       "60",
+       "60",
+       "54.5",
+       "59.5",
+       "152",
+       "138",
+       "151"
+      ],
+      [
+       "62",
+       "62",
+       "56.5",
+       "61.5",
+       "157",
+       "144",
+       "156"
+      ],
+      [
+       "64",
+       "64",
+       "58.5",
+       "63.5",
+       "163",
+       "149",
+       "161"
+      ],
+      [
+       "66",
+       "66",
+       "60.5",
+       "65.5",
+       "168",
+       "154",
+       "166"
+      ],
+      [
+       "68",
+       "68",
+       "62.5",
+       "67.5",
+       "173",
+       "159",
+       "171"
+      ],
+      [
+       "70",
+       "70",
+       "64.5",
+       "69.5",
+       "178",
+       "164",
+       "177"
+      ],
+      [
+       "72",
+       "72",
+       "66.5",
+       "71.5",
+       "183",
+       "169",
+       "182"
+      ],
+      [
+       "74",
+       "74",
+       "68.5",
+       "73.5",
+       "188",
+       "174",
+       "187"
+      ]
+     ],
+     "source": "https://www.chefworks.com/media/cms/pdf/size_chart.pdf",
+     "source_note": "Chef Works US Sizing & Fit Guide PDF (body measurements). Same values appear as images on chefworks.com.au/pages/mens-sizing (checked men's jackets). If between sizes, Chef Works says fit varies by cut (Form/Slim/Modern/Classic/Generous)."
+    },
+    {
+     "id": "chefworks-mens-pants-alpha",
+     "title": "Men's chef pants (alpha)",
+     "applies_to": "chef pants",
+     "gender": "mens",
+     "measure": "body",
+     "unit": "in",
+     "columns": [
+      "Size",
+      "Waist",
+      "Low waist",
+      "Hip",
+      "Inseam"
+     ],
+     "rows": [
+      [
+       "XXS",
+       "26.5 / 28.5",
+       "27 / 29",
+       "31.5 / 33.5",
+       "31"
+      ],
+      [
+       "XS",
+       "28.5 / 30.5",
+       "30 / 32",
+       "33.5 / 35.5",
+       "31"
+      ],
+      [
+       "S",
+       "31.5 / 33.5",
+       "33 / 35",
+       "36.5 / 38.5",
+       "31"
+      ],
+      [
+       "M",
+       "34.5 / 36.5",
+       "36 / 38",
+       "39.5 / 41.5",
+       "32"
+      ],
+      [
+       "L",
+       "38.5 / 40.5",
+       "40 / 42",
+       "43.5 / 45.5",
+       "32"
+      ],
+      [
+       "XL",
+       "42.5 / 44.5",
+       "44 / 46",
+       "47.5 / 49.5",
+       "32"
+      ],
+      [
+       "2XL",
+       "46.5 / 48.5",
+       "48 / 50",
+       "51.5 / 53.5",
+       "32"
+      ],
+      [
+       "3XL",
+       "50.5 / 52.5",
+       "52 / 54",
+       "55.5 / 57.5",
+       "32"
+      ],
+      [
+       "4XL",
+       "54.5 / 56.5",
+       "56 / 58",
+       "59.5 / 61.5",
+       "32"
+      ],
+      [
+       "5XL",
+       "58.5 / 60.5",
+       "60 / 62",
+       "63.5 / 65.5",
+       "32"
+      ],
+      [
+       "6XL",
+       "62.5 / 64.5",
+       "64 / 66",
+       "67.5 / 69.5",
+       "32"
+      ],
+      [
+       "7XL",
+       "66.5 / 68.5",
+       "68 / 70",
+       "71.5 / 73.5",
+       "32"
+      ],
+      [
+       "8XL",
+       "70.5 / 72.5",
+       "72 / 74",
+       "67.5 / 77.5",
+       "32"
+      ]
+     ],
+     "source": "https://www.chefworks.com/media/cms/pdf/size_chart.pdf",
+     "source_note": "Inseam = crotch to bottom of heel. Low waist = where low-rise pants sit. 8XL hip printed by the brand as '67.5 / 77.5' in and '171 / 197' cm (sequence suggests 75.5 / 77.5 in and 192 / 197 cm); kept as published."
+    },
+    {
+     "id": "chefworks-mens-pants-alpha-cm",
+     "title": "Men's chef pants (alpha, cm)",
+     "applies_to": "chef pants",
+     "gender": "mens",
+     "measure": "body",
+     "unit": "cm",
+     "columns": [
+      "Size",
+      "Waist",
+      "Low waist",
+      "Hip",
+      "Inseam"
+     ],
+     "rows": [
+      [
+       "XXS",
+       "67 / 72",
+       "69 / 74",
+       "80 / 85",
+       "79"
+      ],
+      [
+       "XS",
+       "72 / 77",
+       "76 / 81",
+       "85 / 90",
+       "79"
+      ],
+      [
+       "S",
+       "80 / 85",
+       "84 / 89",
+       "93 / 98",
+       "79"
+      ],
+      [
+       "M",
+       "88 / 93",
+       "91 / 97",
+       "100 / 105",
+       "81"
+      ],
+      [
+       "L",
+       "98 / 103",
+       "102 / 107",
+       "110 / 116",
+       "81"
+      ],
+      [
+       "XL",
+       "108 / 113",
+       "112 / 117",
+       "121 / 126",
+       "81"
+      ],
+      [
+       "2XL",
+       "118 / 123",
+       "122 / 127",
+       "131 / 136",
+       "81"
+      ],
+      [
+       "3XL",
+       "128 / 133",
+       "132 / 137",
+       "141 / 146",
+       "81"
+      ],
+      [
+       "4XL",
+       "138 / 144",
+       "142 / 147",
+       "151 / 156",
+       "81"
+      ],
+      [
+       "5XL",
+       "149 / 154",
+       "152 / 157",
+       "161 / 166",
+       "81"
+      ],
+      [
+       "6XL",
+       "159 / 164",
+       "163 / 168",
+       "171 / 177",
+       "81"
+      ],
+      [
+       "7XL",
+       "169 / 174",
+       "173 / 178",
+       "182 / 187",
+       "81"
+      ],
+      [
+       "8XL",
+       "179 / 184",
+       "183 / 188",
+       "171 / 197",
+       "81"
+      ]
+     ],
+     "source": "https://www.chefworks.com/media/cms/pdf/size_chart.pdf",
+     "source_note": "Brand's own cm rows. 8XL hip printed by the brand as '67.5 / 77.5' in and '171 / 197' cm (sequence suggests 75.5 / 77.5 in and 192 / 197 cm); kept as published."
+    },
+    {
+     "id": "chefworks-mens-pants-numeric",
+     "title": "Men's chef pants (numeric)",
+     "applies_to": "chef pants sold in waist sizes",
+     "gender": "mens",
+     "measure": "body",
+     "unit": "in+cm",
+     "columns": [
+      "Size",
+      "Waist (in)",
+      "Low waist (in)",
+      "Hip (in)",
+      "Inseam (in)",
+      "Waist (cm)",
+      "Low waist (cm)",
+      "Hip (cm)",
+      "Inseam (cm)"
+     ],
+     "rows": [
+      [
+       "22",
+       "22.5",
+       "24",
+       "27.5",
+       "31",
+       "57",
+       "61",
+       "70",
+       "79"
+      ],
+      [
+       "24",
+       "24.5",
+       "26",
+       "29.5",
+       "31",
+       "62",
+       "66",
+       "75",
+       "79"
+      ],
+      [
+       "26",
+       "26.5",
+       "28",
+       "31.5",
+       "31",
+       "67",
+       "71",
+       "80",
+       "79"
+      ],
+      [
+       "28",
+       "28.5",
+       "30",
+       "33.5",
+       "31",
+       "72",
+       "76",
+       "85",
+       "79"
+      ],
+      [
+       "30",
+       "30.5",
+       "32",
+       "35.5",
+       "31",
+       "77",
+       "81",
+       "90",
+       "79"
+      ],
+      [
+       "32",
+       "32.5",
+       "34",
+       "37.5",
+       "32",
+       "83",
+       "86",
+       "95",
+       "81"
+      ],
+      [
+       "34",
+       "34.5",
+       "36",
+       "39.5",
+       "32",
+       "88",
+       "91",
+       "100",
+       "81"
+      ],
+      [
+       "36",
+       "36.5",
+       "38",
+       "41.5",
+       "32",
+       "93",
+       "97",
+       "105",
+       "81"
+      ],
+      [
+       "38",
+       "38.5",
+       "40",
+       "43.5",
+       "32",
+       "98",
+       "102",
+       "110",
+       "81"
+      ],
+      [
+       "40",
+       "40.5",
+       "42",
+       "45.5",
+       "32",
+       "103",
+       "107",
+       "116",
+       "81"
+      ],
+      [
+       "42",
+       "42.5",
+       "44",
+       "47.5",
+       "32",
+       "108",
+       "112",
+       "121",
+       "81"
+      ],
+      [
+       "44",
+       "44.5",
+       "46",
+       "49.5",
+       "32",
+       "113",
+       "117",
+       "126",
+       "81"
+      ],
+      [
+       "46",
+       "46.5",
+       "48",
+       "51.5",
+       "32",
+       "118",
+       "122",
+       "131",
+       "81"
+      ],
+      [
+       "48",
+       "48.5",
+       "50",
+       "53.5",
+       "32",
+       "123",
+       "127",
+       "136",
+       "81"
+      ]
+     ],
+     "source": "https://www.chefworks.com/media/cms/pdf/size_chart.pdf",
+     "source_note": "Inseam = crotch to bottom of heel."
+    },
+    {
+     "id": "chefworks-womens-coats-alpha",
+     "title": "Women's chef coats (alpha)",
+     "applies_to": "women's chef jackets/coats and women's shirts (identical chart)",
+     "gender": "womens",
+     "measure": "body",
+     "unit": "in+cm",
+     "columns": [
+      "Size",
+      "Chest (in)",
+      "Waist (in)",
+      "Hip (in)",
+      "Chest (cm)",
+      "Waist (cm)",
+      "Hip (cm)"
+     ],
+     "rows": [
+      [
+       "XXS",
+       "30 / 32",
+       "22 / 24",
+       "31 / 33",
+       "76 / 81",
+       "56 / 61",
+       "79 / 84"
+      ],
+      [
+       "XS",
+       "32 / 34",
+       "24 / 26",
+       "33 / 35",
+       "81 / 86",
+       "61 / 66",
+       "84 / 89"
+      ],
+      [
+       "S",
+       "35 / 37",
+       "27 / 29",
+       "36 / 38",
+       "89 / 94",
+       "69 / 74",
+       "91 / 97"
+      ],
+      [
+       "M",
+       "38 / 40",
+       "30 / 32",
+       "39 / 41",
+       "97 / 102",
+       "76 / 81",
+       "99 / 104"
+      ],
+      [
+       "L",
+       "42 / 44",
+       "34 / 36",
+       "43 / 45",
+       "107 / 112",
+       "86 / 91",
+       "109 / 114"
+      ],
+      [
+       "XL",
+       "46 / 48",
+       "38 / 40",
+       "47 / 49",
+       "117 / 122",
+       "97 / 102",
+       "119 / 124"
+      ],
+      [
+       "2XL",
+       "50 / 52",
+       "42 / 44",
+       "51 / 53",
+       "127 / 132",
+       "107 / 112",
+       "130 / 135"
+      ],
+      [
+       "3XL",
+       "54 / 56",
+       "46 / 48",
+       "55 / 57",
+       "137 / 142",
+       "117 / 122",
+       "140 / 145"
+      ],
+      [
+       "4XL",
+       "58 / 60",
+       "50 / 52",
+       "59 / 61",
+       "147 / 152",
+       "127 / 132",
+       "150 / 155"
+      ],
+      [
+       "5XL",
+       "62 / 64",
+       "54 / 56",
+       "63 / 65",
+       "157 / 163",
+       "137 / 142",
+       "160 / 165"
+      ]
+     ],
+     "source": "https://www.chefworks.com/media/cms/pdf/size_chart.pdf",
+     "source_note": "Women's shirts (alpha) use the identical chart."
+    },
+    {
+     "id": "chefworks-womens-coats-numeric",
+     "title": "Women's chef coats (numeric)",
+     "applies_to": "women's chef jackets/coats in numeric sizes",
+     "gender": "womens",
+     "measure": "body",
+     "unit": "in+cm",
+     "columns": [
+      "Size",
+      "Chest (in)",
+      "Waist (in)",
+      "Hip (in)",
+      "Chest (cm)",
+      "Waist (cm)",
+      "Hip (cm)"
+     ],
+     "rows": [
+      [
+       "00",
+       "32.5",
+       "24.5",
+       "33.5",
+       "83",
+       "62",
+       "85"
+      ],
+      [
+       "0",
+       "33.5",
+       "25.5",
+       "34.5",
+       "85",
+       "65",
+       "88"
+      ],
+      [
+       "2",
+       "34.5",
+       "26.5",
+       "35.5",
+       "88",
+       "67",
+       "90"
+      ],
+      [
+       "4",
+       "35.5",
+       "27.5",
+       "36.5",
+       "90",
+       "70",
+       "93"
+      ],
+      [
+       "6",
+       "36.5",
+       "28.5",
+       "37.5",
+       "93",
+       "72",
+       "95"
+      ],
+      [
+       "8",
+       "37.5",
+       "29.5",
+       "38.5",
+       "95",
+       "75",
+       "98"
+      ],
+      [
+       "10",
+       "38.5",
+       "30.5",
+       "39.5",
+       "98",
+       "77",
+       "100"
+      ],
+      [
+       "12",
+       "40",
+       "32",
+       "41",
+       "102",
+       "81",
+       "104"
+      ],
+      [
+       "14",
+       "42",
+       "34",
+       "43",
+       "107",
+       "86",
+       "109"
+      ],
+      [
+       "16",
+       "44",
+       "36",
+       "45",
+       "112",
+       "91",
+       "114"
+      ],
+      [
+       "18",
+       "46",
+       "38",
+       "47",
+       "117",
+       "97",
+       "119"
+      ],
+      [
+       "20",
+       "48",
+       "40",
+       "49",
+       "122",
+       "102",
+       "124"
+      ],
+      [
+       "22",
+       "50",
+       "42",
+       "51",
+       "127",
+       "107",
+       "130"
+      ],
+      [
+       "24",
+       "52",
+       "44",
+       "53",
+       "132",
+       "112",
+       "135"
+      ],
+      [
+       "26",
+       "54",
+       "46",
+       "55",
+       "137",
+       "117",
+       "140"
+      ],
+      [
+       "28",
+       "56",
+       "48",
+       "57",
+       "142",
+       "122",
+       "145"
+      ]
+     ],
+     "source": "https://www.chefworks.com/media/cms/pdf/size_chart.pdf",
+     "source_note": "US numeric sizes."
+    },
+    {
+     "id": "chefworks-womens-pants-alpha",
+     "title": "Women's chef pants (alpha)",
+     "applies_to": "women's chef pants",
+     "gender": "womens",
+     "measure": "body",
+     "unit": "in+cm",
+     "columns": [
+      "Size",
+      "Waist (in)",
+      "Hip (in)",
+      "Inseam (in)",
+      "Waist (cm)",
+      "Hip (cm)",
+      "Inseam (cm)"
+     ],
+     "rows": [
+      [
+       "XXS",
+       "22 / 24",
+       "31 / 33",
+       "29",
+       "56 / 61",
+       "79 / 84",
+       "79"
+      ],
+      [
+       "XS",
+       "24 / 26",
+       "33 / 35",
+       "29.5",
+       "61 / 66",
+       "84 / 89",
+       "79"
+      ],
+      [
+       "S",
+       "27 / 29",
+       "36 / 38",
+       "30",
+       "69 / 74",
+       "91 / 97",
+       "79"
+      ],
+      [
+       "M",
+       "30 / 32",
+       "39 / 41",
+       "30.5",
+       "76 / 81",
+       "99 / 104",
+       "79"
+      ],
+      [
+       "L",
+       "34 / 36",
+       "43 / 45",
+       "31",
+       "86 / 91",
+       "109 / 114",
+       "79"
+      ],
+      [
+       "XL",
+       "38 / 40",
+       "47 / 49",
+       "31",
+       "97 / 101.6",
+       "119 / 124.5",
+       "79"
+      ],
+      [
+       "2XL",
+       "42 / 44",
+       "51 / 53",
+       "31",
+       "107 / 112",
+       "130 / 135",
+       "79"
+      ],
+      [
+       "3XL",
+       "46 / 48",
+       "55 / 57",
+       "31",
+       "117 / 122",
+       "140 / 145",
+       "79"
+      ],
+      [
+       "4XL",
+       "50 / 52",
+       "59 / 61",
+       "31",
+       "127 / 132",
+       "150 / 155",
+       "79"
+      ],
+      [
+       "5XL",
+       "54 / 56",
+       "63 / 65",
+       "31",
+       "137 / 142",
+       "160 / 165",
+       "79"
+      ]
+     ],
+     "source": "https://www.chefworks.com/media/cms/pdf/size_chart.pdf",
+     "source_note": "Brand inconsistency kept as published: inseam in inches varies 29-31 but the cm row reads 79 for every size (29 in is about 74 cm). Trust the inch inseam or check the product page."
+    },
+    {
+     "id": "chefworks-womens-pants-numeric",
+     "title": "Women's chef pants (numeric)",
+     "applies_to": "women's chef pants in numeric sizes",
+     "gender": "womens",
+     "measure": "body",
+     "unit": "in+cm",
+     "columns": [
+      "Size",
+      "Waist (in)",
+      "Hip (in)",
+      "Inseam (in)",
+      "Waist (cm)",
+      "Hip (cm)",
+      "Inseam (cm)"
+     ],
+     "rows": [
+      [
+       "00",
+       "24.5",
+       "33.5",
+       "28.75",
+       "62",
+       "85",
+       "73"
+      ],
+      [
+       "0",
+       "25.5",
+       "34.5",
+       "29",
+       "65",
+       "88",
+       "73.7"
+      ],
+      [
+       "2",
+       "26.5",
+       "35.5",
+       "29.25",
+       "67",
+       "90",
+       "74.3"
+      ],
+      [
+       "4",
+       "27.5",
+       "36.5",
+       "29.5",
+       "70",
+       "93",
+       "74.9"
+      ],
+      [
+       "6",
+       "28.5",
+       "37.5",
+       "29.75",
+       "72",
+       "95",
+       "75.6"
+      ],
+      [
+       "8",
+       "29.5",
+       "38.5",
+       "30",
+       "75",
+       "98",
+       "76.2"
+      ],
+      [
+       "10",
+       "30.5",
+       "39.5",
+       "30.25",
+       "77",
+       "100",
+       "76.8"
+      ],
+      [
+       "12",
+       "32",
+       "41",
+       "30.5",
+       "81",
+       "104",
+       "77.5"
+      ],
+      [
+       "14",
+       "34",
+       "43",
+       "30.75",
+       "86",
+       "109",
+       "78.1"
+      ],
+      [
+       "16",
+       "36",
+       "45",
+       "31",
+       "91",
+       "114",
+       "78.7"
+      ],
+      [
+       "18",
+       "38",
+       "47",
+       "31",
+       "97",
+       "119",
+       "78.7"
+      ],
+      [
+       "20",
+       "40",
+       "49",
+       "31",
+       "102",
+       "124",
+       "78.7"
+      ]
+     ],
+     "source": "https://www.chefworks.com/media/cms/pdf/size_chart.pdf",
+     "source_note": "US numeric sizes."
+    }
+   ]
+  },
+  {
+   "brand": "Stencil",
+   "charts": []
+  },
+  {
+   "brand": "JB's wear",
+   "charts": [
+    {
+     "id": "jbs-adults-polo",
+     "title": "Adults polo (210 Polo)",
+     "applies_to": "polos (unisex adult cut)",
+     "gender": "unisex",
+     "measure": "garment",
+     "unit": "cm",
+     "columns": [
+      "Size",
+      "Chest (half, flat)",
+      "SP length"
+     ],
+     "rows": [
+      [
+       "2XS",
+       "48.5",
+       "65"
+      ],
+      [
+       "XS",
+       "51",
+       "67.5"
+      ],
+      [
+       "S",
+       "53.5",
+       "70"
+      ],
+      [
+       "M",
+       "56",
+       "72.5"
+      ],
+      [
+       "L",
+       "58.5",
+       "75"
+      ],
+      [
+       "XL",
+       "61",
+       "77.5"
+      ],
+      [
+       "2XL",
+       "63.5",
+       "80"
+      ],
+      [
+       "3XL",
+       "66.5",
+       "81"
+      ],
+      [
+       "4XL",
+       "70",
+       "82"
+      ],
+      [
+       "5XL",
+       "73.5",
+       "83"
+      ],
+      [
+       "6/7XL",
+       "80.5",
+       "87"
+      ],
+      [
+       "8/9XL",
+       "87.5",
+       "90"
+      ],
+      [
+       "10/11XL",
+       "94",
+       "95"
+      ],
+      [
+       "12/13XL",
+       "98",
+       "98"
+      ]
+     ],
+     "source": "https://www.jbswear.com.au/product-detail/-in-product/210",
+     "source_note": "Garment measurements published on the JB's wear product page for style 210 (JB's 210 Polo). Chest/bust = half chest measured flat 2cm below the armhole; SP = shoulder-point length; CB = centre-back length (definitions from jbswear.com.au/general/sizing-specifications). JB's publishes no brand-wide body chart; each style has its own spec and other styles differ. Unit not printed on the table; values are cm (consistent with JB's diagrams). JB's allows 5% tolerance.",
+     "styles": [
+      "210"
+     ]
+    },
+    {
+     "id": "jbs-adults-tee",
+     "title": "Adults tee (JB's Tee)",
+     "applies_to": "t-shirts (unisex adult cut)",
+     "gender": "unisex",
+     "measure": "garment",
+     "unit": "cm",
+     "columns": [
+      "Size",
+      "Chest (half, flat)",
+      "SP length"
+     ],
+     "rows": [
+      [
+       "3XS",
+       "46",
+       "60"
+      ],
+      [
+       "2XS",
+       "48.5",
+       "64.5"
+      ],
+      [
+       "XS",
+       "51",
+       "67.5"
+      ],
+      [
+       "S",
+       "53.5",
+       "71.5"
+      ],
+      [
+       "M",
+       "56",
+       "75.5"
+      ],
+      [
+       "L",
+       "58.5",
+       "78.5"
+      ],
+      [
+       "XL",
+       "61",
+       "81"
+      ],
+      [
+       "2XL",
+       "63.5",
+       "83.5"
+      ],
+      [
+       "3XL",
+       "66",
+       "84.5"
+      ],
+      [
+       "4XL",
+       "68.5",
+       "85.5"
+      ],
+      [
+       "5XL",
+       "71",
+       "87"
+      ],
+      [
+       "6/7XL",
+       "76",
+       "89"
+      ],
+      [
+       "8/9XL",
+       "81",
+       "92"
+      ],
+      [
+       "10/11XL",
+       "86",
+       "95"
+      ],
+      [
+       "12/13XL",
+       "92",
+       "98"
+      ]
+     ],
+     "source": "https://www.jbswear.com.au/product-detail/-in-product/1HT",
+     "source_note": "Garment measurements published on the JB's wear product page for style 1HT (JB's Tee). Chest/bust = half chest measured flat 2cm below the armhole; SP = shoulder-point length; CB = centre-back length (definitions from jbswear.com.au/general/sizing-specifications). JB's publishes no brand-wide body chart; each style has its own spec and other styles differ. Unit not printed on the table; values are cm (consistent with JB's diagrams). JB's allows 5% tolerance.",
+     "styles": [
+      "1HT"
+     ]
+    },
+    {
+     "id": "jbs-adults-hoodie",
+     "title": "Adults fleecy hoodie",
+     "applies_to": "hoodies, fleecy tops",
+     "gender": "unisex",
+     "measure": "garment",
+     "unit": "cm",
+     "columns": [
+      "Size",
+      "Chest (half, flat)",
+      "SP length"
+     ],
+     "rows": [
+      [
+       "2XS",
+       "51.5",
+       "62.5"
+      ],
+      [
+       "XS",
+       "55",
+       "66.5"
+      ],
+      [
+       "S",
+       "57.5",
+       "70.5"
+      ],
+      [
+       "M",
+       "60",
+       "72.5"
+      ],
+      [
+       "L",
+       "62.5",
+       "74.5"
+      ],
+      [
+       "XL",
+       "65",
+       "76.5"
+      ],
+      [
+       "2XL",
+       "67.5",
+       "78.5"
+      ],
+      [
+       "3XL",
+       "70",
+       "80.5"
+      ],
+      [
+       "4XL",
+       "72.5",
+       "81.5"
+      ],
+      [
+       "5XL",
+       "75",
+       "82.5"
+      ],
+      [
+       "6/7XL",
+       "80",
+       "84"
+      ],
+      [
+       "8/9XL",
+       "85",
+       "85.5"
+      ],
+      [
+       "10/11XL",
+       "90",
+       "90"
+      ],
+      [
+       "12/13XL",
+       "95",
+       "95"
+      ]
+     ],
+     "source": "https://www.jbswear.com.au/product-detail/-in-product/3FH",
+     "source_note": "Garment measurements published on the JB's wear product page for style 3FH (JB's Fleecy Hoodie). Chest/bust = half chest measured flat 2cm below the armhole; SP = shoulder-point length; CB = centre-back length (definitions from jbswear.com.au/general/sizing-specifications). JB's publishes no brand-wide body chart; each style has its own spec and other styles differ. Unit not printed on the table; values are cm (consistent with JB's diagrams). JB's allows 5% tolerance.",
+     "styles": [
+      "3FH"
+     ]
+    },
+    {
+     "id": "jbs-adults-shirt",
+     "title": "Adults poplin shirt",
+     "applies_to": "business shirts",
+     "gender": "unisex",
+     "measure": "garment",
+     "unit": "cm",
+     "columns": [
+      "Size",
+      "Chest (half, flat)",
+      "CB length",
+      "Collar"
+     ],
+     "rows": [
+      [
+       "3XS",
+       "47",
+       "68",
+       "32"
+      ],
+      [
+       "2XS",
+       "50",
+       "71",
+       "34"
+      ],
+      [
+       "XS",
+       "53.5",
+       "74",
+       "36"
+      ],
+      [
+       "S",
+       "56.5",
+       "76.5",
+       "38"
+      ],
+      [
+       "M",
+       "58.5",
+       "78",
+       "40"
+      ],
+      [
+       "L",
+       "60.5",
+       "79.5",
+       "42"
+      ],
+      [
+       "XL",
+       "64.5",
+       "81",
+       "44"
+      ],
+      [
+       "2XL",
+       "67.5",
+       "82.5",
+       "46"
+      ],
+      [
+       "3XL",
+       "71.5",
+       "84",
+       "49"
+      ],
+      [
+       "4XL",
+       "75.5",
+       "85.5",
+       "51"
+      ],
+      [
+       "5XL",
+       "79.5",
+       "87",
+       "54"
+      ]
+     ],
+     "source": "https://www.jbswear.com.au/product-detail/-in-product/4P",
+     "source_note": "Garment measurements published on the JB's wear product page for style 4P (JB's L/S & S/S Poplin Shirt). Chest/bust = half chest measured flat 2cm below the armhole; SP = shoulder-point length; CB = centre-back length (definitions from jbswear.com.au/general/sizing-specifications). JB's publishes no brand-wide body chart; each style has its own spec and other styles differ. Unit not printed on the table; values are cm (consistent with JB's diagrams). JB's allows 5% tolerance.",
+     "styles": [
+      "4P"
+     ]
+    },
+    {
+     "id": "jbs-womens-polo",
+     "title": "Ladies polo (210 Polo)",
+     "applies_to": "ladies polos",
+     "gender": "womens",
+     "measure": "garment",
+     "unit": "cm",
+     "columns": [
+      "Size",
+      "SP length",
+      "Bust (half, flat)"
+     ],
+     "rows": [
+      [
+       "6",
+       "60",
+       "43.5"
+      ],
+      [
+       "8",
+       "62",
+       "46"
+      ],
+      [
+       "10",
+       "64",
+       "48.5"
+      ],
+      [
+       "12",
+       "66",
+       "51"
+      ],
+      [
+       "14",
+       "68",
+       "53.5"
+      ],
+      [
+       "16",
+       "70",
+       "56"
+      ],
+      [
+       "18",
+       "72",
+       "58.5"
+      ],
+      [
+       "20",
+       "73",
+       "61"
+      ],
+      [
+       "22",
+       "74",
+       "63.5"
+      ],
+      [
+       "24",
+       "75",
+       "66"
+      ],
+      [
+       "26",
+       "76",
+       "68.5"
+      ],
+      [
+       "28",
+       "78",
+       "73.5"
+      ],
+      [
+       "30",
+       "79",
+       "76"
+      ]
+     ],
+     "source": "https://www.jbswear.com.au/product-detail/-in-product/2LPS",
+     "source_note": "Garment measurements published on the JB's wear product page for style 2LPS (JB's Ladies 210 Polo). Chest/bust = half chest measured flat 2cm below the armhole; SP = shoulder-point length; CB = centre-back length (definitions from jbswear.com.au/general/sizing-specifications). JB's publishes no brand-wide body chart; each style has its own spec and other styles differ. Unit not printed on the table; values are cm (consistent with JB's diagrams). JB's allows 5% tolerance.",
+     "styles": [
+      "2LPS"
+     ]
+    },
+    {
+     "id": "jbs-womens-tee",
+     "title": "Ladies tee",
+     "applies_to": "ladies t-shirts",
+     "gender": "womens",
+     "measure": "garment",
+     "unit": "cm",
+     "columns": [
+      "Size",
+      "SP length",
+      "Bust (half, flat)"
+     ],
+     "rows": [
+      [
+       "6",
+       "60.5",
+       "41"
+      ],
+      [
+       "8",
+       "62.5",
+       "43.5"
+      ],
+      [
+       "10",
+       "64.5",
+       "46"
+      ],
+      [
+       "12",
+       "66.5",
+       "48.5"
+      ],
+      [
+       "14",
+       "68.5",
+       "51"
+      ],
+      [
+       "16",
+       "70.5",
+       "53.5"
+      ],
+      [
+       "18",
+       "72.5",
+       "56"
+      ],
+      [
+       "20",
+       "73.5",
+       "58.5"
+      ],
+      [
+       "22",
+       "74.5",
+       "61"
+      ],
+      [
+       "24",
+       "75.5",
+       "63.5"
+      ]
+     ],
+     "source": "https://www.jbswear.com.au/product-detail/-in-product/1LHT",
+     "source_note": "Garment measurements published on the JB's wear product page for style 1LHT (JB's Ladies Tee). Chest/bust = half chest measured flat 2cm below the armhole; SP = shoulder-point length; CB = centre-back length (definitions from jbswear.com.au/general/sizing-specifications). JB's publishes no brand-wide body chart; each style has its own spec and other styles differ. Unit not printed on the table; values are cm (consistent with JB's diagrams). JB's allows 5% tolerance.",
+     "styles": [
+      "1LHT"
+     ]
+    },
+    {
+     "id": "jbs-womens-shirt",
+     "title": "Ladies poplin shirt",
+     "applies_to": "ladies business shirts",
+     "gender": "womens",
+     "measure": "garment",
+     "unit": "cm",
+     "columns": [
+      "Size",
+      "Bust (half, flat)",
+      "CB length"
+     ],
+     "rows": [
+      [
+       "6",
+       "47",
+       "65"
+      ],
+      [
+       "8",
+       "49.5",
+       "67"
+      ],
+      [
+       "10",
+       "52",
+       "69"
+      ],
+      [
+       "12",
+       "54.5",
+       "71"
+      ],
+      [
+       "14",
+       "57",
+       "73"
+      ],
+      [
+       "16",
+       "60.5",
+       "73"
+      ],
+      [
+       "18",
+       "63.5",
+       "74"
+      ],
+      [
+       "20",
+       "67",
+       "74"
+      ],
+      [
+       "22",
+       "70.5",
+       "75"
+      ]
+     ],
+     "source": "https://www.jbswear.com.au/product-detail/-in-product/4LS",
+     "source_note": "Garment measurements published on the JB's wear product page for style 4LS (JB's Ladies L/S & S/S Original Poplin Shirt). Chest/bust = half chest measured flat 2cm below the armhole; SP = shoulder-point length; CB = centre-back length (definitions from jbswear.com.au/general/sizing-specifications). JB's publishes no brand-wide body chart; each style has its own spec and other styles differ. Unit not printed on the table; values are cm (consistent with JB's diagrams). JB's allows 5% tolerance.",
+     "styles": [
+      "4LS"
+     ]
+    },
+    {
+     "id": "jbs-kids-polo",
+     "title": "Kids polo",
+     "applies_to": "kids polos",
+     "gender": "kids",
+     "measure": "garment",
+     "unit": "cm",
+     "columns": [
+      "Size",
+      "Chest (half, flat)",
+      "SP length"
+     ],
+     "rows": [
+      [
+       "2",
+       "34.5",
+       "44"
+      ],
+      [
+       "4",
+       "37.5",
+       "48"
+      ],
+      [
+       "6",
+       "40.5",
+       "52"
+      ],
+      [
+       "8",
+       "43.5",
+       "56"
+      ],
+      [
+       "10",
+       "46",
+       "60"
+      ],
+      [
+       "12",
+       "48.5",
+       "64"
+      ],
+      [
+       "14",
+       "51",
+       "67"
+      ]
+     ],
+     "source": "https://www.jbswear.com.au/product-detail/-in-product/2KP",
+     "source_note": "Garment measurements published on the JB's wear product page for style 2KP (JB's Kids 210 Polo). Chest/bust = half chest measured flat 2cm below the armhole; SP = shoulder-point length; CB = centre-back length (definitions from jbswear.com.au/general/sizing-specifications). JB's publishes no brand-wide body chart; each style has its own spec and other styles differ. Unit not printed on the table; values are cm (consistent with JB's diagrams). JB's allows 5% tolerance.",
+     "styles": [
+      "2KP"
+     ]
+    },
+    {
+     "id": "jbs-kids-tee",
+     "title": "Kids tee",
+     "applies_to": "kids t-shirts",
+     "gender": "kids",
+     "measure": "garment",
+     "unit": "cm",
+     "columns": [
+      "Size",
+      "Chest (half, flat)",
+      "SP length"
+     ],
+     "rows": [
+      [
+       "2",
+       "34",
+       "43"
+      ],
+      [
+       "4",
+       "36.5",
+       "47"
+      ],
+      [
+       "6",
+       "39",
+       "51"
+      ],
+      [
+       "8",
+       "41.5",
+       "55.5"
+      ],
+      [
+       "10",
+       "44.5",
+       "60"
+      ],
+      [
+       "12",
+       "47.5",
+       "64.5"
+      ],
+      [
+       "14",
+       "50",
+       "67.5"
+      ]
+     ],
+     "source": "https://www.jbswear.com.au/product-detail/-in-product/1KT",
+     "source_note": "Garment measurements published on the JB's wear product page for style 1KT (JB's Kids Tee). Chest/bust = half chest measured flat 2cm below the armhole; SP = shoulder-point length; CB = centre-back length (definitions from jbswear.com.au/general/sizing-specifications). JB's publishes no brand-wide body chart; each style has its own spec and other styles differ. Unit not printed on the table; values are cm (consistent with JB's diagrams). JB's allows 5% tolerance.",
+     "styles": [
+      "1KT"
+     ]
+    },
+    {
+     "id": "jbs-mens-work-pants-regular",
+     "title": "Work pants - regular fit sizes",
+     "applies_to": "work trousers & cargo pants (6MT, 6MP, 6NMP, 6MCP, 6MMP share this spec)",
+     "gender": "mens",
+     "measure": "garment",
+     "unit": "cm",
+     "columns": [
+      "Size (waist)",
+      "Inner leg"
+     ],
+     "rows": [
+      [
+       "67R",
+       "69"
+      ],
+      [
+       "72R",
+       "72"
+      ],
+      [
+       "77R",
+       "75"
+      ],
+      [
+       "82R",
+       "78"
+      ],
+      [
+       "87R",
+       "80"
+      ],
+      [
+       "92R",
+       "83"
+      ],
+      [
+       "97R",
+       "84"
+      ],
+      [
+       "102R",
+       "85"
+      ],
+      [
+       "107R",
+       "86.5"
+      ],
+      [
+       "112R",
+       "88"
+      ]
+     ],
+     "source": "https://www.jbswear.com.au/product-detail/-in-product/6MT",
+     "source_note": "Garment measurements published on the JB's wear product page for style 6MT (JB's Mercerised Work Trouser). Chest/bust = half chest measured flat 2cm below the armhole; SP = shoulder-point length; CB = centre-back length (definitions from jbswear.com.au/general/sizing-specifications). JB's publishes no brand-wide body chart; each style has its own spec and other styles differ. Unit not printed on the table; values are cm (consistent with JB's diagrams). JB's allows 5% tolerance. Size label is the waist size in cm (R = regular). Identical inner-leg tables published for 6MP, 6NMP, 6MCP and 6MMP.",
+     "styles": [
+      "6MT",
+      "6MP",
+      "6NMP",
+      "6MCP",
+      "6MMP"
+     ]
+    },
+    {
+     "id": "jbs-mens-work-pants-stout",
+     "title": "Work pants - stout fit sizes",
+     "applies_to": "work trousers & cargo pants, stout sizes",
+     "gender": "mens",
+     "measure": "garment",
+     "unit": "cm",
+     "columns": [
+      "Size (waist)",
+      "Inner leg"
+     ],
+     "rows": [
+      [
+       "87S",
+       "71"
+      ],
+      [
+       "92S",
+       "73"
+      ],
+      [
+       "97S",
+       "75"
+      ],
+      [
+       "102S",
+       "78"
+      ],
+      [
+       "107S",
+       "80"
+      ],
+      [
+       "112S",
+       "81"
+      ],
+      [
+       "117S",
+       "81.5"
+      ],
+      [
+       "122S",
+       "82"
+      ],
+      [
+       "127S",
+       "82.5"
+      ],
+      [
+       "132S",
+       "83"
+      ]
+     ],
+     "source": "https://www.jbswear.com.au/product-detail/-in-product/6MT",
+     "source_note": "Garment measurements published on the JB's wear product page for style 6MT (JB's Mercerised Work Trouser). Chest/bust = half chest measured flat 2cm below the armhole; SP = shoulder-point length; CB = centre-back length (definitions from jbswear.com.au/general/sizing-specifications). JB's publishes no brand-wide body chart; each style has its own spec and other styles differ. Unit not printed on the table; values are cm (consistent with JB's diagrams). JB's allows 5% tolerance. Size label is the waist size in cm (S = stout). Identical tables published for 6MP, 6NMP, 6MCP and 6MMP.",
+     "styles": [
+      "6MT",
+      "6MP",
+      "6NMP",
+      "6MCP",
+      "6MMP"
+     ]
+    },
+    {
+     "id": "jbs-kids-work-pants",
+     "title": "Kids work cargo pant",
+     "applies_to": "kids cargo pants",
+     "gender": "kids",
+     "measure": "garment",
+     "unit": "cm",
+     "columns": [
+      "Size",
+      "Waist",
+      "Inner leg",
+      "Waist (stretched)"
+     ],
+     "rows": [
+      [
+       "4",
+       "56",
+       "45",
+       "66"
+      ],
+      [
+       "6",
+       "58",
+       "52",
+       "68"
+      ],
+      [
+       "8",
+       "60",
+       "58",
+       "70"
+      ],
+      [
+       "10",
+       "64",
+       "63",
+       "74"
+      ],
+      [
+       "12",
+       "68",
+       "68",
+       "78"
+      ]
+     ],
+     "source": "https://www.jbswear.com.au/product-detail/-in-product/6MP",
+     "source_note": "Garment measurements published on the JB's wear product page for style 6MP (JB's Adults and Kids Mercerised Work Cargo Pant). Chest/bust = half chest measured flat 2cm below the armhole; SP = shoulder-point length; CB = centre-back length (definitions from jbswear.com.au/general/sizing-specifications). JB's publishes no brand-wide body chart; each style has its own spec and other styles differ. Unit not printed on the table; values are cm (consistent with JB's diagrams). JB's allows 5% tolerance.",
+     "styles": [
+      "6MP"
+     ]
+    },
+    {
+     "id": "jbs-mens-corporate-trouser",
+     "title": "Mens corporate trouser",
+     "applies_to": "mens dress/corporate trousers",
+     "gender": "mens",
+     "measure": "garment",
+     "unit": "cm",
+     "columns": [
+      "Size",
+      "Waist",
+      "Inner leg"
+     ],
+     "rows": [
+      [
+       "72",
+       "77",
+       "79"
+      ],
+      [
+       "77",
+       "82",
+       "80"
+      ],
+      [
+       "82",
+       "85",
+       "81"
+      ],
+      [
+       "87",
+       "90",
+       "82"
+      ],
+      [
+       "92",
+       "95",
+       "83"
+      ],
+      [
+       "97",
+       "100",
+       "84"
+      ],
+      [
+       "102",
+       "105",
+       "85"
+      ],
+      [
+       "107",
+       "110",
+       "86"
+      ],
+      [
+       "112",
+       "115",
+       "87"
+      ],
+      [
+       "117",
+       "120",
+       "88"
+      ],
+      [
+       "122",
+       "125",
+       "88"
+      ]
+     ],
+     "source": "https://www.jbswear.com.au/product-detail/-in-product/4MMT",
+     "source_note": "Garment measurements published on the JB's wear product page for style 4MMT (JB's Mens Mech Stretch Corporate Trouser). Chest/bust = half chest measured flat 2cm below the armhole; SP = shoulder-point length; CB = centre-back length (definitions from jbswear.com.au/general/sizing-specifications). JB's publishes no brand-wide body chart; each style has its own spec and other styles differ. Unit not printed on the table; values are cm (consistent with JB's diagrams). JB's allows 5% tolerance. Size labels are nominal waist sizes; the WAIST row is the garment's measured waist.",
+     "styles": [
+      "4MMT"
+     ]
+    },
+    {
+     "id": "jbs-womens-corporate-pant",
+     "title": "Ladies corporate pant",
+     "applies_to": "ladies corporate pants",
+     "gender": "womens",
+     "measure": "garment",
+     "unit": "cm",
+     "columns": [
+      "Size",
+      "Inner leg",
+      "Half waist (stretched)",
+      "Half waist (relaxed)"
+     ],
+     "rows": [
+      [
+       "6",
+       "67",
+       "46",
+       "30"
+      ],
+      [
+       "8",
+       "69",
+       "48",
+       "33.5"
+      ],
+      [
+       "10",
+       "71",
+       "50",
+       "35.5"
+      ],
+      [
+       "12",
+       "72",
+       "52",
+       "38"
+      ],
+      [
+       "14",
+       "73",
+       "54",
+       "40.5"
+      ],
+      [
+       "16",
+       "73",
+       "56",
+       "43"
+      ],
+      [
+       "18",
+       "74",
+       "58",
+       "45.5"
+      ],
+      [
+       "20",
+       "74",
+       "61",
+       "48.5"
+      ],
+      [
+       "22",
+       "75",
+       "63",
+       "51.5"
+      ],
+      [
+       "24",
+       "75",
+       "65",
+       "54.5"
+      ]
+     ],
+     "source": "https://www.jbswear.com.au/product-detail/-in-product/4PP1",
+     "source_note": "Garment measurements published on the JB's wear product page for style 4PP1 (JB's Ladies Stretch Corporate Pant). Chest/bust = half chest measured flat 2cm below the armhole; SP = shoulder-point length; CB = centre-back length (definitions from jbswear.com.au/general/sizing-specifications). JB's publishes no brand-wide body chart; each style has its own spec and other styles differ. Unit not printed on the table; values are cm (consistent with JB's diagrams). JB's allows 5% tolerance.",
+     "styles": [
+      "4PP1"
+     ]
+    }
+   ]
+  },
+  {
+   "brand": "Fashion Biz (Biz Collection, Biz Corporates, Biz Care)",
+   "charts": [
+    {
+     "id": "biz-mens-tops",
+     "title": "Men's shirts, jackets & outerwear",
+     "applies_to": "shirts, polos, tees, jackets, outerwear, knitwear (men's/unisex alpha sizes)",
+     "gender": "mens",
+     "measure": "body",
+     "unit": "cm",
+     "columns": [
+      "Size",
+      "Neck",
+      "Chest",
+      "Waist"
+     ],
+     "rows": [
+      [
+       "XXS",
+       "34",
+       "87",
+       "72"
+      ],
+      [
+       "XS",
+       "36",
+       "92",
+       "77"
+      ],
+      [
+       "S",
+       "38",
+       "97",
+       "82"
+      ],
+      [
+       "M",
+       "40",
+       "102",
+       "87"
+      ],
+      [
+       "L",
+       "42",
+       "107",
+       "92"
+      ],
+      [
+       "XL",
+       "44",
+       "112",
+       "97"
+      ],
+      [
+       "2XL",
+       "46",
+       "117",
+       "102"
+      ],
+      [
+       "3XL",
+       "50",
+       "127",
+       "112"
+      ],
+      [
+       "4XL",
+       "54",
+       "137",
+       "122"
+      ],
+      [
+       "5XL",
+       "56",
+       "147",
+       "132"
+      ],
+      [
+       "6XL",
+       "58",
+       "157",
+       "142"
+      ],
+      [
+       "7XL",
+       "58",
+       "167",
+       "152"
+      ],
+      [
+       "8XL",
+       "58",
+       "177",
+       "162"
+      ]
+     ],
+     "source": "https://www.fashionbiz.com.au/size-guide",
+     "source_note": "Official Fashion Biz 'Body Size and Fit Guide' (all Fashion Biz brands; every Biz Collection / Biz Corporates / Biz Care product page links to it via 'VIEW BODY SIZE AND FIT GUIDE'). bizcollection.com.au and bizcorporates.com now redirect to fashionbiz.com.au. Brand states: guide only, sizing varies by style/fabric/fit; waist measured at natural waist. cm values only (page also shows inches). Numbers read from the page's own data bundle (/_next/static/chunks/app/size-guide/page-4e2d4f065dca48b2.js)."
+    },
+    {
+     "id": "biz-mens-pants",
+     "title": "Men's trousers",
+     "applies_to": "men's trousers, shorts, cargo pants",
+     "gender": "mens",
+     "measure": "body",
+     "unit": "cm",
+     "columns": [
+      "Size",
+      "Waist",
+      "Inseam (regular)",
+      "Inseam (stout)"
+     ],
+     "rows": [
+      [
+       "72/XXS",
+       "72",
+       "80",
+       "-"
+      ],
+      [
+       "77/XS",
+       "77",
+       "81",
+       "-"
+      ],
+      [
+       "82/S",
+       "82",
+       "81",
+       "-"
+      ],
+      [
+       "87/M",
+       "87",
+       "82",
+       "-"
+      ],
+      [
+       "92/L",
+       "92",
+       "82",
+       "-"
+      ],
+      [
+       "97/XL",
+       "97",
+       "83",
+       "-"
+      ],
+      [
+       "102/2XL",
+       "102",
+       "83",
+       "-"
+      ],
+      [
+       "107/2XL",
+       "107",
+       "83",
+       "-"
+      ],
+      [
+       "112/3XL",
+       "112",
+       "84",
+       "81"
+      ],
+      [
+       "117/3XL",
+       "117",
+       "84",
+       "81"
+      ],
+      [
+       "122/4XL",
+       "122",
+       "84",
+       "81"
+      ],
+      [
+       "127/4XL",
+       "127",
+       "84",
+       "81"
+      ],
+      [
+       "132/5XL",
+       "132",
+       "84",
+       "82"
+      ],
+      [
+       "137/5XL",
+       "137",
+       "84",
+       "82"
+      ],
+      [
+       "142/6XL",
+       "142",
+       "-",
+       "-"
+      ],
+      [
+       "147/6XL",
+       "147",
+       "-",
+       "-"
+      ],
+      [
+       "152/7XL",
+       "152",
+       "-",
+       "-"
+      ],
+      [
+       "157/7XL",
+       "157",
+       "-",
+       "-"
+      ],
+      [
+       "162/8XL",
+       "162",
+       "-",
+       "-"
+      ],
+      [
+       "167/8XL",
+       "167",
+       "-",
+       "-"
+      ]
+     ],
+     "source": "https://www.fashionbiz.com.au/size-guide",
+     "source_note": "Official Fashion Biz 'Body Size and Fit Guide' (all Fashion Biz brands; every Biz Collection / Biz Corporates / Biz Care product page links to it via 'VIEW BODY SIZE AND FIT GUIDE'). bizcollection.com.au and bizcorporates.com now redirect to fashionbiz.com.au. Brand states: guide only, sizing varies by style/fabric/fit; waist measured at natural waist. cm values only (page also shows inches). Numbers read from the page's own data bundle (/_next/static/chunks/app/size-guide/page-4e2d4f065dca48b2.js). Size label is waist/alpha equivalent as printed. '-' = not offered in that leg length."
+    },
+    {
+     "id": "biz-mens-overalls",
+     "title": "Men's overalls",
+     "applies_to": "overalls / coveralls",
+     "gender": "mens",
+     "measure": "body",
+     "unit": "cm",
+     "columns": [
+      "Size",
+      "Chest",
+      "Waist"
+     ],
+     "rows": [
+      [
+       "3/77",
+       "87",
+       "77"
+      ],
+      [
+       "4/82",
+       "92",
+       "82"
+      ],
+      [
+       "5/87",
+       "97",
+       "87"
+      ],
+      [
+       "6/92",
+       "102",
+       "92"
+      ],
+      [
+       "7/97",
+       "107",
+       "97"
+      ],
+      [
+       "8/102",
+       "112",
+       "102"
+      ],
+      [
+       "9/107",
+       "117",
+       "107"
+      ],
+      [
+       "10/112",
+       "122",
+       "112"
+      ],
+      [
+       "11/112",
+       "127",
+       "117"
+      ],
+      [
+       "12/122",
+       "132",
+       "122"
+      ]
+     ],
+     "source": "https://www.fashionbiz.com.au/size-guide",
+     "source_note": "Official Fashion Biz 'Body Size and Fit Guide' (all Fashion Biz brands; every Biz Collection / Biz Corporates / Biz Care product page links to it via 'VIEW BODY SIZE AND FIT GUIDE'). bizcollection.com.au and bizcorporates.com now redirect to fashionbiz.com.au. Brand states: guide only, sizing varies by style/fabric/fit; waist measured at natural waist. cm values only (page also shows inches). Numbers read from the page's own data bundle (/_next/static/chunks/app/size-guide/page-4e2d4f065dca48b2.js)."
+    },
+    {
+     "id": "biz-womens",
+     "title": "Women's (tops, pants, skirts)",
+     "applies_to": "all women's garments: tops, shirts, polos, jackets, pants, skirts, dresses",
+     "gender": "womens",
+     "measure": "body",
+     "unit": "cm",
+     "columns": [
+      "Size (AU/NZ)",
+      "Alpha size",
+      "US/CA size",
+      "Bust",
+      "Waist",
+      "Hip"
+     ],
+     "rows": [
+      [
+       "4",
+       "XXS",
+       "0",
+       "75-77",
+       "57-59",
+       "84-86"
+      ],
+      [
+       "6",
+       "XXS",
+       "2",
+       "78-82",
+       "60-64",
+       "87-91"
+      ],
+      [
+       "8",
+       "XS",
+       "4",
+       "83-87",
+       "65-69",
+       "92-96"
+      ],
+      [
+       "10",
+       "S",
+       "6",
+       "88-92",
+       "70-74",
+       "97-101"
+      ],
+      [
+       "12",
+       "M",
+       "8",
+       "93-97",
+       "75-79",
+       "102-106"
+      ],
+      [
+       "14",
+       "L",
+       "10",
+       "98-102",
+       "80-84",
+       "107-111"
+      ],
+      [
+       "16",
+       "XL",
+       "12",
+       "103-108",
+       "85-90",
+       "112-117"
+      ],
+      [
+       "18",
+       "2XL",
+       "14",
+       "109-114",
+       "91-96",
+       "118-123"
+      ],
+      [
+       "20",
+       "2XL",
+       "16",
+       "115-119",
+       "97-101",
+       "124-128"
+      ],
+      [
+       "22",
+       "3XL",
+       "18",
+       "120-124",
+       "102-106",
+       "129-133"
+      ],
+      [
+       "24",
+       "3XL",
+       "20",
+       "125-129",
+       "107-111",
+       "134-138"
+      ],
+      [
+       "26",
+       "4XL",
+       "22",
+       "130-134",
+       "112-116",
+       "139-143"
+      ],
+      [
+       "28",
+       "4XL",
+       "24",
+       "135-139",
+       "117-121",
+       "144-148"
+      ],
+      [
+       "30",
+       "5XL",
+       "26",
+       "140-144",
+       "122-126",
+       "149-153"
+      ],
+      [
+       "32",
+       "5XL",
+       "28",
+       "-",
+       "127-131",
+       "154-158"
+      ]
+     ],
+     "source": "https://www.fashionbiz.com.au/size-guide",
+     "source_note": "Official Fashion Biz 'Body Size and Fit Guide' (all Fashion Biz brands; every Biz Collection / Biz Corporates / Biz Care product page links to it via 'VIEW BODY SIZE AND FIT GUIDE'). bizcollection.com.au and bizcorporates.com now redirect to fashionbiz.com.au. Brand states: guide only, sizing varies by style/fabric/fit; waist measured at natural waist. cm values only (page also shows inches). Numbers read from the page's own data bundle (/_next/static/chunks/app/size-guide/page-4e2d4f065dca48b2.js). One women's body chart covers tops and bottoms. Alpha sizes XXS, 2XL, 3XL, 4XL and 5XL each span two AU sizes on the page (rowspan), reproduced on both rows. Size 32 has no bust value ('-'). Brand tip: if waist and hip suggest different sizes, order by hip."
+    },
+    {
+     "id": "biz-kids",
+     "title": "Kids",
+     "applies_to": "kids polos, tees, jackets, pants",
+     "gender": "kids",
+     "measure": "body",
+     "unit": "cm",
+     "columns": [
+      "Size",
+      "Alpha size",
+      "Height",
+      "Chest",
+      "Waist"
+     ],
+     "rows": [
+      [
+       "2",
+       "XS",
+       "99-104",
+       "55.5-57",
+       "53-54"
+      ],
+      [
+       "4",
+       "XS",
+       "105-110",
+       "57.5-59",
+       "54.5-55.5"
+      ],
+      [
+       "6",
+       "S",
+       "111-122",
+       "59.5-63",
+       "56-58.5"
+      ],
+      [
+       "8",
+       "S",
+       "123-128",
+       "63.5-66",
+       "59-61"
+      ],
+      [
+       "10",
+       "M",
+       "129-140",
+       "66.5-72",
+       "61.5-66"
+      ],
+      [
+       "12",
+       "M",
+       "141-152",
+       "72.5-78",
+       "66.5-71"
+      ],
+      [
+       "14",
+       "L",
+       "153-158",
+       "78.5-82",
+       "71.5-73.5"
+      ],
+      [
+       "16",
+       "L",
+       "159-170",
+       "82.5-89",
+       "74-77.5"
+      ]
+     ],
+     "source": "https://www.fashionbiz.com.au/size-guide",
+     "source_note": "Official Fashion Biz 'Body Size and Fit Guide' (all Fashion Biz brands; every Biz Collection / Biz Corporates / Biz Care product page links to it via 'VIEW BODY SIZE AND FIT GUIDE'). bizcollection.com.au and bizcorporates.com now redirect to fashionbiz.com.au. Brand states: guide only, sizing varies by style/fabric/fit; waist measured at natural waist. cm values only (page also shows inches). Numbers read from the page's own data bundle (/_next/static/chunks/app/size-guide/page-4e2d4f065dca48b2.js). Alpha sizes XS/S/M/L each span two numeric sizes on the page (rowspan), reproduced on both rows."
+    }
+   ]
+  },
+  {
+   "brand": "Altama",
+   "charts": [
+    {
+     "id": "altama-boots",
+     "title": "Boots (international conversion)",
+     "applies_to": "boots, shoes",
+     "gender": "unisex",
+     "measure": "conversion",
+     "unit": "",
+     "columns": [
+      "USA/CA Men's",
+      "USA/CA Women's",
+      "UK",
+      "Australia",
+      "Europe",
+      "Mexico",
+      "Japan"
+     ],
+     "rows": [
+      [
+       "3.5",
+       "5",
+       "2.5",
+       "2.5",
+       "34.5",
+       "2",
+       "21.5"
+      ],
+      [
+       "4",
+       "5.5",
+       "3",
+       "3",
+       "35",
+       "2.5",
+       "22"
+      ],
+      [
+       "4.5",
+       "6",
+       "3.5",
+       "3.5",
+       "36",
+       "3",
+       "22.5"
+      ],
+      [
+       "5",
+       "6.5",
+       "4",
+       "4",
+       "37",
+       "3.5",
+       "23"
+      ],
+      [
+       "5.5",
+       "7",
+       "4.5",
+       "4.5",
+       "37.5",
+       "4",
+       "23.5"
+      ],
+      [
+       "6",
+       "7.5",
+       "5",
+       "5",
+       "38",
+       "4.5",
+       "24"
+      ],
+      [
+       "6.5",
+       "8",
+       "5.5",
+       "5.5",
+       "38.5",
+       "5",
+       "24.5"
+      ],
+      [
+       "7",
+       "8.5",
+       "6",
+       "6",
+       "39",
+       "5.5",
+       "25"
+      ],
+      [
+       "7.5",
+       "9",
+       "6.5",
+       "6.5",
+       "40",
+       "6",
+       "25.5"
+      ],
+      [
+       "8",
+       "9.5",
+       "7",
+       "7",
+       "41",
+       "6.5",
+       "26"
+      ],
+      [
+       "8.5",
+       "10",
+       "7.5",
+       "7.5",
+       "41.5",
+       "7",
+       "26.5"
+      ],
+      [
+       "9",
+       "10.5",
+       "8",
+       "8",
+       "42",
+       "7.5",
+       "27"
+      ],
+      [
+       "9.5",
+       "11",
+       "8.5",
+       "8.5",
+       "42.5",
+       "8",
+       "27.5"
+      ],
+      [
+       "10",
+       "",
+       "9",
+       "9",
+       "43",
+       "8.5",
+       "28"
+      ],
+      [
+       "10.5",
+       "",
+       "9.5",
+       "9.5",
+       "43.5",
+       "9",
+       "28.5"
+      ],
+      [
+       "11",
+       "",
+       "10",
+       "10",
+       "44",
+       "9.5",
+       "29"
+      ],
+      [
+       "11.5",
+       "",
+       "10.5",
+       "10.5",
+       "45",
+       "10",
+       "29.5"
+      ],
+      [
+       "12",
+       "",
+       "11",
+       "11",
+       "46",
+       "10.5",
+       "30"
+      ],
+      [
+       "13",
+       "",
+       "12",
+       "12",
+       "47",
+       "11.5",
+       "31"
+      ],
+      [
+       "14",
+       "",
+       "13",
+       "13",
+       "48",
+       "12.5",
+       "32"
+      ],
+      [
+       "15",
+       "",
+       "14",
+       "14",
+       "49",
+       "13.5",
+       "33"
+      ],
+      [
+       "16",
+       "",
+       "15",
+       "15",
+       "50",
+       "14.5",
+       "34"
+      ]
+     ],
+     "source": "https://originalfootwear.canto.com/direct/image/13anh0jq1d66h88okttgjojc3s/rfIeZvACHAHuYToWBHRenVV7Sf0/original?content-type=image%2Fjpeg&name=SizeChart_Official_AddOn.jpg",
+     "source_note": "Shown on Altama product pages at https://originalfootwear.com/products/altama-maritime-assault-mid-1 (altama.com links to originalfootwear.com for its store). Chart image 'SizeChart_Official_AddOn.jpg' published by Original Footwear Co. (parent of Altama and Original S.W.A.T.; altama.com and originalswat.com link to originalfootwear.com for shopping). The same image appears on both Original S.W.A.T. and Altama product pages. Transcribed from the image. Chart footnote: 'This website uses US sizing'. Women's column blank above men's 12.5-equivalent columns (women's stops at 11 = men's 9.5). No foot-length column; Japan row is the Japanese size system (cm-based) as printed. Widths sold: Regular (R) and Wide (W) on many models, but no width measurements are published."
+    },
+    {
+     "id": "altama-maritime-assault",
+     "title": "Maritime Assault sizing chart",
+     "applies_to": "Altama Maritime Assault boots (Low and Mid)",
+     "gender": "mens",
+     "measure": "product",
+     "unit": "mm",
+     "columns": [
+      "Men's US Size",
+      "Width (mm)",
+      "Length (mm)"
+     ],
+     "rows": [
+      [
+       "5",
+       "79.85",
+       "240.7"
+      ],
+      [
+       "5.5",
+       "85.46",
+       "240.7"
+      ],
+      [
+       "6",
+       "81.97",
+       "249.16"
+      ],
+      [
+       "6.5",
+       "87.58",
+       "249.16"
+      ],
+      [
+       "7",
+       "84.09",
+       "257.62"
+      ],
+      [
+       "7.5",
+       "89.70",
+       "257.62"
+      ],
+      [
+       "8",
+       "86.21",
+       "266.08"
+      ],
+      [
+       "8.5",
+       "91.82",
+       "266.08"
+      ],
+      [
+       "9",
+       "88.33",
+       "274.54"
+      ],
+      [
+       "9.5",
+       "93.94",
+       "274.54"
+      ],
+      [
+       "10",
+       "90.45",
+       "283"
+      ],
+      [
+       "10.5",
+       "96.06",
+       "283"
+      ],
+      [
+       "11",
+       "92.57",
+       "291.46"
+      ],
+      [
+       "11.5",
+       "98.18",
+       "291.46"
+      ],
+      [
+       "12",
+       "94.69",
+       "299.92"
+      ],
+      [
+       "13",
+       "96.81",
+       "308.38"
+      ],
+      [
+       "14",
+       "98.93",
+       "316.84"
+      ],
+      [
+       "15",
+       "101.05",
+       "325.30"
+      ]
+     ],
+     "source": "https://originalfootwear.canto.com/direct/image/7s12hom9i122d0ntau6i5ah348/AAj14BiQGrx4qlx_b-361egmUUo/original?content-type=image%2Fpng&name=MA_SizeChart.png",
+     "source_note": "Model-specific chart image from the Altama Maritime Assault product page on originalfootwear.com. The drawing shows width/length arrows over an outsole/footbed outline, so these are most likely boot (footbed) dimensions, NOT foot length - do not present as foot length. Half sizes share the length of the whole size below and widths alternate (e.g. 5.5 wider than 6) exactly as printed; no 12.5/13.5/14.5 rows. Transcribed from the image."
+    }
+   ]
+  },
+  {
+   "brand": "Original S.W.A.T.",
+   "charts": [
+    {
+     "id": "originalswat-boots",
+     "title": "Boots (international conversion)",
+     "applies_to": "boots",
+     "gender": "unisex",
+     "measure": "conversion",
+     "unit": "",
+     "columns": [
+      "USA/CA Men's",
+      "USA/CA Women's",
+      "UK",
+      "Australia",
+      "Europe",
+      "Mexico",
+      "Japan"
+     ],
+     "rows": [
+      [
+       "3.5",
+       "5",
+       "2.5",
+       "2.5",
+       "34.5",
+       "2",
+       "21.5"
+      ],
+      [
+       "4",
+       "5.5",
+       "3",
+       "3",
+       "35",
+       "2.5",
+       "22"
+      ],
+      [
+       "4.5",
+       "6",
+       "3.5",
+       "3.5",
+       "36",
+       "3",
+       "22.5"
+      ],
+      [
+       "5",
+       "6.5",
+       "4",
+       "4",
+       "37",
+       "3.5",
+       "23"
+      ],
+      [
+       "5.5",
+       "7",
+       "4.5",
+       "4.5",
+       "37.5",
+       "4",
+       "23.5"
+      ],
+      [
+       "6",
+       "7.5",
+       "5",
+       "5",
+       "38",
+       "4.5",
+       "24"
+      ],
+      [
+       "6.5",
+       "8",
+       "5.5",
+       "5.5",
+       "38.5",
+       "5",
+       "24.5"
+      ],
+      [
+       "7",
+       "8.5",
+       "6",
+       "6",
+       "39",
+       "5.5",
+       "25"
+      ],
+      [
+       "7.5",
+       "9",
+       "6.5",
+       "6.5",
+       "40",
+       "6",
+       "25.5"
+      ],
+      [
+       "8",
+       "9.5",
+       "7",
+       "7",
+       "41",
+       "6.5",
+       "26"
+      ],
+      [
+       "8.5",
+       "10",
+       "7.5",
+       "7.5",
+       "41.5",
+       "7",
+       "26.5"
+      ],
+      [
+       "9",
+       "10.5",
+       "8",
+       "8",
+       "42",
+       "7.5",
+       "27"
+      ],
+      [
+       "9.5",
+       "11",
+       "8.5",
+       "8.5",
+       "42.5",
+       "8",
+       "27.5"
+      ],
+      [
+       "10",
+       "",
+       "9",
+       "9",
+       "43",
+       "8.5",
+       "28"
+      ],
+      [
+       "10.5",
+       "",
+       "9.5",
+       "9.5",
+       "43.5",
+       "9",
+       "28.5"
+      ],
+      [
+       "11",
+       "",
+       "10",
+       "10",
+       "44",
+       "9.5",
+       "29"
+      ],
+      [
+       "11.5",
+       "",
+       "10.5",
+       "10.5",
+       "45",
+       "10",
+       "29.5"
+      ],
+      [
+       "12",
+       "",
+       "11",
+       "11",
+       "46",
+       "10.5",
+       "30"
+      ],
+      [
+       "13",
+       "",
+       "12",
+       "12",
+       "47",
+       "11.5",
+       "31"
+      ],
+      [
+       "14",
+       "",
+       "13",
+       "13",
+       "48",
+       "12.5",
+       "32"
+      ],
+      [
+       "15",
+       "",
+       "14",
+       "14",
+       "49",
+       "13.5",
+       "33"
+      ],
+      [
+       "16",
+       "",
+       "15",
+       "15",
+       "50",
+       "14.5",
+       "34"
+      ]
+     ],
+     "source": "https://originalfootwear.canto.com/direct/image/13anh0jq1d66h88okttgjojc3s/rfIeZvACHAHuYToWBHRenVV7Sf0/original?content-type=image%2Fjpeg&name=SizeChart_Official_AddOn.jpg",
+     "source_note": "Shown on Original S.W.A.T. product pages at https://originalfootwear.com/products/classic-9 (originalswat.com links to originalfootwear.com for its store; originalswat.com/pages/size-chart is 404). Chart image 'SizeChart_Official_AddOn.jpg' published by Original Footwear Co. (parent of Altama and Original S.W.A.T.; altama.com and originalswat.com link to originalfootwear.com for shopping). The same image appears on both Original S.W.A.T. and Altama product pages. Transcribed from the image. Chart footnote: 'This website uses US sizing'. Women's column blank above men's 12.5-equivalent columns (women's stops at 11 = men's 9.5). No foot-length column; Japan row is the Japanese size system (cm-based) as printed. Widths sold: Regular (R) and Wide (W) on many models, but no width measurements are published."
+    }
+   ]
+  },
+  {
+   "brand": "5.11 Tactical",
+   "charts": [
+    {
+     "id": "511-footwear-mens",
+     "title": "Men's footwear",
+     "applies_to": "boots, shoes",
+     "gender": "mens",
+     "measure": "foot",
+     "unit": "cm",
+     "columns": [
+      "US Size",
+      "UK Size",
+      "EU Size",
+      "FR Size",
+      "CM (FOOT LENGTH)"
+     ],
+     "rows": [
+      [
+       "4",
+       "3",
+       "37",
+       "38",
+       "22"
+      ],
+      [
+       "5",
+       "4",
+       "37.5",
+       "39",
+       "23"
+      ],
+      [
+       "6",
+       "5",
+       "38.5",
+       "40",
+       "24"
+      ],
+      [
+       "6.5",
+       "5.5",
+       "39",
+       "40.5",
+       "24.5"
+      ],
+      [
+       "7",
+       "6",
+       "40",
+       "41",
+       "25"
+      ],
+      [
+       "7.5",
+       "6.5",
+       "40.5",
+       "41.5",
+       "25.5"
+      ],
+      [
+       "8",
+       "7",
+       "41",
+       "42",
+       "26"
+      ],
+      [
+       "8.5",
+       "7.5",
+       "42",
+       "42.5",
+       "26.5"
+      ],
+      [
+       "9",
+       "8",
+       "42.5",
+       "43",
+       "27"
+      ],
+      [
+       "9.5",
+       "8.5",
+       "43",
+       "43.5",
+       "27.5"
+      ],
+      [
+       "10",
+       "9",
+       "44",
+       "44",
+       "28"
+      ],
+      [
+       "10.5",
+       "9.5",
+       "44.5",
+       "44.5",
+       "28.5"
+      ],
+      [
+       "11",
+       "10",
+       "45",
+       "45",
+       "29"
+      ],
+      [
+       "11.5",
+       "10.5",
+       "45.5",
+       "45.5",
+       "29.5"
+      ],
+      [
+       "12",
+       "11",
+       "46",
+       "46",
+       "30"
+      ],
+      [
+       "13",
+       "12.5",
+       "47.5",
+       "47",
+       "31"
+      ],
+      [
+       "14",
+       "13",
+       "48.5",
+       "48",
+       "32"
+      ],
+      [
+       "15",
+       "14",
+       "49.5",
+       "",
+       "33"
+      ]
+     ],
+     "source": "https://www.511tactical.com/eu-en/customer-service/size-charts-metric",
+     "source_note": "5.11 EU site metric chart (the only 5.11 chart with foot length). FR Size blank for US 15 as published. The US-site chart (https://www.511tactical.com/size-charts) has the same US/UK/EU rows but lists UK 12 (not 12.5) for US 13 and no FR/CM rows. 5.11 says boots are ordered in US sizes; Wide offered on select styles in 7-13."
+    },
+    {
+     "id": "511-footwear-womens",
+     "title": "Women's footwear",
+     "applies_to": "boots, shoes",
+     "gender": "womens",
+     "measure": "foot",
+     "unit": "cm",
+     "columns": [
+      "US Size",
+      "UK Size",
+      "EU Size",
+      "FR Size",
+      "CM"
+     ],
+     "rows": [
+      [
+       "5",
+       "4",
+       "37",
+       "35",
+       "22"
+      ],
+      [
+       "6",
+       "4.5",
+       "37.5",
+       "36",
+       "23"
+      ],
+      [
+       "6.5",
+       "5",
+       "38",
+       "36.5",
+       "23.5"
+      ],
+      [
+       "7",
+       "5.5",
+       "38.5",
+       "37",
+       "24"
+      ],
+      [
+       "7.5",
+       "6",
+       "39",
+       "37.5",
+       "24.5"
+      ],
+      [
+       "8",
+       "6.5",
+       "40",
+       "38",
+       "25"
+      ],
+      [
+       "8.5",
+       "7",
+       "40.5",
+       "38.5",
+       "25.5"
+      ],
+      [
+       "9",
+       "7.5",
+       "41",
+       "39",
+       "26"
+      ],
+      [
+       "9.5",
+       "8",
+       "42",
+       "39.5",
+       "26.5"
+      ],
+      [
+       "10",
+       "8.5",
+       "43",
+       "40",
+       "27"
+      ]
+     ],
+     "source": "https://www.511tactical.com/eu-en/customer-service/size-charts-metric",
+     "source_note": "EU site metric chart. The US-site women's chart shows EU '4.5' for US 8.5 and '45' for US 10 (apparent typos); the EU-site values (40.5 and 43) are used here."
+    },
+    {
+     "id": "511-footwear-unisex-conversion",
+     "title": "Unisex footwear conversion (men's to women's)",
+     "applies_to": "unisex boots and shoes",
+     "gender": "unisex",
+     "measure": "foot",
+     "unit": "cm",
+     "columns": [
+      "Men's US Size",
+      "Women's US Size",
+      "CM"
+     ],
+     "rows": [
+      [
+       "-",
+       "5",
+       "21.5"
+      ],
+      [
+       "4",
+       "-",
+       "22"
+      ],
+      [
+       "-",
+       "6",
+       "22.5"
+      ],
+      [
+       "5",
+       "6.5",
+       "23"
+      ],
+      [
+       "-",
+       "7",
+       "23.5"
+      ],
+      [
+       "6",
+       "7.5",
+       "24"
+      ],
+      [
+       "6.5",
+       "8",
+       "24.5"
+      ],
+      [
+       "7",
+       "8.5",
+       "25"
+      ],
+      [
+       "7.5",
+       "9",
+       "25.5"
+      ],
+      [
+       "8",
+       "9.5",
+       "26"
+      ],
+      [
+       "8.5",
+       "10",
+       "26.5"
+      ],
+      [
+       "9",
+       "-",
+       "27"
+      ],
+      [
+       "9.5",
+       "11",
+       "27.5"
+      ],
+      [
+       "10",
+       "",
+       "28"
+      ],
+      [
+       "10.5",
+       "",
+       "28.5"
+      ],
+      [
+       "11",
+       "",
+       "29"
+      ],
+      [
+       "11.5",
+       "",
+       "29.5"
+      ],
+      [
+       "12",
+       "",
+       "30"
+      ],
+      [
+       "12.5",
+       "",
+       "30.5"
+      ],
+      [
+       "13",
+       "",
+       "31"
+      ],
+      [
+       "13.5",
+       "",
+       "31.5"
+      ],
+      [
+       "14",
+       "",
+       "32"
+      ],
+      [
+       "14.5",
+       "",
+       "32.5"
+      ],
+      [
+       "15",
+       "",
+       "33"
+      ]
+     ],
+     "source": "https://www.511tactical.com/size-charts",
+     "source_note": "From the 'Unisex Footwear Conversion' chart. 5.11 text: columns line up; example 'a Men's size 7 = Women's size 8.5'; dashes = sizes 5.11 does not carry. Women's row ends at 11 (empty cells after it are blank in the source). The CM row is labelled only 'CM'. The same chart also has UK and EU rows (not included here)."
+    }
+   ]
+  },
+  {
+   "brand": "KingGee",
+   "charts": [
+    {
+     "id": "kinggee-footwear-mens",
+     "title": "Men's shoes",
+     "applies_to": "boots, shoes",
+     "gender": "mens",
+     "measure": "foot",
+     "unit": "mm",
+     "columns": [
+      "AUS / UK",
+      "USA",
+      "European",
+      "Foot Length (mm)"
+     ],
+     "rows": [
+      [
+       "3",
+       "4",
+       "37",
+       "215"
+      ],
+      [
+       "4",
+       "5",
+       "38",
+       "225"
+      ],
+      [
+       "5",
+       "6",
+       "39",
+       "234"
+      ],
+      [
+       "5.5",
+       "6.5",
+       "39.5",
+       "237"
+      ],
+      [
+       "6",
+       "7",
+       "40",
+       "243"
+      ],
+      [
+       "6.5",
+       "7.5",
+       "40.5",
+       "246"
+      ],
+      [
+       "7",
+       "8",
+       "41",
+       "250"
+      ],
+      [
+       "7.5",
+       "8.5",
+       "41.5",
+       "254"
+      ],
+      [
+       "8",
+       "9",
+       "42",
+       "260"
+      ],
+      [
+       "8.5",
+       "9.5",
+       "42.5",
+       "264"
+      ],
+      [
+       "9",
+       "10",
+       "43",
+       "271"
+      ],
+      [
+       "9.5",
+       "10.5",
+       "43.5",
+       "274"
+      ],
+      [
+       "10",
+       "11",
+       "44",
+       "278"
+      ],
+      [
+       "10.5",
+       "11.5",
+       "44.5",
+       "282"
+      ],
+      [
+       "11",
+       "12",
+       "45",
+       "286"
+      ],
+      [
+       "12",
+       "13",
+       "46",
+       "295"
+      ],
+      [
+       "13",
+       "14",
+       "47",
+       "301"
+      ],
+      [
+       "14",
+       "15",
+       "48",
+       "311"
+      ],
+      [
+       "15",
+       "16",
+       "49",
+       "319"
+      ],
+      [
+       "16",
+       "17",
+       "50",
+       "328"
+      ]
+     ],
+     "source": "https://www.kinggee.com/fitting-guide/",
+     "source_note": "'Men's Shoes Size Guide' table on KingGee's Size Guide page. No AU/UK 11.5, 12.5 etc. rows are published."
+    },
+    {
+     "id": "kinggee-footwear-womens",
+     "title": "Women's shoes",
+     "applies_to": "boots, shoes",
+     "gender": "womens",
+     "measure": "foot",
+     "unit": "mm",
+     "columns": [
+      "AUS / USA",
+      "UK",
+      "European",
+      "Foot Length (mm)"
+     ],
+     "rows": [
+      [
+       "4",
+       "2",
+       "34",
+       "208"
+      ],
+      [
+       "5",
+       "3",
+       "35",
+       "216"
+      ],
+      [
+       "5.5",
+       "3.5",
+       "36",
+       "220"
+      ],
+      [
+       "6",
+       "4",
+       "37",
+       "225"
+      ],
+      [
+       "6.5",
+       "4.5",
+       "37.5",
+       "228"
+      ],
+      [
+       "7",
+       "5",
+       "38",
+       "234"
+      ],
+      [
+       "7.5",
+       "5.5",
+       "38.5",
+       "237"
+      ],
+      [
+       "8",
+       "6",
+       "39",
+       "243"
+      ],
+      [
+       "8.5",
+       "6.5",
+       "39.5",
+       "246"
+      ],
+      [
+       "9",
+       "7",
+       "40",
+       "250"
+      ],
+      [
+       "9.5",
+       "7.5",
+       "40.5",
+       "254"
+      ],
+      [
+       "10",
+       "8",
+       "41",
+       "260"
+      ],
+      [
+       "10.5",
+       "8.5",
+       "41.5",
+       "262"
+      ],
+      [
+       "11",
+       "9",
+       "43",
+       "271"
+      ]
+     ],
+     "source": "https://www.kinggee.com/fitting-guide/",
+     "source_note": "'Women's Shoes Size Guide' table. Note women's first column is AUS / USA (AU women's = US women's). EU jumps from 41.5 (10.5) to 43 (11) as published. Fitting page advises 8-10 mm gap between longest toe and end of footbed."
+    },
+    {
+     "id": "kinggee-mens-tops",
+     "title": "Men's tops",
+     "applies_to": "shirts, polos, tees, fleece",
+     "gender": "mens",
+     "measure": "body",
+     "unit": "cm",
+     "columns": [
+      "Size",
+      "Chest (cm)"
+     ],
+     "rows": [
+      [
+       "XXS",
+       "82"
+      ],
+      [
+       "XS",
+       "87"
+      ],
+      [
+       "S",
+       "92"
+      ],
+      [
+       "M",
+       "97"
+      ],
+      [
+       "L",
+       "102"
+      ],
+      [
+       "XL",
+       "110"
+      ],
+      [
+       "2XL",
+       "118"
+      ],
+      [
+       "3XL",
+       "126"
+      ],
+      [
+       "4XL",
+       "134"
+      ],
+      [
+       "5XL",
+       "142"
+      ],
+      [
+       "6XL",
+       "150"
+      ],
+      [
+       "7XL",
+       "158"
+      ]
+     ],
+     "source": "https://www.kinggee.com/au/fitting-guide",
+     "source_note": "Site headings: 'Men's Shirts / Polos / Tees / Fleece', 'Fits chest'."
+    },
+    {
+     "id": "kinggee-mens-pants",
+     "title": "Men's pants",
+     "applies_to": "work pants, jeans",
+     "gender": "mens",
+     "measure": "body",
+     "unit": "cm",
+     "columns": [
+      "Size",
+      "Waist (cm)",
+      "Inside leg (cm)"
+     ],
+     "rows": [
+      [
+       "67R",
+       "67",
+       "83"
+      ],
+      [
+       "72R",
+       "72",
+       "83"
+      ],
+      [
+       "77R",
+       "77",
+       "83"
+      ],
+      [
+       "82R",
+       "82",
+       "83"
+      ],
+      [
+       "87R",
+       "87",
+       "83"
+      ],
+      [
+       "92R",
+       "92",
+       "83"
+      ],
+      [
+       "97R",
+       "97",
+       "83"
+      ],
+      [
+       "102R",
+       "102",
+       "83"
+      ],
+      [
+       "107R",
+       "107",
+       "83"
+      ],
+      [
+       "112R",
+       "112",
+       "83"
+      ],
+      [
+       "117R",
+       "117",
+       "83"
+      ],
+      [
+       "122R",
+       "122",
+       "83"
+      ],
+      [
+       "127R",
+       "127",
+       "83"
+      ],
+      [
+       "87S",
+       "87",
+       "78"
+      ],
+      [
+       "92S",
+       "92",
+       "78"
+      ],
+      [
+       "97S",
+       "97",
+       "78"
+      ],
+      [
+       "102S",
+       "102",
+       "78"
+      ],
+      [
+       "107S",
+       "107",
+       "78"
+      ],
+      [
+       "112S",
+       "112",
+       "78"
+      ],
+      [
+       "117S",
+       "117",
+       "78"
+      ],
+      [
+       "122S",
+       "122",
+       "78"
+      ],
+      [
+       "127S",
+       "127",
+       "78"
+      ],
+      [
+       "132S",
+       "132",
+       "78"
+      ],
+      [
+       "137S",
+       "137",
+       "78"
+      ],
+      [
+       "142S",
+       "142",
+       "78"
+      ],
+      [
+       "147S",
+       "147",
+       "78"
+      ],
+      [
+       "152S",
+       "152",
+       "78"
+      ],
+      [
+       "74L",
+       "74",
+       "88"
+      ],
+      [
+       "79L",
+       "79",
+       "88"
+      ],
+      [
+       "84L",
+       "84",
+       "88"
+      ],
+      [
+       "89L",
+       "89",
+       "88"
+      ],
+      [
+       "94L",
+       "94",
+       "88"
+      ]
+     ],
+     "source": "https://www.kinggee.com/au/fitting-guide",
+     "source_note": "R = Regular, S = Short (also called Stout), L = Long. Waist is body waist; in-leg is the garment's leg seam as published."
+    },
+    {
+     "id": "kinggee-mens-shorts",
+     "title": "Men's shorts",
+     "applies_to": "shorts",
+     "gender": "mens",
+     "measure": "body",
+     "unit": "cm",
+     "columns": [
+      "Size",
+      "Waist (cm)"
+     ],
+     "rows": [
+      [
+       "67R",
+       "67"
+      ],
+      [
+       "72R",
+       "72"
+      ],
+      [
+       "77R",
+       "77"
+      ],
+      [
+       "82R",
+       "82"
+      ],
+      [
+       "87R",
+       "87"
+      ],
+      [
+       "92R",
+       "92"
+      ],
+      [
+       "97R",
+       "97"
+      ],
+      [
+       "102R",
+       "102"
+      ],
+      [
+       "107R",
+       "107"
+      ],
+      [
+       "112R",
+       "112"
+      ],
+      [
+       "117R",
+       "117"
+      ],
+      [
+       "122R",
+       "122"
+      ],
+      [
+       "127R",
+       "127"
+      ]
+     ],
+     "source": "https://www.kinggee.com/au/fitting-guide",
+     "source_note": ""
+    },
+    {
+     "id": "kinggee-mens-coveralls",
+     "title": "Men's coveralls",
+     "applies_to": "coveralls, overalls",
+     "gender": "mens",
+     "measure": "body",
+     "unit": "cm",
+     "columns": [
+      "Size",
+      "Waist (cm)",
+      "Chest (cm)",
+      "Inside leg (cm)"
+     ],
+     "rows": [
+      [
+       "67R",
+       "67",
+       "77",
+       "73"
+      ],
+      [
+       "72R",
+       "72",
+       "82",
+       "73"
+      ],
+      [
+       "77R",
+       "77",
+       "87",
+       "73"
+      ],
+      [
+       "82R",
+       "82",
+       "92",
+       "75"
+      ],
+      [
+       "87R",
+       "87",
+       "97",
+       "77"
+      ],
+      [
+       "92R",
+       "92",
+       "102",
+       "79"
+      ],
+      [
+       "97R",
+       "97",
+       "107",
+       "81"
+      ],
+      [
+       "102R",
+       "102",
+       "112",
+       "82"
+      ],
+      [
+       "107R",
+       "107",
+       "117",
+       "82"
+      ],
+      [
+       "112R",
+       "112",
+       "122",
+       "82"
+      ],
+      [
+       "117R",
+       "117",
+       "127",
+       "82"
+      ],
+      [
+       "122R",
+       "122",
+       "132",
+       "82"
+      ],
+      [
+       "127R",
+       "127",
+       "137",
+       "82"
+      ],
+      [
+       "87S",
+       "87",
+       "97",
+       "72"
+      ],
+      [
+       "92S",
+       "92",
+       "102",
+       "74"
+      ],
+      [
+       "97S",
+       "97",
+       "107",
+       "76"
+      ],
+      [
+       "102S",
+       "102",
+       "112",
+       "78"
+      ],
+      [
+       "107S",
+       "107",
+       "117",
+       "80"
+      ],
+      [
+       "112S",
+       "112",
+       "122",
+       "80"
+      ],
+      [
+       "117S",
+       "117",
+       "127",
+       "80"
+      ],
+      [
+       "122S",
+       "122",
+       "132",
+       "80"
+      ],
+      [
+       "127S",
+       "127",
+       "137",
+       "80"
+      ],
+      [
+       "132S",
+       "132",
+       "142",
+       "80"
+      ],
+      [
+       "137S",
+       "137",
+       "147",
+       "80"
+      ],
+      [
+       "142S",
+       "142",
+       "152",
+       "80"
+      ],
+      [
+       "147S",
+       "147",
+       "157",
+       "80"
+      ],
+      [
+       "152S",
+       "152",
+       "167",
+       "80"
+      ],
+      [
+       "74L",
+       "74",
+       "89",
+       "84"
+      ],
+      [
+       "79L",
+       "79",
+       "94",
+       "89"
+      ],
+      [
+       "84L",
+       "84",
+       "99",
+       "94"
+      ],
+      [
+       "89L",
+       "89",
+       "104",
+       "99"
+      ],
+      [
+       "94L",
+       "94",
+       "109",
+       "104"
+      ]
+     ],
+     "source": "https://www.kinggee.com/au/fitting-guide",
+     "source_note": "Long-fitting in-leg values (84-104) are as published; they step up 5 cm per size, unlike the R/S fittings, so check a product page before relying on them. "
+    },
+    {
+     "id": "kinggee-womens-tops",
+     "title": "Women's shirts",
+     "applies_to": "shirts",
+     "gender": "womens",
+     "measure": "body",
+     "unit": "cm",
+     "columns": [
+      "Size",
+      "Bust (cm)"
+     ],
+     "rows": [
+      [
+       "6",
+       "80"
+      ],
+      [
+       "8",
+       "85"
+      ],
+      [
+       "10",
+       "90"
+      ],
+      [
+       "12",
+       "96"
+      ],
+      [
+       "14",
+       "102"
+      ],
+      [
+       "16",
+       "108"
+      ],
+      [
+       "18",
+       "116"
+      ],
+      [
+       "20",
+       "124"
+      ],
+      [
+       "22",
+       "130"
+      ],
+      [
+       "24",
+       "136"
+      ]
+     ],
+     "source": "https://www.kinggee.com/au/fitting-guide",
+     "source_note": ""
+    },
+    {
+     "id": "kinggee-womens-pants",
+     "title": "Women's pants",
+     "applies_to": "pants",
+     "gender": "womens",
+     "measure": "body",
+     "unit": "cm",
+     "columns": [
+      "Size",
+      "Natural waist (cm)",
+      "Hip (cm)"
+     ],
+     "rows": [
+      [
+       "6",
+       "62",
+       "88"
+      ],
+      [
+       "8",
+       "67",
+       "93"
+      ],
+      [
+       "10",
+       "72",
+       "98"
+      ],
+      [
+       "12",
+       "77",
+       "103"
+      ],
+      [
+       "14",
+       "82",
+       "108"
+      ],
+      [
+       "16",
+       "87",
+       "113"
+      ],
+      [
+       "18",
+       "95",
+       "121"
+      ],
+      [
+       "20",
+       "103",
+       "129"
+      ],
+      [
+       "22",
+       "108",
+       "134"
+      ],
+      [
+       "24",
+       "113",
+       "139"
+      ],
+      [
+       "26",
+       "118",
+       "144"
+      ],
+      [
+       "28",
+       "123",
+       "149"
+      ],
+      [
+       "30",
+       "128",
+       "154"
+      ]
+     ],
+     "source": "https://www.kinggee.com/au/fitting-guide",
+     "source_note": ""
+    },
+    {
+     "id": "kinggee-womens-shorts",
+     "title": "Women's shorts",
+     "applies_to": "shorts",
+     "gender": "womens",
+     "measure": "body",
+     "unit": "cm",
+     "columns": [
+      "Size",
+      "Natural waist (cm)",
+      "Hip (cm)"
+     ],
+     "rows": [
+      [
+       "6",
+       "62",
+       "88"
+      ],
+      [
+       "8",
+       "67",
+       "93"
+      ],
+      [
+       "10",
+       "72",
+       "98"
+      ],
+      [
+       "12",
+       "77",
+       "103"
+      ],
+      [
+       "14",
+       "82",
+       "108"
+      ],
+      [
+       "16",
+       "87",
+       "113"
+      ],
+      [
+       "18",
+       "95",
+       "121"
+      ],
+      [
+       "20",
+       "103",
+       "129"
+      ],
+      [
+       "22",
+       "108",
+       "134"
+      ],
+      [
+       "24",
+       "113",
+       "139"
+      ]
+     ],
+     "source": "https://www.kinggee.com/au/fitting-guide",
+     "source_note": ""
+    }
+   ]
+  },
+  {
+   "brand": "Steel Blue",
+   "charts": [
+    {
+     "id": "steelblue-mens",
+     "title": "Men's boots",
+     "applies_to": "boots, shoes",
+     "gender": "mens",
+     "measure": "conversion",
+     "unit": "",
+     "columns": [
+      "AUS/NZ",
+      "UK",
+      "USA",
+      "EUROPE"
+     ],
+     "rows": [
+      [
+       "3",
+       "3",
+       "4",
+       "36"
+      ],
+      [
+       "3.5",
+       "3.5",
+       "4.5",
+       "36.5"
+      ],
+      [
+       "4",
+       "4",
+       "5",
+       "37"
+      ],
+      [
+       "4.5",
+       "4.5",
+       "5.5",
+       "37.5"
+      ],
+      [
+       "5",
+       "5",
+       "6",
+       "38"
+      ],
+      [
+       "5.5",
+       "5.5",
+       "6.5",
+       "39"
+      ],
+      [
+       "6",
+       "6",
+       "7",
+       "40"
+      ],
+      [
+       "6.5",
+       "6.5",
+       "7.5",
+       "40.5"
+      ],
+      [
+       "7",
+       "7",
+       "8",
+       "41"
+      ],
+      [
+       "7.5",
+       "7.5",
+       "8.5",
+       "41.5"
+      ],
+      [
+       "8",
+       "8",
+       "9",
+       "42"
+      ],
+      [
+       "8.5",
+       "8.5",
+       "9.5",
+       "42.5"
+      ],
+      [
+       "9",
+       "9",
+       "10",
+       "43"
+      ],
+      [
+       "9.5",
+       "9.5",
+       "10.5",
+       "44"
+      ],
+      [
+       "10",
+       "10",
+       "11",
+       "45"
+      ],
+      [
+       "10.5",
+       "10.5",
+       "11.5",
+       "45.5"
+      ],
+      [
+       "11",
+       "11",
+       "12",
+       "46"
+      ],
+      [
+       "11.5",
+       "11.5",
+       "12.5",
+       "46.5"
+      ],
+      [
+       "12",
+       "12",
+       "13",
+       "47"
+      ],
+      [
+       "12.5",
+       "12.5",
+       "13.5",
+       "47.5"
+      ],
+      [
+       "13",
+       "13",
+       "14",
+       "48"
+      ],
+      [
+       "13.5",
+       "13.5",
+       "14.5",
+       "48.5"
+      ],
+      [
+       "14",
+       "14",
+       "15",
+       "49"
+      ],
+      [
+       "15",
+       "15",
+       "16",
+       "49.5"
+      ],
+      [
+       "16",
+       "16",
+       "17",
+       "50"
+      ]
+     ],
+     "source": "https://steelblue.com/assets/steel_blue_sizing_chart_sep2023-.png",
+     "source_note": "Image linked as the conversion chart from https://steelblue.com/au/customer-support/categories/sizing-fitting/are-steel-blue-boots-based-on-aus-eu-uk-or-us-sizing ('All Steel Blue boots are based on the Australian (AUS) sizing system'). Transcribed from the image. No foot length published. A second official image (https://steelblue.com/assets/sizing-chart-mens-and-womens.jpg) differs: AUS 15 = EU 50 and AUS 16 = EU 51 (vs 49.5 and 50 here). No AUS 14.5 row."
+    },
+    {
+     "id": "steelblue-womens",
+     "title": "Women's boots",
+     "applies_to": "boots, shoes",
+     "gender": "womens",
+     "measure": "conversion",
+     "unit": "",
+     "columns": [
+      "AUS/NZ",
+      "UK",
+      "USA",
+      "EUROPE"
+     ],
+     "rows": [
+      [
+       "4",
+       "2",
+       "4",
+       "35"
+      ],
+      [
+       "4.5",
+       "2.5",
+       "4.5",
+       "36"
+      ],
+      [
+       "5",
+       "3",
+       "5",
+       "36"
+      ],
+      [
+       "5.5",
+       "3.5",
+       "5.5",
+       "36.5"
+      ],
+      [
+       "6",
+       "4",
+       "6",
+       "37"
+      ],
+      [
+       "6.5",
+       "4.5",
+       "6.5",
+       "37.5"
+      ],
+      [
+       "7",
+       "5",
+       "7",
+       "38"
+      ],
+      [
+       "7.5",
+       "5.5",
+       "7.5",
+       "39"
+      ],
+      [
+       "8",
+       "6",
+       "8",
+       "40"
+      ],
+      [
+       "8.5",
+       "6.5",
+       "8.5",
+       "40.5"
+      ],
+      [
+       "9",
+       "7",
+       "9",
+       "41"
+      ],
+      [
+       "9.5",
+       "7.5",
+       "9.5",
+       "41.5"
+      ],
+      [
+       "10",
+       "8",
+       "10",
+       "42"
+      ],
+      [
+       "10.5",
+       "8.5",
+       "10.5",
+       "42.5"
+      ],
+      [
+       "11",
+       "9",
+       "11",
+       "43"
+      ]
+     ],
+     "source": "https://steelblue.com/assets/steel_blue_sizing_chart_sep2023-.png",
+     "source_note": "Same image as men's. AUS 4.5 shows EU 36 here (same as AUS 5); the second official image (https://steelblue.com/assets/sizing-chart-mens-and-womens.jpg) shows EU 35.5 for AUS 4.5. Confirm with Steel Blue before relying on that row."
+    }
+   ]
+  },
+  {
+   "brand": "Magnum",
+   "charts": [
+    {
+     "id": "magnum-mens-us",
+     "title": "Men's international shoe size",
+     "applies_to": "boots, shoes",
+     "gender": "mens",
+     "measure": "conversion",
+     "unit": "",
+     "columns": [
+      "US",
+      "UK",
+      "EU",
+      "JAPAN",
+      "KOREA"
+     ],
+     "rows": [
+      [
+       "3",
+       "2",
+       "34",
+       "",
+       ""
+      ],
+      [
+       "4",
+       "3",
+       "35",
+       "",
+       ""
+      ],
+      [
+       "4.5",
+       "3.5",
+       "36",
+       "",
+       ""
+      ],
+      [
+       "5",
+       "4",
+       "37",
+       "",
+       ""
+      ],
+      [
+       "5.5",
+       "4.5",
+       "37",
+       "",
+       ""
+      ],
+      [
+       "6",
+       "5",
+       "38",
+       "",
+       ""
+      ],
+      [
+       "6.5",
+       "5.5",
+       "38.5",
+       "",
+       ""
+      ],
+      [
+       "7",
+       "6",
+       "39",
+       "",
+       "240"
+      ],
+      [
+       "7.5",
+       "6.5",
+       "40",
+       "24.5",
+       "245"
+      ],
+      [
+       "8",
+       "7",
+       "41",
+       "25",
+       "250"
+      ],
+      [
+       "8.5",
+       "7.5",
+       "41.5",
+       "25.5",
+       "255"
+      ],
+      [
+       "9",
+       "8",
+       "42",
+       "26",
+       "260"
+      ],
+      [
+       "9.5",
+       "8.5",
+       "42.5",
+       "26.5",
+       "265"
+      ],
+      [
+       "10",
+       "9",
+       "43",
+       "27",
+       "270"
+      ],
+      [
+       "10.5",
+       "9.5",
+       "43.5",
+       "27.5",
+       "275"
+      ],
+      [
+       "11",
+       "10",
+       "44",
+       "28",
+       "280"
+      ],
+      [
+       "11.5",
+       "10.5",
+       "44.5",
+       "28.5",
+       "285"
+      ],
+      [
+       "12",
+       "11",
+       "45",
+       "29",
+       "290"
+      ],
+      [
+       "12.5",
+       "11.5",
+       "45.5",
+       "",
+       ""
+      ],
+      [
+       "13",
+       "12",
+       "46",
+       "30",
+       "300"
+      ],
+      [
+       "13.5",
+       "12.5",
+       "46.5",
+       "",
+       ""
+      ],
+      [
+       "14",
+       "13",
+       "47",
+       "",
+       ""
+      ],
+      [
+       "14.5",
+       "13.5",
+       "47.5",
+       "",
+       ""
+      ],
+      [
+       "15",
+       "14",
+       "48",
+       "",
+       ""
+      ],
+      [
+       "15.5",
+       "14.5",
+       "48.5",
+       "",
+       ""
+      ],
+      [
+       "16",
+       "15",
+       "49",
+       "",
+       ""
+      ],
+      [
+       "17",
+       "16",
+       "50",
+       "",
+       ""
+      ]
+     ],
+     "source": "https://cdn.shopify.com/s/files/1/0567/8356/9060/files/Size_Chart_MENS.png?v=1625325248",
+     "source_note": "Image on https://magnumboots.com/pages/size-guide (US brand site). Transcribed; decimal commas converted to points. JAPAN/KOREA blank where the image is blank. Note US 5 and 5.5 both map to EU 37 as printed. No foot length published."
+    },
+    {
+     "id": "magnum-womens-us",
+     "title": "Women's international shoe size",
+     "applies_to": "boots, shoes",
+     "gender": "womens",
+     "measure": "conversion",
+     "unit": "",
+     "columns": [
+      "US",
+      "UK",
+      "EU",
+      "JAPAN",
+      "KOREA"
+     ],
+     "rows": [
+      [
+       "5",
+       "3",
+       "35",
+       "",
+       ""
+      ],
+      [
+       "5.5",
+       "3.5",
+       "36",
+       "",
+       ""
+      ],
+      [
+       "6",
+       "4",
+       "37",
+       "22",
+       "220"
+      ],
+      [
+       "6.5",
+       "4.5",
+       "37.5",
+       "22.5",
+       "225"
+      ],
+      [
+       "7",
+       "5",
+       "38",
+       "23",
+       "230"
+      ],
+      [
+       "7.5",
+       "5.5",
+       "38.5",
+       "23.5",
+       "235"
+      ],
+      [
+       "8",
+       "6",
+       "39",
+       "24",
+       "240"
+      ],
+      [
+       "8.5",
+       "6.5",
+       "39.5",
+       "24.5",
+       "245"
+      ],
+      [
+       "9",
+       "7",
+       "40",
+       "25",
+       "250"
+      ],
+      [
+       "9.5",
+       "7.5",
+       "41",
+       "25.5",
+       "255"
+      ],
+      [
+       "10",
+       "8",
+       "42",
+       "",
+       ""
+      ],
+      [
+       "10.5",
+       "8.5",
+       "42.5",
+       "",
+       ""
+      ],
+      [
+       "11",
+       "9",
+       "43",
+       "",
+       ""
+      ],
+      [
+       "12",
+       "10",
+       "44",
+       "",
+       ""
+      ],
+      [
+       "13",
+       "11",
+       "45",
+       "",
+       ""
+      ],
+      [
+       "14",
+       "12",
+       "46",
+       "",
+       ""
+      ]
+     ],
+     "source": "https://cdn.shopify.com/s/files/1/0567/8356/9060/files/Size_Chart_WOMENS.png?v=1625325248",
+     "source_note": "Image on https://magnumboots.com/pages/size-guide. Rows US 5-14 only: after US 14 the published image repeats men's rows (US 11.5-17, UK 10.5-16) which are clearly a copy error and were omitted. Decimal commas converted to points."
+    },
+    {
+     "id": "magnum-uk",
+     "title": "UK to EU size guide (UK site)",
+     "applies_to": "boots, shoes",
+     "gender": "mens",
+     "measure": "conversion",
+     "unit": "",
+     "columns": [
+      "UK",
+      "EU"
+     ],
+     "rows": [
+      [
+       "3",
+       "35"
+      ],
+      [
+       "3.5",
+       "36"
+      ],
+      [
+       "6",
+       "39"
+      ],
+      [
+       "6.5",
+       "40"
+      ],
+      [
+       "7",
+       "41"
+      ],
+      [
+       "8",
+       "42"
+      ],
+      [
+       "9",
+       "43"
+      ],
+      [
+       "10",
+       "44"
+      ],
+      [
+       "11",
+       "45"
+      ],
+      [
+       "12",
+       "46"
+      ],
+      [
+       "13",
+       "47"
+      ],
+      [
+       "14",
+       "48"
+      ]
+     ],
+     "source": "https://www.magnumboots.co.uk/pages/size-guide",
+     "source_note": "MEN'S SIZE GUIDE on magnumboots.co.uk (UK site operated by Footsure Western Ltd under licence). Values agree with the US-site men's chart for every listed UK size; UK 4-5.5 are not listed. The UK site's WOMEN'S table (UK 3 = EU 36, UK 3.5 = EU 35, out of order) was left out."
+    }
+   ]
+  },
+  {
+   "brand": "CAT / Caterpillar",
+   "charts": [
+    {
+     "id": "cat-mens",
+     "title": "Men's footwear",
+     "applies_to": "boots, shoes",
+     "gender": "mens",
+     "measure": "conversion",
+     "unit": "",
+     "columns": [
+      "USA",
+      "UK",
+      "EURO",
+      "Women's USA Conversion"
+     ],
+     "rows": [
+      [
+       "4",
+       "3",
+       "36",
+       "6"
+      ],
+      [
+       "5",
+       "4",
+       "37.5",
+       "7"
+      ],
+      [
+       "6",
+       "5",
+       "39",
+       "8"
+      ],
+      [
+       "6.5",
+       "5.5",
+       "39.5",
+       "8.5"
+      ],
+      [
+       "7",
+       "6",
+       "40",
+       "9"
+      ],
+      [
+       "7.5",
+       "6.5",
+       "40.5",
+       "9.5"
+      ],
+      [
+       "8",
+       "7",
+       "41",
+       "10"
+      ],
+      [
+       "8.5",
+       "7.5",
+       "41.5",
+       "10.5"
+      ],
+      [
+       "9",
+       "8",
+       "42",
+       "11"
+      ],
+      [
+       "9.5",
+       "8.5",
+       "42.5",
+       "11.5"
+      ],
+      [
+       "10",
+       "9",
+       "43",
+       "12"
+      ],
+      [
+       "10.5",
+       "9.5",
+       "43.5",
+       "12.5"
+      ],
+      [
+       "11",
+       "10",
+       "44",
+       "13"
+      ],
+      [
+       "11.5",
+       "10.5",
+       "44.5",
+       "13.5"
+      ],
+      [
+       "12",
+       "11",
+       "45",
+       "14"
+      ],
+      [
+       "13",
+       "12",
+       "46",
+       ""
+      ],
+      [
+       "14",
+       "13",
+       "47",
+       ""
+      ]
+     ],
+     "source": "https://www.catfootwear.com/US/en/content?caid=mens-sizecharts",
+     "source_note": "CAT Footwear US site. No foot length published. Women's conversion blank for US 13 and 14 as published."
+    },
+    {
+     "id": "cat-womens",
+     "title": "Women's footwear",
+     "applies_to": "boots, shoes",
+     "gender": "womens",
+     "measure": "conversion",
+     "unit": "",
+     "columns": [
+      "USA",
+      "UK",
+      "EURO",
+      "Men's USA Conversion"
+     ],
+     "rows": [
+      [
+       "2",
+       "13",
+       "33",
+       ""
+      ],
+      [
+       "3",
+       "1",
+       "34",
+       ""
+      ],
+      [
+       "3.5",
+       "1.5",
+       "34.5",
+       ""
+      ],
+      [
+       "4",
+       "2",
+       "35",
+       ""
+      ],
+      [
+       "4.5",
+       "2.5",
+       "35.5",
+       ""
+      ],
+      [
+       "5",
+       "3",
+       "36",
+       ""
+      ],
+      [
+       "5.5",
+       "3.5",
+       "36.5",
+       ""
+      ],
+      [
+       "6",
+       "4",
+       "37",
+       "4"
+      ],
+      [
+       "6.5",
+       "4.5",
+       "37.5",
+       "4.5"
+      ],
+      [
+       "7",
+       "5",
+       "38",
+       "5"
+      ],
+      [
+       "7.5",
+       "5.5",
+       "38.5",
+       "5.5"
+      ],
+      [
+       "8",
+       "6",
+       "39",
+       "6"
+      ],
+      [
+       "8.5",
+       "6.5",
+       "39.5",
+       "6.5"
+      ],
+      [
+       "9",
+       "7",
+       "40",
+       "7"
+      ],
+      [
+       "9.5",
+       "7.5",
+       "40.5",
+       "7.5"
+      ],
+      [
+       "10",
+       "8",
+       "41",
+       "8"
+      ],
+      [
+       "11",
+       "8.5",
+       "42",
+       "9"
+      ]
+     ],
+     "source": "https://www.catfootwear.com/US/en/content?caid=womens-sizechart",
+     "source_note": "CAT Footwear US site. Men's conversion blank below women's US 6 as published. US 10 to 11 has no 10.5 row."
+    },
+    {
+     "id": "cat-unisex",
+     "title": "Unisex footwear",
+     "applies_to": "unisex boots and shoes",
+     "gender": "unisex",
+     "measure": "conversion",
+     "unit": "",
+     "columns": [
+      "Men's USA (Unisex)",
+      "Women's USA Unisex Conversion",
+      "UK",
+      "Euro"
+     ],
+     "rows": [
+      [
+       "4",
+       "6",
+       "3",
+       "36"
+      ],
+      [
+       "5",
+       "7",
+       "4",
+       "37.5"
+      ],
+      [
+       "6",
+       "8",
+       "5",
+       "39"
+      ],
+      [
+       "6.5",
+       "8.5",
+       "5.5",
+       "39.5"
+      ],
+      [
+       "7",
+       "9",
+       "6",
+       "40"
+      ],
+      [
+       "7.5",
+       "9.5",
+       "6.5",
+       "40.5"
+      ],
+      [
+       "8",
+       "10",
+       "7",
+       "41"
+      ],
+      [
+       "8.5",
+       "10.5",
+       "7.5",
+       "41.5"
+      ],
+      [
+       "9",
+       "11",
+       "8",
+       "42"
+      ],
+      [
+       "9.5",
+       "11.5",
+       "8.5",
+       "42.5"
+      ],
+      [
+       "10",
+       "12",
+       "9",
+       "43"
+      ],
+      [
+       "10.5",
+       "12.5",
+       "9.5",
+       "43.5"
+      ],
+      [
+       "11",
+       "13",
+       "10",
+       "44"
+      ],
+      [
+       "11.5",
+       "13.5",
+       "10.5",
+       "44.5"
+      ],
+      [
+       "12",
+       "14",
+       "11",
+       "45"
+      ],
+      [
+       "13",
+       "",
+       "12",
+       "46"
+      ],
+      [
+       "14",
+       "",
+       "13",
+       "47"
+      ]
+     ],
+     "source": "https://www.catfootwear.com/US/en/content?caid=unisex-sizechart",
+     "source_note": "CAT says unisex styles use men's sizing; women select 2 sizes smaller than normal (e.g. Unisex 7 = Men's 7 = Women's 9). The Intruder style has its own chart (women size down 1.5) - not included. CAT Canada charts show slightly different EU/UK values for some sizes."
+    }
+   ]
+  },
+  {
+   "brand": "Hard Yakka",
+   "charts": [
+    {
+     "id": "hardyakka-footwear-mens",
+     "title": "Men's shoes",
+     "applies_to": "boots, shoes",
+     "gender": "mens",
+     "measure": "foot",
+     "unit": "mm",
+     "columns": [
+      "AUS / UK",
+      "USA",
+      "European",
+      "Foot Length (mm)"
+     ],
+     "rows": [
+      [
+       "3",
+       "4",
+       "37",
+       "215"
+      ],
+      [
+       "4",
+       "5",
+       "38",
+       "225"
+      ],
+      [
+       "5",
+       "6",
+       "39",
+       "234"
+      ],
+      [
+       "5.5",
+       "6.5",
+       "39.5",
+       "237"
+      ],
+      [
+       "6",
+       "7",
+       "40",
+       "243"
+      ],
+      [
+       "6.5",
+       "7.5",
+       "40.5",
+       "246"
+      ],
+      [
+       "7",
+       "8",
+       "41",
+       "250"
+      ],
+      [
+       "7.5",
+       "8.5",
+       "41.5",
+       "254"
+      ],
+      [
+       "8",
+       "9",
+       "42",
+       "260"
+      ],
+      [
+       "8.5",
+       "9.5",
+       "42.5",
+       "264"
+      ],
+      [
+       "9",
+       "10",
+       "43",
+       "271"
+      ],
+      [
+       "9.5",
+       "10.5",
+       "43.5",
+       "274"
+      ],
+      [
+       "10",
+       "11",
+       "44",
+       "278"
+      ],
+      [
+       "10.5",
+       "11.5",
+       "44.5",
+       "282"
+      ],
+      [
+       "11",
+       "12",
+       "45",
+       "286"
+      ],
+      [
+       "12",
+       "13",
+       "46",
+       "295"
+      ],
+      [
+       "13",
+       "14",
+       "47",
+       "301"
+      ],
+      [
+       "14",
+       "15",
+       "48",
+       "311"
+      ],
+      [
+       "15",
+       "16",
+       "49",
+       "319"
+      ],
+      [
+       "16",
+       "17",
+       "50",
+       "328"
+      ]
+     ],
+     "source": "https://www.hardyakka.com/au/size-guide",
+     "source_note": "'Men's Shoes Size Guide' on Hard Yakka AU size guide. Identical to KingGee's chart (same parent company)."
+    },
+    {
+     "id": "hardyakka-footwear-womens",
+     "title": "Women's shoes",
+     "applies_to": "boots, shoes",
+     "gender": "womens",
+     "measure": "foot",
+     "unit": "mm",
+     "columns": [
+      "AUS / USA",
+      "UK",
+      "European",
+      "Foot Length (mm)"
+     ],
+     "rows": [
+      [
+       "4",
+       "2",
+       "34",
+       "208"
+      ],
+      [
+       "5",
+       "3",
+       "35",
+       "216"
+      ],
+      [
+       "5.5",
+       "3.5",
+       "36",
+       "220"
+      ],
+      [
+       "6",
+       "4",
+       "37",
+       "225"
+      ],
+      [
+       "6.5",
+       "4.5",
+       "37.5",
+       "228"
+      ],
+      [
+       "7",
+       "5",
+       "38",
+       "234"
+      ],
+      [
+       "7.5",
+       "5.5",
+       "38.5",
+       "237"
+      ],
+      [
+       "8",
+       "6",
+       "39",
+       "243"
+      ],
+      [
+       "8.5",
+       "6.5",
+       "39.5",
+       "246"
+      ],
+      [
+       "9",
+       "7",
+       "40",
+       "250"
+      ],
+      [
+       "9.5",
+       "7.5",
+       "40.5",
+       "254"
+      ],
+      [
+       "10",
+       "8",
+       "41",
+       "260"
+      ],
+      [
+       "10.5",
+       "8.5",
+       "41.5",
+       "262"
+      ],
+      [
+       "11",
+       "9",
+       "43",
+       "271"
+      ]
+     ],
+     "source": "https://www.hardyakka.com/au/size-guide",
+     "source_note": "'Women's Shoes Size Guide'. Identical to KingGee's women's chart."
+    },
+    {
+     "id": "hardyakka-mens-tops",
+     "title": "Men's tops",
+     "applies_to": "shirts, polos, tees, jackets",
+     "gender": "mens",
+     "measure": "body",
+     "unit": "cm",
+     "columns": [
+      "Size",
+      "Chest (cm)"
+     ],
+     "rows": [
+      [
+       "2XS",
+       "82"
+      ],
+      [
+       "XS",
+       "87"
+      ],
+      [
+       "S",
+       "92"
+      ],
+      [
+       "M",
+       "97"
+      ],
+      [
+       "L",
+       "102"
+      ],
+      [
+       "XL",
+       "110"
+      ],
+      [
+       "2XL",
+       "118"
+      ],
+      [
+       "3XL",
+       "126"
+      ],
+      [
+       "4XL",
+       "134"
+      ],
+      [
+       "5XL",
+       "142"
+      ],
+      [
+       "6XL",
+       "150"
+      ]
+     ],
+     "source": "https://www.hardyakka.com/au/size-guide",
+     "source_note": ""
+    },
+    {
+     "id": "hardyakka-mens-pants",
+     "title": "Men's pants",
+     "applies_to": "work pants, jeans",
+     "gender": "mens",
+     "measure": "body",
+     "unit": "cm",
+     "columns": [
+      "Size",
+      "Alpha size",
+      "Waist (cm)",
+      "Inside leg (cm)"
+     ],
+     "rows": [
+      [
+       "67R",
+       "",
+       "67",
+       "83"
+      ],
+      [
+       "72R",
+       "",
+       "72",
+       "83"
+      ],
+      [
+       "77R",
+       "S",
+       "77",
+       "83"
+      ],
+      [
+       "82R",
+       "M",
+       "82",
+       "83"
+      ],
+      [
+       "87R",
+       "L",
+       "87",
+       "83"
+      ],
+      [
+       "92R",
+       "XL",
+       "92",
+       "83"
+      ],
+      [
+       "97R",
+       "2XL",
+       "97",
+       "83"
+      ],
+      [
+       "102R",
+       "3XL",
+       "102",
+       "83"
+      ],
+      [
+       "107R",
+       "4XL",
+       "107",
+       "83"
+      ],
+      [
+       "112R",
+       "5XL",
+       "112",
+       "83"
+      ],
+      [
+       "117R",
+       "6XL",
+       "117",
+       "83"
+      ],
+      [
+       "122R",
+       "7XL",
+       "122",
+       "83"
+      ],
+      [
+       "127R",
+       "",
+       "127",
+       "83"
+      ],
+      [
+       "87S",
+       "",
+       "87",
+       "78"
+      ],
+      [
+       "92S",
+       "",
+       "92",
+       "78"
+      ],
+      [
+       "97S",
+       "",
+       "97",
+       "78"
+      ],
+      [
+       "102S",
+       "",
+       "102",
+       "78"
+      ],
+      [
+       "107S",
+       "",
+       "107",
+       "78"
+      ],
+      [
+       "112S",
+       "",
+       "112",
+       "78"
+      ],
+      [
+       "117S",
+       "",
+       "117",
+       "78"
+      ],
+      [
+       "122S",
+       "",
+       "122",
+       "78"
+      ],
+      [
+       "127S",
+       "",
+       "127",
+       "78"
+      ],
+      [
+       "132S",
+       "",
+       "132",
+       "78"
+      ],
+      [
+       "137S",
+       "",
+       "137",
+       "78"
+      ],
+      [
+       "142S",
+       "",
+       "142",
+       "78"
+      ],
+      [
+       "147S",
+       "",
+       "147",
+       "78"
+      ],
+      [
+       "152S",
+       "",
+       "152",
+       "78"
+      ],
+      [
+       "74L",
+       "",
+       "74",
+       "88"
+      ],
+      [
+       "79L",
+       "",
+       "79",
+       "88"
+      ],
+      [
+       "84L",
+       "",
+       "84",
+       "88"
+      ],
+      [
+       "89L",
+       "",
+       "89",
+       "88"
+      ],
+      [
+       "94L",
+       "",
+       "94",
+       "88"
+      ]
+     ],
+     "source": "https://www.hardyakka.com/au/size-guide",
+     "source_note": "R = Regular, S = Short (also called Stout), L = Long. Alpha equivalents are published for Regular sizes only (77R=S ... 122R=7XL); blank where the site gives none."
+    },
+    {
+     "id": "hardyakka-mens-shorts",
+     "title": "Men's shorts",
+     "applies_to": "shorts",
+     "gender": "mens",
+     "measure": "body",
+     "unit": "cm",
+     "columns": [
+      "Size",
+      "Alpha size",
+      "Waist (cm)"
+     ],
+     "rows": [
+      [
+       "67R",
+       "",
+       "67"
+      ],
+      [
+       "72R",
+       "",
+       "72"
+      ],
+      [
+       "77R",
+       "S",
+       "77"
+      ],
+      [
+       "82R",
+       "M",
+       "82"
+      ],
+      [
+       "87R",
+       "L",
+       "87"
+      ],
+      [
+       "92R",
+       "XL",
+       "92"
+      ],
+      [
+       "97R",
+       "2XL",
+       "97"
+      ],
+      [
+       "102R",
+       "3XL",
+       "102"
+      ],
+      [
+       "107R",
+       "4XL",
+       "107"
+      ],
+      [
+       "112R",
+       "5XL",
+       "112"
+      ],
+      [
+       "117R",
+       "6XL",
+       "117"
+      ],
+      [
+       "122R",
+       "7XL",
+       "122"
+      ],
+      [
+       "127R",
+       "",
+       "127"
+      ]
+     ],
+     "source": "https://www.hardyakka.com/au/size-guide",
+     "source_note": ""
+    },
+    {
+     "id": "hardyakka-mens-coveralls",
+     "title": "Men's coveralls",
+     "applies_to": "coveralls, overalls",
+     "gender": "mens",
+     "measure": "body",
+     "unit": "cm",
+     "columns": [
+      "Size",
+      "Waist (cm)",
+      "Chest (cm)",
+      "Inside leg (cm)"
+     ],
+     "rows": [
+      [
+       "67R",
+       "67",
+       "77",
+       "73"
+      ],
+      [
+       "72R",
+       "72",
+       "82",
+       "73"
+      ],
+      [
+       "77R",
+       "77",
+       "87",
+       "73"
+      ],
+      [
+       "82R",
+       "82",
+       "92",
+       "75"
+      ],
+      [
+       "87R",
+       "87",
+       "97",
+       "77"
+      ],
+      [
+       "92R",
+       "92",
+       "102",
+       "79"
+      ],
+      [
+       "97R",
+       "97",
+       "107",
+       "81"
+      ],
+      [
+       "102R",
+       "102",
+       "112",
+       "82"
+      ],
+      [
+       "107R",
+       "107",
+       "117",
+       "82"
+      ],
+      [
+       "112R",
+       "112",
+       "122",
+       "82"
+      ],
+      [
+       "117R",
+       "117",
+       "127",
+       "82"
+      ],
+      [
+       "122R",
+       "122",
+       "132",
+       "82"
+      ],
+      [
+       "127R",
+       "127",
+       "137",
+       "82"
+      ],
+      [
+       "87S",
+       "87",
+       "97",
+       "72"
+      ],
+      [
+       "92S",
+       "92",
+       "102",
+       "74"
+      ],
+      [
+       "97S",
+       "97",
+       "107",
+       "76"
+      ],
+      [
+       "102S",
+       "102",
+       "112",
+       "78"
+      ],
+      [
+       "107S",
+       "107",
+       "117",
+       "80"
+      ],
+      [
+       "112S",
+       "112",
+       "122",
+       "80"
+      ],
+      [
+       "117S",
+       "117",
+       "127",
+       "80"
+      ],
+      [
+       "122S",
+       "122",
+       "132",
+       "80"
+      ],
+      [
+       "127S",
+       "127",
+       "137",
+       "80"
+      ],
+      [
+       "132S",
+       "132",
+       "142",
+       "80"
+      ],
+      [
+       "137S",
+       "137",
+       "147",
+       "80"
+      ],
+      [
+       "142S",
+       "142",
+       "152",
+       "80"
+      ],
+      [
+       "147S",
+       "157",
+       "157",
+       "80"
+      ],
+      [
+       "152S",
+       "152",
+       "167",
+       "80"
+      ],
+      [
+       "74L",
+       "74",
+       "89",
+       "84"
+      ],
+      [
+       "79L",
+       "79",
+       "94",
+       "89"
+      ],
+      [
+       "84L",
+       "84",
+       "99",
+       "94"
+      ],
+      [
+       "89L",
+       "89",
+       "104",
+       "99"
+      ],
+      [
+       "94L",
+       "94",
+       "109",
+       "104"
+      ]
+     ],
+     "source": "https://www.hardyakka.com/au/size-guide",
+     "source_note": "Long-fitting in-leg values (84-104) are as published; they step up 5 cm per size, unlike the R/S fittings, so check a product page before relying on them. 147S waist is shown as 157 on the Hard Yakka page (KingGee's identical chart shows 147); likely a typo on the site, kept as published."
+    },
+    {
+     "id": "hardyakka-womens-tops",
+     "title": "Women's shirts",
+     "applies_to": "shirts",
+     "gender": "womens",
+     "measure": "body",
+     "unit": "cm",
+     "columns": [
+      "Size",
+      "Bust (cm)"
+     ],
+     "rows": [
+      [
+       "6",
+       "80"
+      ],
+      [
+       "8",
+       "85"
+      ],
+      [
+       "10",
+       "90"
+      ],
+      [
+       "12",
+       "96"
+      ],
+      [
+       "14",
+       "102"
+      ],
+      [
+       "16",
+       "108"
+      ],
+      [
+       "18",
+       "116"
+      ],
+      [
+       "20",
+       "124"
+      ],
+      [
+       "22",
+       "130"
+      ],
+      [
+       "24",
+       "136"
+      ]
+     ],
+     "source": "https://www.hardyakka.com/au/size-guide",
+     "source_note": ""
+    },
+    {
+     "id": "hardyakka-womens-pants",
+     "title": "Women's pants",
+     "applies_to": "pants",
+     "gender": "womens",
+     "measure": "body",
+     "unit": "cm",
+     "columns": [
+      "Size",
+      "Natural waist (cm)",
+      "Hip (cm)"
+     ],
+     "rows": [
+      [
+       "6",
+       "62",
+       "88"
+      ],
+      [
+       "8",
+       "67",
+       "93"
+      ],
+      [
+       "10",
+       "72",
+       "98"
+      ],
+      [
+       "12",
+       "77",
+       "103"
+      ],
+      [
+       "14",
+       "82",
+       "108"
+      ],
+      [
+       "16",
+       "87",
+       "113"
+      ],
+      [
+       "18",
+       "95",
+       "121"
+      ],
+      [
+       "20",
+       "103",
+       "129"
+      ],
+      [
+       "22",
+       "108",
+       "134"
+      ],
+      [
+       "24",
+       "113",
+       "139"
+      ]
+     ],
+     "source": "https://www.hardyakka.com/au/size-guide",
+     "source_note": ""
+    },
+    {
+     "id": "hardyakka-womens-shorts",
+     "title": "Women's shorts",
+     "applies_to": "shorts",
+     "gender": "womens",
+     "measure": "body",
+     "unit": "cm",
+     "columns": [
+      "Size",
+      "Natural waist (cm)",
+      "Hip (cm)"
+     ],
+     "rows": [
+      [
+       "6",
+       "62",
+       "88"
+      ],
+      [
+       "8",
+       "67",
+       "93"
+      ],
+      [
+       "10",
+       "72",
+       "98"
+      ],
+      [
+       "12",
+       "77",
+       "103"
+      ],
+      [
+       "14",
+       "82",
+       "108"
+      ],
+      [
+       "16",
+       "87",
+       "113"
+      ],
+      [
+       "18",
+       "95",
+       "121"
+      ],
+      [
+       "20",
+       "103",
+       "129"
+      ],
+      [
+       "22",
+       "108",
+       "134"
+      ],
+      [
+       "24",
+       "113",
+       "139"
+      ]
+     ],
+     "source": "https://www.hardyakka.com/au/size-guide",
+     "source_note": ""
+    }
+   ]
+  },
+  {
+   "brand": "Bisley",
+   "charts": [
+    {
+     "id": "bisley-mens-shirts",
+     "title": "Men's shirts",
+     "applies_to": "shirts (Traditional Fit)",
+     "gender": "mens",
+     "measure": "body",
+     "unit": "cm",
+     "columns": [
+      "Size",
+      "Neck (cm)",
+      "Chest (cm)",
+      "Chest (in)"
+     ],
+     "rows": [
+      [
+       "XS",
+       "36",
+       "81",
+       "32"
+      ],
+      [
+       "S",
+       "37/38",
+       "89",
+       "35"
+      ],
+      [
+       "M",
+       "39/40",
+       "97",
+       "38"
+      ],
+      [
+       "L",
+       "41/42",
+       "105",
+       "41"
+      ],
+      [
+       "XL",
+       "43/44",
+       "113",
+       "44.5"
+      ],
+      [
+       "2XL",
+       "46",
+       "121",
+       "47.5"
+      ],
+      [
+       "3XL",
+       "48",
+       "129",
+       "50.5"
+      ],
+      [
+       "4XL",
+       "50",
+       "137",
+       "54"
+      ],
+      [
+       "5XL",
+       "52",
+       "145",
+       "57"
+      ],
+      [
+       "6XL",
+       "54",
+       "153",
+       "60"
+      ]
+     ],
+     "source": "https://www.bisleyworkwear.com.au/bisley-workwear-size-chart",
+     "source_note": "Bisley: Modern Fit shirts run half a size smaller and Active Fit one size smaller than Traditional Fit."
+    },
+    {
+     "id": "bisley-mens-jackets",
+     "title": "Men's jackets / knitwear",
+     "applies_to": "jackets, jumpers, hoodies, knitwear",
+     "gender": "mens",
+     "measure": "body",
+     "unit": "cm",
+     "columns": [
+      "Size",
+      "Chest (cm)",
+      "Chest (in)"
+     ],
+     "rows": [
+      [
+       "XS",
+       "87",
+       "34"
+      ],
+      [
+       "S",
+       "92",
+       "36"
+      ],
+      [
+       "M",
+       "97",
+       "38"
+      ],
+      [
+       "L",
+       "102",
+       "40"
+      ],
+      [
+       "XL",
+       "107",
+       "42"
+      ],
+      [
+       "2XL",
+       "112",
+       "44"
+      ],
+      [
+       "3XL",
+       "117",
+       "46"
+      ],
+      [
+       "4XL",
+       "122",
+       "48"
+      ],
+      [
+       "5XL",
+       "127",
+       "50"
+      ],
+      [
+       "6XL",
+       "132",
+       "52"
+      ]
+     ],
+     "source": "https://www.bisleyworkwear.com.au/bisley-workwear-size-chart",
+     "source_note": ""
+    },
+    {
+     "id": "bisley-mens-pants",
+     "title": "Men's pants",
+     "applies_to": "work pants",
+     "gender": "mens",
+     "measure": "body",
+     "unit": "cm",
+     "columns": [
+      "Size",
+      "Alpha size",
+      "Waist (cm)",
+      "Waist (in)",
+      "Inside leg (cm)"
+     ],
+     "rows": [
+      [
+       "72R",
+       "",
+       "72",
+       "28",
+       "77"
+      ],
+      [
+       "77R",
+       "XS",
+       "77",
+       "30",
+       "80"
+      ],
+      [
+       "82R",
+       "S",
+       "82",
+       "32",
+       "82"
+      ],
+      [
+       "87R",
+       "M",
+       "87",
+       "34",
+       "84"
+      ],
+      [
+       "92R",
+       "L",
+       "92",
+       "36",
+       "84"
+      ],
+      [
+       "97R",
+       "XL",
+       "97",
+       "38",
+       "84"
+      ],
+      [
+       "102R",
+       "2XL",
+       "102",
+       "40",
+       "84"
+      ],
+      [
+       "107R",
+       "3XL",
+       "107",
+       "42",
+       "84"
+      ],
+      [
+       "112R",
+       "4XL",
+       "112",
+       "44",
+       "84"
+      ],
+      [
+       "117R",
+       "5XL",
+       "117",
+       "46",
+       "84"
+      ],
+      [
+       "",
+       "6XL",
+       "122",
+       "48",
+       "84"
+      ],
+      [
+       "87S",
+       "",
+       "87",
+       "34",
+       "80"
+      ],
+      [
+       "92S",
+       "",
+       "92",
+       "36",
+       "80"
+      ],
+      [
+       "97S",
+       "",
+       "97",
+       "38",
+       "80"
+      ],
+      [
+       "102S",
+       "",
+       "102",
+       "40",
+       "80"
+      ],
+      [
+       "107S",
+       "",
+       "107",
+       "42",
+       "80"
+      ],
+      [
+       "112S",
+       "",
+       "112",
+       "44",
+       "80"
+      ],
+      [
+       "117S",
+       "",
+       "117",
+       "46",
+       "82"
+      ],
+      [
+       "122S",
+       "",
+       "122",
+       "48",
+       "82"
+      ],
+      [
+       "127S",
+       "",
+       "127",
+       "50",
+       "82"
+      ],
+      [
+       "132S",
+       "",
+       "132",
+       "52",
+       "82"
+      ],
+      [
+       "74L",
+       "",
+       "74",
+       "29",
+       "84"
+      ],
+      [
+       "79L",
+       "",
+       "79",
+       "31",
+       "86"
+      ],
+      [
+       "84L",
+       "",
+       "84",
+       "33",
+       "88"
+      ],
+      [
+       "89L",
+       "",
+       "89",
+       "35",
+       "88"
+      ],
+      [
+       "94L",
+       "",
+       "94",
+       "37",
+       "88"
+      ]
+     ],
+     "source": "https://www.bisleyworkwear.com.au/bisley-workwear-size-chart",
+     "source_note": "R = Regular, S = Stout, L = Long. The site's Regular row ends at 117R but a further column lists 6XL / 122 cm / 48 in / 84 cm with no R label; shown with a blank Size. In-leg is measured crotch to floor with shoes."
+    },
+    {
+     "id": "bisley-mens-shorts",
+     "title": "Men's shorts",
+     "applies_to": "shorts",
+     "gender": "mens",
+     "measure": "body",
+     "unit": "cm",
+     "columns": [
+      "Size",
+      "Waist (cm)",
+      "Waist (in)"
+     ],
+     "rows": [
+      [
+       "72",
+       "72",
+       "28"
+      ],
+      [
+       "77",
+       "77",
+       "30"
+      ],
+      [
+       "82",
+       "82",
+       "32"
+      ],
+      [
+       "87",
+       "87",
+       "34"
+      ],
+      [
+       "92",
+       "92",
+       "36"
+      ],
+      [
+       "97",
+       "97",
+       "38"
+      ],
+      [
+       "102",
+       "102",
+       "40"
+      ],
+      [
+       "107",
+       "107",
+       "42"
+      ],
+      [
+       "112",
+       "112",
+       "44"
+      ],
+      [
+       "117",
+       "117",
+       "46"
+      ],
+      [
+       "122",
+       "122",
+       "48"
+      ],
+      [
+       "127",
+       "127",
+       "50"
+      ],
+      [
+       "132",
+       "132",
+       "52"
+      ]
+     ],
+     "source": "https://www.bisleyworkwear.com.au/bisley-workwear-size-chart",
+     "source_note": ""
+    },
+    {
+     "id": "bisley-mens-overalls",
+     "title": "Men's overalls",
+     "applies_to": "overalls, coveralls",
+     "gender": "mens",
+     "measure": "body",
+     "unit": "cm",
+     "columns": [
+      "Size",
+      "NZ size",
+      "Chest (cm)",
+      "Waist (cm)",
+      "Inside leg (cm)"
+     ],
+     "rows": [
+      [
+       "77R",
+       "3R",
+       "87",
+       "77",
+       "76"
+      ],
+      [
+       "82R",
+       "4R",
+       "92",
+       "82",
+       "78"
+      ],
+      [
+       "87R",
+       "5R",
+       "97",
+       "87",
+       "80"
+      ],
+      [
+       "92R",
+       "6R",
+       "102",
+       "92",
+       "80"
+      ],
+      [
+       "97R",
+       "7R",
+       "107",
+       "97",
+       "80"
+      ],
+      [
+       "102R",
+       "8R",
+       "112",
+       "102",
+       "80"
+      ],
+      [
+       "107R",
+       "9R",
+       "117",
+       "107",
+       "80"
+      ],
+      [
+       "112R",
+       "10R",
+       "122",
+       "112",
+       "80"
+      ],
+      [
+       "117R",
+       "11R",
+       "127",
+       "117",
+       "80"
+      ],
+      [
+       "92S",
+       "6S",
+       "102",
+       "92",
+       "76"
+      ],
+      [
+       "97S",
+       "7S",
+       "107",
+       "97",
+       "76"
+      ],
+      [
+       "102S",
+       "8S",
+       "112",
+       "102",
+       "76"
+      ],
+      [
+       "107S",
+       "9S",
+       "117",
+       "107",
+       "76"
+      ],
+      [
+       "112S",
+       "10S",
+       "122",
+       "112",
+       "76"
+      ],
+      [
+       "117S",
+       "11S",
+       "127",
+       "117",
+       "76"
+      ],
+      [
+       "122S",
+       "12S",
+       "132",
+       "122",
+       "76"
+      ],
+      [
+       "127S",
+       "13S",
+       "137",
+       "127",
+       "76"
+      ],
+      [
+       "132S",
+       "14S",
+       "142",
+       "132",
+       "76"
+      ],
+      [
+       "74L",
+       "3L",
+       "87",
+       "74",
+       "80"
+      ],
+      [
+       "79L",
+       "4L",
+       "92",
+       "79",
+       "82"
+      ],
+      [
+       "84L",
+       "5L",
+       "97",
+       "84",
+       "84"
+      ],
+      [
+       "89L",
+       "6L",
+       "102",
+       "89",
+       "84"
+      ],
+      [
+       "94L",
+       "7L",
+       "107",
+       "94",
+       "84"
+      ]
+     ],
+     "source": "https://www.bisleyworkwear.com.au/bisley-workwear-size-chart",
+     "source_note": "Site also lists inch equivalents and imperial sizes (e.g. 3.25S) for Stout; omitted here. The imperial row for Stout has one more entry than the metric row on the site."
+    },
+    {
+     "id": "bisley-womens",
+     "title": "Women's (all styles)",
+     "applies_to": "shirts, tops, pants, shorts, jackets",
+     "gender": "womens",
+     "measure": "body",
+     "unit": "cm",
+     "columns": [
+      "Size",
+      "Bust (cm)",
+      "Natural waist (cm)",
+      "Lower waist (cm)",
+      "Hip (cm)",
+      "Inside leg (cm)"
+     ],
+     "rows": [
+      [
+       "6",
+       "80",
+       "60",
+       "67",
+       "87",
+       "75"
+      ],
+      [
+       "8",
+       "85",
+       "65",
+       "72",
+       "92",
+       "75"
+      ],
+      [
+       "10",
+       "90",
+       "70",
+       "77",
+       "97",
+       "77"
+      ],
+      [
+       "12",
+       "95",
+       "75",
+       "82",
+       "102",
+       "77"
+      ],
+      [
+       "14",
+       "100",
+       "80",
+       "87",
+       "107",
+       "80"
+      ],
+      [
+       "16",
+       "105",
+       "85",
+       "92",
+       "112",
+       "80"
+      ],
+      [
+       "18",
+       "110",
+       "90",
+       "97",
+       "117",
+       "80"
+      ],
+      [
+       "20",
+       "115",
+       "95",
+       "102",
+       "122",
+       "80"
+      ],
+      [
+       "22",
+       "120",
+       "100",
+       "107",
+       "127",
+       "80"
+      ],
+      [
+       "24",
+       "125",
+       "105",
+       "112",
+       "132",
+       "80"
+      ]
+     ],
+     "source": "https://www.bisleyworkwear.com.au/bisley-workwear-size-chart",
+     "source_note": "One chart for all women's styles."
+    }
+   ]
+  },
+  {
+   "brand": "Portwest",
+   "charts": [
+    {
+     "id": "portwest-mens-chest",
+     "title": "Men's chest",
+     "applies_to": "jackets, coveralls, shirts, polos, tees, sweatshirts, vests",
+     "gender": "mens",
+     "measure": "body",
+     "unit": "cm",
+     "columns": [
+      "Size",
+      "Chest (cm)",
+      "Chest (in)"
+     ],
+     "rows": [
+      [
+       "XXS",
+       "72-76",
+       "28-30"
+      ],
+      [
+       "XS",
+       "80-88",
+       "32-34"
+      ],
+      [
+       "S",
+       "92-96",
+       "36-38"
+      ],
+      [
+       "M",
+       "100-104",
+       "40-41"
+      ],
+      [
+       "L",
+       "108-112",
+       "42-44"
+      ],
+      [
+       "XL",
+       "116-124",
+       "46-48"
+      ],
+      [
+       "XXL",
+       "128-132",
+       "50-52"
+      ],
+      [
+       "3XL",
+       "136-140",
+       "54-55"
+      ],
+      [
+       "4XL",
+       "144-148",
+       "56-58"
+      ],
+      [
+       "5XL",
+       "152-160",
+       "60-64"
+      ],
+      [
+       "6XL",
+       "164-172",
+       "65-67"
+      ],
+      [
+       "7XL",
+       "176-184",
+       "69-73"
+      ],
+      [
+       "8XL",
+       "188-196",
+       "74-77"
+      ]
+     ],
+     "source": "https://www.portwest.com/market/sizing/garments",
+     "source_note": "Read from Portwest's chart image (https://s3.eu-west-1.amazonaws.com/media.portwest.com/portwest_com_assets/sizing/garments/size_guide/gb.png). Portwest lists several measurement points per size; shown here as the lowest-highest listed for each size. Portwest's example: 108-112 cm chest takes L in a jacket or coverall."
+    },
+    {
+     "id": "portwest-mens-waist",
+     "title": "Men's waist",
+     "applies_to": "trousers, shorts, bib & brace",
+     "gender": "mens",
+     "measure": "body",
+     "unit": "cm",
+     "columns": [
+      "Size",
+      "Waist (cm)",
+      "Waist (in)"
+     ],
+     "rows": [
+      [
+       "XXS",
+       "60-64",
+       "22-24"
+      ],
+      [
+       "XS",
+       "68-72",
+       "26-28"
+      ],
+      [
+       "S",
+       "76-80",
+       "30-32"
+      ],
+      [
+       "M",
+       "84-88",
+       "33-34"
+      ],
+      [
+       "L",
+       "92-96",
+       "36-38"
+      ],
+      [
+       "XL",
+       "100-104",
+       "40-41"
+      ],
+      [
+       "XXL",
+       "108-112",
+       "42-44"
+      ],
+      [
+       "3XL",
+       "116-120",
+       "46-47"
+      ],
+      [
+       "4XL",
+       "124-128",
+       "48-50"
+      ],
+      [
+       "5XL",
+       "132-140",
+       "52-55"
+      ],
+      [
+       "6XL",
+       "144-152",
+       "56-60"
+      ]
+     ],
+     "source": "https://www.portwest.com/market/sizing/garments",
+     "source_note": "Read from Portwest's chart image (https://s3.eu-west-1.amazonaws.com/media.portwest.com/portwest_com_assets/sizing/garments/size_guide/gb.png). Portwest lists several measurement points per size; shown here as the lowest-highest listed for each size. Leg fittings: Short 74 cm (29 in) leg for 160-168 cm height; Regular 79 cm (31 in) for 172-180 cm; Tall 84 cm (33 in) for 184-192 cm. EU/FR numeric trouser sizes are also on the chart (labelling being updated to ISO 13688)."
+    },
+    {
+     "id": "portwest-womens-chest",
+     "title": "Women's chest",
+     "applies_to": "jackets, shirts, polos, tees",
+     "gender": "womens",
+     "measure": "body",
+     "unit": "cm",
+     "columns": [
+      "Size",
+      "Chest (cm)",
+      "Chest (in)",
+      "UK"
+     ],
+     "rows": [
+      [
+       "XS",
+       "76-80",
+       "30-32",
+       "4-6"
+      ],
+      [
+       "S",
+       "84-88",
+       "33-34",
+       "8-10"
+      ],
+      [
+       "M",
+       "92-96",
+       "36-38",
+       "12-14"
+      ],
+      [
+       "L",
+       "100-104",
+       "40-41",
+       "16"
+      ],
+      [
+       "XL",
+       "108-112",
+       "42-44",
+       "18-20"
+      ],
+      [
+       "XXL",
+       "116-124",
+       "46-48",
+       "22-24"
+      ],
+      [
+       "3XL",
+       "128-132",
+       "50-52",
+       "26"
+      ],
+      [
+       "4XL",
+       "134-144",
+       "53-56",
+       "28"
+      ]
+     ],
+     "source": "https://www.portwest.com/market/sizing/garments",
+     "source_note": "Read from Portwest's chart image (https://s3.eu-west-1.amazonaws.com/media.portwest.com/portwest_com_assets/sizing/garments/size_guide/gb.png). Portwest lists several measurement points per size; shown here as the lowest-highest listed for each size. 4XL chest points are printed as 134, 136, 144 (likely a typo for 136, 140, 144); range kept as published."
+    },
+    {
+     "id": "portwest-womens-waist",
+     "title": "Women's waist",
+     "applies_to": "trousers, shorts",
+     "gender": "womens",
+     "measure": "body",
+     "unit": "cm",
+     "columns": [
+      "Size",
+      "Waist (cm)",
+      "Waist (in)",
+      "Hip (cm)",
+      "UK"
+     ],
+     "rows": [
+      [
+       "XS",
+       "60-64",
+       "22-24",
+       "80-84",
+       "4-6"
+      ],
+      [
+       "S",
+       "68-72",
+       "26-28",
+       "88-92",
+       "8-10"
+      ],
+      [
+       "M",
+       "76-80",
+       "30-32",
+       "96-100",
+       "12-14"
+      ],
+      [
+       "L",
+       "84-88",
+       "33-34",
+       "104-108",
+       "16"
+      ],
+      [
+       "XL",
+       "92-96",
+       "36-38",
+       "112-116",
+       "18-20"
+      ],
+      [
+       "XXL",
+       "100-108",
+       "40-42",
+       "120-128",
+       "22-24"
+      ],
+      [
+       "3XL",
+       "112-116",
+       "44-46",
+       "132-136",
+       "26"
+      ],
+      [
+       "4XL",
+       "120-128",
+       "47-50",
+       "140-148",
+       "28"
+      ]
+     ],
+     "source": "https://www.portwest.com/market/sizing/garments",
+     "source_note": "Read from Portwest's chart image (https://s3.eu-west-1.amazonaws.com/media.portwest.com/portwest_com_assets/sizing/garments/size_guide/gb.png). Portwest lists several measurement points per size; shown here as the lowest-highest listed for each size. Women's Regular leg 74 cm (29 in) for 160-168 cm height."
+    }
+   ]
+  },
+  {
+   "brand": "NNT Uniforms",
+   "charts": [
+    {
+     "id": "nnt-womens",
+     "title": "NNT women's",
+     "applies_to": "shirts, tops, pants, skirts, dresses, scrubs",
+     "gender": "womens",
+     "measure": "body",
+     "unit": "cm",
+     "columns": [
+      "Size",
+      "Bust (cm)",
+      "Waist (cm)",
+      "Hip (cm)"
+     ],
+     "rows": [
+      [
+       "4",
+       "",
+       "57",
+       "83"
+      ],
+      [
+       "6",
+       "80",
+       "62",
+       "88"
+      ],
+      [
+       "8",
+       "85",
+       "67",
+       "93"
+      ],
+      [
+       "10",
+       "90",
+       "72",
+       "98"
+      ],
+      [
+       "12",
+       "95",
+       "77",
+       "103"
+      ],
+      [
+       "14",
+       "100",
+       "82",
+       "108"
+      ],
+      [
+       "16",
+       "105",
+       "87",
+       "113"
+      ],
+      [
+       "18",
+       "113",
+       "95",
+       "121"
+      ],
+      [
+       "20",
+       "120",
+       "102",
+       "128"
+      ],
+      [
+       "22",
+       "125",
+       "107",
+       "133"
+      ],
+      [
+       "24",
+       "130",
+       "112",
+       "138"
+      ],
+      [
+       "26",
+       "135",
+       "117",
+       "143"
+      ],
+      [
+       "28",
+       "140",
+       "122",
+       "148"
+      ],
+      [
+       "30",
+       "145",
+       "127",
+       "153"
+      ]
+     ],
+     "source": "https://www.nnt.com.au/fitting-and-sizing-guide.html?l=au",
+     "source_note": "Read from the chart image on the page (https://www.nnt.com.au/on/demandware.static/-/Sites-NNT-Library/default/dw256b13f3/images/content-pages/2023_July_NNT_Size_Guides.png). Size 4 has no bust value. The image also gives INTL letters (2XS-6XL) as merged cells spanning two AU sizes in places (e.g. M = 12-14, L = 14-16); left out to avoid guessing."
+    },
+    {
+     "id": "nnt-mens",
+     "title": "NNT men's",
+     "applies_to": "shirts, tops, pants",
+     "gender": "mens",
+     "measure": "body",
+     "unit": "cm",
+     "columns": [
+      "Size",
+      "Chest (cm)",
+      "Waist (cm)"
+     ],
+     "rows": [
+      [
+       "2XS",
+       "82",
+       "67"
+      ],
+      [
+       "XS",
+       "87",
+       "72"
+      ],
+      [
+       "S",
+       "92",
+       "77"
+      ],
+      [
+       "M",
+       "97",
+       "82"
+      ],
+      [
+       "L",
+       "102",
+       "87"
+      ],
+      [
+       "XL",
+       "110",
+       "95"
+      ],
+      [
+       "2XL",
+       "118",
+       "103"
+      ],
+      [
+       "3XL",
+       "126",
+       "111"
+      ],
+      [
+       "4XL",
+       "134",
+       "119"
+      ],
+      [
+       "5XL",
+       "142",
+       "127"
+      ],
+      [
+       "6XL",
+       "150",
+       "135"
+      ]
+     ],
+     "source": "https://www.nnt.com.au/fitting-and-sizing-guide.html?l=au",
+     "source_note": "Read from the chart image on the page (https://www.nnt.com.au/on/demandware.static/-/Sites-NNT-Library/default/dw256b13f3/images/content-pages/2023_July_NNT_Size_Guides.png). Waist inches (26-52) are merged across sizes, and a separate shirt-neck list runs 36-54 cm not tied to letter sizes; both left out."
+    },
+    {
+     "id": "nnt-scrubs-unisex",
+     "title": "NNT scrubs unisex",
+     "applies_to": "unisex scrubs",
+     "gender": "unisex",
+     "measure": "body",
+     "unit": "cm",
+     "columns": [
+      "Size",
+      "Chest (cm)",
+      "Waist (cm)"
+     ],
+     "rows": [
+      [
+       "2XS",
+       "82",
+       "67"
+      ],
+      [
+       "XS",
+       "87",
+       "72"
+      ],
+      [
+       "S",
+       "92",
+       "77"
+      ],
+      [
+       "M",
+       "97",
+       "82"
+      ],
+      [
+       "L",
+       "102",
+       "87"
+      ],
+      [
+       "XL",
+       "110",
+       "95"
+      ],
+      [
+       "2XL",
+       "118",
+       "103"
+      ],
+      [
+       "3XL",
+       "126",
+       "111"
+      ],
+      [
+       "4XL",
+       "134",
+       "119"
+      ]
+     ],
+     "source": "https://www.nnt.com.au/fitting-and-sizing-guide.html?l=au",
+     "source_note": "Read from the chart image on the page (https://www.nnt.com.au/on/demandware.static/-/Sites-NNT-Library/default/dw256b13f3/images/content-pages/2023_July_NNT_Size_Guides.png)."
+    }
+   ]
+  },
+  {
+   "brand": "DNC Workwear",
+   "charts": [
+    {
+     "id": "dnc-overalls-trousers-shorts",
+     "title": "Overalls, trousers & shorts",
+     "applies_to": "overalls, trousers, shorts (fitted waist)",
+     "gender": "mens",
+     "measure": "body",
+     "unit": "cm",
+     "columns": [
+      "Size",
+      "Imperial size",
+      "Chest (cm)",
+      "Waist (cm)",
+      "Inside leg (cm)"
+     ],
+     "rows": [
+      [
+       "72R",
+       "2",
+       "82",
+       "72",
+       "71"
+      ],
+      [
+       "77R",
+       "3",
+       "87",
+       "77",
+       "74"
+      ],
+      [
+       "82R",
+       "4",
+       "92",
+       "82",
+       "77"
+      ],
+      [
+       "87R",
+       "5",
+       "97",
+       "87",
+       "79"
+      ],
+      [
+       "92R",
+       "6",
+       "102",
+       "92",
+       "82"
+      ],
+      [
+       "97R",
+       "7",
+       "107",
+       "97",
+       "83"
+      ],
+      [
+       "102R",
+       "8",
+       "112",
+       "102",
+       "84"
+      ],
+      [
+       "107R",
+       "9",
+       "117",
+       "107",
+       "85"
+      ],
+      [
+       "74L",
+       "3 1/2",
+       "87",
+       "74",
+       "79"
+      ],
+      [
+       "79L",
+       "4 1/2",
+       "92",
+       "79",
+       "80"
+      ],
+      [
+       "84L",
+       "5 1/2",
+       "97",
+       "84",
+       "83"
+      ],
+      [
+       "89L",
+       "6 1/2",
+       "102",
+       "89",
+       "85"
+      ],
+      [
+       "94L",
+       "7 1/2",
+       "107",
+       "94",
+       "87"
+      ],
+      [
+       "87ST",
+       "3 1/4",
+       "98",
+       "87",
+       "69"
+      ],
+      [
+       "92ST",
+       "4 1/4",
+       "97",
+       "92",
+       "72"
+      ],
+      [
+       "97ST",
+       "5 1/4",
+       "102",
+       "97",
+       "74"
+      ],
+      [
+       "102ST",
+       "6 1/4",
+       "107",
+       "102",
+       "77"
+      ],
+      [
+       "107ST",
+       "7 1/4",
+       "112",
+       "107",
+       "79"
+      ],
+      [
+       "112T",
+       "8 1/4",
+       "117",
+       "112",
+       "80"
+      ],
+      [
+       "117ST",
+       "9 1/4",
+       "122",
+       "117",
+       "80"
+      ],
+      [
+       "122ST",
+       "10 1/4",
+       "127",
+       "122",
+       "82"
+      ],
+      [
+       "127ST",
+       "11 1/4",
+       "132",
+       "127",
+       "83"
+      ],
+      [
+       "132ST",
+       "12 1/4",
+       "137",
+       "132",
+       "83"
+      ]
+     ],
+     "source": "https://www.dncworkwear.com.au/size-chart",
+     "source_note": "From DNC's 'Your body measurements (To fit)' chart. ST = Stout. Published as-is: '112T' (likely 112ST) and 87ST chest '98' (sequence suggests 92) look like typos on the site. Same data in https://www.dncworkwear.com.au/documents/DNC-to-fit-size-chart.pdf"
+    },
+    {
+     "id": "dnc-jackets-vests",
+     "title": "Jackets & safety vests / unisex dustcoat",
+     "applies_to": "jackets, safety vests, dustcoats",
+     "gender": "unisex",
+     "measure": "body",
+     "unit": "cm",
+     "columns": [
+      "Size",
+      "Alt size",
+      "Chest (cm)"
+     ],
+     "rows": [
+      [
+       "XS",
+       "87R",
+       "85-90"
+      ],
+      [
+       "S",
+       "92R",
+       "90-95"
+      ],
+      [
+       "M",
+       "97R",
+       "95-100"
+      ],
+      [
+       "L",
+       "102R",
+       "100-110"
+      ],
+      [
+       "XL",
+       "107R",
+       "110-115"
+      ],
+      [
+       "2XL",
+       "112R",
+       "115-120"
+      ],
+      [
+       "3XL",
+       "117R",
+       "120-130"
+      ],
+      [
+       "4XL",
+       "122R",
+       "130-140"
+      ],
+      [
+       "5XL",
+       "127R",
+       "140-150"
+      ]
+     ],
+     "source": "https://www.dncworkwear.com.au/size-chart",
+     "source_note": ""
+    },
+    {
+     "id": "dnc-work-shirts",
+     "title": "Work shirts / men's business shirts",
+     "applies_to": "work shirts, business shirts",
+     "gender": "mens",
+     "measure": "body",
+     "unit": "cm",
+     "columns": [
+      "Size",
+      "Neck (cm)",
+      "Chest (cm)"
+     ],
+     "rows": [
+      [
+       "XS",
+       "34/35",
+       "85"
+      ],
+      [
+       "S",
+       "36/37",
+       "90"
+      ],
+      [
+       "M",
+       "38/39",
+       "95"
+      ],
+      [
+       "L",
+       "41/42",
+       "100"
+      ],
+      [
+       "XL",
+       "42/43",
+       "105"
+      ],
+      [
+       "XXL",
+       "45/46",
+       "110"
+      ],
+      [
+       "3XL",
+       "47/48",
+       "115"
+      ],
+      [
+       "4XL",
+       "49/50",
+       "125"
+      ],
+      [
+       "5XL",
+       "51/52",
+       "130"
+      ]
+     ],
+     "source": "https://www.dncworkwear.com.au/size-chart",
+     "source_note": ""
+    },
+    {
+     "id": "dnc-tees-polos-fleece",
+     "title": "T-shirts, polos & fleece tops",
+     "applies_to": "tees, polos, fleece tops",
+     "gender": "unisex",
+     "measure": "body",
+     "unit": "cm",
+     "columns": [
+      "Size",
+      "Chest (cm)"
+     ],
+     "rows": [
+      [
+       "XXS",
+       "80-85"
+      ],
+      [
+       "XS",
+       "85-90"
+      ],
+      [
+       "S",
+       "90-95"
+      ],
+      [
+       "M",
+       "95-100"
+      ],
+      [
+       "L",
+       "100-110"
+      ],
+      [
+       "XL",
+       "110-115"
+      ],
+      [
+       "XXL",
+       "115-120"
+      ],
+      [
+       "3XL",
+       "120-130"
+      ],
+      [
+       "4XL",
+       "130-140"
+      ],
+      [
+       "5XL",
+       "140-150"
+      ]
+     ],
+     "source": "https://www.dncworkwear.com.au/size-chart",
+     "source_note": ""
+    },
+    {
+     "id": "dnc-knitwear",
+     "title": "Knitwear",
+     "applies_to": "jumpers, knitwear",
+     "gender": "unisex",
+     "measure": "body",
+     "unit": "cm",
+     "columns": [
+      "Size",
+      "Imperial size",
+      "Chest (cm)"
+     ],
+     "rows": [
+      [
+       "XXS",
+       "10",
+       "80-85"
+      ],
+      [
+       "XS",
+       "12",
+       "85-90"
+      ],
+      [
+       "S",
+       "14",
+       "90-95"
+      ],
+      [
+       "M",
+       "16",
+       "95-100"
+      ],
+      [
+       "L",
+       "18",
+       "100-110"
+      ],
+      [
+       "XL",
+       "20",
+       "110-120"
+      ],
+      [
+       "2XL",
+       "22",
+       "120-130"
+      ],
+      [
+       "3XL",
+       "24",
+       "130-135"
+      ],
+      [
+       "4XL",
+       "26",
+       "135-140"
+      ]
+     ],
+     "source": "https://www.dncworkwear.com.au/size-chart",
+     "source_note": ""
+    },
+    {
+     "id": "dnc-elastic-waist",
+     "title": "Elastic waist trousers & shorts",
+     "applies_to": "elastic-waist trousers and shorts",
+     "gender": "unisex",
+     "measure": "body",
+     "unit": "cm",
+     "columns": [
+      "Size",
+      "Waist (cm)"
+     ],
+     "rows": [
+      [
+       "XS",
+       "70-75"
+      ],
+      [
+       "S",
+       "75-85"
+      ],
+      [
+       "M",
+       "85-90"
+      ],
+      [
+       "L",
+       "90-95"
+      ],
+      [
+       "XL",
+       "95-105"
+      ],
+      [
+       "XXL",
+       "105-115"
+      ],
+      [
+       "3XL",
+       "115-125"
+      ],
+      [
+       "4XL",
+       "125-130"
+      ],
+      [
+       "5XL",
+       "130-140"
+      ]
+     ],
+     "source": "https://www.dncworkwear.com.au/size-chart",
+     "source_note": ""
+    },
+    {
+     "id": "dnc-chef-jacket",
+     "title": "Unisex chef jacket",
+     "applies_to": "chef jackets",
+     "gender": "unisex",
+     "measure": "body",
+     "unit": "cm",
+     "columns": [
+      "Size",
+      "Chest (cm)"
+     ],
+     "rows": [
+      [
+       "XXS",
+       "80-85"
+      ],
+      [
+       "XS",
+       "85-90"
+      ],
+      [
+       "S",
+       "90-95"
+      ],
+      [
+       "M",
+       "95-100"
+      ],
+      [
+       "L",
+       "100-110"
+      ],
+      [
+       "XL",
+       "110-120"
+      ],
+      [
+       "XXL",
+       "120-130"
+      ],
+      [
+       "3XL",
+       "130-140"
+      ],
+      [
+       "4XL",
+       "140-150"
+      ]
+     ],
+     "source": "https://www.dncworkwear.com.au/size-chart",
+     "source_note": ""
+    },
+    {
+     "id": "dnc-jerkin-waiter",
+     "title": "Unisex food industry jerkin & waiters jackets",
+     "applies_to": "jerkins, waiter jackets",
+     "gender": "unisex",
+     "measure": "body",
+     "unit": "cm",
+     "columns": [
+      "Size",
+      "Chest (cm)"
+     ],
+     "rows": [
+      [
+       "XS",
+       "85-90"
+      ],
+      [
+       "S",
+       "90-95"
+      ],
+      [
+       "M",
+       "95-100"
+      ],
+      [
+       "L",
+       "100-110"
+      ],
+      [
+       "XL",
+       "110-120"
+      ],
+      [
+       "XXL",
+       "120-130"
+      ],
+      [
+       "3XL",
+       "130-135"
+      ],
+      [
+       "4XL",
+       "135-140"
+      ]
+     ],
+     "source": "https://www.dncworkwear.com.au/size-chart",
+     "source_note": ""
+    },
+    {
+     "id": "dnc-womens",
+     "title": "Women's sizes",
+     "applies_to": "women's garments",
+     "gender": "womens",
+     "measure": "body",
+     "unit": "cm",
+     "columns": [
+      "Size",
+      "Bust (cm)",
+      "Waist (cm)",
+      "Hips (cm)"
+     ],
+     "rows": [
+      [
+       "6",
+       "78",
+       "57",
+       "87"
+      ],
+      [
+       "8",
+       "83",
+       "62",
+       "92"
+      ],
+      [
+       "10",
+       "88",
+       "67",
+       "97"
+      ],
+      [
+       "12",
+       "93",
+       "72",
+       "102"
+      ],
+      [
+       "14",
+       "98",
+       "77",
+       "107"
+      ],
+      [
+       "16",
+       "103",
+       "82",
+       "112"
+      ],
+      [
+       "18",
+       "108",
+       "87",
+       "117"
+      ],
+      [
+       "20",
+       "113",
+       "92",
+       "122"
+      ],
+      [
+       "22",
+       "118",
+       "97",
+       "127"
+      ],
+      [
+       "24",
+       "123",
+       "102",
+       "132"
+      ]
+     ],
+     "source": "https://www.dncworkwear.com.au/size-chart",
+     "source_note": "Sits under DNC's 'To fit' (body) chart, but its row labels read 'Actual Bust/Waist/Hips', so it may be garment measurements. DNC says waist is measured over the trouser waistband."
+    }
+   ]
+  }
+ ],
+ "missing": [
+  {
+   "brand": "5.11",
+   "chart": "kids",
+   "reason": "5.11 size-chart page has no kids chart."
+  },
+  {
+   "brand": "5.11",
+   "chart": "inseam table",
+   "reason": "No inseam chart published; inseam is a per-product length option."
+  },
+  {
+   "brand": "5.11",
+   "chart": "chef jackets",
+   "reason": "Not a 5.11 category."
+  },
+  {
+   "brand": "SYZMIK",
+   "chart": "women's pants inseam",
+   "reason": "Women's chart has bust/waist/hip only; brand says pant lengths vary and include hem allowance."
+  },
+  {
+   "brand": "SYZMIK",
+   "chart": "separate unisex chart",
+   "reason": "Not published; unisex styles presumably use the men's chart (not stated by brand)."
+  },
+  {
+   "brand": "Chef Works",
+   "chart": "kids",
+   "reason": "No kids garment chart (kids aprons only)."
+  },
+  {
+   "brand": "Stencil",
+   "chart": "all generic charts (men's/women's tops, pants, kids, unisex)",
+   "reason": "Stencil Clothing (stencil.net.au, the workwear brand; stencil.com.au is an unrelated art-stencil company and stencilco.com.au did not resolve) publishes no body-measurement size chart. Its 2026 catalogue (https://www.stencil.net.au/catalogue.pdf, 101 pages) gives only per-style finished-garment HALF-CHEST measurements in cm (e.g. one polo: Mens XS-5XL 48.5/51/53.5/56/58.5/61/63.5/68.5; Ladies 6-26), which differ style to style. Sizing advice page 89: measure a favourite shirt flat; tolerance 1-1.5 cm."
+  },
+  "JB's wear: no brand-wide BODY measurement chart exists; only per-style garment measurements on each product page (charts here are representative core styles, other styles differ).",
+  "JB's wear women's skirts: not collected (per-style garment specs only).",
+  "Biz Collection / Biz Corporates / Biz Care: no separate per-brand body charts found; all three use the single Fashion Biz body guide. Per-style garment measurements exist only in each product's downloadable style sheet (not collected).",
+  "Biz Care: bizcare.com.au is no longer the brand's site (unrelated IT blog); Biz Care range is under fashionbiz.com.au and uses the same Fashion Biz guide.",
+  "Fashion Biz: no separate unisex chart; men's chart is used for unisex alpha-sized items.",
+  "Altama: no foot-length chart published (only the conversion chart and a Maritime Assault boot-dimension chart); altama.com has no size page of its own",
+  "Original S.W.A.T.: no foot-length chart and no width measurements published",
+  "Steel Blue: no foot-length column published",
+  "Magnum: no foot-length column published",
+  "CAT: no adult foot-length chart published (only kids' chart has cm)",
+  "KingGee: kids, unisex (no charts published)",
+  "Bisley: kids, unisex, women's coveralls (women's chart says all styles)",
+  "Hard Yakka: kids, unisex",
+  "Portwest: kids; no separate coverall chart (use men's chest per Portwest)",
+  "NNT Uniforms: kids; no workwear pants/coveralls (corporate/scrubs brand); Wonderwink and Chefworks charts on the same page skipped (third-party brands)",
+  "DNC Workwear: kids; separate DNC garment (actual) measurements chart exists only as an image/PDF and was not transcribed"
+ ]
+}

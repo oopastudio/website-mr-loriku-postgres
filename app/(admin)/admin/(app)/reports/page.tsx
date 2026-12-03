@@ -69,21 +69,30 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
               {rows.length > 1 && <tr><td><b>{tr('Total')}</b></td>{cells(sum).map((c, i) => <td key={i} className="adm-num"><b>{c}</b></td>)}</tr>}
             </tbody>
           </table>
-          <p className="adm-sub" style={{ padding: '0 12px' }}>{cost && `${tr('Gross profit counts only lines with a recorded cost; “net without cost” is the sales it can’t cover yet (items received before purchasing started have none).')} `}{tr('Voided and training sales are left out.')}</p>
+          <p className="adm-sub" style={{ padding: '0 12px' }}>{cost && `${tr('Gross profit counts only lines with a recorded cost; “net without cost” is the sales it can’t cover yet (items received before purchasing started have none).')} `}{tr('Voided and training sales are left out.')} {tr('Delivery fees aren’t in these figures, and sales on account count here on the day they are made. The journal export adds delivery fees and leaves sales on account to their invoices, so its till sales can differ from this report.')}</p>
         </>
       );
     }
     if (key === 'tenders') {
       const rows = await paymentsByTender(tx, range);
+      // The total is money actually taken: captured payments less refunds. Transfers still awaiting proof, and
+      // ones cancelled before they arrived, are listed but not added in (QA loop 2026-12-03, L1 F-9)
+      const taken = (r: { status: string; amount: number }) => r.status === 'captured' || (r.status === 'refunded' && Number(r.amount) < 0);
+      const neverReceived = (r: { status: string; amount: number }) => r.status === 'refunded' && Number(r.amount) > 0;
+      const awaiting = rows.filter((r) => r.status === 'awaiting').reduce((n, r) => n + Number(r.amount), 0);
       return (
+        <>
         <table className="adm-table">
           <thead><tr><th>{tr('Payment method')}</th><th>{tr('Status')}</th><th className="adm-num">{tr('Payments')}</th><th className="adm-num">{tr('Amount')}</th></tr></thead>
           <tbody>
-            {rows.map((r) => <tr key={`${r.method}${r.status}`}><td>{TENDER[r.method] ? tr.msg(TENDER[r.method]) : r.method}</td><td>{tr.msg(r.status)}</td><td className="adm-num">{r.count}</td><td className="adm-num">{money(r.amount)}</td></tr>)}
+            {rows.map((r) => <tr key={`${r.method}${r.status}${Number(r.amount) > 0}`}><td>{TENDER[r.method] ? tr.msg(TENDER[r.method]) : r.method}</td><td>{neverReceived(r) ? tr('Cancelled, never received') : tr.msg(r.status)}</td><td className="adm-num">{r.count}</td><td className={`adm-num${taken(r) ? '' : ' adm-muted'}`}>{money(r.amount)}</td></tr>)}
             {!rows.length && <EmptyRows cols={4}>{tr('No payments in this range.')}</EmptyRows>}
-            {rows.length > 0 && <tr><td colSpan={3}><b>{tr('Total')}</b></td><td className="adm-num"><b>{money(rows.reduce((n, r) => n + Number(r.amount), 0))}</b></td></tr>}
+            {rows.length > 0 && <tr><td colSpan={3}><b>{tr('Money taken')}</b></td><td className="adm-num"><b>{money(rows.filter(taken).reduce((n, r) => n + Number(r.amount), 0))}</b></td></tr>}
+            {awaiting > 0 && <tr><td colSpan={3}>{tr('Still awaiting (not in the total)')}</td><td className="adm-num adm-muted">{money(awaiting)}</td></tr>}
           </tbody>
         </table>
+        <p className="adm-sub" style={{ padding: '0 12px' }}>{tr('Money taken counts captured payments less refunds. Transfers still awaiting proof, and ones cancelled before they arrived, are shown greyed and left out.')}</p>
+        </>
       );
     }
     if (key === 'products') {

@@ -9,6 +9,7 @@ import { purchasing } from './purchasing';
 import { sales } from './sales';
 import { system } from './system';
 import { till } from './till';
+import { prices } from './prices';
 
 
-export const TET: Record<string, string> = { ...common, ...messages, ...notifications, ...purchasing, ...inventory, ...finance, ...sales, ...system, ...till };
+export const TET: Record<string, string> = { ...common, ...messages, ...notifications, ...purchasing, ...inventory, ...finance, ...sales, ...system, ...till, ...prices };

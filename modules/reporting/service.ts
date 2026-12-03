@@ -66,7 +66,7 @@ export async function paymentsByTender(tx: Tx, r: Range & { sessionId?: number |
     from payments p join orders o on o.id = p.order_id
     where o.training = false and DATE(p.created_at + INTERVAL 9 HOUR) between ${r.from} and ${r.to}
       ${r.locationId ? sql`and o.location_id = ${r.locationId}` : sql``} ${r.sessionId ? sql`and p.cash_session_id = ${r.sessionId}` : sql``}
-    group by p.method, p.status order by p.method`));
+    group by p.method, p.status, p.amount_cents > 0 order by p.method`)); // refunds and cancelled transfers in separate rows (QA loop 2026-12-03, L1 F-9)
 }
 
 export async function salesByProduct(tx: Tx, r: Range, limit = 200) {

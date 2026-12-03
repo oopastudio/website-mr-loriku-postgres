@@ -22,6 +22,16 @@ export class FinanceError extends Error {
   readonly status = 400;
 }
 
+/** A deadlock or lock wait: two tabs (or a double click) saving the same bank line or payment at once. The
+ *  database rolled one back; the page says so instead of crashing (QA loop 2026-12-03, L1 F-5). */
+export function isLockConflict(e: unknown): boolean {
+  for (let x = e as { code?: string; errno?: number; cause?: unknown } | undefined, i = 0; x && i < 4; x = x.cause as typeof x, i++) {
+    if (x.code === 'ER_LOCK_DEADLOCK' || x.code === 'ER_LOCK_WAIT_TIMEOUT' || x.errno === 1213 || x.errno === 1205) return true;
+  }
+  return false;
+}
+export const LOCK_CONFLICT_MESSAGE = 'Someone else, or another tab, was saving this at the same moment. Check the list below: it may already be done.';
+
 // ---- Period lock ----
 
 const monthOf = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dili', year: 'numeric', month: '2-digit' }).format(d).slice(0, 7);
@@ -61,10 +71,15 @@ export async function reopenPeriod(actor: Actor, period: string, reason: string,
 
 export type StatementLine = { postedOn: string; description: string; reference: string | null; amountCents: number };
 
-/** Reads a bank CSV: needs a date, a description and either an amount or a credit column. Debits are skipped. */
+/** Reads a bank CSV: needs a date, a description and either an amount or a credit column. Debits are skipped.
+ *  A row whose date or amount can't be read for certain stops the whole file, naming the rows, rather than
+ *  importing a wrong amount or date (QA loop 2026-12-03, L1 F-3). */
 export function parseStatement(csv: string): StatementLine[] {
-  const rows = csv.replace(/^﻿/, '').split(/\r?\n/).filter((l) => l.trim()).map(splitCsv);
-  if (rows.length < 2) throw new FinanceError('The file has no lines.');
+  const lines = csv.replace(/^\uFEFF/, '').split(/\r?\n/).filter((l) => l.trim());
+  if (lines.length < 2) throw new FinanceError('The file has no lines.');
+  // One separator for the whole file, from the header: a semicolon file can then carry 1.234,56 amounts
+  const sep = count(lines[0], ';') > count(lines[0], ',') ? ';' : ',';
+  const rows = lines.map((l) => splitCsv(l, sep));
   const head = rows[0].map((h) => h.trim().toLowerCase());
   const col = (...names: string[]) => head.findIndex((h) => names.some((n) => h === n || h.includes(n)));
   const d = col('date', 'posted', 'tanggal');
@@ -73,19 +88,57 @@ export function parseStatement(csv: string): StatementLine[] {
   const credit = col('credit', 'kredit', 'deposit');
   const amount = col('amount', 'jumlah', 'value');
   if (d < 0 || desc < 0 || (credit < 0 && amount < 0)) throw new FinanceError('The file needs Date, Description and Amount (or Credit) columns.');
+  const amt = credit >= 0 ? credit : amount;
   const out: StatementLine[] = [];
-  for (const r of rows.slice(1)) {
-    const raw = (credit >= 0 ? r[credit] : r[amount]) ?? '';
-    const cents = Math.round(Number(raw.replace(/[^0-9.\-]/g, '')) * 100);
-    if (!Number.isFinite(cents) || cents <= 0) continue;
-    const postedOn = toIsoDate(r[d] ?? '');
-    if (!postedOn) continue;
+  const bad: string[] = [];
+  const tomorrow = new Date(Date.now() + 33 * 3600_000).toISOString().slice(0, 10); // a day ahead of Dili, for time zones
+  rows.slice(1).forEach((cells, i) => {
+    const row = i + 2;
+    const r = joinThousands(cells, head.length, amt);
+    while (r.length > head.length && !r[r.length - 1].trim()) r.pop();
+    if (r.length > head.length) { bad.push(`row ${row} (${r.length} columns, the header has ${head.length}; put amounts like 1,234.56 in quotes)`); return; }
+    const raw = (r[amt] ?? '').trim();
+    if (!raw) return; // a debit, or a balance line
+    const cents = parseAmountCents(raw);
+    if (cents == null) { bad.push(`row ${row} (amount “${raw}”)`); return; }
+    if (cents <= 0) return;
+    const rawDate = (r[d] ?? '').trim();
+    if (!rawDate) return;
+    const postedOn = toIsoDate(rawDate);
+    if (!postedOn) { bad.push(`row ${row} (date “${rawDate}”, expected day/month/year)`); return; }
+    if (postedOn > tomorrow) { bad.push(`row ${row} (date “${rawDate}” is in the future)`); return; } // (QA loop 2026-12-03, L1 F-17)
     out.push({ postedOn, description: (r[desc] ?? '').trim(), reference: ref >= 0 ? r[ref]?.trim() || null : null, amountCents: cents });
-  }
+  });
+  if (bad.length) throw new FinanceError(`Nothing was imported. Check these rows and import again: ${bad.slice(0, 5).join('; ')}${bad.length > 5 ? ` and ${bad.length - 5} more` : ''}.`);
   return out;
 }
 
-function splitCsv(line: string): string[] {
+const count = (s: string, c: string) => s.split(c).length - 1;
+
+/** An unquoted 1,234.56 in a comma file splits into "1" and "234.56": join them back when that is what happened. */
+function joinThousands(cells: string[], width: number, at: number): string[] {
+  const r = [...cells];
+  while (r.length > width && at + 1 < r.length && /^\s*-?\d{1,3}$/.test(r[at]) && /^\d{3}(\.\d+)?\s*$/.test(r[at + 1])) r.splice(at, 2, `${r[at]},${r[at + 1]}`);
+  return r;
+}
+
+/** Cents from 48.40, 1,234.56, 1.234,56, 48,40, $1,234.56 or (12.00); null when it can't be read for certain. */
+export function parseAmountCents(raw: string): number | null {
+  let t = raw.replace(/\s|\$|USD/gi, '');
+  let sign = 1;
+  if (/^\(.*\)$/.test(t)) { sign = -1; t = t.slice(1, -1); }
+  if (t.startsWith('-')) { sign = -sign; t = t.slice(1); }
+  let n: string;
+  if (/^\d+(\.\d{1,2})?$/.test(t)) n = t;
+  else if (/^\d{1,3}(,\d{3})+(\.\d{1,2})?$/.test(t)) n = t.replace(/,/g, '');
+  else if (/^\d{1,3}(\.\d{3})+,\d{1,2}$/.test(t) || /^\d{1,3}(\.\d{3}){2,}$/.test(t)) n = t.replace(/\./g, '').replace(',', '.');
+  else if (/^\d+,\d{1,2}$/.test(t)) n = t.replace(',', '.');
+  else return null;
+  const cents = Math.round(Number(n) * 100);
+  return Number.isFinite(cents) && cents < 2_000_000_000 ? sign * cents : null;
+}
+
+function splitCsv(line: string, sep: string): string[] {
   const out: string[] = [];
   let cur = '';
   let q = false;
@@ -94,19 +147,23 @@ function splitCsv(line: string): string[] {
     if (q) {
       if (c === '"' && line[i + 1] === '"') { cur += '"'; i++; } else if (c === '"') q = false; else cur += c;
     } else if (c === '"') q = true;
-    else if (c === ',' || c === ';') { out.push(cur); cur = ''; } else cur += c;
+    else if (c === sep) { out.push(cur); cur = ''; } else cur += c;
   }
   out.push(cur);
   return out;
 }
 
+/** YYYY-MM-DD or day/month/year as Timor-Leste and Indonesian banks print it; null for anything else or an impossible day. */
 function toIsoDate(s: string): string | null {
   const t = s.trim();
-  let m = t.match(/^(\d{4})-(\d{2})-(\d{2})/);
-  if (m) return `${m[1]}-${m[2]}-${m[3]}`;
-  m = t.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/); // day first, as Timor-Leste and Indonesian banks print it
-  if (m) return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
-  return null;
+  let y: number, mo: number, da: number;
+  let m = t.match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T].*)?$/);
+  if (m) [y, mo, da] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  else if ((m = t.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/))) [y, mo, da] = [Number(m[3]), Number(m[2]), Number(m[1])];
+  else return null;
+  const dt = new Date(Date.UTC(y, mo - 1, da));
+  if (y < 2000 || dt.getUTCFullYear() !== y || dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== da) return null;
+  return `${y}-${String(mo).padStart(2, '0')}-${String(da).padStart(2, '0')}`;
 }
 
 export async function importStatement(actor: Actor, input: { account: string; fileName: string; csv: string }, ctx: { ip?: string | null } = {}) {
@@ -116,8 +173,15 @@ export async function importStatement(actor: Actor, input: { account: string; fi
   return withOrg(async (tx) => {
     const [imp] = await tx.insert(bankImports).values({ organisationId: actor.organisationId, account, fileName: input.fileName.slice(0, 255), lines: lines.length, newLines: 0, importedBy: actor.staffId }).$returningId();
     let fresh = 0;
+    // Two identical lines in one statement are two real payments (two customers each sending $50 with no
+    // reference). The second copy gets its own key, so only lines an earlier import already brought in are
+    // skipped (QA loop 2026-12-03, L1 F-2). The first copy keeps the original key, so older imports still match.
+    const seen = new Map<string, number>();
     for (const l of lines) {
-      const hash = createHash('sha256').update([account, l.postedOn, l.amountCents, l.description, l.reference ?? ''].join('|')).digest('hex');
+      const key = [account, l.postedOn, l.amountCents, l.description, l.reference ?? ''].join('|');
+      const n = (seen.get(key) ?? 0) + 1;
+      seen.set(key, n);
+      const hash = createHash('sha256').update(n === 1 ? key : `${key}|#${n}`).digest('hex');
       // INSERT IGNORE: a line already imported (same hash) adds nothing
       fresh += affectedRows(await tx.insert(bankLines).ignore().values({ organisationId: actor.organisationId, importId: imp.id, account, lineHash: hash, ...l }));
     }
@@ -187,7 +251,10 @@ async function capture(tx: Tx, organisationId: number, lineId: number | null, pa
 /** Matches a bank line to one waiting transfer, or to several whose amounts add up to it (29 Nov test, R2-M7). */
 export async function matchLine(actor: Actor, lineId: number, paymentId: number | number[]) {
   requirePermission(actor, 'bank.match');
-  await withOrg((tx) => settleLine(tx, actor.organisationId, lineId, Array.isArray(paymentId) ? paymentId : [paymentId], actor.staffId), actor.organisationId);
+  // Nothing chosen in the form arrives as NaN or 0 (QA loop 2026-12-03, L1 F-17)
+  const ids = (Array.isArray(paymentId) ? paymentId : [paymentId]).filter((x) => Number.isInteger(x) && x > 0);
+  if (!ids.length) throw new FinanceError('Choose a waiting transfer of the same amount, or type the sale numbers.');
+  await withOrg((tx) => settleLine(tx, actor.organisationId, lineId, ids, actor.staffId), actor.organisationId);
 }
 
 /** Matches a bank line to the waiting transfers of the sales typed in (numbers separated by commas or spaces). */
@@ -196,6 +263,8 @@ export async function matchLineToSales(actor: Actor, lineId: number, saleNumbers
   const typed = saleNumbers.split(/[\s,;]+/).map((n) => n.trim()).filter(Boolean);
   const wanted = [...new Set(typed.map(normaliseNumber))];
   if (!wanted.length) throw new FinanceError('Type the sale number, or several separated by commas.');
+  // A sale typed twice is probably a typo for another sale: say so rather than match quietly (QA loop 2026-12-03, L1 F-17)
+  if (wanted.length < typed.length) throw new FinanceError(`A sale number is typed twice. Type each sale once: ${typed.join(', ')}.`);
   await withOrg(async (tx) => {
     const waiting = await tx.select({ id: payments.id, number: orders.number }).from(payments).innerJoin(orders, eq(orders.id, payments.orderId))
       .where(and(eq(payments.status, 'awaiting'), eq(payments.method, 'bank_transfer'), inArray(sql`replace(replace(upper(${orders.number}), '-', ''), ' ', '')`, wanted)));

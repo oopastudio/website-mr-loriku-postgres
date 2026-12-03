@@ -6,6 +6,7 @@
 import { and, asc, desc, eq, inArray, lt, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { writeAudit } from '@/lib/audit';
+import { idempotent } from '@/lib/idempotency';
 import { affectedRows, currentOrgId, withOrg, type Tx } from '@/lib/db/client';
 import { allocate } from '@/lib/numbering';
 import { enqueue } from '@/lib/outbox';
@@ -103,13 +104,18 @@ async function writeVersion(tx: Tx, by: Author, number: string, version: number,
   return q;
 }
 
-export async function createQuote(actor: Actor, input: QuoteInput) {
+export async function createQuote(actor: Actor, input: QuoteInput, opts: { idempotencyKey?: string } = {}) {
   requirePermission(actor, 'quote.create');
   return withOrg(async (tx) => {
-    const { number } = await allocate(tx, actor.organisationId, 'quote');
-    const q = await writeVersion(tx, authorOf(actor), number, 1, input);
-    await writeAudit(tx, { organisationId: actor.organisationId, action: 'quote.create', actorStaffId: actor.staffId, entityType: 'quote', entityId: q.id, after: { number, total: q.totalCents } });
-    return q;
+    const write = async () => {
+      const { number } = await allocate(tx, actor.organisationId, 'quote');
+      const q = await writeVersion(tx, authorOf(actor), number, 1, input);
+      await writeAudit(tx, { organisationId: actor.organisationId, action: 'quote.create', actorStaffId: actor.staffId, entityType: 'quote', entityId: q.id, after: { number, total: q.totalCents } });
+      return q;
+    };
+    // The form's key makes a double-click save one draft; the second click gets the first one back (QA loop 2026-12-03, L1 O-2)
+    if (!opts.idempotencyKey) return write();
+    return (await idempotent(tx, actor.organisationId, 'quote.create', opts.idempotencyKey, input, write)).result;
   }, actor.organisationId);
 }
 
@@ -292,9 +298,17 @@ export async function declineQuote(token: string, note?: string) {
 }
 
 /** Staff convert a quote the customer accepted by phone or in person. */
-export async function convertQuote(actor: Actor, quoteId: number, input: { fulfilment: 'pickup' | 'delivery'; deliveryAddress?: string; clientPo?: string }) {
+export async function convertQuote(actor: Actor, quoteId: number, input: { fulfilment: 'pickup' | 'delivery'; deliveryAddress?: string; clientPo?: string }, opts: { idempotencyKey?: string } = {}) {
   requirePermission(actor, 'quote.create');
   return withOrg(async (tx) => {
+    // A second click of Create order gets the order the first one made, not an error (QA loop 2026-12-03, L1 O-11)
+    if (opts.idempotencyKey) return (await idempotent(tx, actor.organisationId, 'quote.convert', opts.idempotencyKey, { quoteId, ...input }, () => convertIn(tx, actor, quoteId, input))).result;
+    return convertIn(tx, actor, quoteId, input);
+  }, actor.organisationId);
+}
+
+async function convertIn(tx: Tx, actor: Actor, quoteId: number, input: { fulfilment: 'pickup' | 'delivery'; deliveryAddress?: string; clientPo?: string }) {
+  {
     const [q] = await tx.select().from(quotes).where(eq(quotes.id, quoteId)).for('update');
     if (!q || !['sent', 'accepted'].includes(q.status)) return fail('Only a sent quote can be converted.');
     if (q.validUntil < diliDay()) fail(`This quote expired on ${q.validUntil}. Revise it first.`);
@@ -302,7 +316,7 @@ export async function convertQuote(actor: Actor, quoteId: number, input: { fulfi
     await tx.update(quotes).set({ status: 'converted', decidedAt: new Date(), orderId: order.id }).where(eq(quotes.id, q.id));
     await writeAudit(tx, { organisationId: actor.organisationId, action: 'quote.convert', actorStaffId: actor.staffId, entityType: 'quote', entityId: q.id, after: { order: order.number } });
     return order;
-  }, actor.organisationId);
+  }
 }
 
 async function convert(tx: Tx, q: Quote, who: { name: string; phone: string | null; email: string | null; fulfilment: 'pickup' | 'delivery'; deliveryAddress: string | null; clientPo: string | null }, staffId: number | null = null) {

@@ -11,14 +11,15 @@
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { rowsOf, withOrg, type Tx } from '@/lib/db/client';
 import { writeAudit } from '@/lib/audit';
+import { idempotent } from '@/lib/idempotency';
 import { money } from '@/lib/format';
 import { allocate } from '@/lib/numbering';
 import { requirePermission, type Actor } from '@/lib/permissions';
 import { notify, staffWithRoles } from '@/modules/approvals/service';
-import { lots, stockItems } from '@/modules/inventory/schema';
+import { ledgerEntries, lots, stockItems } from '@/modules/inventory/schema';
 import { applyMovement } from '@/modules/inventory/service';
 import { addDays, diliDay, rateOn, requireEnabled, toUsd } from '@/modules/platform/fx';
-import { requireOpenPeriod } from '@/modules/finance/periods';
+import { requireOpenPeriod, requireRecentDay } from '@/modules/finance/periods';
 import { poLines, purchaseOrders, receipts, returnsToSupplier, rtsLines, supplierAllocations, supplierBillLines, supplierBills, supplierPayments, suppliers, type SupplierBill } from './schema';
 import { PurchasingError, settingNumber } from './service';
 
@@ -55,6 +56,16 @@ export function threeWayMatch(
   return out;
 }
 
+/** What earlier bills (not void) on a purchase order already billed, per order line. The new-bill form fills in
+ *  received minus this, so a second bill doesn't bill the same units again (QA loop 2026-12-03, L1 O-5). */
+export async function billedSoFar(tx: Tx, poId: number) {
+  const earlier = await tx.select({ poLineId: supplierBillLines.poLineId, q: sql<number>`sum(${supplierBillLines.quantity})`.mapWith(Number) }).from(supplierBillLines)
+    .innerJoin(supplierBills, eq(supplierBills.id, supplierBillLines.billId)).where(and(eq(supplierBills.poId, poId), eq(supplierBills.kind, 'bill'), sql`${supplierBills.status} <> 'void'`)).groupBy(supplierBillLines.poLineId);
+  const prev = new Map<number, number>();
+  for (const e of earlier) if (e.poLineId) prev.set(e.poLineId, Number(e.q));
+  return prev;
+}
+
 export type BillInput = {
   supplierId: number;
   poId?: number | null;
@@ -66,15 +77,24 @@ export type BillInput = {
 };
 
 /** Records a supplier bill (supplier.bill_pay: Owner, Accountant) and runs the three-way check. */
-export async function createBill(actor: Actor, input: BillInput, ctx: { ip?: string | null } = {}) {
+export async function createBill(actor: Actor, input: BillInput, ctx: { ip?: string | null; idempotencyKey?: string } = {}) {
   requirePermission(actor, 'supplier.bill_pay');
   if (!input.supplierRef.trim()) fail('Enter the supplier’s invoice number.');
   if (!isDay(input.billDate) || input.billDate > diliDay()) fail('Enter the bill date (not in the future).');
+  requireRecentDay(input.billDate, fail); // (QA loop 2026-12-03, L1 F-1)
   const lines = input.lines.filter((l) => l.quantity);
   const extras = (input.extras ?? []).filter((x) => x.amount);
   if (!lines.length && !extras.length) fail('Add at least one line.');
   for (const l of lines) if (!Number.isInteger(l.quantity) || l.quantity < 0 || !Number.isInteger(l.unitCost) || l.unitCost < 0) fail('Quantities and prices are whole numbers of units and cents.');
   return withOrg(async (tx) => {
+    // A second click of Record bill gets the bill the first one recorded, not "already recorded" (QA loop 2026-12-03, L1 O-11)
+    if (ctx.idempotencyKey) return (await idempotent(tx, actor.organisationId, 'bill.create', ctx.idempotencyKey, input, () => insertBill(tx, actor, input, lines, extras, ctx))).result;
+    return insertBill(tx, actor, input, lines, extras, ctx);
+  }, actor.organisationId);
+}
+
+async function insertBill(tx: Tx, actor: Actor, input: BillInput, lines: BillInput['lines'], extras: NonNullable<BillInput['extras']>, ctx: { ip?: string | null }) {
+  {
     await requireOpenPeriod(tx, actor.organisationId, input.billDate, fail);
     const [s] = await tx.select().from(suppliers).where(eq(suppliers.id, input.supplierId));
     if (!s) fail('Supplier not found.');
@@ -88,10 +108,7 @@ export async function createBill(actor: Actor, input: BillInput, ctx: { ip?: str
       currency = po.currency;
       termsDays = po.termsDays;
       const pls = await tx.select().from(poLines).where(eq(poLines.poId, po.id));
-      const prev = new Map<number, number>();
-      const earlier = await tx.select({ poLineId: supplierBillLines.poLineId, q: sql<number>`sum(${supplierBillLines.quantity})`.mapWith(Number) }).from(supplierBillLines)
-        .innerJoin(supplierBills, eq(supplierBills.id, supplierBillLines.billId)).where(and(eq(supplierBills.poId, po.id), eq(supplierBills.kind, 'bill'), sql`${supplierBills.status} <> 'void'`)).groupBy(supplierBillLines.poLineId);
-      for (const e of earlier) if (e.poLineId) prev.set(e.poLineId, Number(e.q));
+      const prev = await billedSoFar(tx, po.id);
       variances = threeWayMatch({ lines: pls }, lines.map((l) => ({ ...l, poLineId: l.poLineId ?? null })), prev, await settingNumber(tx, 'three_way_price_tolerance_percent', 1));
       // Costed at the rate the goods were costed at: the latest receipt's
       const [rec] = await tx.select({ rate: receipts.rateToUsd }).from(receipts).where(eq(receipts.poId, po.id)).orderBy(sql`${receipts.id} desc`).limit(1);
@@ -101,6 +118,7 @@ export async function createBill(actor: Actor, input: BillInput, ctx: { ip?: str
       costRate = await rateOn(tx, currency, input.billDate);
     }
     const total = lines.reduce((n, l) => n + l.quantity * l.unitCost, 0) + extras.reduce((n, x) => n + x.amount, 0);
+    if (total > 1_000_000_000) fail('That bill comes to more than 10,000,000. Check the quantities and prices.'); // (QA loop 2026-12-03, L1 F-6)
     const { number } = await allocate(tx, actor.organisationId, 'supplier_bill');
     const billId = await insertBillOnce(tx, {
       organisationId: actor.organisationId, number, kind: 'bill', supplierId: s.id, poId: input.poId ?? null, supplierRef: input.supplierRef.trim(), billDate: input.billDate,
@@ -116,7 +134,7 @@ export async function createBill(actor: Actor, input: BillInput, ctx: { ip?: str
     if (variances.length) await notify(tx, actor.organisationId, await staffWithRoles(tx, ['owner', 'accountant']), { type: 'bill.variance', title: `${number} from ${s.name} doesn’t match the order`, body: variances.map((v) => v.message).join(' '), href: `/admin/purchasing/bills/${bill.id}` });
     await writeAudit(tx, { organisationId: actor.organisationId, action: 'bill.create', actorStaffId: actor.staffId, entityType: 'supplier_bill', entityId: bill.id, after: { number, total, currency, match: bill.match, variances }, ip: ctx.ip });
     return bill;
-  }, actor.organisationId);
+  }
 }
 
 /** The Owner or Accountant accepts a flagged difference, with a note, so the bill can be paid. */
@@ -173,7 +191,9 @@ export const RATE_TOLERANCE = 0.1;
 export async function recordSupplierPayment(actor: Actor, input: { supplierId: number; paidOn: string; currency: string; amount: number; usdCents: number; method?: string; reference?: string; rateNote?: string; allocations: { billId: number; amount: number }[] }, ctx: { ip?: string | null } = {}) {
   requirePermission(actor, 'supplier.bill_pay');
   if (!isDay(input.paidOn) || input.paidOn > diliDay()) fail('Enter the date it was paid (not in the future).');
+  requireRecentDay(input.paidOn, fail); // (QA loop 2026-12-03, L1 F-1)
   if (!Number.isInteger(input.amount) || input.amount <= 0) fail('Enter the amount paid in the supplier’s currency.');
+  if (input.amount > 1_000_000_000 || input.usdCents > 1_000_000_000) fail('That payment is more than 10,000,000. Check the amounts.'); // (QA loop 2026-12-03, L1 F-6)
   if (!Number.isInteger(input.usdCents) || input.usdCents <= 0) fail('Enter the US dollars that left the bank.');
   const allocs = input.allocations.filter((a) => a.amount > 0);
   if (allocs.reduce((n, a) => n + a.amount, 0) !== input.amount) fail('Allocate the whole payment to the bills it pays.');
@@ -202,6 +222,8 @@ export async function recordSupplierPayment(actor: Actor, input: { supplierId: n
     let fx = 0;
     for (const [i, a] of allocs.entries()) {
       const b = await payable(tx, a.billId, input.supplierId, currency);
+      // Money can't leave for a bill before the bill's date (QA loop 2026-12-03, L1 F-1)
+      if (input.paidOn < b.billDate) fail(`The payment date ${input.paidOn} is before the date of ${b.number} (${b.billDate}). Check the date.`);
       if (a.amount > b.total - b.paid) fail(`${b.number} has only ${((b.total - b.paid) / 100).toFixed(2)} ${b.currency} left to pay.`);
       const costed = await costedShare(tx, b, a.amount);
       const gain = costed - usdParts[i];
@@ -269,7 +291,7 @@ export async function applyCredit(actor: Actor, creditId: number, billId: number
 export const RTS_REASONS = { faulty: 'Faulty', wrong_item: 'Wrong item', warranty: 'Customer warranty return', recall: 'Supplier recall' } as const;
 
 /** Creates a return and puts the units on hold at once (rts.create: Owner, Manager, Logistics). */
-export async function createRts(actor: Actor, input: { supplierId: number; poId?: number | null; locationId: number; reason: keyof typeof RTS_REASONS; note?: string; lines: { lotId: number; quantity: number }[] }, ctx: { ip?: string | null } = {}) {
+export async function createRts(actor: Actor, input: { supplierId: number; poId?: number | null; locationId: number; reason: keyof typeof RTS_REASONS; note?: string; lines: { lotId: number; quantity: number; damaged?: boolean }[] }, ctx: { ip?: string | null } = {}) {
   requirePermission(actor, 'rts.create', { locationId: input.locationId });
   if (!(input.reason in RTS_REASONS)) fail('Choose why the goods go back.');
   const lines = input.lines.filter((l) => l.quantity > 0);
@@ -283,9 +305,13 @@ export async function createRts(actor: Actor, input: { supplierId: number; poId?
     const [rts] = await tx.select().from(returnsToSupplier).where(eq(returnsToSupplier.id, rtsId));
     const move = lines.map((l) => {
       const lot = lotRows.find((x) => x.id === l.lotId) ?? fail('Lot not found.');
-      return { stockItemId: lot.stockItemId, locationId: input.locationId, lotId: lot.id, deltas: { available: -l.quantity, on_hold: l.quantity } };
+      // Damaged units can go back too, from damaged instead of available (QA loop 2026-12-03, L1 O-4)
+      return { stockItemId: lot.stockItemId, locationId: input.locationId, lotId: lot.id, deltas: l.damaged ? { damaged: -l.quantity, on_hold: l.quantity } : { available: -l.quantity, on_hold: l.quantity } };
     });
-    await tx.insert(rtsLines).values(move.map((m, i) => ({ organisationId: actor.organisationId, rtsId: rts.id, stockItemId: m.stockItemId, lotId: m.lotId, quantity: lines[i].quantity })));
+    // The same lot from available and from damaged is two moves but one return line
+    const perLot = new Map<number, { stockItemId: number; quantity: number }>();
+    move.forEach((m, i) => perLot.set(m.lotId, { stockItemId: m.stockItemId, quantity: (perLot.get(m.lotId)?.quantity ?? 0) + lines[i].quantity }));
+    await tx.insert(rtsLines).values([...perLot].map(([lotId, x]) => ({ organisationId: actor.organisationId, rtsId: rts.id, stockItemId: x.stockItemId, lotId, quantity: x.quantity })));
     await applyMovement(tx, { organisationId: actor.organisationId, reason: 'on_hold', staffId: actor.staffId, refType: 'rts', refId: number, note: RTS_REASONS[input.reason] }, move);
     await writeAudit(tx, { organisationId: actor.organisationId, action: 'rts.create', actorStaffId: actor.staffId, locationId: input.locationId, entityType: 'rts', entityId: rts.id, after: { number, lines }, ip: ctx.ip });
     return rts;
@@ -321,7 +347,13 @@ export async function cancelRts(actor: Actor, id: number, ctx: { ip?: string | n
     requirePermission(actor, 'rts.create', { locationId: r.locationId });
     if (r.status !== 'on_hold') fail('Only a return still on hold can be cancelled.');
     const lines = await tx.select().from(rtsLines).where(eq(rtsLines.rtsId, id));
-    await applyMovement(tx, { organisationId: actor.organisationId, reason: 'released', staffId: actor.staffId, refType: 'rts', refId: r.number }, lines.map((l) => ({ stockItemId: l.stockItemId, locationId: r.locationId, lotId: l.lotId, deltas: { on_hold: -l.quantity, available: l.quantity } })));
+    // Units that came from damaged go back to damaged, not on sale: the stock history of the return says which (QA loop 2026-12-03, L1 O-4)
+    const fromDamaged = await tx.select({ lotId: ledgerEntries.lotId, q: sql<number>`coalesce(sum(-${ledgerEntries.delta}), 0)`.mapWith(Number) }).from(ledgerEntries)
+      .where(and(eq(ledgerEntries.refType, 'rts'), eq(ledgerEntries.refId, r.number), eq(ledgerEntries.reason, 'on_hold'), eq(ledgerEntries.state, 'damaged'), eq(ledgerEntries.locationId, r.locationId))).groupBy(ledgerEntries.lotId);
+    await applyMovement(tx, { organisationId: actor.organisationId, reason: 'released', staffId: actor.staffId, refType: 'rts', refId: r.number }, lines.map((l) => {
+      const damaged = Math.min(l.quantity, Number(fromDamaged.find((x) => x.lotId === l.lotId)?.q ?? 0));
+      return { stockItemId: l.stockItemId, locationId: r.locationId, lotId: l.lotId, deltas: { on_hold: -l.quantity, available: l.quantity - damaged, damaged } };
+    }));
     await tx.update(returnsToSupplier).set({ status: 'cancelled' }).where(eq(returnsToSupplier.id, id));
     await writeAudit(tx, { organisationId: actor.organisationId, action: 'rts.cancel', actorStaffId: actor.staffId, entityType: 'rts', entityId: id, ip: ctx.ip });
   }, actor.organisationId);
@@ -332,6 +364,7 @@ export async function creditRts(actor: Actor, id: number, input: { supplierRef: 
   requirePermission(actor, 'supplier.bill_pay');
   if (!input.supplierRef.trim()) fail('Enter the supplier’s credit note number.');
   if (!isDay(input.billDate) || input.billDate > diliDay()) fail('Enter the credit note date (not in the future).');
+  requireRecentDay(input.billDate, fail); // (QA loop 2026-12-03, L1 F-1)
   return withOrg(async (tx) => {
     await requireOpenPeriod(tx, actor.organisationId, input.billDate, fail);
     const r = await lockRts(tx, id);

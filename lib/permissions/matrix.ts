@@ -61,6 +61,10 @@ export const MATRIX = {
   'account.approve': { owner: A, manager: A },
   'credit.manage': { owner: A, accountant: A },
   'pricelist.manage': { owner: A },
+  // Special prices for a company or a whole group (business, reseller): Sales Staff propose, a Manager or Owner approves;
+  // a Manager's or Owner's own price applies straight away (Han, 30 Nov)
+  'price.special.propose': { owner: A, manager: A, sales_staff: P },
+  'price.special.approve': { owner: A, manager: A },
   'report.view': {
     owner: A,
     manager: A,

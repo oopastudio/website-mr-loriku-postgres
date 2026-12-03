@@ -16,7 +16,7 @@ import { allocate } from '@/lib/numbering';
 import { requirePermission, type Actor } from '@/lib/permissions';
 import { notify, staffWithRoles } from '@/modules/approvals/service';
 import { addDays, diliDay } from '@/modules/platform/fx';
-import { requireOpenPeriod } from '@/modules/finance/periods';
+import { requireOpenPeriod, requireRecentDay } from '@/modules/finance/periods';
 import { bucketOf, type Aged } from '@/modules/purchasing/payables';
 import { settingNumber } from '@/modules/purchasing/service';
 import { companies, creditNotes, customerAllocations, customerPayments, invoiceLines, invoices, type Company } from './schema';
@@ -86,16 +86,28 @@ export async function holdState(tx: Tx, c: Company, today = diliDay()) {
   return { held: false, reason: null };
 }
 
+/** The largest invoice the system takes: amounts are whole cents in 32-bit columns (QA loop 2026-12-03, L1 F-6). */
+export const MAX_INVOICE_CENTS = 1_000_000_000;
+
 export type InvoiceInput = { companyId: number; issuedOn?: string; customerPo?: string; note?: string; orderId?: number | null; lines: { description: string; variantId?: number | null; lotCode?: string; quantity: number; unitPriceCents: number }[] };
 
 /** Raises an invoice on terms (invoice.create). Refused while the account is on credit hold or it would pass the limit. */
 export async function createInvoice(actor: Actor, input: InvoiceInput, ctx: { ip?: string | null } = {}) {
   requirePermission(actor, 'invoice.create');
-  const lines = input.lines.filter((l) => l.description.trim() && l.quantity);
+  const lines = input.lines.filter((l) => l.description.trim());
   if (!lines.length) fail('Add at least one line.');
-  if (lines.some((l) => !Number.isInteger(l.quantity) || l.quantity <= 0 || !Number.isInteger(l.unitPriceCents) || l.unitPriceCents < 0)) fail('Quantities are whole numbers and prices in cents.');
+  // Say which line and which field is wrong, in dollars, and refuse amounts the invoice can't hold (QA loop 2026-12-03, L1 F-6, F-16)
+  lines.forEach((l, i) => {
+    if (!Number.isInteger(l.quantity) || l.quantity <= 0) fail(`Line ${i + 1}: enter the quantity as a whole number above 0.`);
+    if (!Number.isInteger(l.unitPriceCents)) fail(`Line ${i + 1}: enter the price in dollars and cents, like 12.50.`);
+    if (l.unitPriceCents < 0) fail(`Line ${i + 1}: the price can’t be below zero.`);
+  });
+  const gross = lines.reduce((n, l) => n + l.quantity * l.unitPriceCents, 0);
+  if (gross > MAX_INVOICE_CENTS) fail(`That invoice comes to more than ${money(MAX_INVOICE_CENTS / 100)}. Check the quantities and prices.`);
+  if (gross === 0) fail('The invoice adds up to $0.00. Enter the prices.');
   const issuedOn = input.issuedOn ?? diliDay();
   if (!isDay(issuedOn) || issuedOn > diliDay()) fail('Enter the invoice date (not in the future).');
+  requireRecentDay(issuedOn, fail); // (QA loop 2026-12-03, L1 F-1)
   return withOrg(async (tx) => {
     await requireOpenPeriod(tx, actor.organisationId, issuedOn, fail);
     const [c] = await tx.select().from(companies).where(eq(companies.id, input.companyId)).for('update');
@@ -155,9 +167,11 @@ async function allocateTo(tx: Tx, organisationId: number, companyId: number, amo
 export async function createCreditNote(actor: Actor, input: { companyId: number; invoiceId?: number | null; amountCents: number; reason: string; issuedOn?: string }, ctx: { ip?: string | null } = {}) {
   requirePermission(actor, 'invoice.create');
   if (!Number.isInteger(input.amountCents) || input.amountCents <= 0) fail('Enter the amount.');
+  if (input.amountCents > MAX_INVOICE_CENTS) fail(`That is more than ${money(MAX_INVOICE_CENTS / 100)}. Check the amount.`); // (QA loop 2026-12-03, L1 F-6)
   if (!input.reason.trim()) fail('Say what the credit is for.');
   const issuedOn = input.issuedOn ?? diliDay();
   if (!isDay(issuedOn) || issuedOn > diliDay()) fail('Enter the credit note date (not in the future).');
+  requireRecentDay(issuedOn, fail); // (QA loop 2026-12-03, L1 F-1)
   return withOrg(async (tx) => {
     await requireOpenPeriod(tx, actor.organisationId, issuedOn, fail);
     const [c] = await tx.select().from(companies).where(eq(companies.id, input.companyId));
@@ -188,8 +202,10 @@ export async function createCreditNote(actor: Actor, input: { companyId: number;
 export async function recordCustomerPayment(actor: Actor, input: { companyId: number; receivedOn?: string; method: string; reference?: string; amountCents: number; invoiceIds?: number[]; idempotencyKey?: string; confirmDuplicate?: boolean }, ctx: { ip?: string | null } = {}) {
   requirePermission(actor, 'invoice.create');
   if (!Number.isInteger(input.amountCents) || input.amountCents <= 0) fail('Enter the amount received.');
+  if (input.amountCents > MAX_INVOICE_CENTS) fail(`That is more than ${money(MAX_INVOICE_CENTS / 100)}. Check the amount.`); // (QA loop 2026-12-03, L1 F-6)
   const receivedOn = input.receivedOn ?? diliDay();
   if (!isDay(receivedOn) || receivedOn > diliDay()) fail('Enter the date it was received (not in the future).');
+  requireRecentDay(receivedOn, fail); // (QA loop 2026-12-03, L1 F-1)
   const { idempotencyKey, confirmDuplicate, ...request } = input;
   return withOrg(async (tx) => {
     // A double-click sends the same form key twice: the second gets the first one's result (29 Nov test, R2-M6)
@@ -218,6 +234,34 @@ async function recordPaymentTx(tx: Tx, actor: Actor, input: { companyId: number;
   if (c.onHold && !(await holdState(tx, { ...c, onHold: false })).held) await tx.update(companies).set({ onHold: false, holdReason: null }).where(eq(companies.id, c.id));
   await writeAudit(tx, { organisationId: actor.organisationId, action: 'customer.payment', actorStaffId: actor.staffId, entityType: 'customer_payment', entityId: p.id, after: { number, amount: input.amountCents, allocated: used }, ip: ctx.ip });
   return { payment: p, allocated: used };
+}
+
+/** Uses credit sitting on the account (unallocated credit notes and payments, oldest first) to pay its open
+ *  invoices, oldest due first. Returns the amount applied (QA loop 2026-12-03, L1 F-7). */
+export async function applyAccountCredit(actor: Actor, companyId: number, ctx: { ip?: string | null } = {}) {
+  requirePermission(actor, 'invoice.create');
+  return withOrg(async (tx) => {
+    const [c] = await tx.select().from(companies).where(eq(companies.id, companyId)).for('update');
+    if (!c) fail('Account not found.');
+    const notes = await tx.select().from(creditNotes).where(and(eq(creditNotes.companyId, c.id), sql`${creditNotes.amountCents} > ${creditNotes.allocatedCents}`)).orderBy(asc(creditNotes.issuedOn), asc(creditNotes.id)).for('update');
+    const pays = await tx.select().from(customerPayments).where(and(eq(customerPayments.companyId, c.id), sql`${customerPayments.amountCents} > ${customerPayments.allocatedCents}`)).orderBy(asc(customerPayments.receivedOn), asc(customerPayments.id)).for('update');
+    if (!notes.length && !pays.length) fail('There is no credit on this account to apply.');
+    let applied = 0;
+    for (const n of notes) {
+      const used = await allocateTo(tx, actor.organisationId, c.id, n.amountCents - n.allocatedCents, { creditNoteId: n.id });
+      if (used) await tx.update(creditNotes).set({ allocatedCents: n.allocatedCents + used }).where(eq(creditNotes.id, n.id));
+      applied += used;
+    }
+    for (const p of pays) {
+      const used = await allocateTo(tx, actor.organisationId, c.id, p.amountCents - p.allocatedCents, { paymentId: p.id });
+      if (used) await tx.update(customerPayments).set({ allocatedCents: p.allocatedCents + used }).where(eq(customerPayments.id, p.id));
+      applied += used;
+    }
+    if (!applied) fail('No open invoice is left for the credit to pay. It stays on the account.');
+    if (c.onHold && !(await holdState(tx, { ...c, onHold: false })).held) await tx.update(companies).set({ onHold: false, holdReason: null }).where(eq(companies.id, c.id));
+    await writeAudit(tx, { organisationId: actor.organisationId, action: 'customer.apply_credit', actorStaffId: actor.staffId, entityType: 'company', entityId: c.id, after: { applied }, ip: ctx.ip });
+    return applied;
+  }, actor.organisationId);
 }
 
 /** The Owner or Accountant releases a hold (credit.release), logged; it lasts the set number of days. */

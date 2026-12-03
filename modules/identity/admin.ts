@@ -77,6 +77,9 @@ export async function assignRole(actor: Actor, staffId: number, role: RoleKey, l
   return withOrg(async (tx) => {
     assertRolesAllowed(d, [...(await rolesOf(tx, staffId)), role]);
     const id = await roleId(tx, role);
+    // The unique key doesn't stop a second "all locations" row (NULL), so check first (QA loop 2026-12-03, L1 F-15)
+    const [same] = await tx.select({ id: staffRoles.id }).from(staffRoles).where(and(eq(staffRoles.staffId, staffId), eq(staffRoles.roleId, id), locationId == null ? isNull(staffRoles.locationId) : eq(staffRoles.locationId, locationId))).limit(1);
+    if (same) throw new InputError('They already have that role there.');
     const inserted = affectedRows(await tx.insert(staffRoles).ignore().values({ organisationId: actor.organisationId, staffId, roleId: id, locationId }));
     if (inserted) await writeAudit(tx, { organisationId: actor.organisationId, action: 'role.assign', actorStaffId: actor.staffId, entityType: 'staff', entityId: staffId, after: { role, locationId }, ip: ctx.ip });
   }, actor.organisationId);
@@ -126,6 +129,9 @@ export async function resetCredentials(actor: Actor, staffId: number, input: { p
   if (input.resetTwoFactor) Object.assign(set, { totpSecret: null, totpEnabledAt: null });
   return withOrg(async (tx) => {
     assertRolesAllowed(d, await rolesOf(tx, staffId));
+    // A stale tab can't hand a deactivated person a PIN or password again (QA loop 2026-12-03, L1 F-14)
+    const [who] = await tx.select({ status: staff.status }).from(staff).where(eq(staff.id, staffId)).for('update');
+    if (!who || who.status !== 'active') throw new InputError('This person has been deactivated, so they can’t be given a new PIN or password.');
     if (set.pinLookup) await assertPinFree(tx, set.pinLookup, staffId);
     await tx.update(staff).set(set).where(eq(staff.id, staffId));
     if (input.password || input.resetTwoFactor) await revokeAllSessions(tx, staffId);

@@ -2,10 +2,15 @@
 
 // Saved items ("heart" buttons), ported from snippets/ml-commerce.liquid.
 //
-// The list lives in this browser only: localStorage "ml-saved" holds a JSON array, newest first,
+// The browser keeps the list in localStorage "ml-saved": a JSON array, newest first,
 // at most 60 entries, each { handle, title, url, image, price } where `price` is already formatted
 // (e.g. "$12.00", from `p.price_min | money`) and `image` is a 600px image URL. The same key and
 // shape as the Shopify theme, so lists saved on the old site keep working.
+//
+// Signed-in customers: the list is also kept with the account (/api/account/saved), so it follows them
+// to any device. On each page load the browser fetches the account's list; a visitor's list joins the
+// account at sign-in; every change is sent back. "ml-saved-owner" remembers which account the local copy
+// belongs to, so signing out (or another customer signing in on this browser) clears it.
 //
 // Heart buttons anywhere on the page use the theme's markup and are handled by one delegated
 // click listener (installSavedButtons):
@@ -19,6 +24,7 @@ import { useSyncExternalStore } from 'react';
 export const SAVED_KEY = 'ml-saved';
 export const SAVED_MAX = 60;
 export const SAVED_EVENT = 'ml:saved';
+const OWNER_KEY = 'ml-saved-owner';
 
 export type SavedItem = { handle: string; title: string; url: string; image: string; price: string };
 
@@ -37,6 +43,71 @@ function writeSaved(list: SavedItem[]) {
   } catch {
     // Storage full or blocked: nothing to do
   }
+}
+
+function owner(): string {
+  try {
+    return localStorage.getItem(OWNER_KEY) || '';
+  } catch {
+    return '';
+  }
+}
+
+function setOwner(code: string) {
+  try {
+    if (code) localStorage.setItem(OWNER_KEY, code);
+    else localStorage.removeItem(OWNER_KEY);
+  } catch {
+    // Storage blocked: the list just stays in this browser
+  }
+}
+
+let pushTimer: number | undefined;
+/** Sends the list to the signed-in account shortly after a change (several quick clicks: one request). */
+function pushSoon() {
+  if (!owner()) return;
+  window.clearTimeout(pushTimer);
+  pushTimer = window.setTimeout(() => {
+    fetch('/api/account/saved', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items: readSaved() }), keepalive: true }).catch(() => {
+      // Offline: the next page load sends it again
+    });
+  }, 400);
+}
+
+/** Brings the local list in line with the signed-in account (or clears it after sign-out). */
+async function syncWithAccount() {
+  let data: { account: string | null; items: SavedItem[] };
+  try {
+    const res = await fetch('/api/account/saved', { cache: 'no-store' });
+    if (!res.ok) return;
+    data = await res.json();
+  } catch {
+    return; // Offline: keep the local list
+  }
+  const was = owner();
+  if (!data.account) {
+    if (was) {
+      writeSaved([]);
+      setOwner('');
+      syncSaved();
+    }
+    return;
+  }
+  let list = data.items;
+  let send = false;
+  // Same customer: the account's list wins (it may have changed on another device)
+  if (!was) {
+    // A visitor just signed in: their list joins the account's
+    const local = readSaved();
+    const known = new Set(local.map((i) => i.handle));
+    list = [...local, ...list.filter((i) => !known.has(i.handle))];
+    send = local.length > 0;
+  }
+  // Another customer's list on this browser is replaced by this account's
+  writeSaved(list);
+  setOwner(data.account);
+  syncSaved();
+  if (send) pushSoon();
 }
 
 /** Updates every heart button and count bubble on the page, then fires `ml:saved`. */
@@ -66,11 +137,13 @@ export function addSaved(item: SavedItem) {
   list.unshift(item);
   writeSaved(list);
   syncSaved();
+  pushSoon();
 }
 
 export function removeSaved(handle: string) {
   writeSaved(readSaved().filter((i) => i.handle !== handle));
   syncSaved();
+  pushSoon();
 }
 
 /** Adds the item, or removes it when it is already saved. Returns true when it is now saved. */
@@ -115,6 +188,7 @@ export function installSavedButtons() {
     if (e.key === SAVED_KEY) syncSaved();
   });
   syncSaved();
+  void syncWithAccount();
 }
 
 // React binding: const list = useSavedItems(); (server snapshot is an empty list)

@@ -1,5 +1,6 @@
 'use server';
 
+import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { requireStaff } from '@/lib/auth/staff';
 import { PermissionDenied } from '@/lib/permissions';
@@ -57,12 +58,19 @@ export async function sendProofAction(f: FormData) {
   const { actor } = await requireStaff();
   const id = int(f, 'jobId');
   const stitches = str(f, 'stitchCount');
-  // Only the hash of the link's token is stored, so the link is shown once, from the redirect.
-  await run(job(id), 'Proof sent. The customer gets the link by email if the order has an email address.', () => sendProof(actor, id, {
-    artwork: str(f, 'artwork') || undefined,
-    proof: str(f, 'proof'),
-    placement: str(f, 'placement') || undefined,
-    colours: str(f, 'colours') || undefined,
-    stitchCount: stitches ? int(f, 'stitchCount') : null,
-  }), (r) => ({ proof: (r as { path: string }).path }));
+  // Only the hash of the link's token is stored, so the link is shown once. It goes to the page in a short-lived
+  // cookie, not the URL, so the token stays out of the browser history (QA loop 2026-12-03, L1 O-31; as quotes do).
+  await run(job(id), 'Proof sent. The customer gets the link by email if the order has an email address.', async () => {
+    const r = await sendProof(actor, id, {
+      artwork: str(f, 'artwork') || undefined,
+      proof: str(f, 'proof'),
+      placement: str(f, 'placement') || undefined,
+      colours: str(f, 'colours') || undefined,
+      stitchCount: stitches ? int(f, 'stitchCount') : null,
+    });
+    (await cookies()).set(proofCookie(id), r.path, { httpOnly: true, sameSite: 'strict', secure: process.env.NODE_ENV === 'production', path: job(id), maxAge: 300 });
+    return r;
+  });
 }
+
+const proofCookie = (id: number) => `proof_link_${id}`; // read by customisation/[id]/page.tsx

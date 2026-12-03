@@ -15,7 +15,18 @@ export async function setCustomerCookie(token: string) {
 }
 
 export async function clearCustomerCookie() {
-  (await cookies()).delete(CUSTOMER_COOKIE);
+  const jar = await cookies();
+  jar.delete(CUSTOMER_COOKIE);
+  jar.delete(BUSINESS_HINT_COOKIE);
+}
+
+/** A readable hint (no secret) that a business or reseller is signed in, so shop pages only ask for "Your price"
+ * when there is one to show. The prices themselves come from the server for the real session. */
+export const BUSINESS_HINT_COOKIE = 'ml_biz';
+export async function setBusinessHint(accountType: string | null | undefined) {
+  const jar = await cookies();
+  if (accountType === 'business' || accountType === 'reseller') jar.set(BUSINESS_HINT_COOKIE, '1', { httpOnly: false, secure: PROD, sameSite: 'lax', path: '/', maxAge: CUSTOMER_SESSION_MS / 1000 });
+  else if (jar.get(BUSINESS_HINT_COOKIE)) jar.delete(BUSINESS_HINT_COOKIE);
 }
 
 export async function customerToken() {

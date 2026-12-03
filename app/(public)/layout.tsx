@@ -7,6 +7,7 @@ import { SmoothNav } from '@/components/layout/SmoothNav.client';
 import { CartProvider } from '@/lib/cart';
 import { loadGroup } from '@/lib/theme';
 import { pageKind } from '@/lib/format';
+import { christmasDecorOn } from '@/lib/seasonal';
 import '../globals.css';
 
 export const metadata: Metadata = {
@@ -21,7 +22,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 
   return (
     <html lang="en">
-      <body className="page-width-narrow card-hover-effect-scale" data-page={pageKind(path)}>
+      <body className={`page-width-narrow card-hover-effect-scale${christmasDecorOn() ? ' ml-xmas' : ''}`} data-page={pageKind(path)}>
         <a className="skip-to-content-link button-secondary" href="#MainContent">
           Skip to content
         </a>

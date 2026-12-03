@@ -1,6 +1,6 @@
 // What a buyer pays, and what the storefront shows about stock (spec section 5 "Prices" and 6 "Ordering").
-// Price order: the company's price list (the highest quantity break the
-// line reaches) → the retail price. Stock shows as a badge, never a number.
+// Price order: a special price (the company's, else its group's; never above the size's shop price) → the
+// company's price list (the highest quantity break the line reaches) → the retail price. Stock shows as a badge, never a number.
 
 import { and, asc, desc, eq, inArray, lte, sql } from 'drizzle-orm';
 import type { Tx } from '@/lib/db/client';
@@ -9,6 +9,7 @@ import { stockItems, stockLevels } from '@/modules/inventory/schema';
 import { locations, settings } from '@/modules/platform/schema';
 import { priceListItems } from '@/modules/portal/schema';
 import { settingNumber } from '@/modules/purchasing/service';
+import { specialsForBuyer } from '@/modules/portal/special-prices';
 
 export type Buyer = { accountType: 'guest' | 'individual' | 'business' | 'reseller'; companyId: number | null; priceListId: number | null };
 export const GUEST: Buyer = { accountType: 'guest', companyId: null, priceListId: null };
@@ -16,7 +17,7 @@ export const GUEST: Buyer = { accountType: 'guest', companyId: null, priceListId
 export type PricedLine = {
   variantId: number; productId: number; categoryId: number | null; title: string; sku: string | null; quantity: number;
   stockItemId: number | null; tracked: boolean; avgCostCents: number;
-  listPriceCents: number; unitPriceCents: number; priceSource: 'retail' | 'price_list';
+  listPriceCents: number; unitPriceCents: number; priceSource: 'retail' | 'price_list' | 'special';
   nameMaxChars: number | null; service: string | null;
 };
 
@@ -29,13 +30,15 @@ export async function priceLines(tx: Tx, buyer: Buyer, lines: { variantId: numbe
     .from(variants).innerJoin(products, eq(products.id, variants.productId)).leftJoin(stockItems, eq(stockItems.variantId, variants.id))
     .where(inArray(variants.id, ids));
   const byId = new Map(rows.map((r) => [r.v.id, r]));
+  const specials = await specialsForBuyer(tx, buyer, rows.map((r) => r.p.id));
   const breaks = buyer.priceListId ? await tx.select().from(priceListItems).where(and(eq(priceListItems.priceListId, buyer.priceListId), inArray(priceListItems.variantId, ids))).orderBy(desc(priceListItems.minQty)) : [];
   return lines.map((l) => {
     const r = byId.get(l.variantId);
     if (!r || r.p.status !== 'active' || !r.v.available) throw new PricingError(`One of the items is no longer sold${r ? `: ${r.p.title}` : ''}.`);
     const list = retailCents(r.v);
     const b = breaks.find((x) => x.variantId === l.variantId && l.quantity >= x.minQty);
-    const [unit, source]: [number, PricedLine['priceSource']] = b ? [b.priceCents, 'price_list'] : [list, 'retail'];
+    const sp = specials.get(r.p.id);
+    const [unit, source]: [number, PricedLine['priceSource']] = sp != null && sp < list ? [sp, 'special'] : b ? [b.priceCents, 'price_list'] : [list, 'retail'];
     if (source === 'retail' && unit <= 0) throw new PricingError(`${r.p.title} has no price yet. Ask us for a quote instead.`);
     return {
       variantId: r.v.id, productId: r.p.id, categoryId: r.p.categoryId, title: r.v.title && r.v.title !== 'Default Title' ? `${r.p.title} – ${r.v.title}` : r.p.title, sku: r.v.sku, quantity: l.quantity,

@@ -81,7 +81,7 @@ export default function MlFooter({ section }: SectionProps) {
                 );
               }
               case 'links': {
-                const items = [1, 2, 3, 4, 5, 6]
+                const items = [1, 2, 3, 4, 5, 6, 7, 8]
                   .map((i) => ({ label: b[`label_${i}`], url: b[`url_${i}`] }))
                   .filter((l) => !blank(l.label) && !blank(l.url));
                 return (

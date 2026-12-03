@@ -234,7 +234,9 @@
       "label_5": "Contact",
       "url_5": "/pages/contact",
       "label_6": "My account",
-      "url_6": "/account"
+      "url_6": "/account",
+      "label_7": "Business accounts",
+      "url_7": "/account/register/business"
      }
     },
     "contact": {
@@ -325,8 +327,8 @@
      "settings": {
       "icon": "business",
       "title": "Business accounts",
-      "text": "One quote for team uniforms, PPE and logos.",
-      "link": "/pages/request-for-quote"
+      "text": "Apply for business prices on uniforms and PPE.",
+      "link": "/account/register/business"
      }
     },
     "wa": {

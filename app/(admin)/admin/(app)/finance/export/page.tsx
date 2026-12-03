@@ -47,6 +47,8 @@ export default async function ExportPage({ searchParams }: { searchParams: Promi
     <>
       <h1>{tr('Accounting export')}</h1>
       <p className="adm-muted">{tr('Journal lines in US dollars for the accounting software, mapped to the account codes in Settings. Every entry balances. Exports are logged.')}</p>
+      {/* Why the till sales here differ from Reports › Daily sales (QA loop 2026-12-03, L1 F-8) */}
+      <p className="adm-sub">{tr('Till sales here include delivery fees and leave out sales on account, which come in through their invoices. Reports › Daily sales does the opposite, so the two can differ.')}</p>
       <Flash ok={sp.ok} error={sp.error} />
       <form className="adm-filters">
         <label>{tr('From')} <input type="date" name="from" defaultValue={from} max={today} /></label>

@@ -5,7 +5,7 @@ import { eq, inArray } from 'drizzle-orm';
 import { requireStaff } from '@/lib/auth/staff';
 import { staffTr } from '@/lib/i18n/server';
 import { withOrg } from '@/lib/db/client';
-import { can } from '@/lib/permissions';
+import { can, decide } from '@/lib/permissions';
 import { staff } from '@/modules/identity/schema';
 import { suppliers } from '@/modules/purchasing/schema';
 import { canSeeCost, EXTRA_TYPES, poWithLines, REJECT_REASONS } from '@/modules/purchasing/service';
@@ -53,6 +53,10 @@ export default async function PoPage({ params, searchParams }: { params: Promise
   const anyReceived = lines.some((l) => l.accepted > 0);
   const open = (l: (typeof lines)[number]) => Math.max(0, l.quantity - l.accepted - l.rejected - l.cancelled);
   const extraTotal = extras.reduce((t, x) => t + (x.usdCents ?? 0), 0);
+  // On an approved order only someone who could approve it adds a cost; others get the reason, not a form that errors (QA loop 2026-12-03, L1 O-23)
+  const approvedPo = ['approved', 'ordered'].includes(po.status) && !anyReceived;
+  const poApprove = decide(s.actor, 'po.approve').outcome;
+  const canAddToApproved = !approvedPo || ((poApprove === 'allow' || poApprove === 'limited') && (po.createdBy !== s.staff.id || isOwner));
 
   return (
     <div className="adm-po">
@@ -70,7 +74,10 @@ export default async function PoPage({ params, searchParams }: { params: Promise
       {po.status === 'submitted' && <p className="adm-msg info">{tr('Sent for approval {date} by {name}.', { date: fmtDate(po.submittedAt, tr.lang), name: people.get(po.createdBy) ?? '' })} {canApprove ? tr('Check the lines, then approve or send it back.') : po.createdBy === s.staff.id ? tr('Someone else approves it: nobody approves their own order, except the Owner.') : tr('Waiting for a Manager or the Owner.')}</p>}
       {po.rateToUsd && cost && (
         <p className="adm-msg ok">
-          {tr('Approved {date} by {name} at 1 {currency} = {rate} USD ({day}). Estimate {estimate}. Stock is costed at the rate on the day it arrives.', { date: fmtDate(po.decidedAt, tr.lang), name: people.get(po.decidedBy ?? 0) ?? '', currency: po.currency, rate: Number(po.rateToUsd), day: fmtDay(po.rateDate, tr.lang), estimate: money(po.estUsdCents) })}
+          {/* No "1 USD = 1 USD" on a USD order (QA loop 2026-12-03, L1 O-24) */}
+          {po.currency === 'USD'
+            ? tr('Approved {date} by {name}. Estimate {estimate}.', { date: fmtDate(po.decidedAt, tr.lang), name: people.get(po.decidedBy ?? 0) ?? '', estimate: money(po.estUsdCents) })
+            : tr('Approved {date} by {name} at 1 {currency} = {rate} USD ({day}). Estimate {estimate}. Stock is costed at the rate on the day it arrives.', { date: fmtDate(po.decidedAt, tr.lang), name: people.get(po.decidedBy ?? 0) ?? '', currency: po.currency, rate: Number(po.rateToUsd), day: fmtDay(po.rateDate, tr.lang), estimate: money(po.estUsdCents) })}
         </p>
       )}
       {po.status === 'cancelled' && <p className="adm-msg bad">{po.decisionNote ? tr('Cancelled: {note}.', { note: po.decisionNote }) : tr('Cancelled.')}</p>}
@@ -177,7 +184,8 @@ export default async function PoPage({ params, searchParams }: { params: Promise
               <section>
                 <h2>{tr('Freight, duty and fees')}</h2>
                 <p className="adm-muted" style={{ margin: 0 }}>{tr('Spread over the lines by value and added to each unit’s landed cost.')} {anyReceived ? tr('Goods have arrived, so a cost added now is a landed cost adjustment: the share still in stock changes the average cost, the share already sold goes to cost of goods.') : ''}</p>
-          {!['cancelled', 'closed'].includes(po.status) && (anyReceived ? can(s.actor, 'cost.edit') : canDraft) && (
+          {!['cancelled', 'closed'].includes(po.status) && !anyReceived && canDraft && !canAddToApproved && <p className="adm-sub" style={{ marginBottom: 0 }}>{tr('This order is already approved. Ask whoever approves purchase orders to add the cost.')}</p>}
+          {!['cancelled', 'closed'].includes(po.status) && (anyReceived ? can(s.actor, 'cost.edit') : canDraft && canAddToApproved) && (
             <form action={addExtraCostAction} className="adm-filters" style={{ marginTop: 16, marginBottom: 0 }}>
               <input type="hidden" name="poId" value={id} />
               <label>{tr('Type')} <select name="type">{Object.entries(EXTRA_TYPES).map(([k, v]) => <option key={k} value={k}>{tr.msg(v)}</option>)}</select></label>

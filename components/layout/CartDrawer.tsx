@@ -2,7 +2,8 @@
 
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
-import { useCart, type CartLine } from '@/lib/cart';
+import { LeaveConfirm } from '@/components/embroidery/LeaveConfirm.client';
+import { arrangeLines, embroideryGroupOf, useCart, type CartLine } from '@/lib/cart';
 import { cx, imageUrl, money } from '@/lib/format';
 
 // Port of snippets/cart-drawer.liquid (+ theme-drawer-header, cart-products 'drawer', cart-summary,
@@ -61,6 +62,16 @@ function EmptyContent() {
   );
 }
 
+// Embroidery order lines: the quantity is part of the priced order, so it's shown, not edited
+export function FixedQuantity({ n }: { n: number }) {
+  return (
+    <span className="ml-fixed-qty" title="Part of an embroidery order. To change it, remove the order and add it again.">
+      <span className="visually-hidden">Quantity </span>× {n}
+      <small>Embroidery order</small>
+    </span>
+  );
+}
+
 function QuantitySelector({ line }: { line: CartLine }) {
   const { update } = useCart();
   const [draft, setDraft] = useState(String(line.quantity));
@@ -68,7 +79,8 @@ function QuantitySelector({ line }: { line: CartLine }) {
   const commit = () => {
     const n = parseInt(draft, 10);
     if (!Number.isFinite(n) || n < 0) setDraft(String(line.quantity));
-    else if (n !== line.quantity) update(line.key, n);
+    // Online orders take up to 9,999 of one item, same as checkout (QA loop 2026-12-03, L1 S-13)
+    else if (n !== line.quantity) { update(line.key, Math.min(9999, n)); if (n > 9999) setDraft('9999'); }
   };
   return (
     <div className="quantity-selector-wrapper">
@@ -110,8 +122,33 @@ function QuantitySelector({ line }: { line: CartLine }) {
   );
 }
 
+/** Embroidery on a store product, shown as an add-on under its garment (it doesn't count as an item of its own).
+ *  Removing the garment removes the whole embroidery order, so the add-on has no controls of its own. */
+export function AddonRow({ line }: { line: CartLine }) {
+  const total = money(line.price * line.quantity);
+  const name = line.productTitle.replace(/^Embroidery\s*[–-]\s*/, '');
+  return (
+    <tr role="row" className="cart-items__table-row cart-items__table-row--addon" data-key={line.key}>
+      <td className="cart-items__media" role="cell" headers="productImage" />
+      <td className="cart-items__details cart-primary-typography" role="cell" headers="productInformation">
+        <p className="ml-addon">
+          <span className="ml-addon__tag">Add-on</span>
+          <span className="ml-addon__name">Embroidery: {name.charAt(0).toUpperCase() + name.slice(1)}</span>
+          {line.variantTitle && <span className="ml-addon__detail">{line.variantTitle}</span>}
+          <span className="ml-addon__detail">{line.quantity} × {money(line.price)}</span>
+        </p>
+      </td>
+      <td className="cart-items__quantity" role="cell" headers="quantity" />
+      <td className="cart-items__price cart-secondary-typography" role="cell" headers="productTotal">
+        <text-component value={total}>{total}</text-component>
+      </td>
+    </tr>
+  );
+}
+
 function LineRow({ line }: { line: CartLine }) {
   const { remove } = useCart();
+  const [asking, setAsking] = useState(false); // removing an embroidery order asks first
   const url = `/products/${line.productHandle}`;
   const onSale = line.compareAtPrice != null && line.compareAtPrice > line.price;
   const options = line.variantTitle ? line.variantTitle.split(' / ') : [];
@@ -150,11 +187,11 @@ function LineRow({ line }: { line: CartLine }) {
         </div>
         <div className="cart-items__unit-price-wrapper">
           <div>
-            <span className="visually-hidden">{onSale ? 'Sale price' : 'Price'}</span>
+            <span className="visually-hidden">{line.accountPrice ? 'Your price' : onSale ? 'Sale price' : 'Price'}</span>
             <span>{money(line.price)}</span>
             {onSale ? (
               <>
-                <span className="visually-hidden">Regular price</span>
+                <span className="visually-hidden">{line.accountPrice ? 'Shop price' : 'Regular price'}</span>
                 <s className="compare-at-price">{money(line.compareAtPrice)}</s>
               </>
             ) : null}
@@ -163,11 +200,13 @@ function LineRow({ line }: { line: CartLine }) {
       </td>
       <td className="cart-items__quantity" role="cell" headers="quantity">
         <div className="cart-items__quantity-controls">
-          <QuantitySelector line={line} />
-          <button className="button cart-items__remove" type="button" aria-label={`Remove ${line.productTitle}`} onClick={() => remove(line.key)}>
+          {embroideryGroupOf(line) ? <FixedQuantity n={line.quantity} /> : <QuantitySelector line={line} />}
+          <button className="button cart-items__remove" type="button" aria-label={embroideryGroupOf(line) ? 'Remove the whole embroidery order' : `Remove ${line.productTitle}`} onClick={() => (embroideryGroupOf(line) ? setAsking(true) : remove(line.key))}>
             {DeleteIcon}
             <span className="visually-hidden">Remove</span>
           </button>
+        <LeaveConfirm open={asking} title="Remove this embroidery order?" text="All its lines come out of your cart together: the items, logos, setup and names." stayLabel="Keep it" leaveLabel="Remove" onStay={() => setAsking(false)} onLeave={() => { setAsking(false); remove(line.key); }} />
+
         </div>
       </td>
       <td className="cart-items__price cart-secondary-typography" role="cell" headers="productTotal">
@@ -379,9 +418,7 @@ export function CartDrawer() {
                                 </tr>
                               </thead>
                               <tbody role="rowgroup">
-                                {lines.map((l) => (
-                                  <LineRow key={l.variantId} line={l} />
-                                ))}
+                                {arrangeLines(lines).map(({ line: l, addon }) => (addon ? <AddonRow key={l.key} line={l} /> : <LineRow key={l.key} line={l} />))}
                               </tbody>
                             </table>
                           </div>

@@ -7,7 +7,7 @@ import SavedList from './ml-saved.client';
 export default function MlSaved({ section }: SectionProps) {
   const s = section.settings ?? {};
   const heading = s.heading ?? 'Saved items';
-  const intro = s.intro ?? 'Kept on this device. Send the list to us on WhatsApp for a quote.';
+  const intro = s.intro ?? 'Sign in to keep them on every device. Send the list to us on WhatsApp for a quote.';
   const empty = s.empty ?? 'Nothing saved yet. Tap the heart on any product to keep it here.';
   const waNumber = String(themeSettings().ml_whatsapp || '67074077799').replace(/\+/g, '').replace(/ /g, '');
 
