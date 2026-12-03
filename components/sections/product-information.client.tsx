@@ -821,6 +821,8 @@ function DetailBlocks({ ctx, blocks }: { ctx: DetailsCtx; blocks: DetailBlock[] 
                   <MlBranding
                     config={{ ...ctx.branding, canEmb: false }}
                     productTitle={ctx.product.title}
+                    productHandle={ctx.product.handle}
+                    quantity={Math.max(1, Math.floor(Number(ctx.quantity)) || 1)}
                     variantId={ctx.variant?.id ?? null}
                     onChange={ctx.setBrandingProps}
                   />

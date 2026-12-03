@@ -29,7 +29,7 @@ type User = { id: number; name: string; language?: string; permissions: Perms; t
 type Line = { key: string; variantId: number | null; title: string; sku: string; unitPriceCents: number; listPriceCents: number | null; quantity: number; discountCents: number };
 type Approval = { id?: number; number?: string; status: string; amountCents: number; lines?: string; approvedAmountCents?: number | null; note?: string | null; offline?: { approverStaffId: number; decidedAt: string; reason: string }; prev?: Approval; expiresAt?: string | null };
 type Cart = { id: string; lines: Line[]; cartDiscountCents: number; customerName: string; customerPhone: string; approvals: Partial<Record<'discount' | 'custom_item', Approval>> };
-type Pay = { method: 'cash' | 'bank_transfer' | 'wallet' | 'store_credit'; tender?: string; amountCents: number; tenderedCents?: number; reference?: string };
+type Pay = { method: 'cash' | 'bank_transfer' | 'wallet' | 'store_credit'; tender?: string; amountCents: number; tenderedCents?: number; reference?: string; confirmed?: boolean };
 type Session = { id: string; number?: string; openedAt: string; floatCents: number; training: boolean };
 type Op = { kind: string; id: string; [k: string]: unknown };
 type Problem = { op: Op; error: string; code: string };
@@ -75,7 +75,8 @@ const hasCustomerOf = (c: Cart) => hasName(c.customerName) || hasPhoneDigits(c.c
 const realRef = (r?: string) => ((r ?? '').match(/[\p{L}\p{N}]/gu)?.length ?? 0) >= 4;
 // A transfer with no reference isn't money in yet (QA loop 2026-12-03, TF2-1, TF2-6)
 // A mobile wallet payment with no real reference waits too, as on the server (QA loop 2026-12-03, B5-5)
-const awaitingPay = (p: Pay) => (p.method === 'bank_transfer' || p.method === 'wallet') && !realRef(p.reference);
+// ... and one the cashier hasn't confirmed as arrived in the shop's account (Han, 3 Dec 2026)
+const awaitingPay = (p: Pay) => (p.method === 'bank_transfer' || p.method === 'wallet') && (!realRef(p.reference) || !p.confirmed);
 const receivedOf = (pays: Pay[]) => pays.filter((p) => !awaitingPay(p)).reduce((n, p) => n + p.amountCents, 0);
 const newCart = (): Cart => ({ id: uuid(), lines: [], cartDiscountCents: 0, customerName: '', customerPhone: '', approvals: {} });
 const DISCOUNT_REASONS = ['Loyal customer', 'Bulk purchase', 'Damaged packaging', 'Price match', 'Staff purchase', 'Other'];
@@ -853,6 +854,8 @@ function PayModal({ total, tenders, online, hasCustomer, onClose, onPaid }: { to
   const [pays, setPays] = useState<Pay[]>([]);
   const [amount, setAmount] = useState('');
   const [ref, setRef] = useState('');
+  // The cashier's tick that the money is in the shop's bank or wallet account (Han, 3 Dec 2026)
+  const [arrived, setArrived] = useState(false);
   const paid = pays.reduce((n, p) => n + p.amountCents, 0);
   const due = Math.max(0, total - paid);
   // Store credit needs the customer's account, and the till can't pick one yet, so it isn't offered here
@@ -861,9 +864,10 @@ function PayModal({ total, tenders, online, hasCustomer, onClose, onPaid }: { to
     const entered = amount ? parseMoney(amount) : due;
     if (!entered || Number.isNaN(entered)) return;
     if (method === 'cash') setPays([...pays, { method, amountCents: Math.min(entered, due), tenderedCents: entered }]);
-    else setPays([...pays, { method, amountCents: Math.min(entered, due), reference: ref || undefined }]);
+    else setPays([...pays, { method, amountCents: Math.min(entered, due), reference: ref || undefined, confirmed: realRef(ref) && arrived }]);
     setAmount('');
     setRef('');
+    setArrived(false);
   };
   const change = pays.reduce((n, p) => n + Math.max(0, (p.tenderedCents ?? p.amountCents) - p.amountCents), 0);
   // Goods leave before the money is in only against a name or phone; a transfer with no reference isn't money in
@@ -880,6 +884,12 @@ function PayModal({ total, tenders, online, hasCustomer, onClose, onPaid }: { to
           {badMoney(amount) && <p className="till-note bad">{tr('Type an amount like 12.50, up to 1,000,000.')}</p>}
           <label className="till-label">{tr('Reference (bank transfer, wallet)')}<input className="till-input" value={ref} onChange={(e) => setRef(e.target.value)} /></label>
           {shortRef && <p className="till-note bad">{tr('A transfer reference needs at least 4 letters or digits, as on the customer’s bank slip. Without one, leave it blank: the sale waits for the bank statement.')}</p>}
+          {/* Required for a transfer or wallet payment to count as paid (Han, 3 Dec 2026) */}
+          {due > 0 && <label className="till-check">
+            <input type="checkbox" checked={arrived && realRef(ref)} disabled={!realRef(ref)} onChange={(e) => setArrived(e.target.checked)} />
+            <span>{tr('I checked the shop’s bank or wallet app: {amount} from this customer has arrived.', { amount: money(amount && !badMoney(amount) ? Math.min(parseMoney(amount), due) : due) })}</span>
+          </label>}
+          {due > 0 && !realRef(ref) && <p className="till-muted small">{tr('For a bank transfer or mobile wallet: type the reference, then check the shop’s app and tick when the money is in.')}</p>}
           <div className="till-tenders">
             {options.map((m) => (
               <button key={m} className="till-btn" disabled={!due || badMoney(amount) || (m === 'wallet' && !online) || ((m === 'bank_transfer' || m === 'wallet') && shortRef)} onClick={() => add(m)} title={m === 'wallet' && !online ? tr('Not available offline') : undefined}>
@@ -895,10 +905,12 @@ function PayModal({ total, tenders, online, hasCustomer, onClose, onPaid }: { to
           <div className="till-sum total"><span>{tr('Still due')}</span><span>{money(due)}</span></div>
           {change > 0 && <div className="till-sum change"><span>{tr('Change due')}</span><span>{money(change)}</span></div>}
           {/* A transfer with no reference isn't money in yet: the sale stays unpaid until the statement shows it (QA loop 2026-12-03, L1 T-18) */}
-          {pays.some((p) => p.method === 'bank_transfer' && awaitingPay(p)) && <p className="till-note">{tr('No transfer reference: this payment waits for the bank statement, and the sale shows unpaid until then.')}</p>}
+          {pays.some((p) => p.method === 'bank_transfer' && !realRef(p.reference)) && <p className="till-note">{tr('No transfer reference: this payment waits for the bank statement, and the sale shows unpaid until then.')}</p>}
           {/* The same for a mobile wallet with no reference (QA loop 2026-12-03, B5-5) */}
-          {pays.some((p) => p.method === 'wallet' && awaitingPay(p)) && <p className="till-note">{tr('No wallet reference: this payment waits until it is checked, and the sale shows unpaid until then.')}</p>}
-          {unpaidTransfer && <p className="till-note bad">{tr('Without a reference the payment isn’t money in yet. Remove it and add it again with the reference, or close this and add the customer’s name or phone.')}</p>}
+          {pays.some((p) => p.method === 'wallet' && !realRef(p.reference)) && <p className="till-note">{tr('No wallet reference: this payment waits until it is checked, and the sale shows unpaid until then.')}</p>}
+          {/* (Han, 3 Dec 2026) A reference that isn't ticked as arrived waits on Finance › Bank */}
+          {pays.some((p) => (p.method === 'bank_transfer' || p.method === 'wallet') && realRef(p.reference) && !p.confirmed) && <p className="till-note">{tr('Not confirmed as arrived: this payment waits on Finance › Bank until someone marks it received, and the sale shows unpaid until then.')}</p>}
+          {unpaidTransfer && <p className="till-note bad">{tr('This payment isn’t confirmed as money in yet. Remove it and add it again with the reference and the tick, or close this and add the customer’s name or phone.')}</p>}
           <button className="till-btn primary big" disabled={due > 0 || unpaidTransfer} onClick={() => onPaid(pays)}>{tr('Complete sale')}</button>
           {/* Goods leave with a balance only against a name or phone (QA loop 2026-12-03, L1 T-8) */}
           <button className="till-btn" disabled={!pays.length || due === 0 || !hasCustomer} onClick={() => onPaid(pays)}>{tr('Part paid: complete and collect later')}</button>

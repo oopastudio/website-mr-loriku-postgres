@@ -87,7 +87,7 @@ async function shrinkPhoto(file: File): Promise<string> {
   }
 }
 
-export function SignDelivery({ docket, lines, lang }: { docket: Docket; lines: Line[]; lang: Lang }) {
+export function SignDelivery({ docket, lines, lang, unpaid = null }: { docket: Docket; lines: Line[]; lang: Lang; unpaid?: string | null }) {
   // Messages are kept in English (they can come from the server) and translated where they are shown
   const tr = useMemo(() => makeTrFrom(lang, { ...common, ...sales, ...inventory }), [lang]);
   const [name, setName] = useState('');
@@ -372,6 +372,9 @@ export function SignDelivery({ docket, lines, lang }: { docket: Docket; lines: L
           : docket.status === 'cancelled' ? <div className="sg-status bad">{tr('This docket was cancelled.')}</div>
             : <div className="sg-status ok">{docket.receivedByName ? tr('Already delivered, signed by {name}.', { name: docket.receivedByName }) : tr('Already delivered.')}</div>
       )}
+
+      {/* (Han, 3 Dec 2026: unpaid orders don't leave) the driver sees it before asking for a signature */}
+      {showForm && unpaid && <div className="sg-status bad" role="alert">{tr.msg(unpaid)}</div>}
 
       {showForm && (
         <form onSubmit={submit} noValidate>

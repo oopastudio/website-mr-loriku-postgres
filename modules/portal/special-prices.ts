@@ -16,7 +16,7 @@ import { writeAudit } from '@/lib/audit';
 import { money } from '@/lib/format';
 import { requirePermission, type Actor } from '@/lib/permissions';
 import { notify, staffWithRoles } from '@/modules/approvals/service';
-import { products, variants } from '@/modules/catalogue/schema';
+import { productImages, products, variants } from '@/modules/catalogue/schema';
 import { companies } from '@/modules/customers/schema';
 import { staff } from '@/modules/identity/schema';
 import { priceListItems, specialPrices } from './schema';
@@ -219,4 +219,60 @@ export async function yourPrices(buyer: { accountType: string; companyId: number
 export async function specialPriceAccounts(organisationId: number) {
   return withOrg((tx) => tx.select({ id: companies.id, name: companies.name, type: companies.type }).from(companies)
     .where(and(inArray(companies.type, ['business', 'reseller']), ne(companies.status, 'declined'))).orderBy(companies.name), organisationId);
+}
+
+export type MySpecialPrice = { productId: number; handle: string; product: string; image: string | null; variantId: number | null; variant: string | null; cents: number; shopCents: number; from: boolean; shopFrom: boolean };
+
+/**
+ * "My special prices" (Han, 3 Dec 2026): every product a business or reseller account pays less for. A special
+ * price covers the whole product (one row; `from` when sizes cost different amounts in the shop); a price-list
+ * price is per size or colour (one row each), and only where the special price doesn't already apply. `from`:
+ * their price differs by size; `shopFrom`: the shop price does. The same
+ * rules as yourPrices: only prices under the shop price, for one item, on products still sold.
+ */
+export async function mySpecialPrices(buyer: { accountType: string; companyId: number | null; priceListId: number | null }): Promise<MySpecialPrice[]> {
+  if (buyer.accountType !== 'business' && buyer.accountType !== 'reseller') return [];
+  return withOrg(async (tx) => {
+    const sp = await tx.select({ productId: specialPrices.productId }).from(specialPrices)
+      .where(and(eq(specialPrices.status, 'active'), buyer.companyId != null
+        ? sql`(${specialPrices.companyId} = ${buyer.companyId} or (${specialPrices.companyId} is null and ${specialPrices.groupType} = ${buyer.accountType}))`
+        : and(isNull(specialPrices.companyId), eq(specialPrices.groupType, buyer.accountType))));
+    const specials = await specialsForBuyer(tx, buyer, sp.map((r) => r.productId));
+    const list = buyer.priceListId
+      ? await tx.select({ variantId: priceListItems.variantId, priceCents: priceListItems.priceCents }).from(priceListItems).where(and(eq(priceListItems.priceListId, buyer.priceListId), eq(priceListItems.minQty, 1)))
+      : [];
+    const variantIds = list.map((l) => l.variantId);
+    const productIds = [...specials.keys()];
+    if (!productIds.length && !variantIds.length) return [];
+    const vs = await tx.select({ id: variants.id, productId: variants.productId, title: variants.title, priceCents: variants.priceCents, price: variants.price, handle: products.handle, product: products.title, status: products.status })
+      .from(variants).innerJoin(products, eq(products.id, variants.productId))
+      .where(sql`${productIds.length ? inArray(variants.productId, productIds) : sql`false`} or ${variantIds.length ? inArray(variants.id, variantIds) : sql`false`}`);
+    const live = vs.filter((v) => v.status === 'active');
+    const ids = [...new Set(live.map((v) => v.productId))];
+    const imgs = ids.length ? await tx.select({ productId: productImages.productId, src: productImages.src, position: productImages.position }).from(productImages).where(inArray(productImages.productId, ids)) : [];
+    const image = new Map<number, string>();
+    for (const i of imgs.sort((a, b) => a.position - b.position)) if (!image.has(i.productId)) image.set(i.productId, i.src);
+    const out: MySpecialPrice[] = [];
+    for (const productId of ids) {
+      const own = live.filter((v) => v.productId === productId);
+      const first = own[0];
+      const sc = specials.get(productId);
+      if (sc != null) {
+        const shops = own.map(retail).filter((c) => c > 0);
+        if (!shops.length) continue;
+        const shop = Math.min(...shops);
+        const cents = Math.min(sc, shop);
+        if (cents >= Math.max(...shops)) continue; // no size is cheaper than the shop
+        out.push({ productId, handle: first.handle, product: first.product, image: image.get(productId) ?? null, variantId: null, variant: null, cents, shopCents: shop, from: shops.some((c) => Math.min(sc, c) !== cents), shopFrom: new Set(shops).size > 1 });
+        continue;
+      }
+      for (const v of own) {
+        const pl = list.find((l) => l.variantId === v.id)?.priceCents;
+        const shop = retail(v);
+        if (pl == null || pl >= shop) continue;
+        out.push({ productId, handle: v.handle, product: v.product, image: image.get(productId) ?? null, variantId: v.id, variant: v.title && v.title !== 'Default Title' ? v.title : null, cents: pl, shopCents: shop, from: false, shopFrom: false });
+      }
+    }
+    return out.sort((a, b) => a.product.localeCompare(b.product) || (a.variant ?? '').localeCompare(b.variant ?? ''));
+  });
 }

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useId, useMemo, useState, type FormEvent } from 'react';
-import { arrangeLines, studioEmbroidery, useCart } from '@/lib/cart';
+import { arrangeLines, studioEmbroidery, studioSticker, useCart } from '@/lib/cart';
 import { placeOrderAction, previewTotalsAction, type PreviewResult } from '@/app/(public)/checkout/actions';
 
 const CHECKOUT_ID = 'ml-checkout-id';
@@ -90,8 +90,11 @@ export function Checkout({ options, customer, lang = 'en' }: { options: Options;
     );
   }
 
-  const studio = lines.find(studioEmbroidery);
-  const studioMsg = (product: string) => tr('{product} has embroidery chosen on the product page, which we can’t take that way. Remove it from your cart, then add it again from our embroidery page.', { product });
+  // Stickers from the studio are refused too: they are priced by quote (Han, 3 Dec 2026: stickers go to the quote form)
+  const studio = lines.find((l) => studioEmbroidery(l) || studioSticker(l));
+  const studioMsg = (product: string) => studio && studioSticker(studio)
+    ? tr('{product} has stickers, which are priced by quote. Remove it from your cart, then request a quote for the stickers. We’ll reply with a price.', { product })
+    : tr('{product} has embroidery chosen on the product page, which we can’t take that way. Remove it from your cart, then add it again from our embroidery page.', { product });
 
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -102,6 +105,8 @@ export function Checkout({ options, customer, lang = 'en' }: { options: Options;
     if (!v('phone')) errs.phone = tr('Enter a phone number like 7723 4567.');
     if (fulfilment === 'delivery' && !area) errs.area = tr('Choose your area.');
     if (fulfilment === 'delivery' && !v('deliveryAddress')) errs.deliveryAddress = tr('Enter the delivery address.');
+    // (Han, 3 Dec 2026: a full address, as the server asks)
+    else if (fulfilment === 'delivery' && v('deliveryAddress').length < 8) errs.deliveryAddress = tr('Enter the full delivery address: street or landmark, and the building.');
     // A line with embroidery from the product page's old Customize studio: nothing would charge it or make a job,
     // so it is refused until the customer adds the embroidery from the embroidery page (QA loop 2026-12-03, W4-1)
     if (studio) errs.form = studioMsg(studio.productTitle);

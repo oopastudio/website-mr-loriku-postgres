@@ -110,7 +110,7 @@ describe('till basics', () => {
     const o = open(ids.owner);
     await ok([o]);
     const total = item.price * 2;
-    const split = sale(o.id, ids.owner, { payments: [{ method: 'cash', amountCents: 500, tenderedCents: 1000 }, { method: 'bank_transfer', amountCents: total - 500, reference: 'BNCTL-123' }] });
+    const split = sale(o.id, ids.owner, { payments: [{ method: 'cash', amountCents: 500, tenderedCents: 1000 }, { method: 'bank_transfer', amountCents: total - 500, reference: 'BNCTL-123', confirmed: true /* (Han, 3 Dec 2026: the cashier confirms it arrived) */ }] });
     await ok([split]);
     const p = await withOrg((tx) => tx.select().from(payments).innerJoin(orders, eq(orders.id, payments.orderId)).where(eq(orders.clientId, split.id)));
     expect(p.map((x) => x.payments.amountCents).sort((a, b) => a - b)).toEqual([500, total - 500].sort((a, b) => a - b));

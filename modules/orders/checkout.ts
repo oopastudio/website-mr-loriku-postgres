@@ -20,6 +20,7 @@ import { companies } from '@/modules/customers/schema';
 import { applyMovement } from '@/modules/inventory/service';
 import { lotLevels, lots } from '@/modules/inventory/schema';
 import { normalisePhone, type CustomerSession } from '@/modules/portal/auth';
+import { companyAddresses } from '@/modules/portal/schema';
 import { poLines, purchaseOrders, supplierItems, suppliers } from '@/modules/purchasing/schema';
 import { settingNumber } from '@/modules/purchasing/service';
 import { orderLines, orders, payments, type Order } from '@/modules/sales/schema';
@@ -27,7 +28,8 @@ import { evaluatePromotions, redeemPromotions } from './promotions';
 import { GUEST, portalLocationId, priceLines, type Buyer } from './pricing';
 import { customisationJobs, deliveryZones, depositRules, pickupSlots, quotes } from './schema';
 import { initialJobStatus } from './jobs';
-import { createEmbroideryJobs, embroideryGroups, EmbroideryError, type EmbroideryRef } from './embroidery';
+import { unpaidBlock } from './unpaid';
+import { checkLogosOnFile, createEmbroideryJobs, embroideryGroups, EmbroideryError, type EmbroideryRef } from './embroidery';
 import { serviceVariants } from '@/lib/embroidery';
 
 export class OrderError extends Error {
@@ -77,6 +79,14 @@ export async function deliveryQuote(tx: Tx, area: string | null | undefined, val
   if (!z) return null;
   return { zone: z, feeCents: z.freeFromCents != null && value >= z.freeFromCents ? 0 : z.feeCents };
 }
+
+/** The delivery area goes in the address text as a last line "Area: Bairo Pite", as orders have no area column
+ *  (Han, 3 Dec 2026, QA W5-12: the docket couldn't show the area). */
+export const AREA_PREFIX = 'Area: ';
+const stripArea = (address: string) => address.split('\n').filter((l) => !l.trim().startsWith(AREA_PREFIX.trim())).join('\n').trim();
+export const withArea = (address: string, area: string) => `${stripArea(address)}\n${AREA_PREFIX}${area.trim()}`;
+/** The area saved in an order's address, or null. */
+export const areaOf = (address: string | null | undefined) => address?.split('\n').map((l) => l.trim()).find((l) => l.startsWith(AREA_PREFIX))?.slice(AREA_PREFIX.length).trim() || null;
 
 /** The deposit an order needs, from the first matching rule. */
 export async function depositFor(tx: Tx, accountType: string, totalCents: number) {
@@ -255,7 +265,11 @@ export async function placeOrder(session: CustomerSession | null, input: Checkou
     });
     // Embroidery groups from the /embroidery flow: checked against the priced lines, one job each below
     let embGroups: ReturnType<typeof embroideryGroups> = [];
-    try { embGroups = embroideryGroups(lines); } catch (e) { if (e instanceof EmbroideryError) fail(e.message); throw e; }
+    try {
+      embGroups = embroideryGroups(lines);
+      // (Han, 3 Dec 2026: a logo from an earlier order, with no setup fee, only for a signed-in customer with an earlier embroidery job)
+      if (!opts.staff) await checkLogosOnFile(tx, session?.account.id, embGroups);
+    } catch (e) { if (e instanceof EmbroideryError) fail(e.message); throw e; }
     const subtotal = priced.reduce((n, p) => n + p.quantity * p.unitPriceCents, 0);
     // Embroidery service lines (logo, setup, text) never take a promotion (Han, 3 Dec 2026: no discounts on embroidery)
     const svc = serviceVariants();
@@ -267,8 +281,17 @@ export async function placeOrder(session: CustomerSession | null, input: Checkou
     const locationId = await portalLocationId(tx);
     let feeCents = 0, zoneId: number | null = null, deliveryAddress: string | null = null;
     if (input.fulfilment === 'delivery') {
-      deliveryAddress = input.deliveryAddress?.trim() || fail('Enter the delivery address.', 'deliveryAddress');
-      const q = await deliveryQuote(tx, input.area, subtotal - promo.discountCents) ?? fail('We don’t deliver to that area yet. Choose pickup, or WhatsApp us.', 'area');
+      // (Han, 3 Dec 2026: a delivery needs a full address and an area; a saved address fills in what is left
+      // blank, and must be the buyer's own. The area is saved in the address text, so the docket shows it.)
+      const [saved] = input.addressId ? await tx.select().from(companyAddresses).where(and(eq(companyAddresses.id, input.addressId), eq(companyAddresses.active, true))) : [];
+      if (input.addressId && (!saved || !(buyer.companyId != null ? saved.companyId === buyer.companyId : session && saved.accountId === session.account.id))) fail('Choose one of your saved addresses, or type the address.', 'addressId');
+      const typed = stripArea(input.deliveryAddress?.trim() || saved?.address || '');
+      if (!typed) fail('Enter the delivery address.', 'deliveryAddress');
+      if (typed.length < 8) fail('Enter the full delivery address: street or landmark, and the building.', 'deliveryAddress');
+      const area = input.area?.trim() || saved?.area || '';
+      if (!area) fail('Choose your area.', 'area');
+      const q = await deliveryQuote(tx, area, subtotal - promo.discountCents) ?? fail('We don’t deliver to that area yet. Choose pickup, or WhatsApp us.', 'area');
+      deliveryAddress = withArea(typed, q.zone.areas.find((x) => x.trim().toLowerCase() === area.toLowerCase())?.trim() ?? area);
       feeCents = q.feeCents;
       zoneId = q.zone.id;
     } else if (input.pickupSlotId) {
@@ -487,7 +510,9 @@ export async function handOver(actor: Actor, orderId: number, input: { code: str
       await tx.insert(payments).values({ organisationId: o.organisationId, orderId: o.id, method: input.payment.method, tender: input.payment.tender ?? null, amountCents: input.payment.amountCents, reference: input.payment.reference ?? null, status: 'captured', cashSessionId: input.payment.cashSessionId ?? null, staffId: actor.staffId, createdAt: new Date() });
       paid += input.payment.amountCents;
     }
-    if (o.paymentMethod !== 'terms' && paid < o.totalCents) fail(`$${((o.totalCents - paid) / 100).toFixed(2)} is still owed. Take payment before handing over.`);
+    // (Han, 3 Dec 2026: unpaid orders don't leave) Paid in full, on terms, or released by a Manager with a reason
+    const unpaid = await unpaidBlock(tx, { ...o, paidCents: paid }, 'handover');
+    if (unpaid) fail(unpaid);
     const lines = await tx.select().from(orderLines).where(eq(orderLines.orderId, o.id));
     const moves: Parameters<typeof applyMovement>[2] = [];
     for (const l of lines) {

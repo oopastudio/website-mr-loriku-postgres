@@ -3,9 +3,10 @@
 // sent version can be accepted, until it expires. Accepting turns it into an order at the quoted prices.
 // A discount or a price under list from someone whose role needs approval is approved before the first send.
 
-import { and, asc, desc, eq, inArray, lt, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray, lt, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { writeAudit } from '@/lib/audit';
+import { auditEvents } from '@/lib/audit/schema';
 import { idempotent } from '@/lib/idempotency';
 import { affectedRows, currentOrgId, withOrg, type Tx } from '@/lib/db/client';
 import { allocate } from '@/lib/numbering';
@@ -503,4 +504,94 @@ export async function createQuoteRequest(input: WebQuoteRequest) {
     await writeAudit(tx, { organisationId, action: 'quote.request', entityType: 'quote', entityId: q.id, after: { number, email: input.email.trim(), lines: lines.length } });
     return { number, id: q.id };
   }, organisationId);
+}
+
+// ---- Getting back to a quote (Han, 3 Dec 2026) ----
+
+/** The reply to "Find my quote", whether or not a quote matched, so the page doesn't say which emails we know
+ *  (Han, 3 Dec 2026: recover a quote link by email). */
+export const RESEND_REPLY = 'If we have a quote for that email, we’ve sent the link.';
+const RESEND_LIMITS = { perEmail: 3, perIp: 10, windowMs: 60 * 60_000 }; // (Han, 3 Dec 2026: rate-limited)
+
+/** A new link for a quote. Only the hash of a link is stored, so the old one can't be sent again: a new one
+ *  replaces it, and the link in an earlier email stops working (Han, 3 Dec 2026). */
+async function freshLink(tx: Tx, quoteId: number) {
+  const token = randomToken();
+  await tx.update(quotes).set({ accessToken: sha256(token) }).where(eq(quotes.id, quoteId));
+  return `/quote/${token}`;
+}
+
+/** The latest version of each quote number among `rows` that a customer may open (not a draft). */
+function latestShown<T extends { number: string; version: number; status: string }>(rows: T[]) {
+  const by = new Map<string, T>();
+  for (const r of rows) if (r.status !== 'draft' && (by.get(r.number)?.version ?? 0) < r.version) by.set(r.number, r);
+  return [...by.values()];
+}
+
+/** "Find my quote" (Han, 3 Dec 2026): emails a fresh link for each open quote (sent, not expired, latest
+ *  version) whose email, or whose company's email, is `email`, narrowed to one number when given. Returns
+ *  RESEND_REPLY either way; only the count of emails queued differs, for tests. Rate-limited per email and per
+ *  connection, counted in the audit log. */
+export async function resendQuoteLinks(emailInput: string, numberInput?: string | null, ctx: { ip?: string | null } = {}) {
+  const email = emailInput.trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 200) fail('Enter an email address like name@example.com.');
+  const number = numberInput?.trim().toUpperCase() || null;
+  const organisationId = currentOrgId();
+  const key = sha256(`quote-link:${email}`).slice(0, 40); // the audit row keeps a hash, not the address
+  return withOrg(async (tx) => {
+    const since = new Date(Date.now() - RESEND_LIMITS.windowMs);
+    const [{ n }] = await tx.select({ n: sql<number>`count(*)`.mapWith(Number) }).from(auditEvents).where(and(eq(auditEvents.action, 'quote.link_resend'), eq(auditEvents.entityType, 'quote_link'), eq(auditEvents.entityId, key), gt(auditEvents.createdAt, since)));
+    if (n >= RESEND_LIMITS.perEmail) fail('You’ve asked for this email several times. Check your inbox and spam folder, or wait an hour and try again.');
+    if (ctx.ip) {
+      const [{ m }] = await tx.select({ m: sql<number>`count(*)`.mapWith(Number) }).from(auditEvents).where(and(eq(auditEvents.action, 'quote.link_resend'), eq(auditEvents.ip, ctx.ip), gt(auditEvents.createdAt, since)));
+      if (m >= RESEND_LIMITS.perIp) fail('Too many requests from this connection. Wait an hour and try again, or WhatsApp us.');
+    }
+    const rows = await tx.select({ q: quotes, companyEmail: companies.email }).from(quotes).leftJoin(companies, eq(companies.id, quotes.companyId))
+      .where(and(sql`(lower(${quotes.customerEmail}) = ${email} or lower(${companies.email}) = ${email})`, number ? eq(quotes.number, number) : undefined));
+    // Only the latest version of a number, and only one a customer can still accept
+    const all = await (rows.length ? tx.select({ number: quotes.number, version: quotes.version }).from(quotes).where(inArray(quotes.number, [...new Set(rows.map((r) => r.q.number))])) : Promise.resolve([]));
+    const newest = new Map<string, number>();
+    for (const r of all) newest.set(r.number, Math.max(newest.get(r.number) ?? 0, r.version));
+    const open = rows.map((r) => r.q).filter((q) => q.status === 'sent' && q.validUntil >= diliDay() && newest.get(q.number) === q.version).slice(0, 5);
+    for (const q of open) {
+      const link = await freshLink(tx, q.id);
+      await enqueue(tx, organisationId, 'email.send', { to: email, template: 'quote_sent', params: { number: q.number, version: q.version, total: (q.totalCents / 100).toFixed(2), validUntil: q.validUntil, link } });
+    }
+    await writeAudit(tx, { organisationId, action: 'quote.link_resend', entityType: 'quote_link', entityId: key, after: { sent: open.map((q) => q.number), number }, ip: ctx.ip ?? null });
+    return { message: RESEND_REPLY, sent: open.length };
+  }, organisationId);
+}
+
+type QuoteOwner = { accountId: number; email: string | null; companyId: number | null };
+/** Whether a signed-in customer may open a quote: it is on their account, on their company (company users),
+ *  or sent to their email (Han, 3 Dec 2026). */
+const ownsQuote = (q: { accountId: number | null; companyId: number | null; customerEmail: string | null }, who: QuoteOwner) =>
+  q.accountId === who.accountId || (who.companyId != null && q.companyId === who.companyId) || (!!who.email && q.customerEmail?.toLowerCase() === who.email.toLowerCase());
+
+/** A signed-in customer's quotes for /account: the latest sent version of each (Han, 3 Dec 2026). */
+export async function customerQuotes(who: QuoteOwner) {
+  return withOrg(async (tx) => {
+    const conds = [eq(quotes.accountId, who.accountId)];
+    if (who.companyId != null) conds.push(eq(quotes.companyId, who.companyId));
+    if (who.email) conds.push(sql`lower(${quotes.customerEmail}) = ${who.email.toLowerCase()}`);
+    const mine = await tx.select({ number: quotes.number }).from(quotes).where(sql.join(conds.map((c) => sql`(${c})`), sql` or `));
+    if (!mine.length) return [];
+    const rows = await tx.select().from(quotes).where(inArray(quotes.number, [...new Set(mine.map((r) => r.number))]));
+    const today = diliDay();
+    return latestShown(rows.filter((q) => ownsQuote(q, who)))
+      .sort((a, b) => b.id - a.id).slice(0, 50)
+      .map((q) => ({ id: q.id, number: q.number, version: q.version, totalCents: q.totalCents, validUntil: q.validUntil, sentAt: q.sentAt, status: q.status === 'sent' && q.validUntil < today ? 'expired' : q.status }));
+  });
+}
+
+/** Opens one of a signed-in customer's quotes from /account: makes a fresh link and returns its path. The
+ *  link in the email stops working, as only one link is kept per quote (Han, 3 Dec 2026). */
+export async function openQuoteLink(who: QuoteOwner, quoteId: number) {
+  return withOrg(async (tx) => {
+    const [q] = await tx.select().from(quotes).where(eq(quotes.id, quoteId)).for('update');
+    if (!q || q.status === 'draft' || !ownsQuote(q, who)) return fail('We couldn’t find that quote on your account.');
+    const path = await freshLink(tx, q.id);
+    await writeAudit(tx, { organisationId: q.organisationId, action: 'quote.link_open', entityType: 'quote', entityId: q.id, after: { account: who.accountId } });
+    return { path };
+  });
 }

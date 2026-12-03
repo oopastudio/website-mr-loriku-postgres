@@ -92,14 +92,16 @@ describe('TF2-1: voiding a sale whose transfer never arrived', () => {
 });
 
 describe('TF2-4: a till with a wrong clock', () => {
-  it('refuses a sale dated long ago', async () => {
-    const r = await one(sale({ at: '2025-06-15T02:00:00.000Z', offline: true, staffToken: undefined }));
+  // (Han, 3 Dec 2026: an offline sale within the one-year floor is now accepted and flagged; see till-decisions.test.ts)
+  it('refuses a sale dated past the one-year floor', async () => {
+    const r = await one(sale({ at: new Date(Date.now() - 400 * 86_400_000).toISOString(), offline: true, staffToken: undefined }));
     expect(r).toMatchObject({ ok: false, code: 'rejected' });
     expect(r.error).toMatch(/too far in the past/);
   });
 
-  it('refuses a sale dated before its cash session opened', async () => {
-    const r = await one(sale({ at: new Date(Date.now() - 2 * 3600_000).toISOString(), offline: true, staffToken: undefined }));
+  // (Han, 3 Dec 2026: on the session's own day it is accepted and flagged; a day before is still refused)
+  it('refuses a sale dated a day before its cash session opened', async () => {
+    const r = await one(sale({ at: new Date(Date.now() - 2 * 86_400_000).toISOString(), offline: true, staffToken: undefined }));
     expect(r).toMatchObject({ ok: false, code: 'rejected' });
     expect(r.error).toMatch(/before its cash session opened/);
   });
@@ -135,7 +137,7 @@ describe('TF2-6 and TF2-11: goods leaving unpaid need someone to collect from', 
     const r = await one(sale({ payments: [{ method: 'bank_transfer', amountCents: item.price }] }));
     expect(r).toMatchObject({ ok: false, code: 'rejected' });
     expect(r.error).toMatch(/no reference isn’t money in yet/);
-    expect((await one(sale({ payments: [{ method: 'bank_transfer', amountCents: item.price, reference: `QA2-${uid()}` }] }))).ok).toBe(true);
+    expect((await one(sale({ payments: [{ method: 'bank_transfer', amountCents: item.price, reference: `QA2-${uid()}`, confirmed: true /* (Han, 3 Dec 2026) */ }] }))).ok).toBe(true);
     expect((await one(sale({ customer: { phone: '+670 7700 1234' }, payments: [{ method: 'bank_transfer', amountCents: item.price }] }))).ok).toBe(true);
   });
 

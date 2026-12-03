@@ -154,7 +154,10 @@ const OpenSession = z.object({ kind: z.literal('open_session'), id: z.string().u
 const CashMove = z.object({ kind: z.literal('cash_move'), id: z.string().uuid(), sessionId: z.string().uuid(), staffId: z.number().int(), staffToken, at: z.string(), direction: z.enum(['in', 'out']), amountCents: cents.min(1), note: z.string().min(1).max(500), approvalId: z.number().int().optional(), offlineApproval: offlineApproval.optional(), offline: z.boolean().default(false) });
 const CloseSession = z.object({ kind: z.literal('close_session'), id: z.string().uuid(), sessionId: z.string().uuid(), staffId: z.number().int(), staffToken, at: z.string(), countedCents: cents, note: z.string().max(500).optional(), offline: z.boolean().default(false) });
 const SaleLine = z.object({ variantId: z.number().int().nullable(), title: z.string().max(500).optional(), quantity: z.number().int().min(1).max(10_000), unitPriceCents: cents, discountCents: cents.default(0) });
-const SalePayment = z.object({ method: z.enum(['cash', 'bank_transfer', 'wallet', 'store_credit']), tender: z.string().max(60).optional(), amountCents: cents.min(1), tenderedCents: cents.optional(), reference: z.string().max(120).optional() });
+const SalePayment = z.object({ method: z.enum(['cash', 'bank_transfer', 'wallet', 'store_credit']), tender: z.string().max(60).optional(), amountCents: cents.min(1), tenderedCents: cents.optional(), reference: z.string().max(120).optional(),
+  // The cashier ticked that the money is in the shop's bank or wallet account (Han, 3 Dec 2026: a transfer or wallet
+  // payment counts as paid only once the cashier confirms it has arrived)
+  confirmed: z.boolean().optional() });
 const Sale = z.object({
   kind: z.literal('sale'), id: z.string().uuid(), number: z.string().regex(/^(S|TRN)-T\d+-\d{2}-\d{6}$/), sessionId: z.string().uuid(), staffId: z.number().int(), staffToken, at: z.string(),
   lines: z.array(SaleLine).min(1).max(300), cartDiscountCents: cents.default(0), customer: z.object({ name: z.string().max(200).optional(), phone: z.string().max(30).optional() }).optional(),
@@ -251,6 +254,26 @@ export async function reportRefused(ctx: TillContext, op: ParsedOp, error: strin
   }, ctx.organisationId);
 }
 
+/** The calendar day in Dili, YYYY-MM-DD. */
+const diliDay = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dili', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+const diliTime = (d: Date) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Dili', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(d);
+
+/**
+ * Tells the Managers and the Owner that till work was accepted with a date that looks wrong: dated past the till's
+ * offline limit, or before its cash session opened (Han, 3 Dec 2026: accept old offline sales, flagged for a Manager).
+ */
+async function checkDate(tx: Tx, ctx: TillContext, op: ParsedOp, order: { id: number; number: string } | null) {
+  const what = op.kind === 'sale' ? 'sale' : op.kind === 'open_session' ? 'session opening' : op.kind === 'close_session' ? 'session close' : 'cash in or out';
+  const which = op.kind === 'sale' ? op.number : ctx.till.code;
+  const who = await staffWithRoles(tx, ['owner', 'manager'], ctx.till.locationId);
+  await notify(tx, ctx.organisationId, who, {
+    type: 'till.check_date', title: `Check this ${what}’s date: ${which}`,
+    body: `The till dated it ${diliTime(new Date(op.at))}, which is more than a day ago or before its cash session opened. It was recorded with that date. Ask the cashier when it really happened, and check the till’s clock.`,
+    href: order ? `/admin/orders/${order.id}` : '/admin/cash-sessions', refType: order ? 'order' : 'till_op', refId: order ? order.id : op.id,
+  });
+  await writeAudit(tx, { organisationId: ctx.organisationId, action: 'till.check_date', actorStaffId: op.staffId, locationId: ctx.till.locationId, deviceId: ctx.deviceId, entityType: order ? 'order' : 'till_op', entityId: order?.id ?? null, after: { kind: op.kind, at: op.at, receivedAt: new Date().toISOString(), number: order?.number } });
+}
+
 /** The refusal in words a Manager can act on, ending with a full stop (QA loop 2026-12-03, TF2-8). */
 function plainReason(error: string) {
   const e = /idempotency key/i.test(error) ? 'The till sent this sale number twice with different contents (two tabs, or a till that lost its count), so the second sale was not recorded' : error.trim();
@@ -299,15 +322,20 @@ async function runOp(tx: Tx, ctx: TillContext, original: ParsedOp): Promise<unkn
   // A till whose clock reset (a flat battery) dated work months or years back, into periods nobody closes or exports.
   // Nothing older than the till's offline limit (at least a day), and never past the finance module's one-year floor
   // (QA loop 2026-12-03, TF2-4)
-  const maxAgeMs = Math.min(OLDEST_DAYS_BACK * 86_400_000, (Math.max(24, (await getSettings(tx)).offlineLimitHours) + 1) * 3600_000);
-  if (when.getTime() < Date.now() - maxAgeMs) throw new SaleError('This is dated too far in the past. Check the till’s clock, then record it again in the back office.');
+  // (Han, 3 Dec 2026: work done offline and dated past the offline limit, but within the one-year floor, is
+  // accepted and flagged for a Manager to check its date; online work and anything past the floor are still refused)
+  const maxAgeMs = (Math.max(24, (await getSettings(tx)).offlineLimitHours) + 1) * 3600_000;
+  if (when.getTime() < Date.now() - OLDEST_DAYS_BACK * 86_400_000) throw new SaleError('This is dated too far in the past. Check the till’s clock, then record it again in the back office.');
+  const oldDate = when.getTime() < Date.now() - maxAgeMs;
+  if (oldDate && (op.kind === 'void' || !op.offline)) throw new SaleError('This is dated too far in the past. Check the till’s clock, then record it again in the back office.');
+  if (oldDate && op.kind !== 'sale') await checkDate(tx, ctx, op, null);
   const verified = staffVerified(ctx, op, when);
   if (await isClosed(tx, ctx.organisationId, new Date(op.at))) op = { ...op, at: new Date().toISOString(), ...(op.kind === 'sale' ? { postedLate: true } : {}) } as ParsedOp;
   switch (op.kind) {
     case 'open_session': return openSession(tx, ctx, op, verified);
     case 'cash_move': return cashMove(tx, ctx, op, verified);
     case 'close_session': return closeSession(tx, ctx, op, verified);
-    case 'sale': return recordSale(tx, ctx, op, verified);
+    case 'sale': return recordSale(tx, ctx, op, verified, oldDate);
     case 'void': return voidSale(tx, ctx, op);
   }
 }
@@ -386,14 +414,19 @@ async function closeSession(tx: Tx, ctx: TillContext, op: z.infer<typeof CloseSe
   return { number: s.number, expectedCents: expected, discrepancyCents: discrepancy };
 }
 
-async function recordSale(tx: Tx, ctx: TillContext, op: z.infer<typeof Sale>, verified = true) {
+async function recordSale(tx: Tx, ctx: TillContext, op: z.infer<typeof Sale>, verified = true, oldDate = false) {
   const { actor } = await actorFor(tx, op.staffId);
   const loc = ctx.till.locationId;
   if (decide(actor, 'sale.create', { locationId: loc }).outcome !== 'allow') throw new PermissionDenied('sale.create');
   const s = await sessionByClient(tx, ctx, op.sessionId);
   if (s.training !== op.training) throw new SaleError('Training sales belong to a training session.');
   // A sale can't happen before its cash session opened: the till's clock is wrong (QA loop 2026-12-03, TF2-4)
-  if (new Date(op.at).getTime() < new Date(s.openedAt).getTime() - 10 * 60_000) throw new SaleError('This sale is dated before its cash session opened. Check the till’s clock, then record it again in the back office.');
+  // (Han, 3 Dec 2026: on the day the session opened, it is accepted and flagged for a Manager to check its date)
+  let checkDateFlag = oldDate;
+  if (new Date(op.at).getTime() < new Date(s.openedAt).getTime() - 10 * 60_000) {
+    if (diliDay(new Date(op.at)) !== diliDay(new Date(s.openedAt))) throw new SaleError('This sale is dated before its cash session opened. Check the till’s clock, then record it again in the back office.');
+    checkDateFlag = true;
+  }
   const short = ctx.till.code.split('-').pop()!;
   if (!op.number.includes(`-${short}-`)) throw new SaleError('Sale number doesn’t match this till.');
   const cfg = await getSettings(tx);
@@ -452,7 +485,9 @@ async function recordSale(tx: Tx, ctx: TillContext, op: z.infer<typeof Sale>, ve
   // A bank transfer with no reference waits for the statement (spec section 12, bank transfer matching)
   // ... and needs a real reference (QA loop 2026-12-03, TF3-2)
   // ... and so does a mobile wallet payment: a blank one was recorded as paid with nothing to check it against (QA loop 2026-12-03, B5-5)
-  const awaiting = (p: (typeof op.payments)[number]) => (p.method === 'bank_transfer' || p.method === 'wallet') && !realReference(p.reference);
+  // ... and is paid only when the cashier confirms the money is in the shop's account; otherwise it waits on
+  // Finance › Bank, so an older till that doesn't send the tick can't record it as paid (Han, 3 Dec 2026)
+  const awaiting = (p: (typeof op.payments)[number]) => (p.method === 'bank_transfer' || p.method === 'wallet') && (!realReference(p.reference) || p.confirmed !== true);
   const captured = op.payments.filter((p) => !awaiting(p)).reduce((n, p) => n + p.amountCents, 0);
   if (op.offline && op.payments.some((p) => p.method === 'wallet')) throw new SaleError('Mobile wallets can’t be taken offline.');
   for (const p of op.payments) if (p.method === 'cash' && p.tenderedCents != null && p.tenderedCents < p.amountCents) throw new SaleError('Cash handed over is less than the amount.');
@@ -462,6 +497,8 @@ async function recordSale(tx: Tx, ctx: TillContext, op: z.infer<typeof Sale>, ve
   // than spaces (QA loop 2026-12-03, TF2-6, TF2-11)
   const nameless = captured < total && !hasName(op.customer?.name) && !hasPhoneDigits(op.customer?.phone); // (QA loop 2026-12-03, TF3-7)
   if (nameless && !op.offline && !op.training) {
+    // (Han, 3 Dec 2026) A reference without the cashier's tick
+    if (paid >= total && op.payments.some((p) => (p.method === 'bank_transfer' || p.method === 'wallet') && realReference(p.reference) && p.confirmed !== true)) throw new SaleError('This transfer or wallet payment isn’t confirmed as arrived. Check the shop’s bank or wallet app and tick that the money is in, or add the customer’s name or phone so it waits for the bank.');
     if (paid >= total && op.payments.some((p) => p.method === 'wallet' && awaiting(p))) throw new SaleError('A mobile wallet payment with no reference isn’t money in yet. Add the wallet reference, or the customer’s name or phone so it can be collected.'); // (B5-5)
     if (paid >= total) throw new SaleError('A bank transfer with no reference isn’t money in yet. Add the transfer reference, or the customer’s name or phone so it can be collected.');
     throw new SaleError('A part-paid sale needs the customer’s name or phone, so the balance can be collected. Add one, or take the full amount.');
@@ -511,6 +548,8 @@ async function recordSale(tx: Tx, ctx: TillContext, op: z.infer<typeof Sale>, ve
   // A sale for nothing (price 0 or a 100% discount) is worth a look (29 Nov test, R2-L8)
   if (total === 0 && !op.training) flags.push('zero_total');
   if (nameless && !op.training) flags.push('part_paid_no_customer');
+  // (Han, 3 Dec 2026: an old or early date is recorded, and flagged for a Manager to check)
+  if (checkDateFlag && !op.training) flags.push('check_date');
   const [{ id: orderId }] = await tx.insert(orders).values({
     organisationId: ctx.organisationId, clientId: op.id, number: op.number, channel: 'till', locationId: loc, tillId: ctx.till.id, cashSessionId: s.id, staffId: op.staffId,
     accountId: creditAccount?.id ?? null, customerName: op.customer?.name?.trim() || null, customerPhone: op.customer?.phone?.trim() || null, status: paid >= total ? 'completed' : 'open',
@@ -560,6 +599,10 @@ async function recordSale(tx: Tx, ctx: TillContext, op: z.infer<typeof Sale>, ve
   }
   if (creditAccount && !op.training) await spendStoreCredit(tx, ctx.organisationId, creditAccount.id, creditCents, { type: 'order', id: op.number }, op.staffId);
   if (flags.length) await tx.update(orders).set({ flags }).where(eq(orders.id, order.id));
+  if (checkDateFlag && !op.training) await checkDate(tx, ctx, op, order);
+  // Who confirmed the transfer or wallet money had arrived: the cashier on the sale (Han, 3 Dec 2026)
+  const confirmedPays = op.payments.filter((p) => (p.method === 'bank_transfer' || p.method === 'wallet') && !awaiting(p));
+  if (confirmedPays.length) await writeAudit(tx, { organisationId: ctx.organisationId, action: 'payment.confirmed_at_till', actorStaffId: op.staffId, locationId: loc, deviceId: ctx.deviceId, entityType: 'order', entityId: order.id, after: { number: op.number, confirmedByStaffId: op.staffId, payments: confirmedPays.map((p) => ({ method: p.method, amountCents: p.amountCents, reference: p.reference })) } });
   const seq = Number(op.number.split('-').pop());
   if (!op.training) await tx.update(tills).set({ lastSaleSeq: sql`greatest(coalesce(${tills.lastSaleSeq}, 0), ${seq})` }).where(eq(tills.id, ctx.till.id));
   if (discount > 0 || needs.length) await writeAudit(tx, { organisationId: ctx.organisationId, action: 'sale.discount', actorStaffId: op.staffId, locationId: loc, deviceId: ctx.deviceId, entityType: 'order', entityId: order.id, after: { number: op.number, discountCents: discount, overrides: needs.map((n) => n.type) } });

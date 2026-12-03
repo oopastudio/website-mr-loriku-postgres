@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useState, type CSSProperties, type FormEvent } from 'react';
 import { LeaveConfirm } from '@/components/embroidery/LeaveConfirm.client';
-import { arrangeLines, embroideryGroupOf, studioEmbroidery, useCart, type CartLine } from '@/lib/cart';
+import { arrangeLines, embroideryGroupOf, studioEmbroidery, studioSticker, useCart, type CartLine } from '@/lib/cart';
 import { AddonRow, FixedQuantity } from '@/components/layout/CartDrawer';
 import { imageUrl, money } from '@/lib/format';
 import type { Settings } from '@/lib/types';
@@ -155,8 +155,9 @@ function CartRow({ line, index, ratio }: { line: Line; index: number; ratio: num
   // Embroidery from the old Customize studio is never charged: no price shown, and a way out (QA loop 2026-12-03, W4-1)
   const studio = studioEmbroidery(line);
   // Sticker lines saved before the label was fixed still read "Embroidery 1": show them as stickers (QA loop 2026-12-03, W5-8)
-  const sticker = !!line.properties?.Branding && line.properties.Branding !== 'Embroidery';
-  const props = Object.entries(line.properties ?? {}).filter(([k, v]) => v && !k.startsWith('_') && !(studio && k === 'Branding price'))
+  const sticker = studioSticker(line);
+  // Stickers are priced by quote: no "Branding price" (Han, 3 Dec 2026)
+  const props = Object.entries(line.properties ?? {}).filter(([k, v]) => v && !k.startsWith('_') && !((studio || sticker) && k === 'Branding price'))
     .map(([k, v]) => [sticker ? k.replace(/^Embroidery (\d+)/, 'Sticker $1') : k, v] as [string, string]);
   const onSale = line.compareAtPrice !== null && line.compareAtPrice > line.price;
   const total = money(line.price * line.quantity);
@@ -209,6 +210,13 @@ function CartRow({ line, index, ratio }: { line: Line; index: number; ratio: num
                 </div>
               ))}
             </dl>
+          )}
+          {sticker && (
+            <p className="ml-acct__error" role="alert">
+              {/* (Han, 3 Dec 2026: stickers go to the quote form) */}
+              Stickers are priced by quote. We’ll reply with a price. Remove this item, then{' '}
+              <a href="/pages/request-for-quote">request a quote for the stickers</a>.
+            </p>
           )}
           {studio && (
             <p className="ml-acct__error" role="alert">

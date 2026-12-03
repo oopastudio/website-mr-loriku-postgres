@@ -71,7 +71,7 @@ describe('TF3-2: a transfer reference has to be a real one', () => {
   });
 
   it('still takes a real reference as received', async () => {
-    const op = sale({ payments: transfer(`QA3-${uid()}`) });
+    const op = sale({ payments: transfer(`QA3-${uid()}`).map((p) => ({ ...p, confirmed: true })) /* (Han, 3 Dec 2026: the cashier confirms it arrived) */ });
     expect((await one(op)).ok).toBe(true);
     const [o] = await withOrg((tx) => tx.select().from(orders).where(eq(orders.number, op.number)));
     expect(o.paymentStatus).toBe('paid');

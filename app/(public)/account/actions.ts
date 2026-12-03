@@ -4,7 +4,10 @@ import { redirect } from 'next/navigation';
 import { clearCustomerCookie, customerToken, requireCustomer } from '@/lib/auth/customer';
 import { OrderError, cancelOrder } from '@/modules/orders/checkout';
 import { ReturnError, createReturn, type ReturnReason } from '@/modules/orders/returns';
+import { IdempotencyConflict } from '@/lib/idempotency';
+import { QuoteError, openQuoteLink } from '@/modules/orders/quotes';
 import { PortalError, deleteCustomerAccount, signOutCustomer } from '@/modules/portal/auth';
+import { CHANGE_SENT, requestDetailsChange } from '@/modules/portal/change-requests';
 
 // Portal actions. Each one re-reads the signed-in customer; the modules check what that customer may do.
 
@@ -17,7 +20,8 @@ async function run(path: string, ok: string, fn: () => Promise<unknown>, next?: 
     await fn();
     target = back(next ?? path, { ok });
   } catch (e) {
-    if (e instanceof PortalError || e instanceof OrderError || e instanceof ReturnError) target = back(path, { error: e.message });
+    if (e instanceof PortalError || e instanceof OrderError || e instanceof ReturnError || e instanceof QuoteError) target = back(path, { error: e.message });
+    else if (e instanceof IdempotencyConflict) target = back(path, { error: 'That form was already sent. Reload the page to send another request.' }); // (Han, 3 Dec 2026)
     else throw e;
   }
   redirect(target);
@@ -53,4 +57,23 @@ export async function deleteAccountAction(f: FormData) {
   await deleteCustomerAccount(s.account.id);
   await clearCustomerCookie();
   redirect('/?deleted=1');
+}
+
+/** Opens one of the customer's quotes with a fresh link (Han, 3 Dec 2026). */
+export async function openQuoteAction(f: FormData) {
+  const s = await requireCustomer();
+  let target: string;
+  try {
+    target = (await openQuoteLink({ accountId: s.account.id, email: s.account.email, companyId: s.companyUser && s.company ? s.company.id : null }, Number(str(f, 'quoteId')))).path;
+  } catch (e) {
+    if (!(e instanceof QuoteError)) throw e;
+    target = back('/account', { error: e.message });
+  }
+  redirect(target);
+}
+
+/** "Ask to change my details" (Han, 3 Dec 2026): staff get the request and make the change by hand. */
+export async function changeRequestAction(f: FormData) {
+  const s = await requireCustomer();
+  await run('/account', CHANGE_SENT, () => requestDetailsChange(s, { field: str(f, 'field'), value: str(f, 'value'), reason: str(f, 'reason') }, { key: str(f, 'key').slice(0, 128) || undefined }));
 }

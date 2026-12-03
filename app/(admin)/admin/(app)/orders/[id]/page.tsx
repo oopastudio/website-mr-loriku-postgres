@@ -23,6 +23,8 @@ import { cancelOrderAction, changeDepositAction, createDocketAction, handOverAct
 import { phone } from '@/lib/format';
 import { staffTr } from '@/lib/i18n/server';
 import { statusLabel } from '../../labels';
+import { canReleaseUnpaid, onTerms, owedOn, releasedCents } from '@/modules/orders/unpaid';
+import { UnpaidNotice } from '../UnpaidNotice';
 
 export async function generateMetadata(): Promise<Metadata> { return { title: (await staffTr())('Sale') }; }
 const money = (c: number) => `${c < 0 ? '−' : ''}$${(Math.abs(c) / 100).toFixed(2)}`;
@@ -66,7 +68,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
     const pos = poIds.length ? await tx.select({ lineId: poLines.id, poId: purchaseOrders.id, number: purchaseOrders.number, status: purchaseOrders.status }).from(poLines).innerJoin(purchaseOrders, eq(purchaseOrders.id, poLines.poId)).where(inArray(poLines.id, poIds)) : [];
     const [company] = row.o.companyId ? await tx.select({ id: companies.id, name: companies.name }).from(companies).where(eq(companies.id, row.o.companyId)) : [];
     const sessions = await tx.select({ id: cashSessions.id, number: cashSessions.number }).from(cashSessions).where(and(eq(cashSessions.locationId, row.o.locationId), eq(cashSessions.status, 'open'), eq(cashSessions.training, false))).orderBy(asc(cashSessions.openedAt));
-    return { ...base, lotCodes, extra: { view, draftQty, pos, company: company ?? null, sessions } };
+    return { ...base, lotCodes, extra: { view, draftQty, pos, company: company ?? null, sessions, released: await releasedCents(tx, row.o) } };
   }, s.actor.organisationId);
   if (!data) notFound();
   const o = data.o;
@@ -77,6 +79,9 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
   // Goods that came back (a return completed) aren't owed (QA loop 2026-12-03, L1 O-9)
   const returnedValue = data.lines.reduce((n, l) => n + (l.returned ? Math.round(((l.totalCents + l.taxCents) * l.returned) / l.quantity) : 0), 0);
   const owed = o.paymentMethod === 'terms' ? 0 : Math.max(0, o.totalCents - returnedValue - o.paidCents);
+  // (Han, 3 Dec 2026: unpaid orders don't leave) the same sum the docket, dispatch, signing and handover checks use
+  const owedToLeave = owedOn(o, data.lines);
+  const stillToGo = data.lines.some((l) => l.fulfilled + l.returned < l.quantity);
   const depositDecision = decide(s.actor, 'deposit.change').outcome;
   // Logistics pick, pack and deliver: no prices or payments, and only the delivery address and phone
   const seesMoney = ['sale.create', 'order.manage', 'credit.manage', 'invoice.create'].some((p) => can(s.actor, p as Parameters<typeof can>[1]));
@@ -114,6 +119,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
       </div>
       <Flash ok={sp.ok} error={sp.error} />
       {o.note && <p className="adm-msg info" style={{ whiteSpace: 'pre-line' }}>{o.note}</p>}
+      {x && open && approved && stillToGo && !onTerms(o) && <UnpaidNotice tr={tr} orderId={o.id} owed={owedToLeave} released={x.released} step={o.fulfilment === 'pickup' ? 'handover' : 'docket'} canRelease={canReleaseUnpaid(s.actor, o.locationId)} back={`/admin/orders/${o.id}`} />}
 
       {x && open && o.approval === 'buyer' && <p className="adm-msg info">{tr('Waiting for the company’s buyer admin to approve this order. No stock is set aside until they do.')}</p>}
       {x && open && o.approval === 'staff' && (

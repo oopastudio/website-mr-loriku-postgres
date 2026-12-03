@@ -255,4 +255,11 @@ export const till: Record<string, string> = {
   // QA loop 2026-12-03, iteration 5 (B5)
   'No wallet reference: this payment waits until it is checked, and the sale shows unpaid until then.': 'La iha referénsia karteira: pagamentu ne’e hein to’o verifika, no venda hatudu seidauk selu to’o momentu ne’ebá.',
   'Without a reference the payment isn’t money in yet. Remove it and add it again with the reference, or close this and add the customer’s name or phone.': 'La ho referénsia, pagamentu seidauk osan tama. Hasai no aumenta fali ho referénsia, ka taka ida-ne’e no aumenta kliente nia naran ka telefone.',
+
+  // Han, 3 Dec 2026: the cashier confirms a transfer or wallet payment has arrived
+  'I checked the shop’s bank or wallet app: {amount} from this customer has arrived.': 'Ha’u haree ona loja nia aplikasaun banku ka karteira: {amount} husi kliente ne’e tama ona.',
+  'For a bank transfer or mobile wallet: type the reference, then check the shop’s app and tick when the money is in.': 'Ba transferénsia banku ka karteira móvel: hakerek referénsia, depois haree loja nia aplikasaun no marka bainhira osan tama ona.',
+  'Not confirmed as arrived: this payment waits on Finance › Bank until someone marks it received, and the sale shows unpaid until then.': 'Seidauk konfirma katak tama ona: pagamentu ne’e hein iha Finansa › Banku to’o ema ida marka katak simu ona, no venda hatudu seidauk selu to’o momentu ne’ebá.',
+  'This payment isn’t confirmed as money in yet. Remove it and add it again with the reference and the tick, or close this and add the customer’s name or phone.': 'Pagamentu ne’e seidauk konfirma katak osan tama ona. Hasai no aumenta fali ho referénsia no marka, ka taka ida-ne’e no aumenta kliente nia naran ka telefone.',
+  'This transfer or wallet payment isn’t confirmed as arrived. Check the shop’s bank or wallet app and tick that the money is in, or add the customer’s name or phone so it waits for the bank.': 'Transferénsia ka pagamentu karteira ne’e seidauk konfirma katak tama ona. Haree loja nia aplikasaun banku ka karteira no marka katak osan tama ona, ka aumenta kliente nia naran ka telefone atu nia hein banku.',
 };

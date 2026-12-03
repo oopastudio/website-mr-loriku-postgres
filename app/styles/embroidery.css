@@ -42,6 +42,10 @@
 .ml-emb__group legend { margin-bottom: 12px; padding: 0; font-size: 1.125rem; font-weight: 600; }
 .ml-emb__choices { display: flex; flex-direction: column; gap: 4px; }
 .ml-emb__choices .ml-acct__check { min-height: 40px; }
+/* (Han, 3 Dec 2026) "From an earlier order" when the customer can't use it, with the reason under it */
+.ml-emb__choices .ml-acct__check.is-disabled { cursor: default; color: #777; }
+.ml-emb__why { display: block; margin-top: 2px; color: #555; font-size: 0.8125rem; }
+.ml-emb__why a { color: inherit; text-decoration: underline; }
 .ml-emb__label { margin: 8px 0 0; font-size: 0.875rem; font-weight: 600; }
 .ml-emb__chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .ml-emb__chip { min-height: 44px; padding: 0 16px; border: 1px solid #c9c9c9; border-radius: 100px; background: #fff; color: #111; font: inherit; font-size: 0.9375rem; cursor: pointer; }

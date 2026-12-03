@@ -16,6 +16,8 @@ import { DOCKET_PILL, DOCKET_STATUS, EXCEPTION } from '../data';
 import { phone } from '@/lib/format';
 import { staffTr } from '@/lib/i18n/server';
 import { statusLabel } from '../../labels';
+import { canReleaseUnpaid, owedCents, releasedCents } from '@/modules/orders/unpaid';
+import { UnpaidNotice } from '../../orders/UnpaidNotice';
 
 export async function generateMetadata(): Promise<Metadata> { return { title: (await staffTr())('Delivery docket') }; }
 const CONDITION: Record<string, string> = { all_correct: 'Everything correct', short: 'Something missing or refused', damaged: 'Something damaged' };
@@ -35,7 +37,9 @@ export default async function DocketPage({ params, searchParams }: { params: Pro
     const ids = [p.docket.createdBy, p.docket.dispatchedBy, p.docket.recordedBy].filter((x): x is number => !!x);
     const people = new Map((ids.length ? await tx.select({ id: staff.id, name: staff.name }).from(staff).where(inArray(staff.id, ids)) : []).map((r) => [r.id, r.name]));
     const rets = await tx.select({ id: returns.id, number: returns.number, status: returns.status }).from(returns).where(eq(returns.docketId, id));
-    return { ...p, people, rets };
+    // (Han, 3 Dec 2026: unpaid orders don't leave)
+    const unpaid = p.order.status === 'open' && (p.docket.status === 'draft' || p.docket.status === 'dispatched') ? { owed: await owedCents(tx, p.order), released: await releasedCents(tx, p.order) } : null;
+    return { ...p, people, rets, unpaid };
   }, s.actor.organisationId);
   if (!data) notFound();
   const { docket: d, order: o, company } = data;
@@ -57,6 +61,7 @@ export default async function DocketPage({ params, searchParams }: { params: Pro
         </div>
       </div>
       <Flash ok={sp.ok} error={sp.error} />
+      {data.unpaid && <UnpaidNotice tr={tr} orderId={o.id} owed={data.unpaid.owed} released={data.unpaid.released} step="docket" canRelease={canReleaseUnpaid(s.actor, o.locationId)} back={`/admin/dockets/${d.id}`} />}
 
       <div className="adm-two">
         <div className="adm-table-wrap">

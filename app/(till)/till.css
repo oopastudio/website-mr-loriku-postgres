@@ -85,6 +85,10 @@ select.till-input, .till-cart-head select {
 .till-card p { margin: 0; }
 .till-logo { width: 170px; margin: 0 auto 6px; }
 .till-label { display: flex; flex-direction: column; gap: 5px; text-align: left; font-weight: 600; font-size: 14px; }
+/* The cashier's tick that transfer or wallet money has arrived (Han, 3 Dec 2026) */
+.till-check { display: flex; align-items: flex-start; gap: 10px; margin: 10px 0 4px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; font-weight: 600; font-size: 14px; text-align: left; cursor: pointer; min-height: 44px; }
+.till-check input { width: 22px; height: 22px; flex: none; margin: 0; }
+.till-check:has(input:disabled) { opacity: .55; cursor: default; }
 .till-dots { display: flex; gap: 14px; justify-content: center; margin: 8px 0; }
 .till-dots span { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--ink); }
 .till-dots span.on { background: var(--ink); }

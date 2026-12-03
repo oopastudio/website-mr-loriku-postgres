@@ -589,4 +589,18 @@ export const sales: Record<string, string> = {
   // QA loop 2026-12-03, iteration 5 (W5)
   'The account is on credit hold, or this order takes it over its credit limit, so the Owner or Accountant decides whether this order goes ahead. No stock is set aside until it is approved.': 'Konta ne’e kréditu suspende hela, ka orden ne’e halo konta liu ninia limite kréditu, entaun Na’in ka Kontabilista deside se orden ne’e kontinua. La rezerva stok to’o aprova.',
   'Return completed. Now send {amount} back to the customer by bank transfer, with {number} in the reference.': 'Fila kompletu. Agora haruka {amount} fila ba kliente liuhosi transferénsia banku, ho {number} iha referénsia.',
+  // (Han, 3 Dec 2026: unpaid orders don't leave) here, not in messages.ts, because the signing page reads this file
+  'Unpaid: {amount} still owed. Wait for payment, or ask a Manager to release it.': 'Seidauk selu: sei tusan {amount}. Hein pagamentu, ka husu Jerente ida atu autoriza.',
+  'Unpaid: {amount} still owed. Take payment before handing over, or ask a Manager to release it.': 'Seidauk selu: sei tusan {amount}. Simu pagamentu molok entrega, ka husu Jerente ida atu autoriza.',
+  'Unpaid: {amount} still owed. Don’t leave the goods. Call the shop: a Manager can release it.': 'Seidauk selu: sei tusan {amount}. Labele husik sasán. Telefone ba loja: Jerente ida bele autoriza.',
+  'A Manager released this order with {amount} still owed, so it can go out. The reason is on the order’s note.': 'Jerente ida autoriza ona orden ida-ne’e ho {amount} sei tusan, entaun bele sai. Razaun iha orden nia nota.',
+  'Release it unpaid': 'Autoriza sai seidauk selu',
+  'Why can it go out unpaid?': 'Tanba sa mak bele sai seidauk selu?',
+  'For example: the school pays on delivery, agreed by phone': 'Ezemplu: eskola selu bainhira simu, konkorda ona liuhosi telefone',
+  'Release unpaid order': 'Autoriza orden seidauk selu',
+  'Released: it can go out unpaid. The reason is in the audit log and on the order’s note.': 'Autoriza ona: bele sai seidauk selu. Razaun iha rejistu auditoria no iha orden nia nota.',
+  'Only a Manager or Owner can release an unpaid order.': 'Jerente ka Na’in de’it mak bele autoriza orden ne’ebé seidauk selu.',
+  'Say why this unpaid order can go out.': 'Hatete tanba sa mak orden seidauk selu ida-ne’e bele sai.',
+  'Only an open order can be released.': 'Orden ne’ebé loke hela de’it mak bele autoriza.',
+  'Nothing is owed on this order, so it doesn’t need releasing.': 'Laiha tusan iha orden ida-ne’e, entaun la presiza autoriza.',
 };

@@ -12,6 +12,10 @@ export const embroideryGroupOf = (l: { properties?: Record<string, string> | nul
  *  nothing charges or makes a job for it, so checkout refuses it (QA loop 2026-12-03, W4-1). */
 export const studioEmbroidery = (l: { properties?: Record<string, string> | null }) => !embroideryGroupOf(l) && l.properties?.Branding === 'Embroidery';
 
+/** A line carrying stickers chosen in the product page's Customize studio (Branding "UV DTF sticker"): stickers are
+ *  priced by quote and nothing charges them here, so checkout refuses it (Han, 3 Dec 2026: stickers go to the quote form). */
+export const studioSticker = (l: { properties?: Record<string, string> | null }) => !embroideryGroupOf(l) && !!l.properties?.Branding && l.properties.Branding !== 'Embroidery';
+
 type Lineish = { productHandle: string; quantity: number; properties?: Record<string, string> | null };
 /** An embroidery service line (logo, setup, text, names) rather than a garment. */
 const isEmbService = (l: Lineish) => !!embroideryGroupOf(l) && l.productHandle === 'embroidery-logo';

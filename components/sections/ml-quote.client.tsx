@@ -10,6 +10,7 @@ import type { QuoteProduct } from '@/app/api/quote/search/route';
 import MlFormField from '@/components/forms/ml-form-field';
 import { AfterFormSignup, FormErrors, FormSuccess } from '@/components/forms/form-parts';
 import { LAST_EMAIL_KEY, collectContact, storageSet, submitJson } from '@/components/forms/form-submit';
+import { QUOTE_PREFILL, type QuotePrefill } from '@/lib/sticker-quote';
 
 type Settings = {
   form_name?: string;
@@ -165,6 +166,50 @@ export default function QuoteForm({ sectionId, path, blocks, s }: Props) {
     setLive('');
     requestAnimationFrame(() => setLive(text));
   }, []);
+
+  // (Han, 3 Dec 2026: stickers go to the quote form.) A sticker design from the product page's Customize studio
+  // arrives once through sessionStorage: the product with its colour and quantity, and the sticker choices
+  // (positions, sizes, artwork links) in Notes.
+  useEffect(() => {
+    if (!ready) return;
+    let pre: QuotePrefill | null = null;
+    try {
+      pre = JSON.parse(sessionStorage.getItem(QUOTE_PREFILL) ?? 'null');
+      sessionStorage.removeItem(QUOTE_PREFILL);
+    } catch {}
+    if (!pre || typeof pre.handle !== 'string') return;
+    const p = pre;
+    const notes = document.querySelector<HTMLTextAreaElement>('#QuoteForm textarea[name="contact[Notes]"]');
+    if (notes && !notes.value) notes.value = String(p.notes ?? '').slice(0, 2000);
+    void (async () => {
+      let product: QuoteProduct | undefined;
+      try {
+        const res = await fetch(`/api/quote/search?${new URLSearchParams({ q: p.title })}`);
+        product = ((await res.json()).products as QuoteProduct[] | undefined)?.find((x) => x.handle === p.handle);
+      } catch {}
+      const qty = Math.max(1, Math.floor(Number(p.quantity)) || 1);
+      if (!product) {
+        // Not found by search: the item by name, with a link to it
+        const key = (counter.current += 1);
+        insert({ key, type: 'custom', name: p.title, qty: String(qty), link: `${window.location.origin}/products/${p.handle}`, photoUrl: '', preview: '', status: { text: '', state: '' }, token: null, fileKey: 0 });
+        return;
+      }
+      const options = productOptions(product);
+      const sizeOption = options.find((o) => SIZE.test(o.name));
+      const pickers = options.filter((o) => o !== sizeOption);
+      const v = product.variants.find((x) => x.id === p.variantId);
+      const picks: Record<string, string> = {};
+      for (const o of pickers) picks[o.name] = (v && o.values.find((val) => v.options.includes(val))) || o.values[0];
+      const q: Record<string, string> = {};
+      if (sizeOption) {
+        for (const val of sizeOption.values) q[val] = '';
+        const size = v && sizeOption.values.find((val) => v.options.includes(val));
+        q[size ?? sizeOption.values[0]] = String(qty);
+      } else q[''] = String(qty);
+      const key = (counter.current += 1);
+      insert({ key, type: 'product', product, pickers, picks, sizeOption, qty: q });
+    })();
+  }, [ready]);
 
   /* Search */
 

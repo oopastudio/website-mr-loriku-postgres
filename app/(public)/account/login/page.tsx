@@ -18,6 +18,8 @@ export default async function LoginPage() {
           <p className="ml-acct__small ml-acct__center">
             New here? <a href="/account/register">Create a personal account</a> or <a href="/account/register/business">apply for a business account</a>.
           </p>
+          {/* (Han, 3 Dec 2026: recover a quote link by email) */}
+          <p className="ml-acct__small ml-acct__center">Lost the email with your quote? <a href="/quote/find">Find my quote</a>.</p>
         </section>
         <div className="ml-acct__photo">
           <Image src="/assets/ml-newsletter-supervisor-square.jpg" alt="" fill sizes="(max-width: 899px) 0px, 560px" priority />

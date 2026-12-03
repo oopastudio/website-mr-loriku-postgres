@@ -87,6 +87,18 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
     setHits([]);
   };
 
+  // (Han, 3 Dec 2026: "from an earlier order" has no setup fee, so it is only offered to a signed-in customer
+  // with an earlier embroidery job; checkout checks it again.) null until known.
+  const [onFile, setOnFile] = useState<{ signedIn: boolean; eligible: boolean } | null>(null);
+  useEffect(() => {
+    fetch('/api/embroidery/logo-on-file').then((r) => r.json()).then((d) => setOnFile({ signedIn: !!d.signedIn, eligible: !!d.eligible })).catch(() => setOnFile({ signedIn: false, eligible: false }));
+  }, []);
+  const onFileWhy = !onFile || onFile.eligible ? '' : onFile.signedIn ? 'We don’t have an earlier logo on your account' : 'Sign in to use a logo from an earlier order';
+  // A logo set to "earlier order" before we knew moves back to upload
+  useEffect(() => {
+    if (onFile && !onFile.eligible) setLogos((ls) => (ls.some((l) => l.source === 'on-file') ? ls.map((l) => (l.source === 'on-file' ? { ...l, source: 'upload' } : l)) : ls));
+  }, [onFile]);
+
   // Product page shortcut: /embroidery?product=<handle>&variant=<id>
   useEffect(() => {
     if (start.product) void loadProduct(start.product, start.variant);
@@ -436,9 +448,15 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
                     <button type="button" className="ml-emb__link" onClick={() => removeLogo(k)}>{many ? 'Remove' : 'No logo, only text'}</button>
                   </div>
                   <div className="ml-emb__choices">
-                    {([['upload', 'Upload the logo'], ['on-file', 'You have it from an earlier order'], ['email', 'I’ll send it later']] as const).map(([v, t]) => (
-                      <label key={v} className="ml-acct__check"><input type="radio" name={`emb-logo-${l.id}`} checked={l.source === v} onChange={() => patchLogo(l.id, { source: v })} />{t}</label>
-                    ))}
+                    {([['upload', 'Upload the logo'], ['on-file', 'You have it from an earlier order'], ['email', 'I’ll send it later']] as const).map(([v, t]) => {
+                      const off = v === 'on-file' && !onFile?.eligible; // (Han, 3 Dec 2026)
+                      return (
+                        <label key={v} className={`ml-acct__check${off ? ' is-disabled' : ''}`}>
+                          <input type="radio" name={`emb-logo-${l.id}`} checked={l.source === v} disabled={off} aria-describedby={off && onFileWhy ? `emb-onfile-${l.id}` : undefined} onChange={() => patchLogo(l.id, { source: v })} />
+                          <span>{t}{off && onFileWhy && <small id={`emb-onfile-${l.id}`} className="ml-emb__why">{onFileWhy}{!onFile?.signedIn && <> · <a href="/account/login?next=/embroidery">Sign in</a></>}</small>}</span>
+                        </label>
+                      );
+                    })}
                   </div>
                   {l.source === 'upload' && (
                     <div className="ml-emb__upload">

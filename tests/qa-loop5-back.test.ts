@@ -222,7 +222,7 @@ describe('a mobile wallet payment with no reference isn’t money in (B5-5)', ()
   });
 
   it('a wallet payment with a real reference is paid', async () => {
-    const op = sale({ payments: wallet(`QA5W${uid()}`) });
+    const op = sale({ payments: wallet(`QA5W${uid()}`).map((p) => ({ ...p, confirmed: true })) /* (Han, 3 Dec 2026: the cashier confirms it arrived) */ });
     expect((await one(op)).ok).toBe(true);
     const [o] = await withOrg((tx) => tx.select().from(orders).where(eq(orders.number, op.number)), ORG);
     expect(o.paymentStatus).toBe('paid');

@@ -116,7 +116,7 @@ describe('reports match the ledger and the money', () => {
     const tendersBefore = await withOrg((tx) => paymentsByTender(tx, { from: today(), to: today(), locationId: ctx.till.locationId }));
     const made = [
       sale({ lines: [{ variantId: item.variantId, quantity: 3, unitPriceCents: item.price, discountCents: 100 }], payments: [{ method: 'cash', amountCents: item.price * 3 - 100 }] }),
-      sale({ cartDiscountCents: 50, payments: [{ method: 'cash', amountCents: 500 }, { method: 'bank_transfer', amountCents: item.price - 550, reference: 'TRX1' /* a real reference: 4+ letters or digits (QA loop 2026-12-03, TF3-2) */ }] }),
+      sale({ cartDiscountCents: 50, payments: [{ method: 'cash', amountCents: 500 }, { method: 'bank_transfer', amountCents: item.price - 550, reference: 'TRX1', confirmed: true /* (Han, 3 Dec 2026: the cashier confirms it arrived) */ /* a real reference: 4+ letters or digits (QA loop 2026-12-03, TF3-2) */ }] }),
     ];
     await ok(made);
     const after = await withOrg(async (tx) => (await salesByDay(tx, { from: today(), to: today(), locationId: ctx.till.locationId }))[0]);

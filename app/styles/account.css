@@ -198,6 +198,25 @@ button.ml-acct__forgot { padding: 0; border: 0; background: none; font: inherit;
   .ml-portal__card { padding: 20px 16px; }
 }
 
+/* "My special prices" (Han, 3 Dec 2026): image, name and variant, then the two prices; stacks at 390 px */
+.ml-myprices { margin: 0; padding: 0; list-style: none; }
+.ml-myprices__row { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: 16px; align-items: center; padding: 16px 0; border-bottom: 1px solid #f0f0f0; }
+.ml-myprices__row:last-child { border-bottom: 0; }
+.ml-myprices__img { display: block; width: 64px; height: 64px; border-radius: 8px; overflow: hidden; background: #f2f2f2; }
+.ml-myprices__img img, .ml-myprices__img span { display: block; width: 100%; height: 100%; object-fit: cover; }
+.ml-myprices__name { display: flex; flex-direction: column; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
+.ml-myprices__name a { font-weight: 600; }
+.ml-myprices__name small { color: #555; }
+.ml-myprices__prices { display: flex; gap: 24px; margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.ml-myprices__prices dt { color: #555; font-size: 0.8125rem; }
+.ml-myprices__prices dd { margin: 0; white-space: nowrap; }
+.ml-myprices__prices s { color: #555; }
+@media (max-width: 599px) {
+  .ml-myprices__row { grid-template-columns: 56px minmax(0, 1fr); gap: 8px 12px; }
+  .ml-myprices__img { width: 56px; height: 56px; grid-row: span 2; }
+  .ml-myprices__prices { grid-column: 2; justify-content: flex-start; text-align: left; }
+}
+
 /* Signed-in business or reseller: the shop price struck through under their own price (lib/cart.tsx) */
 .ml-co__was { display: block; font-size: .8125rem; color: #6e6e73; }
 

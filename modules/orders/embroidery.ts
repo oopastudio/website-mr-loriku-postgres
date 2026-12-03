@@ -1,4 +1,4 @@
-import { eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, ne } from 'drizzle-orm';
 import { isLogoPath } from '@/app/api/embroidery/_logos';
 import { embroideryPrices, serviceVariants, storePositions } from '@/lib/embroidery';
 import { MAX_ITEMS, MAX_LOGOS, MAX_POSITIONS, NAME_MAX, NOTE_MAX, OWN_TYPES, TEXT_MAX, type EmbJob, type EmbLogo, type EmbName, type LogoSource } from '@/lib/embroidery-shared';
@@ -139,6 +139,28 @@ export function embroideryGroups(lines: { variantId: number; quantity: number; e
     out.push({ group, job, lineIdx: e.idx, variants: Object.fromEntries(e.idx.map((i) => [i, lines[i].variantId])), logoOf });
   }
   return out;
+}
+
+// (Han, 3 Dec 2026: "logo from an earlier order" has no setup fee, so only a signed-in customer with an earlier
+// embroidery job can choose it. Checked here against their orders, so an edited cart can't skip the fee.)
+export const ON_FILE_GUEST = 'Sign in to use a logo from an earlier order. Or remove the embroidery from your cart and add it again with the logo uploaded.';
+export const ON_FILE_NONE = 'We don’t have an earlier logo on your account. Remove the embroidery from your cart and add it again with the logo uploaded.';
+
+/** Whether this customer account has had an embroidery job (not cancelled) on one of its orders. */
+export async function hasEarlierEmbroidery(tx: Tx, accountId: number | null | undefined): Promise<boolean> {
+  if (!accountId) return false;
+  const [row] = await tx.select({ id: customisationJobs.id }).from(customisationJobs)
+    .innerJoin(orders, eq(orders.id, customisationJobs.orderId))
+    .where(and(eq(orders.accountId, accountId), eq(customisationJobs.service, 'embroidery'), ne(customisationJobs.status, 'cancelled')))
+    .limit(1);
+  return !!row;
+}
+
+/** Refuses a logo "from an earlier order" (no setup fee) unless the signed-in customer has had an embroidery job. */
+export async function checkLogosOnFile(tx: Tx, accountId: number | null | undefined, groups: EmbGroup[]) {
+  if (!groups.some((g) => g.job.logos.some((l) => l.source === 'on-file'))) return;
+  if (!accountId) fail(ON_FILE_GUEST);
+  if (!(await hasEarlierEmbroidery(tx, accountId))) fail(ON_FILE_NONE);
 }
 
 /** Where everything goes, in full (for the order note), and the version that fits the job's placement column. */

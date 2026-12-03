@@ -382,3 +382,29 @@ New tests:
 
 ## Stop condition
 5 iterations were run, which is the maximum. Iteration 5 still found highs, all fixed; nothing new was walked after the iteration 5 fixes apart from the fixers' own re-walks.
+
+## Decisions implemented (Han, 3 Dec 2026)
+
+Checks after this batch: tsc clean · eslint 0 errors / 12 warnings (baseline) · vitest 46 files, 728 passed, 5 skipped · `next build` ok. Screenshots `qa-loop-shots/D-*.png`.
+
+1. **Unpaid orders don't leave** (closes L1-O1 / O-1). Docket, dispatch, signing and pickup handover are refused while money is owed (`modules/orders/unpaid.ts`). Terms accounts with a company pass. A Manager/Owner can release with a required reason; audited as `order.release_unpaid` and added to the order note. One release covers the whole order unless the amount owed grows. A deposit alone is not enough. Tests: `tests/unpaid-dispatch.test.ts` (10).
+2. **Business accounts: one login each.** Team logins stay removed.
+3. **Embroidery only through the wizard; stickers by quote.** The studio no longer prices stickers or adds them to the cart; "Request a quote" pre-fills the quote form (product, quantity, positions, sizes, artwork link). Old sticker cart lines are flagged and refused at checkout (browser-side only; placeOrder doesn't receive line properties).
+4. **Logo from an earlier order** only for signed-in customers with an earlier embroidery job on their own account; disabled in the wizard with the reason, refused in placeOrder (`checkLogosOnFile`). Tests: `tests/embroidery-decisions.test.ts` (8).
+5. **Cashier confirms transfers and wallets.** A required tick after the reference; without it the payment waits on Finance › Bank (name or phone needed). The server refuses an unconfirmed "paid". Audited as `payment.confirmed_at_till`.
+6. **Refunds by transfer unchanged; old offline sales accepted and flagged.** Offline work older than ~25 h but within 366 days is recorded with the `check_date` flag and a notice to Owners and Managers. Future, >366 days, and old online dates are still refused. Tests: `tests/till-decisions.test.ts` (13).
+7. Current rules kept.
+8. **Customer features** (English only for now):
+   - `/quote/find` re-sends quote links (same reply whatever the email, rate-limited, fresh link replaces the old one); quotes listed in `/account`.
+   - "Ask to change my details" with a required reason, which notifies the Owner and Managers (rate-limited, idempotent). Staff make the change and email the customer by hand.
+   - `/account/prices` lists every special and price-list price for business accounts.
+   - Delivery needs an address of at least 8 characters and an area; the area is saved in the address text (`Area: …`) and shows on the order pages and docket.
+   Tests: `tests/customer-features.test.ts` (8).
+
+Not done: audit log filters (Han: not now).
+
+### Left open for later
+- Hydration warning seen at random at 390 on product and collection pages (not caused by this batch).
+- Individual (non-company) accounts have no admin edit page for change requests.
+- `acceptQuote` asks for an address but not a delivery area.
+- The "Check date" order flag label has no Tetun entry.

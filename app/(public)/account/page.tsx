@@ -1,13 +1,19 @@
 import { LangSwitch } from '@/components/portal/LangSwitch';
 import { requireCustomer } from '@/lib/auth/customer';
 import { portalLang, portalTr, sessionLang } from '@/lib/i18n/portal';
+import { randomUUID } from 'node:crypto';
+import { buyerOf } from '@/modules/orders/checkout';
+import { customerQuotes } from '@/modules/orders/quotes';
 import { companyAddressList, customerOrders, ORDER_STATE, ordersWaitingStock } from '@/modules/orders/storefront';
-import { deleteAccountAction, signOutAction } from './actions';
+import { CHANGE_FIELDS } from '@/modules/portal/change-requests';
+import { changeRequestAction, deleteAccountAction, openQuoteAction, signOutAction } from './actions';
 
 export const metadata = { title: 'Your account', robots: { index: false } };
 export const dynamic = 'force-dynamic';
 
 const money = (c: number) => `$${(c / 100).toFixed(2)}`;
+// (Han, 3 Dec 2026)
+const QUOTE_STATE = { sent: 'Waiting for your answer', converted: 'Accepted', declined: 'Declined', expired: 'Expired', accepted: 'Accepted' } as const;
 const day = (d: Date) => d.toLocaleDateString('en-AU', { timeZone: 'Asia/Dili', day: 'numeric', month: 'short', year: 'numeric' });
 
 export default async function AccountPage({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string }> }) {
@@ -16,7 +22,10 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
   const a = s.account;
   // In the company's or account's language (29 Nov round 2, R2-L7)
   const tr = portalTr(await portalLang(sessionLang(s)));
-  const [list, addresses] = await Promise.all([customerOrders(s), s.company ? companyAddressList(s.company.id) : Promise.resolve([])]);
+  const [list, addresses, quotes] = await Promise.all([customerOrders(s), s.company ? companyAddressList(s.company.id) : Promise.resolve([]),
+    customerQuotes({ accountId: a.id, email: a.email, companyId: s.companyUser && s.company ? s.company.id : null })]); // (Han, 3 Dec 2026)
+  const buyer = buyerOf(s);
+  const business = buyer.accountType === 'business' || buyer.accountType === 'reseller';
   const backordered = await ordersWaitingStock(list.filter((o) => o.status === 'open').map((o) => o.id)); // (QA loop 2026-12-03, W5-11)
 
   return (
@@ -60,6 +69,31 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
             )}
           </section>
 
+          {/* (Han, 3 Dec 2026: a customer's quotes, each opened with a fresh link) */}
+          <section className="ml-portal__card" aria-labelledby="quotes-h">
+            <h2 id="quotes-h">{tr('Your quotes')}</h2>
+            {quotes.length ? (
+              <div className="ml-portal__wrap">
+                <table className="ml-portal__table">
+                  <thead><tr><th>{tr('Quote')}</th><th>{tr('Status')}</th><th className="num">{tr('Total')}</th><th><span className="visually-hidden">{tr('Open')}</span></th></tr></thead>
+                  <tbody>
+                    {quotes.map((q) => (
+                      <tr key={q.id}>
+                        <td>{q.number}{q.version > 1 && <><br /><small>{tr('(version {n})', { n: q.version })}</small></>}<br /><small>{tr('Valid until {date}', { date: q.validUntil })}</small></td>
+                        <td><span className={`ml-portal__state${q.status === 'sent' ? ' ml-portal__state--wait' : q.status === 'converted' ? ' ml-portal__state--go' : ''}`}>{tr(QUOTE_STATE[q.status as keyof typeof QUOTE_STATE] ?? q.status)}</span></td>
+                        <td className="num">{money(q.totalCents)}</td>
+                        <td className="num"><form action={openQuoteAction}><input type="hidden" name="quoteId" value={q.id} /><button className="ml-portal__btn" style={{ minHeight: 36, padding: '0 14px' }}>{tr('Open')}</button></form></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <p>{tr('No quotes yet.')} <a href="/pages/request-for-quote">{tr('Ask us for a quote')}</a>.</p>
+            )}
+            <p className="ml-co__muted">{tr('Opening a quote here makes a new link; the link in the quote email stops working.')}</p>
+          </section>
+
         </div>
 
         <div className="ml-portal__col">
@@ -68,6 +102,13 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
               <h2 id="biz-h">{tr('Buying for a business?')}</h2>
               <p>{tr('Companies, schools, government offices and resellers can apply for an account with business prices. Use a work email that is not already used for this account.')}</p>
               <p><a href="/account/register/business">{tr('Apply for a business account')}</a></p>
+            </section>
+          )}
+          {business && (
+            <section className="ml-portal__card ml-portal__card--tint" aria-labelledby="prices-h">
+              <h2 id="prices-h">{tr('My special prices')}</h2>
+              <p>{tr('Every product you pay less for, with the shop price beside it.')}</p>
+              <p><a href="/account/prices">{tr('See my special prices')}</a></p>
             </section>
           )}
           {a.storeCreditCents > 0 && (
@@ -83,6 +124,23 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
               {addresses.map((ad) => <p key={ad.id}><b>{ad.label}</b><br />{ad.address}</p>)}
             </section>
           )}
+          {/* (Han, 3 Dec 2026: customers don't edit their details; they ask, with a reason, and staff change them) */}
+          <section className="ml-portal__card" aria-labelledby="change-h">
+            <h2 id="change-h">{tr('Ask to change my details')}</h2>
+            <p className="ml-co__muted">{tr('We check each change, then make it and email you.')}</p>
+            <form action={changeRequestAction} className="ml-portal__form ml-co" style={{ paddingTop: 12 }}>
+              <input type="hidden" name="key" value={randomUUID()} />
+              <label className="ml-co__field">{tr('What to change')}
+                <select name="field" required defaultValue="">
+                  <option value="" disabled>{tr('Choose one')}</option>
+                  {Object.entries(CHANGE_FIELDS).filter(([k]) => k !== 'company' || s.company).map(([k, label]) => <option key={k} value={k}>{tr(label)}</option>)}
+                </select>
+              </label>
+              <label className="ml-co__field">{tr('The new details')}<textarea name="value" rows={3} required maxLength={1000} placeholder={tr('For an address, say which one and the new address with its area.')} /></label>
+              <label className="ml-co__field">{tr('Why do you want the change?')}<textarea name="reason" rows={2} required maxLength={1000} /></label>
+              <button className="ml-portal__btn ml-portal__btn--dark">{tr('Send the request')}</button>
+            </form>
+          </section>
           <section className="ml-portal__card" aria-labelledby="privacy-h">
             <h2 id="privacy-h">{tr('Your data')}</h2>
             <p><a href="/account/data">{tr('Download everything we hold about you')}</a></p>

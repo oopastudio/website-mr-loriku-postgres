@@ -102,6 +102,8 @@ describe('double-submits (O-2, O-11)', () => {
     const q = await sentQuote(2);
     const order = await convertQuote(manager, q.id, { fulfilment: 'delivery', deliveryAddress: 'Rua QA 1, Dili' });
     const [l] = await withOrg((tx) => tx.select().from(orderLines).where(eq(orderLines.orderId, order.id)), ORG);
+    // Paid first: an unpaid order gets no docket (Han, 3 Dec 2026: unpaid orders don't leave)
+    await withOrg((tx) => tx.update(orders).set({ paidCents: order.totalCents, paymentStatus: 'paid' }).where(eq(orders.id, order.id)), ORG);
     const key = randomUUID();
     const input = { orderId: order.id, lines: [{ orderLineId: l.id, quantity: 2 }], idempotencyKey: key };
     const a = await createDocket(logistics, input);

@@ -10,6 +10,7 @@ import { ApprovalError, REASONS, requestApproval } from '@/modules/approvals/ser
 import { cancelOrder, changeDeposit, handOver, markReady, markSpecialOrder, OrderError, staffDecision, type HandoverPayment } from '@/modules/orders/checkout';
 import { createDocket, FulfilmentError } from '@/modules/orders/fulfilment';
 import { MONEY_INPUT_ERROR, moneyCents } from '@/lib/money-input';
+import { releaseUnpaid, UnpaidReleaseError } from '@/modules/orders/unpaid';
 
 // Server actions for portal, staff-placed and exchange orders. Every one re-checks the permission in the
 // module it calls; errors come back as ?error= on the order page.
@@ -28,7 +29,7 @@ async function run(path: string, ok: string | ((r: unknown) => string), fn: () =
     target = back(next ? next(r) : path, { ok: typeof ok === 'function' ? ok(r) : ok });
   } catch (e) {
     if (e instanceof PermissionDenied) target = back(path, { error: 'not_allowed' });
-    else if (e instanceof OrderError || e instanceof FulfilmentError || e instanceof ApprovalError) target = back(path, { error: e.message });
+    else if (e instanceof OrderError || e instanceof FulfilmentError || e instanceof ApprovalError || e instanceof UnpaidReleaseError) target = back(path, { error: e.message });
     else throw e;
   }
   redirect(target);
@@ -124,4 +125,14 @@ export async function cancelOrderAction(f: FormData) {
     if (!reason) throw new OrderError('Say why the order is cancelled.');
     return cancelOrder({ staff: actor }, id, reason);
   });
+}
+
+// (Han, 3 Dec 2026: unpaid orders don't leave) A Manager or Owner lets an unpaid order go out, with a reason.
+// Back to the order or docket page it was released from.
+export async function releaseUnpaidAction(f: FormData) {
+  const { actor } = await requireStaff();
+  const id = int(f, 'orderId');
+  const raw = str(f, 'back');
+  const path = /^\/admin\/(orders|dockets)\/\d+$/.test(raw) ? raw : order(id);
+  await run(path, 'Released: it can go out unpaid. The reason is in the audit log and on the order’s note.', () => releaseUnpaid(actor, id, str(f, 'reason')));
 }

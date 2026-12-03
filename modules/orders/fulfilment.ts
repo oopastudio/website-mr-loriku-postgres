@@ -19,6 +19,7 @@ import { addDays, diliDay } from '@/modules/platform/fx';
 import { settingNumber } from '@/modules/purchasing/service';
 import { orderLines, orders, type Order } from '@/modules/sales/schema';
 import { deliveryDockets, docketLines, returnLines, returns } from './schema';
+import { unpaidBlock } from './unpaid';
 
 export class FulfilmentError extends Error {
   readonly status = 400;
@@ -107,6 +108,9 @@ async function insertDocket(tx: Tx, actor: Actor, input: DocketInput, want: Dock
     const [o] = await tx.select().from(orders).where(eq(orders.id, input.orderId)).for('update');
     if (!o || o.status !== 'open') return fail('Only an open order can go out on a docket.');
     if (o.approval !== 'none') fail('This order is still waiting for approval.');
+    // (Han, 3 Dec 2026: unpaid orders don't leave) No docket until it is paid, on terms, or released by a Manager
+    const unpaid = await unpaidBlock(tx, o, 'docket');
+    if (unpaid) fail(unpaid);
     const lines = await tx.select().from(orderLines).where(eq(orderLines.orderId, o.id));
     const onDraft = await tx.select({ id: docketLines.orderLineId, q: sql<number>`sum(${docketLines.quantity})`.mapWith(Number) }).from(docketLines).innerJoin(deliveryDockets, eq(deliveryDockets.id, docketLines.docketId))
       .where(and(eq(deliveryDockets.orderId, o.id), eq(deliveryDockets.status, 'draft'))).groupBy(docketLines.orderLineId);
@@ -135,6 +139,9 @@ export async function dispatchDocket(actor: Actor, docketId: number, input: { ve
     if (!d || d.status !== 'draft') return fail('Only a draft docket can be dispatched.');
     const [o] = await tx.select().from(orders).where(eq(orders.id, d.orderId)).for('update');
     if (o.status !== 'open') fail(`The order is ${o.status}.`);
+    // (Han, 3 Dec 2026: unpaid orders don't leave) ORD-26-00404 was dispatched with $79.60 owed (QA loop 2026-12-03, L1-O1)
+    const unpaid = await unpaidBlock(tx, o, 'dispatch');
+    if (unpaid) fail(unpaid);
     const dl = await tx.select().from(docketLines).where(eq(docketLines.docketId, d.id));
     const moves: Parameters<typeof applyMovement>[2] = [];
     for (const x of dl) {
@@ -180,6 +187,12 @@ export async function recordDelivery(actor: Actor, docketId: number, input: Deli
     if (!d) return fail('Docket not found.');
     if (d.clientId === input.clientId) return { docket: d, duplicate: true, returnId: null as number | null };
     if (d.status !== 'dispatched') fail(d.status.startsWith('delivered') ? 'This docket was already signed for on another device.' : 'Dispatch the docket before recording delivery.');
+    // (Han, 3 Dec 2026: unpaid orders don't leave) A docket that left before the rule, or before a payment bounced, isn't signed off unpaid
+    {
+      const [ord] = await tx.select().from(orders).where(eq(orders.id, d.orderId));
+      const unpaid = await unpaidBlock(tx, ord, 'sign');
+      if (unpaid) fail(unpaid);
+    }
     const dl = await tx.select().from(docketLines).where(eq(docketLines.docketId, d.id));
     const ex = (input.exceptions ?? []).filter((e) => e.quantity > 0);
     const perLine = new Map<number, number>();
