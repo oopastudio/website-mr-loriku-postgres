@@ -133,7 +133,14 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
   const count = kind === 'own' ? ownCount : storeLines.reduce((n, l) => n + l.n, 0);
   const garments = kind === 'store' ? storeLines.reduce((n, l) => n + l.n * l.v.price, 0) : 0;
   const ownPositions = OWN_TYPES.find((t) => t.id === ownType)?.positions ?? [];
-  const allPositions = kind === 'own' ? ownPositions : storePositions;
+  // (Han, 3 Dec 2026: garment styles) a store item's style comes from its title; a sleeveless one (vest, apron)
+  // has no arm or sleeve spots
+  const lookItem = storeLines[0]?.p ?? chosen[0];
+  const storeLook = kind === 'store' && lookItem
+    ? garmentStyle(lookItem.title, [lookItem.productType, ...(lookItem.tags ?? [])].filter(Boolean).join(' '))
+    : null;
+  const allPositions = kind === 'own' ? ownPositions
+    : storeLook?.sleeve === 'none' ? storePositions.filter((p) => !/\b(arm|sleeve)\b/i.test(p)) : storePositions;
   const logoOn = logos.length > 0;
   const many = logos.length > 1;
   const logoName = (k: number) => (many ? `Logo ${k + 1}` : 'Logo');
@@ -175,9 +182,7 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
     ? garmentHex(firstLine ? firstLine.v.options[shownCi] : colour[shownItem.handle], shownItem.title)
     : kind === 'own' && ownType === 'vest' ? garmentHex('Yellow', 'Hi-vis') // (Han, 3 Dec 2026: garment styles) a hi-vis vest is fluoro
     : '#ffffff';
-  const look = kind === 'store' && shownItem
-    ? garmentStyle(shownItem.title, [shownItem.productType, ...(shownItem.tags ?? [])].filter(Boolean).join(' '))
-    : { style: ownStyle, sleeve: ownSleeve };
+  const look = storeLook ?? { style: ownStyle, sleeve: ownSleeve };
   const cmOf = (label?: string) => (label ? sizeCm(label) : null);
   const marks: Record<string, number> = {};
   for (const { l, size } of logoLines) { const cm = cmOf(size?.label); if (cm) for (const p of l.positions) marks[p] = sizeFraction(placementCm(cm, p, garmentType), garmentType); }

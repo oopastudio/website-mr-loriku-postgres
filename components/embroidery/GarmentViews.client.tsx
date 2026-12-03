@@ -497,9 +497,11 @@ const SIDE_BODY = 'M84 30 Q78 34 77 46 Q75 70 76 100 L77 194 Q100 200 123.4 199 
 const SIDE_BODY_SHIRT = 'M84 30 Q78 34 77 46 Q75 70 76 100 L77 197 C91 197 99 188 101 185.6 C103 188 110 199.6 123.4 199.6 L124 100 Q125 60 122.4 38 Q120.4 27.4 116 24 Q100 22 84 30 Z';
 const SIDE_SLEEVE = 'M86 34 Q101 27 118 32 Q123 56 126 80 Q102 90 78 84 Q81 58 86 34 Z';
 // A long sleeve hangs from the same armhole to a cuff at the wrist (SIDE_CUFF_TOP → SIDE_CUFF_BOT)
-const SIDE_LONG = 'M86 34 Q101 27 118 32 Q124 56 125 84 L118.4 155 L116.4 171.6 Q103 176 90 171 L87.8 155 L78.4 84 Q81 58 86 34 Z';
-const SIDE_CUFF_TOP: P[] = [[87.8, 155], [103, 159.4], [118.4, 155]];
-const SIDE_CUFF_BOT: P[] = [[90, 171], [103, 175.6], [116.4, 171.6]];
+// (Han, 3 Dec 2026: better long sleeves) an arm is narrower than the body is deep: the sleeve hangs from the
+// armhole, tapers past the elbow to the wrist and leans a little forward, with the body showing either side
+const SIDE_LONG = 'M86 34 Q101 27 118 32 Q120 50 118 74 Q117 96 115 118 L113 158 L112.6 172 Q103 175 93.4 172 L93 158 L90 118 Q88 96 86.6 74 Q84 50 86 34 Z';
+const SIDE_CUFF_TOP: P[] = [[93, 158], [103, 160.4], [113, 158]];
+const SIDE_CUFF_BOT: P[] = [[93.4, 172], [103, 175], [112.6, 172]];
 
 function Side({ id, style, sleeve }: { id: string; style: GarmentStyle; sleeve: Sleeve }) {
   const body = style === 'workshirt' ? SIDE_BODY_SHIRT : SIDE_BODY;
@@ -531,7 +533,7 @@ function Side({ id, style, sleeve }: { id: string; style: GarmentStyle; sleeve: 
       <path d={body} />
       <g clipPath={`url(#${id}-sbody)`} className="ml-emb__depth">
         <rect x="70" y="10" width="60" height="195" fill={`url(#${id}-sedge)`} />
-        {arm && <ellipse cx="102" cy={long ? 120 : 88} rx="24" ry={long ? 40 : 7} fill={`url(#${id}-cast)`} />}
+        {arm && <ellipse cx="102" cy={long ? 120 : 88} rx={long ? 16 : 24} ry={long ? 44 : 7} fill={`url(#${id}-cast)`} />}
       </g>
       {/* side seam down from the underarm and the hem: the polo's vent, a shirt's curved tail, a rib band */}
       {style === 'polo' && <path d="M101 186 L101 198 M98.5 186 L103.5 186" className="is-line" />}
@@ -563,23 +565,22 @@ function Side({ id, style, sleeve }: { id: string; style: GarmentStyle; sleeve: 
           <path d={arm} className="is-tone" style={{ fill: `url(#${id}-slit)` }} />
           <path d={arm} className="is-tone" style={{ fill: `url(#${id}-sunder)` }} />
           <path d="M88.4 35.6 Q101.6 28.8 116.4 33.4" className="is-stitch" />
-          <path d="M91 42 Q88 58 86.6 70" className="is-line is-soft" />
-          <path d="M114 41 Q117.4 56 119.4 66" className="is-line is-soft" />
+          <path d={long ? 'M92 42 Q90 56 89.6 68 M112.6 42 Q114.6 54 115.4 64' : 'M91 42 Q88 58 86.6 70 M114 41 Q117.4 56 119.4 66'} className="is-line is-soft" />
           {long ? (
             <>
               {/* folds at the elbow, then the cuff */}
-              <path d="M84.6 112 Q90 115.6 96 113.4 M110.4 116 Q115 113.6 121 114.6" className="is-line is-soft" />
+              <path d="M90.4 112 Q94 114.4 98 113 M107 115 Q111 113.4 115.4 114" className="is-line is-soft" />
               <path d={`M${SIDE_CUFF_TOP[0].join(' ')} Q${SIDE_CUFF_TOP[1].join(' ')} ${SIDE_CUFF_TOP[2].join(' ')}`} className="is-line" />
               {style === 'workshirt' ? (
                 <>
-                  <path d="M89.6 158.2 Q103 162.6 117.4 158.4 M90.4 168.4 Q103 173 115.8 168.8" className="is-stitch" />
-                  <path d="M111 157.4 L112.6 132 M109.2 157.6 L110.8 133" className="is-line is-soft" />
-                  <path d="M110.6 165.2 a1.6 1.6 0 1 0 3.2 0 a1.6 1.6 0 1 0 -3.2 0 Z M110.4 143.6 a1.1 1.1 0 1 0 2.2 0 a1.1 1.1 0 1 0 -2.2 0 Z" className="is-btn" />
+                  <path d="M93.6 160.4 Q103 162.8 112.6 160.4 M94 169.6 Q103 172.6 112.2 169.6" className="is-stitch" />
+                  <path d="M108.6 157.4 L110 132 M106.8 157.6 L108.2 133" className="is-line is-soft" />
+                  <path d="M105.4 165.2 a1.6 1.6 0 1 0 3.2 0 a1.6 1.6 0 1 0 -3.2 0 Z M107.2 143.6 a1.1 1.1 0 1 0 2.2 0 a1.1 1.1 0 1 0 -2.2 0 Z" className="is-btn" />
                 </>
               ) : (
                 <>
                   <path d={ribs(SIDE_CUFF_BOT, SIDE_CUFF_TOP, 14, 0.04, 0.96)} className="is-rib" />
-                  <path d="M87.6 152.4 Q103 156.8 118.6 152.4" className="is-stitch" />
+                  <path d="M92.6 155.4 Q103 157.8 113.4 155.4" className="is-stitch" />
                 </>
               )}
             </>
