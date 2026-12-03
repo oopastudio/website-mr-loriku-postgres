@@ -135,7 +135,7 @@ function useAspects(urls: string[]) {
   return aspects;
 }
 
-export function GarmentViews({ shape, garmentType = null, positions, logo, textAt, onToggle, labels, images, zoomAt, marks, textSample, onZoomOut }: {
+export function GarmentViews({ shape, garmentType = null, positions, logo, textAt, onToggle, labels, images, zoomAt, marks, textSample, textFont, textPlaceholder = 'Your text', onZoomOut }: {
   shape: Shape;
   garmentType?: string | null; // for the real size of each spot's outline
   positions: string[]; // the positions the garment offers
@@ -147,6 +147,8 @@ export function GarmentViews({ shape, garmentType = null, positions, logo, textA
   zoomAt?: string | null; // the position zoomed in on (Han, 3 Dec 2026)
   marks?: Record<string, number>; // position -> the logo's or text's width as a share of the garment's width
   textSample?: string; // what the text says, for the real-size text
+  textFont?: number; // the letters' height as a share of the garment's width (Han, 3 Dec 2026)
+  textPlaceholder?: string; // shown faintly until the customer types
   onZoomOut?: () => void;
 }) {
   const spots = SPOTS[shape];
@@ -178,7 +180,14 @@ export function GarmentViews({ shape, garmentType = null, positions, logo, textA
                       <g key={p} className={`ml-emb__mark${on ? ' is-on' : ''}${text ? ' is-text' : ''}`} onClick={big ? undefined : () => onToggle(p)} style={big ? undefined : { cursor: 'pointer' }}>
                         {img ? <image href={img} x={s.x - real / 2} y={s.y - h / 2} width={real} height={h} preserveAspectRatio="xMidYMid meet" />
                           : on ? <rect x={s.x - real / 2} y={s.y - h / 2} width={real} height={h} rx={1} />
-                          : <text x={s.x} y={s.y + h * 0.35} fontSize={h} textAnchor="middle" textLength={real} lengthAdjust="spacingAndGlyphs">{textSample || 'Aa'}</text>}
+                          : (() => {
+                              // (Han, 3 Dec 2026) The actual words at their real letter height, in their natural width;
+                              // squeezed only when longer than the spot allows, as the embroiderer would
+                              const word = textSample || textPlaceholder;
+                              // too long for the spot: smaller letters, never squashed ones
+                              const fs = Math.min(textFont ? (textFont * ACROSS[shape]) / 0.7 : real * 0.22, real / (word.length * 0.58)); // cap height ≈ 0.7 em
+                              return <text x={s.x} y={s.y + fs * 0.35} fontSize={fs} textAnchor="middle" className={textSample ? undefined : 'is-placeholder'}>{word}</text>;
+                            })()}
                       </g>
                     );
                   }

@@ -240,3 +240,9 @@ body.ml-focus .ml-focusbar { display: block; position: sticky; top: 0; z-index: 
 }
 /* (Han, 3 Dec 2026) Add a logo / Add text buttons side by side */
 .ml-emb__adds { display: flex; flex-wrap: wrap; gap: 12px; }
+/* (Han, 3 Dec 2026) Text on the preview: real words, thread-dark; faint until typed; flip through names */
+.ml-emb__mark text { font-family: var(--font-body--family, system-ui), sans-serif; }
+.ml-emb__mark text.is-placeholder { fill: #9a9a9a; font-weight: 600; }
+.ml-emb__names-nav { display: flex; align-items: center; gap: 8px; margin: 8px 0 0; font-size: 0.875rem; }
+.ml-emb__step-btn { display: inline-grid; place-items: center; width: 44px; height: 44px; border: 1px solid #d0d0d0; border-radius: 999px; background: #fff; color: #111; font-size: 1.25rem; line-height: 1; cursor: pointer; }
+.ml-emb__step-btn:hover { border-color: #111; }

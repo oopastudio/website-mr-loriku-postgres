@@ -73,6 +73,9 @@ export const looksLikePng = (f: { name: string; type: string }) => /\.png$/i.tes
 // the product's "80–90 mm" for a name. Check them with the embroidery team before launch.
 const SIZE_CM: [RegExp, number][] = [[/small/i, 7], [/large|big/i, 20], [/company/i, 15], [/name|text/i, 9]];
 export const sizeCm = (label: string): number | null => SIZE_CM.find(([re]) => re.test(label))?.[1] ?? null;
+/** Letter height of embroidered text, in cm (Han, 3 Dec 2026: text shown real on the preview): a name about
+ *  1.2 cm tall, a company name about 1.8 cm. Working figures, like the widths above. */
+export const textLetterCm = (label: string) => (/company/i.test(label) ? 1.8 : 1.2);
 /** "Small logo" → "Small", "Large, detailed logo" → "Large, detailed". */
 export const sizeWords = (label: string) => label.replace(/\s*logo$/i, '');
 

@@ -8,7 +8,7 @@ import { LeaveConfirm, useLeaveGuard } from './LeaveConfirm.client';
 import type { EmbProduct, EmbProductHit } from '@/app/api/embroidery/products/route';
 import {
   EMB_GROUP, EMB_JOB, MAX_ITEMS, MAX_LOGOS, MAX_POSITIONS, NAME_MAX, OWN_TYPES, PNG_ONLY, TEXT_MAX, looksLikePng, money,
-  sizeCm, sizeFraction, sizeWords, placementCm,
+  sizeCm, sizeFraction, sizeWords, placementCm, textLetterCm,
   type EmbJob, type EmbPrices, type LogoSource,
 } from '@/lib/embroidery-shared';
 
@@ -61,6 +61,7 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
   const [textSize, setTextSize] = useState<number | null>(prices.text[0]?.id ?? null);
   // (Han, 3 Dec 2026) The position the preview is zoomed in on
   const [zoom, setZoom] = useState<{ pos: string } | null>(null);
+  const [nameAt, setNameAt] = useState(0); // which name the preview shows (Han, 3 Dec 2026)
 
   // Ask before leaving once the customer has entered something, until it's in the cart
   const progress = !added && (step > 1 || Object.values(qty).some((n) => n > 0) || ownDesc.trim() !== '' || (kind === 'own' && ownCount !== 1));
@@ -147,6 +148,7 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
     ? Array.from({ length: Math.min(count, MAX_ITEMS) }, (_, k) => ({ key: `o${k}`, v: null as number | null, group: 'Your items', item: `Item ${k + 1}` }))
     : storeLines.flatMap(({ p, v, n }) => Array.from({ length: n }, (_, k) => ({ key: `${v.id}:${k}`, v: v.id as number | null, group: `${p.title}${v.title ? `, ${v.title}` : ''}`, item: `${v.title || p.title} #${k + 1}` })));
   const filled = slots.filter((x) => names[x.key]?.trim()).map((x) => ({ v: x.v, item: x.item, name: names[x.key].trim().slice(0, NAME_MAX) }));
+  const shownName = filled.length ? filled[nameAt % filled.length] : null;
   const textQty = textMode === 'same' && text.trim() ? count : textMode === 'each' ? filled.length : 0;
   const textOn = textQty > 0;
   // Text never shares a spot with a logo, and doesn't default to one (QA loop 2026-12-03, W4-2)
@@ -458,7 +460,8 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
               <GarmentViews shape={shape} garmentType={garmentType} positions={allPositions} logo={positions} textAt={textOn || textMode !== 'none' ? textAt : null} onToggle={(p) => logoOn && togglePos(p)}
                 labels={many ? Object.fromEntries(logos.flatMap((l, k) => l.positions.map((p) => [p, String(k + 1)]))) : undefined}
                 images={Object.fromEntries(logos.flatMap((l) => (l.preview ? l.positions.map((p) => [p, l.preview!]) : [])))}
-                zoomAt={zoomAt} marks={marks} textSample={textMode === 'same' ? text.trim() : textMode === 'each' ? filled[0]?.name : ''} onZoomOut={() => setZoom(null)} />
+                zoomAt={zoomAt} marks={marks} textSample={textMode === 'same' ? text.trim() : textMode === 'each' ? shownName?.name : ''}
+                textFont={textS ? sizeFraction(textLetterCm(textS.label), garmentType) : undefined} textPlaceholder={textMode === 'each' ? 'Name' : 'Your text'} onZoomOut={() => setZoom(null)} />
               {/* (Han, 3 Dec 2026) The legend, then how to use it, or what the zoomed view shows and how to go back */}
               <div className="ml-emb__legend">
                 <ul className="ml-emb__keys" aria-label="Key">
@@ -472,6 +475,14 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
                     <span>{logoOn ? `Tap a spot on the garment, or choose a position in the list, to add ${many ? 'the logo you’re editing' : 'your logo'} there.` : textMode !== 'none' ? 'Choose where the text goes from the list.' : 'Add a logo or text to place it on the garment.'}{allPositions.some((p) => /arm/i.test(p)) ? ' Arms are on the side views.' : ''}</span>
                   )}
                 </p>
+                {/* (Han, 3 Dec 2026) With a name per item, flip through the names on the preview */}
+                {textMode === 'each' && filled.length > 1 && shownName && (
+                  <p className="ml-emb__names-nav">
+                    <button type="button" className="ml-emb__step-btn" aria-label="Previous name" onClick={() => { setNameAt((i) => (i + filled.length - 1) % filled.length); if (textAt) zoomTo(textAt); }}>‹</button>
+                    <span role="status">Showing <strong>{shownName.name}</strong> · {(nameAt % filled.length) + 1} of {filled.length}</span>
+                    <button type="button" className="ml-emb__step-btn" aria-label="Next name" onClick={() => { setNameAt((i) => (i + 1) % filled.length); if (textAt) zoomTo(textAt); }}>›</button>
+                  </p>
+                )}
               </div>
             </div>
           )}
