@@ -334,3 +334,33 @@ body.ml-focus .ml-focusbar { display: block; position: sticky; top: 0; z-index: 
   .ml-emb__nav .ml-acct__submit--outline { flex: none; padding: 0 20px; }
   html:has(.ml-emb__bar) { scroll-padding-bottom: 88px; }
 }
+
+/* (Han, 3 Dec 2026: friendlier embroidery flow) small fixes ----------------------------------------------------- */
+/* A finished step opens again: the whole step is the button, 44px tall */
+.ml-emb__steps li.is-done { padding-bottom: 0; }
+.ml-emb__step-link { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; margin-top: -10px; padding: 0 0 2px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.ml-emb__step-link span { display: grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 50%; background: #e8501f; color: #fff; font-size: 0.75rem; }
+.ml-emb__step-link:focus-visible { outline: 2px solid #111; outline-offset: 2px; border-radius: 4px; }
+/* The step's heading takes focus after Continue or Back; a ring only for keyboard users */
+.ml-emb__panel h2:focus { outline: none; }
+.ml-emb__panel h2:focus-visible { outline: 2px solid #111; outline-offset: 4px; border-radius: 4px; }
+/* A spot another logo or text has: readable, dashed, with who's there */
+.ml-emb__chip.is-taken { border-style: dashed; border-color: #a8a8a8; background: #f7f7f7; color: #555; cursor: default; }
+.ml-emb__chip.is-taken:hover { border-color: #a8a8a8; }
+.ml-emb__chip.is-taken small { opacity: 1; color: #555; }
+/* Sold-out sizes on one line */
+.ml-emb__soldout { margin: -4px 0 0; color: #555; font-size: 0.8125rem; }
+/* Sleeves: label above the buttons */
+.ml-emb__field { display: flex; flex-direction: column; gap: 8px; }
+.ml-emb__field .ml-emb__label { margin: 0; }
+/* One sign-in line for guests */
+.ml-emb__signin a { color: #111; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+/* Review: a small picture of the design, not tappable */
+.ml-emb__review-pic { pointer-events: none; }
+.ml-emb__review-pic .ml-emb__views { display: flex; flex-wrap: wrap; gap: 8px; }
+.ml-emb__review-pic .ml-emb__view { flex: 0 1 160px; min-width: 0; }
+.ml-emb__review-pic .ml-emb__view svg { height: 150px; max-height: 150px; }
+@media (max-width: 749px) {
+  .ml-emb__review-pic .ml-emb__view { flex-basis: calc(50% - 4px); }
+  .ml-emb__review-pic .ml-emb__view svg { height: 130px; max-height: 130px; }
+}

@@ -1,6 +1,6 @@
 'use client';
 
-import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useCart } from '@/lib/cart';
 import { GarmentViews, garmentHex, garmentShape, spotView } from './GarmentViews.client';
 import { Select } from '@/components/ui/Select.client';
@@ -110,6 +110,8 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
   useEffect(() => {
     fetch('/api/embroidery/logo-on-file').then((r) => r.json()).then((d) => setOnFile({ signedIn: !!d.signedIn, eligible: !!d.eligible })).catch(() => setOnFile({ signedIn: false, eligible: false }));
   }, []);
+  // (Han, 3 Dec 2026: friendlier embroidery flow) a guest doesn't see "from an earlier order", only one sign-in line
+  const guest = onFile?.signedIn === false;
   const onFileWhy = !onFile || onFile.eligible ? '' : onFile.signedIn ? 'We don’t have an earlier logo on your account' : 'Sign in to use a logo from an earlier order';
   // A logo set to "earlier order" before we knew moves back to upload
   useEffect(() => {
@@ -292,7 +294,10 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
   // (Han, 3 Dec 2026) Nothing new can be added while a logo or text already added is still empty, so a second tap
   // on "Add another logo" doesn't stack up empty cards: the empty one is shown instead, with what it needs.
   const [addNote, setAddNote] = useState('');
-  useEffect(() => setAddNote(''), [logos, texts]);
+  // (Han, 3 Dec 2026: friendlier embroidery flow) "Logo 1 is here", under the card whose taken spot was tapped
+  const [spotNote, setSpotNote] = useState<{ card: string; msg: string } | null>(null);
+  const cardKey = (c: Card) => `${c.kind}${c.id}`;
+  useEffect(() => { setAddNote(''); setSpotNote(null); }, [logos, texts, active]);
   const unfinished = (): { note: string; focus: string; card: Card } | null => {
     for (const [k, l] of logos.entries()) {
       const name = many ? logoName(k) : 'the logo';
@@ -359,6 +364,8 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
     setLogos((ls) => ls.map((x) => (x.id === l.id ? { ...x, source, same: sameAs } : source === 'same' && x.source === 'same' && x.same === l.id ? { ...x, same: sameAs } : x)));
 
   // (Han, 3 Dec 2026: friendlier embroidery flow) what a card still needs, for its folded line ('' when finished)
+  // (Han, 3 Dec 2026: friendlier embroidery flow) shorter text size names, for the folded line only
+  const shortText = (label: string) => (/short text/i.test(label) ? 'Short text' : label);
   const logoMissing = (l: LogoDraft) =>
     l.source === 'upload' && !l.file ? 'Needs the file' : l.source === 'same' && !origOf(l) ? 'Choose which logo' : !sizeOf(l) ? 'Needs a size' : !l.position ? 'Needs a spot' : '';
   const textMissing = (t: TextDraft) =>
@@ -392,6 +399,20 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
     ].filter(Boolean).join(' '));
   };
 
+  // (Han, 3 Dec 2026: friendlier embroidery flow) a store size's name without its colour
+  const sizeName = (v: EmbProduct['variants'][number], ci: number) => v.options.filter((_, i) => i !== ci).join(' / ') || 'Quantity';
+  // Arrow keys move between "Items from our store" and "My own items", and choose it, as in any radio group
+  const kindKeys = (e: KeyboardEvent) => {
+    if (!['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight'].includes(e.key)) return;
+    e.preventDefault();
+    // from the card that has focus, to the other one (there are two, so either arrow goes there)
+    const radios = [...e.currentTarget.querySelectorAll<HTMLElement>('[role=radio]')];
+    const at = radios.indexOf(document.activeElement as HTMLElement);
+    const to = at === 0 ? 1 : 0;
+    setKind(to === 0 ? 'store' : 'own');
+    radios[to]?.focus();
+  };
+
   const itemsLabel = useMemo(() => {
     if (kind === 'own') {
       const t = OWN_TYPES.find((x) => x.id === ownType)!.label;
@@ -414,6 +435,8 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
     setProblem(null);
     setStep(s);
     top.current?.scrollIntoView({ behavior: scrollMode(), block: 'start' });
+    // (Han, 3 Dec 2026: friendlier embroidery flow) focus the new step's heading, without a second scroll
+    setTimeout(() => document.getElementById(`emb-s${s}`)?.focus({ preventScroll: true }), 30);
   };
   // (Han, 3 Dec 2026: friendlier embroidery flow) Take the customer to the field at fault: open its card, scroll the
   // field to the middle of the screen, focus it; the card is marked until the problem is fixed
@@ -586,20 +609,24 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
       <ol className="ml-emb__steps" aria-label="Steps">
         {(['Your items', 'Your design', 'Review'] as const).map((t, i) => (
           <li key={t} aria-current={step === i + 1 ? 'step' : undefined} className={step > i + 1 ? 'is-done' : ''}>
-            <span>{i + 1}</span>{t}
+            {/* (Han, 3 Dec 2026: friendlier embroidery flow) a finished step can be opened again */}
+            {step > i + 1
+              ? <button type="button" className="ml-emb__step-link" onClick={() => go((i + 1) as Step)} aria-label={`Back to step ${i + 1}: ${t}`}><span>{i + 1}</span>{t}</button>
+              : <><span>{i + 1}</span>{t}</>}
           </li>
         ))}
       </ol>
 
       {step === 1 && (
         <section className="ml-emb__panel" aria-labelledby="emb-s1">
-          <h2 id="emb-s1">What should we embroider?</h2>
-          <div className="ml-emb__kinds" role="radiogroup" aria-label="Where the items come from">
-            <button type="button" role="radio" aria-checked={kind === 'store'} className="ml-emb__kind" onClick={() => setKind('store')}>
+          <h2 id="emb-s1" tabIndex={-1}>What should we embroider?</h2>
+          {/* (Han, 3 Dec 2026: friendlier embroidery flow) a proper radio group: one tab stop, arrow keys move and choose */}
+          <div className="ml-emb__kinds" role="radiogroup" aria-label="Where the items come from" onKeyDown={kindKeys}>
+            <button type="button" role="radio" aria-checked={kind === 'store'} tabIndex={kind === 'own' ? -1 : 0} className="ml-emb__kind" onClick={() => setKind('store')}>
               <strong>Items from our store</strong>
               <span>Choose polos, shirts, jackets and more. We embroider them before you collect.</span>
             </button>
-            <button type="button" role="radio" aria-checked={kind === 'own'} className="ml-emb__kind" onClick={() => setKind('own')}>
+            <button type="button" role="radio" aria-checked={kind === 'own'} tabIndex={kind === 'own' ? 0 : -1} className="ml-emb__kind" onClick={() => setKind('own')}>
               <strong>My own items</strong>
               <span>Bring your garments to our shop in Dili after you order.</span>
             </button>
@@ -648,19 +675,18 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
                         <Select id={`emb-c-${p.handle}`} value={colour[p.handle] ?? ''} options={colours.map((c) => ({ value: c, label: c }))} onChange={(v) => setColour((c) => ({ ...c, [p.handle]: v }))} />
                       </div>
                     )}
-                    <div className="ml-emb__sizes">
-                      {shown.map((v) => {
-                        const name = v.options.filter((_, i) => i !== ci).join(' / ') || 'Quantity';
-                        return (
-                          <label key={v.id} className={v.available ? '' : 'is-off'}>
-                            <span>{name}</span>
-                            <input type="number" inputMode="numeric" min={0} max={MAX_ITEMS} disabled={!v.available} value={qty[v.id] ?? ''} placeholder={v.available ? '0' : '–'}
-                              onChange={(e) => setQty((x) => ({ ...x, [v.id]: Math.max(0, Math.min(MAX_ITEMS, Math.floor(Number(e.target.value) || 0))) }))} aria-label={`${p.title} ${v.title} quantity`} />
-                            <small>{v.available ? money(v.price) : 'Sold out'}</small>
-                          </label>
-                        );
-                      })}
-                    </div>
+                    {/* (Han, 3 Dec 2026: friendlier embroidery flow) a box for each size in stock; sold-out sizes on one line */}
+                    {shown.some((v) => v.available) && <div className="ml-emb__sizes">
+                      {shown.filter((v) => v.available).map((v) => (
+                        <label key={v.id}>
+                          <span>{sizeName(v, ci)}</span>
+                          <input type="number" inputMode="numeric" min={0} max={MAX_ITEMS} value={qty[v.id] ?? ''} placeholder="0"
+                            onChange={(e) => setQty((x) => ({ ...x, [v.id]: Math.max(0, Math.min(MAX_ITEMS, Math.floor(Number(e.target.value) || 0))) }))} aria-label={`${p.title} ${v.title} quantity`} />
+                          <small>{money(v.price)}</small>
+                        </label>
+                      ))}
+                    </div>}
+                    {shown.some((v) => !v.available) && <p className="ml-emb__soldout">Sold out: {shown.filter((v) => !v.available).map((v) => sizeName(v, ci)).join(', ')}</p>}
                     {n > 0 && <p className="ml-acct__hint">{n} selected{colours.length > 1 ? ' across all colours' : ''}</p>}
                   </article>
                 );
@@ -683,10 +709,14 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
               </div>
               {/* (Han, 3 Dec 2026: garment styles) a T-shirt's, polo's or work shirt's sleeves, for the preview */}
               {OWN_SLEEVE_CHOICE.includes(ownType) && (
-                <div className="ml-emb__chips" role="group" aria-label="Sleeves">
+                // (Han, 3 Dec 2026: friendlier embroidery flow) a visible label for the sleeve buttons
+                <div className="ml-emb__field">
+                <p className="ml-emb__label" id="emb-sleeves">Sleeves</p>
+                <div className="ml-emb__chips" role="group" aria-labelledby="emb-sleeves">
                   {(['short', 'long'] as const).map((v) => (
                     <button key={v} type="button" className="ml-emb__chip" aria-pressed={ownSleeve === v} onClick={() => setOwnSleeves((m) => ({ ...m, [ownType]: v }))}>{SLEEVE_LABELS[v]}</button>
                   ))}
+                </div>
                 </div>
               )}
               <div className="ml-acct__field">
@@ -711,7 +741,7 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
 
       {step === 2 && (
         <section className={`ml-emb__panel${shape ? ' ml-emb__panel--design' : ''}`} aria-labelledby="emb-s2">
-          <h2 id="emb-s2">Your design</h2>
+          <h2 id="emb-s2" tabIndex={-1}>Your design</h2>
           {shape && (
             <div className="ml-emb__preview">
               <GarmentViews shape={shape} style={look.style} sleeve={look.sleeve} garmentType={garmentType} colour={garmentColour} positions={allPositions}
@@ -749,6 +779,7 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
           <fieldset className="ml-emb__group">
             <legend>What to embroider</legend>
             {!logoOn && !texts.length && <p className="ml-acct__hint">Add a logo, text, or both. Each one goes on one spot; add another to fill another spot.</p>}
+            {guest && logoOn && <p className="ml-acct__hint ml-emb__signin">Ordered with us before? <a href="/account/login?next=/embroidery">Sign in to reuse your logo</a></p>}
             {logos.map((l, k) => {
               const me: Card = { kind: 'logo', id: l.id };
               const o = origOf(l);
@@ -772,7 +803,7 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
                   {/* (Han, 3 Dec 2026: friendlier embroidery flow) a new logo shows where the file comes from; a reused one
                       shows which logo it is, with a link to switch */}
                   {!isSame && <div className="ml-emb__choices">
-                    {([['upload', 'Upload the logo'], ['on-file', 'You have it from an earlier order'], ['email', 'I’ll send it later']] as const).map(([v, t]) => {
+                    {([['upload', 'Upload the logo'], ['on-file', 'You have it from an earlier order'], ['email', 'I’ll send it later']] as const).filter(([v]) => v !== 'on-file' || !guest).map(([v, t]) => {
                       const onFileOff = v === 'on-file' && !onFile?.eligible; // (Han, 3 Dec 2026)
                       const off = onFileOff;
                       const why = onFileOff ? onFileWhy : '';
@@ -830,14 +861,16 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
                       const on = l.position === p;
                       const h = holder(p);
                       const taken = !!h && !same(h, me); // (Han, 3 Dec 2026: one per position)
+                      // (Han, 3 Dec 2026: friendlier embroidery flow) a taken spot stays readable; tapping it says who's there
                       return (
-                        <button key={p} type="button" aria-pressed={on} className="ml-emb__chip" disabled={taken}
-                          title={taken ? `${cardName(h!)} is here. Move it first.` : undefined} onClick={() => { place(p, me); zoomTo(p); }} onFocus={() => zoomTo(p)}>
+                        <button key={p} type="button" aria-pressed={on} className={`ml-emb__chip${taken ? ' is-taken' : ''}`} aria-disabled={taken || undefined}
+                          onClick={() => { if (taken) { setSpotNote({ card: cardKey(me), msg: `${cardName(h!)} is here. Edit ${cardName(h!)} to move it.` }); zoomTo(p); return; } place(p, me); zoomTo(p); }} onFocus={() => zoomTo(p)}>
                           {p}{taken && <small> · {cardName(h!)}</small>}
                         </button>
                       );
                     })}
                   </div>
+                  <p className="ml-emb__add-note" role="status">{spotNote?.card === cardKey(me) ? spotNote.msg : ''}</p>
                   <p className="ml-emb__label">Logo size</p>
                   {l.source === 'same' ? (
                     <p className="ml-acct__hint">{o && size ? `Same size as ${oName}: ${size.label.toLowerCase()}, ${money(size.price)} per position. No setup fee.` : `Same size as the logo it reuses.`}</p>
@@ -863,7 +896,7 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
               // (Han, 3 Dec 2026: friendlier embroidery flow) a card that isn't being edited folds to one line
               if (!same(current, me)) {
                 const says = t.mode === 'each' ? `${filledOf(t).length} name${filledOf(t).length === 1 ? '' : 's'}` : t.text.trim() ? `“${t.text.trim()}”` : '';
-                return foldLine(me, `emb-textcard-${t.id}`, textName(k), <span aria-hidden="true">Aa</span>, [says, t.position, s && sizeWords(s.label)].filter(Boolean).join(' · '), textMissing(t));
+                return foldLine(me, `emb-textcard-${t.id}`, textName(k), <span aria-hidden="true">Aa</span>, [says, t.position, s && shortText(s.label)].filter(Boolean).join(' · '), textMissing(t));
               }
               return (
                 <div key={t.id} id={`emb-textcard-${t.id}`} tabIndex={-1} className={`ml-emb__logo ml-emb__textcard${cards.length > 1 ? ' is-active' : ''}${same(problem?.card ?? null, me) ? ' is-error' : ''}`} onFocusCapture={() => edit(me)} onPointerDown={() => edit(me)}>
@@ -919,14 +952,16 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
                       const on = t.position === p;
                       const h = holder(p);
                       const taken = !!h && !same(h, me); // a spot with a logo or another text can't take this one (QA loop 2026-12-03, W4-2)
+                      // (Han, 3 Dec 2026: friendlier embroidery flow) a taken spot stays readable; tapping it says who's there
                       return (
-                        <button key={p} type="button" aria-pressed={on} className="ml-emb__chip" disabled={taken}
-                          title={taken ? `${cardName(h!)} is here. Move it first.` : undefined} onClick={() => { place(p, me); zoomTo(p); }} onFocus={() => zoomTo(p)}>
+                        <button key={p} type="button" aria-pressed={on} className={`ml-emb__chip${taken ? ' is-taken' : ''}`} aria-disabled={taken || undefined}
+                          onClick={() => { if (taken) { setSpotNote({ card: cardKey(me), msg: `${cardName(h!)} is here. Edit ${cardName(h!)} to move it.` }); zoomTo(p); return; } place(p, me); zoomTo(p); }} onFocus={() => zoomTo(p)}>
                           {p}{taken && <small> · {cardName(h!)}</small>}
                         </button>
                       );
                     })}
                   </div>
+                  <p className="ml-emb__add-note" role="status">{spotNote?.card === cardKey(me) ? spotNote.msg : ''}</p>
                   <p className="ml-emb__label">Text size</p>
                   {prices.text.length > 1 ? (
                     <div className="ml-emb__sizeopts">
@@ -985,7 +1020,16 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
 
       {step === 3 && (
         <section className="ml-emb__panel" aria-labelledby="emb-s3">
-          <h2 id="emb-s3">Review</h2>
+          <h2 id="emb-s3" tabIndex={-1}>Review</h2>
+          {/* (Han, 3 Dec 2026: friendlier embroidery flow) a small picture of the design: only the spots in use are
+              passed, so no empty dashed spots show, and only the front plus the views with a mark */}
+          {shape && (
+            <div className="ml-emb__review-pic" role="img" aria-label={`Your design: ${cards.map((c) => `${cardName(c)} on the ${(posOf(c) ?? '').toLowerCase()}`).join(', ')}`}>
+              <GarmentViews shape={shape} style={look.style} sleeve={look.sleeve} garmentType={garmentType} colour={garmentColour} positions={allPositions.filter((p) => holder(p))}
+                logo={logos.flatMap((l) => (l.position ? [l.position] : []))} texts={textMarks} onToggle={() => {}}
+                labels={distinct.length > 1 ? labels : undefined} images={images} zoomAt={null} marks={marks} textFont={sizeFraction(TEXT_LETTER_CM, garmentType)} />
+            </div>
+          )}
           <table className="ml-emb__table">
             <tbody>
               {kind === 'store' && storeLines.map(({ p, v, n }) => (
@@ -996,8 +1040,8 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
               )}
               {logoLines.map(({ m, card, label, uses, size, qty: n, setup }) => size && (
                 <Fragment key={card.id}>
-                  <tr><th scope="row">{many ? `${label}, ${size.label.toLowerCase()}` : size.label}<small>{m.positions.join(', ')}{uses > 1 ? ` · the same logo on ${uses} spots` : ''}</small></th><td>{n} × {money(size.price)}</td><td>{money(n * size.price)}</td></tr>
-                  {setup && <tr><th scope="row">{many ? `${label} setup` : 'Logo setup'}<small>One-off, for a new logo{uses > 1 ? `, once for ${uses === 2 ? 'both' : `all ${uses}`} spots` : ''}</small></th><td>1 × {money(setup.price)}</td><td>{money(setup.price)}</td></tr>}
+                  <tr><th scope="row">{distinct.length > 1 ? `${label}, ${size.label.toLowerCase()}` : size.label}<small>{m.positions.join(', ')}{uses > 1 ? ` · the same logo on ${uses} spots` : ''}</small></th><td>{n} × {money(size.price)}</td><td>{money(n * size.price)}</td></tr>
+                  {setup && <tr><th scope="row">{distinct.length > 1 ? `${label} setup` : 'Logo setup'}<small>One-off, for a new logo{uses > 1 ? `, once for ${uses === 2 ? 'both' : `all ${uses}`} spots` : ''}</small></th><td>1 × {money(setup.price)}</td><td>{money(setup.price)}</td></tr>}
                 </Fragment>
               ))}
               {textLines.map(({ t, k, size: s, qty: n }) => s && n > 0 && (
