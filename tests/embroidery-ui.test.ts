@@ -58,10 +58,10 @@ describe('PNG-only logo upload', () => {
 
 describe('logo size on the preview', () => {
   it('knows the width of each size', () => {
-    expect(sizeCm('Small logo')).toBe(7);
+    expect(sizeCm('Small logo')).toBe(8.5); // the website: "approximately 80-90mm wide"
     expect(sizeCm('Large logo')).toBe(20);
     expect(sizeCm('Large, detailed logo')).toBe(20);
-    expect(sizeCm('Name or short text')).toBe(9);
+    expect(sizeCm('Name or short text')).toBe(8.5); // the website's "80-90mm" option
     expect(sizeCm('Company name')).toBe(15);
     expect(sizeWords('Large, detailed logo')).toBe('Large, detailed');
   });
