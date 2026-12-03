@@ -220,13 +220,15 @@
 /* Focused wizard page (Han, 3 Dec 2026): no shop header, footer, WhatsApp bubble or popups; a slim bar instead */
 body.ml-focus #header-group, body.ml-focus .page-wrapper > footer, body.ml-focus .ml-wa { display: none !important; }
 .ml-focusbar { display: none; }
-body.ml-focus .ml-focusbar { display: block; position: sticky; top: 0; z-index: 20; background: #fff; border-bottom: 1px solid #e5e5e5; }
+body.ml-focus .ml-focusbar { display: block; position: sticky; top: 0; z-index: 20; background: #111; color: #fff; }
 .ml-focusbar__in { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 64px; padding-block: 8px; }
-.ml-focusbar__logo { display: inline-flex; align-items: center; min-height: 44px; color: #111; font-weight: 700; text-decoration: none; }
-.ml-focusbar__logo img { display: block; height: 32px; width: auto; }
+.ml-focusbar__logo { display: inline-flex; align-items: center; min-height: 44px; color: #fff; font-weight: 700; text-decoration: none; }
+.ml-focusbar__logo > span { position: relative; display: inline-block; }
+.ml-focusbar__logo img { display: block; height: var(--fb-logo-h); width: auto; }
+@media (max-width: 749px) { .ml-focusbar__logo img { height: var(--fb-logo-h-m); } }
 .ml-focusbar__links { display: flex; align-items: center; gap: 24px; }
-.ml-focusbar__links a { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; color: #111; font-size: 0.9375rem; text-decoration: none; }
-.ml-focusbar__links a:hover { color: #555; }
+.ml-focusbar__links a { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; color: #fff; font-size: 0.9375rem; text-decoration: none; }
+.ml-focusbar__links a:hover { color: #c8c8c8; }
 .ml-focusbar__links a span { text-decoration: underline; text-underline-offset: 3px; }
 @media (max-width: 599px) {
   .ml-focusbar__in { min-height: 56px; }
