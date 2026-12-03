@@ -582,4 +582,8 @@ export const finance: Record<string, string> = {
   'Refunded on a return': 'Fó fali iha devolusaun',
   'Awaiting transfer': 'Hein transferénsia',
   'Refunded on a void or cancellation': 'Fó fali iha anulasaun ka kanselamentu',
+
+  // QA loop 2026-12-03, iteration 4 (B4-11, B4-15)
+  'Terms and credit limit': 'Prazu no limite kréditu',
+  'The rate is right': 'Taxa ne’e loos',
 };

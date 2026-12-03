@@ -523,7 +523,8 @@ export default function QuoteForm({ sectionId, path, blocks, s }: Props) {
                   </label>
                 ))}
               </div>
-              <p className="ml-qb__total">{fill(T.total, { count: quantityOf(line) })}</p>
+              {/* 2.5 isn't shown as part of a total: ask for whole numbers instead (QA loop 2026-12-03, W4-15) */}
+              <p className="ml-qb__total">{Object.values(line.qty).some((v) => v.trim() !== '' && !/^\d+$/.test(v.trim())) ? fill(T.wholeQty, { title: product.title }) : fill(T.total, { count: quantityOf(line) })}</p>
             </>
           ) : (
             <div className="ml-qb__sizes">

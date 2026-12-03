@@ -157,8 +157,10 @@ describe('accepting a quote (SO3-4, SO3-22, SO3-26)', () => {
   }
 
   it('puts the order on the signed-in customer’s account, and a second click goes to the same order', async () => {
-    const [acct] = await withOrg((tx) => tx.select({ id: customerAccounts.id }).from(customerAccounts).limit(1), ORG);
-    const { token } = await sentQuote();
+    // Since B4-4 (loop 4) a quote with no account is linked only when its email or phone is the customer's
+    const [acct] = await withOrg((tx) => tx.select({ id: customerAccounts.id, email: customerAccounts.email }).from(customerAccounts).where(sql`${customerAccounts.email} is not null`).limit(1), ORG);
+    const q0 = await createQuote(manager, { customerName: `QA3 ${uid()}`, customerEmail: acct.email!, lines: [{ variantId: null, title: 'QA3 item', quantity: 1, unitPriceCents: 1000 }] });
+    const token = ((await sendQuote(manager, q0.id)) as { path: string }).path.split('/').pop()!;
     const input = { name: 'QA3 Retail', fulfilment: 'pickup' as const };
     const order = await acceptQuote(token, input, { accountId: acct.id, companyId: null });
     expect(order.accountId).toBe(acct.id);

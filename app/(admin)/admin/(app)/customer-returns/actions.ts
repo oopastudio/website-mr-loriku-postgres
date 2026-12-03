@@ -68,7 +68,9 @@ export async function requestReturnApprovalAction(f: FormData) {
       // A $99 approval on a $19.90 sale is refused: the most is what can still come back (QA loop 2026-12-03, L1 T-20)
       const amount = cents(f, 'amount');
       const max = await returnableCents(tx, orderId);
-      if (!Number.isFinite(amount) || amount <= 0) throw new ReturnError('Enter the refund amount to approve.');
+      // Say what is wrong with the amount (QA loop 2026-12-03, B4-17)
+      if (!Number.isFinite(amount)) throw new ReturnError('Enter the refund amount like 12.50.');
+      if (amount <= 0) throw new ReturnError('The refund amount must be more than 0.');
       if (amount > max) throw new ReturnError(`The most this sale can refund is ${dollars(max)}. Ask for that much or less.`);
       // An amount below the cheapest item can't cover any return: refuse it now, not at the counter (QA loop 2026-12-03, O2-3)
       const min = await cheapestReturnableCents(tx, orderId);

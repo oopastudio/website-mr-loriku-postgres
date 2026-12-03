@@ -2,6 +2,7 @@
 // Each function checks the actor's permission itself and writes its audit row in the same transaction,
 // so the rule holds whether it's called from a page, an API route, a script or a test.
 
+import { randomInt } from 'node:crypto';
 import { and, eq, inArray, isNull } from 'drizzle-orm';
 import { approvalRequests } from '@/modules/approvals/schema';
 import { notify, staffWithRoles } from '@/modules/approvals/service';
@@ -14,7 +15,7 @@ import { PermissionDenied, requirePermission, type Actor, type Decision } from '
 import type { RoleKey } from '@/lib/permissions/matrix';
 import { SETTINGS, type SettingDef, type SettingKey } from '@/lib/settings/defaults';
 import { settings } from '@/modules/platform/schema';
-import { hashSecret, isPin, passwordProblem, pinFields } from './passwords';
+import { hashSecret, isPin, passwordProblem, pinFields, pinLookup } from './passwords';
 import { revokeAllSessions } from './service';
 import { createTillForDevice } from '@/modules/sales/service';
 import { devices, roles, staff, staffRoles } from './schema';
@@ -30,10 +31,25 @@ function assertRolesAllowed(d: Decision, keys: string[]) {
   if (keys.some((k) => !allowed.includes(k))) throw new PermissionDenied('staff.manage');
 }
 
-/** Each staff member's PIN is unique (spec section 4). */
+/** Each staff member's PIN is unique (spec section 4). Only scripts and tests type a PIN now; the message
+ *  doesn't say whose it is (QA loop 2026-12-03, B4-2). */
 async function assertPinFree(tx: Tx, lookup: string, exceptStaffId?: number) {
   const [taken] = await tx.select({ id: staff.id }).from(staff).where(eq(staff.pinLookup, lookup));
-  if (taken && taken.id !== exceptStaffId) throw new InputError('Someone else already uses that PIN. Choose another.');
+  if (taken && taken.id !== exceptStaffId) throw new InputError('That PIN can’t be used. Choose another.');
+}
+
+/** A random 4-digit PIN nobody uses, skipping easy ones like 1111 or 1234. A typed PIN told a Manager whether
+ *  someone else (the Owner included) already had it, so after at most 10,000 tries they knew every PIN
+ *  (QA loop 2026-12-03, B4-2). The unique key on pin_lookup still stops two resets landing on the same one. */
+export async function unusedPin(tx: Tx, organisationId: number): Promise<string> {
+  for (let i = 0; i < 200; i++) {
+    const pin = String(randomInt(0, 10_000)).padStart(4, '0');
+    const d = [...pin].map(Number);
+    if (d.every((n) => n === d[0]) || d.every((n, k) => !k || n === d[k - 1] + 1) || d.every((n, k) => !k || n === d[k - 1] - 1)) continue;
+    const [taken] = await tx.select({ id: staff.id }).from(staff).where(eq(staff.pinLookup, pinLookup(pin, organisationId)));
+    if (!taken) return pin;
+  }
+  throw new InputError('Couldn’t find a free PIN. Try again.');
 }
 
 async function rolesOf(tx: Tx, staffId: number): Promise<string[]> {
@@ -115,27 +131,30 @@ export async function deactivateStaff(actor: Actor, staffId: number, ctx: { ip?:
   }, actor.organisationId);
 }
 
-/** Sets a new temporary password and/or PIN, and (optionally) makes them set up two-factor again. */
-export async function resetCredentials(actor: Actor, staffId: number, input: { password?: string; pin?: string; resetTwoFactor?: boolean }, ctx: { ip?: string | null } = {}) {
+/** Sets a new temporary password and/or PIN, and (optionally) makes them set up two-factor again. The PIN is
+ *  never typed: the system picks an unused one and returns it to show once (QA loop 2026-12-03, B4-2). */
+export async function resetCredentials(actor: Actor, staffId: number, input: { password?: string; newPin?: boolean; resetTwoFactor?: boolean }, ctx: { ip?: string | null } = {}): Promise<{ pin: string | null }> {
   const d = requirePermission(actor, 'staff.manage');
   if (input.password) {
     const pw = passwordProblem(input.password);
     if (pw) throw new InputError(pw);
   }
-  if (input.pin && !isPin(input.pin)) throw new InputError('The PIN must be 4 digits.');
+  if (!input.password && !input.newPin && !input.resetTwoFactor) throw new InputError('Choose what to reset.');
   const set: Partial<typeof staff.$inferInsert> = { updatedAt: new Date() };
   if (input.password) set.passwordHash = await hashSecret(input.password);
-  if (input.pin) Object.assign(set, await pinFields(input.pin, actor.organisationId));
   if (input.resetTwoFactor) Object.assign(set, { totpSecret: null, totpEnabledAt: null });
   return withOrg(async (tx) => {
     assertRolesAllowed(d, await rolesOf(tx, staffId));
     // A stale tab can't hand a deactivated person a PIN or password again (QA loop 2026-12-03, L1 F-14)
     const [who] = await tx.select({ status: staff.status }).from(staff).where(eq(staff.id, staffId)).for('update');
     if (!who || who.status !== 'active') throw new InputError('This person has been deactivated, so they can’t be given a new PIN or password.');
-    if (set.pinLookup) await assertPinFree(tx, set.pinLookup, staffId);
+    const pin = input.newPin ? await unusedPin(tx, actor.organisationId) : null;
+    if (pin) Object.assign(set, await pinFields(pin, actor.organisationId));
     await tx.update(staff).set(set).where(eq(staff.id, staffId));
     if (input.password || input.resetTwoFactor) await revokeAllSessions(tx, staffId);
-    await writeAudit(tx, { organisationId: actor.organisationId, action: 'staff.reset_credentials', actorStaffId: actor.staffId, entityType: 'staff', entityId: staffId, after: { password: !!input.password, pin: !!input.pin, twoFactor: !!input.resetTwoFactor }, ip: ctx.ip });
+    // The audit row says a PIN was reset, never the PIN itself
+    await writeAudit(tx, { organisationId: actor.organisationId, action: 'staff.reset_credentials', actorStaffId: actor.staffId, entityType: 'staff', entityId: staffId, after: { password: !!input.password, pin: !!pin, twoFactor: !!input.resetTwoFactor }, ip: ctx.ip });
+    return { pin };
   }, actor.organisationId);
 }
 

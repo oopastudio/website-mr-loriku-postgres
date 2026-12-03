@@ -47,10 +47,15 @@ export async function setPriceListItemAction(f: FormData) {
   const { actor } = await requireStaff();
   const id = int(f, 'priceListId');
   const price = centsOrNull(f, 'price');
-  await run(list(id), price == null ? 'Price removed.' : 'Price saved.', async () => {
+  // An error on "Add price" comes back to the same search (QA loop 2026-12-03, B4-19)
+  const find = str(f, 'find');
+  const path = find ? `${list(id)}?${new URLSearchParams({ find })}` : list(id);
+  await run(path, price == null ? 'Price removed.' : 'Price saved.', async () => {
+    // "Add price" with only spaces said "Price removed." (QA loop 2026-12-03, B4-18)
+    if (price == null && str(f, 'adding') === '1') throw new SetupError('Enter the price like 12.50.');
     if (price != null && Number.isNaN(price)) throw new SetupError(MONEY_INPUT_ERROR); // (QA loop 2026-12-03, SO3-1)
     return setPriceListItem(actor, id, { variantId: int(f, 'variantId'), minQty: int(f, 'minQty') || 1, priceCents: price });
-  });
+  }, () => list(id));
 }
 
 export async function removePriceListItemAction(f: FormData) {

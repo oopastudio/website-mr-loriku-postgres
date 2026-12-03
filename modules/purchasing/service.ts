@@ -105,6 +105,8 @@ export async function updateSupplier(actor: Actor, id: number, input: SupplierIn
 export async function setSupplierItem(actor: Actor, supplierId: number, input: { stockItemId: number; supplierSku?: string; casePack?: number; minOrder?: number; leadTimeDays?: number | null; lastCost?: number | null; preferred?: boolean }) {
   writeAllowed(actor);
   if ((input.casePack ?? 1) < 1 || (input.minOrder ?? 1) < 1) fail('Case pack and minimum order are at least 1.');
+  // A negative cost was saved and then copied into replenishment orders (QA loop 2026-12-03, B4-7)
+  if (input.lastCost != null && !(Number.isSafeInteger(input.lastCost) && input.lastCost >= 0)) fail('The cost can’t be negative. Leave it blank if you don’t know it.');
   return withOrg(async (tx) => {
     const [s] = await tx.select().from(suppliers).where(eq(suppliers.id, supplierId));
     if (!s) fail('Supplier not found.');
@@ -180,7 +182,9 @@ function draftOnly(po: PurchaseOrder) {
 export async function setPoLine(actor: Actor, poId: number, input: { stockItemId: number; quantity: number; unitCost: number }) {
   requirePermission(actor, 'po.draft');
   if (!Number.isInteger(input.quantity) || input.quantity < 0 || input.quantity > 1_000_000) fail('Enter a whole number of units.');
-  if (!Number.isInteger(input.unitCost) || input.unitCost < 0) fail('Enter the unit cost.');
+  // Say what is wrong with the cost, not only that it is missing (QA loop 2026-12-03, B4-17)
+  if (!Number.isInteger(input.unitCost)) fail('Enter the unit cost, like 12.50.');
+  if (input.unitCost < 0) fail('The unit cost can’t be negative.');
   return withOrg(async (tx) => {
     const po = await lockPo(tx, poId);
     draftOnly(po);

@@ -450,4 +450,13 @@ export const system: Record<string, string> = {
   // QA loop 2026-12-03, L1 (finance round)
   'They already have that role there.': 'Sira iha ona knaar ne’e iha ne’ebá.',
   'This person has been deactivated, so they can’t be given a new PIN or password.': 'Ema ne’e dezativa tiha ona, ne’e duni labele fó PIN ka liafuan-pasee foun.',
+
+  // QA loop 2026-12-03, iteration 4 (B4-2, B4-13, B4-25)
+  'To give them a till PIN, open their page after adding them.': 'Atu fó PIN kaixa, loke sira-nia pájina depois aumenta sira.',
+  'Their new till PIN is shown only now. Give it to them in person:': 'Sira-nia PIN kaixa foun hatudu de’it agora. Fó ba sira rasik:',
+  'Give them a new till PIN (the system picks it)': 'Fó PIN kaixa foun (sistema mak hili)',
+  'Manager purchase order approval limit ($)': 'Limite aprovasaun orden sosa Jerente nian ($)',
+  'Cash discrepancy that needs a note ($)': 'Diferensa osan ne’ebé presiza nota ($)',
+  'Embroidery and print machine cost per hour ($)': 'Kustu mákina borda no imprime kada oras ($)',
+  'From is after To. Swap the dates and press Show.': 'Data “Husi” liu data “To’o”. Troka data sira no klik Hatudu.',
 };

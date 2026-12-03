@@ -14,8 +14,9 @@ export default async function BusinessRegisterPage() {
       <div className="ml-acct__split ml-acct__split--solo ml-acct__split--biz">
         <section className="ml-acct__splitform" aria-labelledby="biz-reg-h">
           <h1 id="biz-reg-h" className="ml-acct__title">Apply for a business account</h1>
+          {/* No "team orders": company users were removed (QA loop 2026-12-03, W4-21) */}
           <p className="ml-acct__sub">
-            For companies, schools, government offices and resellers. Business prices, invoices and team orders. We check each application, usually within one working day.
+            For companies, schools, government offices and resellers. Business prices and invoices. We check each application, usually within one working day.
           </p>
           <RegisterForm />
           <p className="ml-acct__small ml-acct__links">

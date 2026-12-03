@@ -224,6 +224,10 @@ export const portal: Record<string, string> = {
   'Placing your order…': 'Halo hela ita-nia orden…',
   'Place order': 'Halo orden',
   'Back to cart': 'Fila ba karreta',
+  // (QA loop 2026-12-03, W4-1, W4-2, W4-3)
+  'Your embroidery order has text on the same spot as a logo. Remove its lines and add it again from the embroidery page, with the text on another spot.': 'Ita-nia orden bordadu iha testu iha fatin hanesan ho logo ida. Hasai ninia liña sira no aumenta fali husi pájina bordadu, ho testu iha fatin seluk.',
+  'Text only: we stitch it exactly as you typed it, with no proof': 'Testu de’it: ami borda tuir loloos saida mak ita hakerek, la ho prova',
+  '{product} has embroidery chosen on the product page, which we can’t take that way. Remove it from your cart, then add it again from our embroidery page.': '{product} iha bordadu ne’ebé hili iha pájina produtu, ne’ebé ami labele simu hanesan ne’e. Hasai husi ita-nia karreta, depois aumenta fali husi ami-nia pájina bordadu.',
 
   // Messages shown on portal pages (actions' ?ok= and ?error=)
   'Your order is cancelled.': 'Ita-nia orden kansela ona.',

@@ -3,7 +3,8 @@
 
 export type SettingDef =
   // Numbers are whole unless `decimal`; the Settings page and the server keep them within min and max (29 Nov test, R2-M9)
-  | { type: 'number'; label: string; help?: string; default: number; min?: number; max?: number; decimal?: boolean }
+  // `money`: stored in US cents, typed and shown in dollars; the action converts (QA loop 2026-12-03, B4-13)
+  | { type: 'number'; label: string; help?: string; default: number; min?: number; max?: number; decimal?: boolean; money?: boolean }
   | { type: 'text'; label: string; help?: string; default: string; options?: string[]; pattern?: string; patternHelp?: string }
   | { type: 'list'; label: string; help?: string; default: string[] };
 
@@ -18,7 +19,7 @@ export const SETTINGS = {
   pickup_slot_capacity: { type: 'number', label: 'Orders per pickup slot', default: 5, min: 1, max: 500 },
   accounting_export: { type: 'text', label: 'Accounting', default: 'csv_journal', options: ['csv_journal'] },
   label_size_mm: { type: 'text', label: 'Label size (mm)', default: '50x25' },
-  po_manager_approval_limit_cents: { type: 'number', label: 'Manager purchase order approval limit (US cents)', help: 'Above this, purchase orders need the Owner. Default $500.', default: 50000, min: 0, max: 100000000 },
+  po_manager_approval_limit_cents: { type: 'number', label: 'Manager purchase order approval limit ($)', help: 'Above this, purchase orders need the Owner. Default $500.', default: 50000, min: 0, max: 100000000, money: true },
   export_row_limit: { type: 'number', label: 'Export rows before approval', help: 'Accountant exports above this many rows need approval.', default: 5000, min: 1, max: 1000000 },
   till_idle_lock_seconds: { type: 'number', label: 'Till locks after idle (seconds)', default: 120, min: 30, max: 3600 },
   end_of_day_hour: { type: 'number', label: 'Send the end-of-day summary at (hour, Dili time)', default: 21, min: 0, max: 23 },
@@ -28,7 +29,7 @@ export const SETTINGS = {
   discount_free_limit_percent: { type: 'number', label: 'Discount staff can give without approval (%)', help: 'For roles whose discounts need approval (Cashier, Sales Staff). 0 = every discount needs approval.', default: 0, min: 0, max: 50, decimal: true },
   receipt_width_mm: { type: 'text', label: 'Receipt printer width (mm)', default: '80', options: ['58', '80'] },
   receipt_footer: { type: 'text', label: 'Receipt footer', default: 'Obrigadu! Thank you for shopping at Mr. Loriku.' },
-  cash_discrepancy_threshold_cents: { type: 'number', label: 'Cash discrepancy that needs a note (US cents)', default: 500, min: 0, max: 100000 },
+  cash_discrepancy_threshold_cents: { type: 'number', label: 'Cash discrepancy that needs a note ($)', default: 500, min: 0, max: 100000, money: true },
   three_way_price_tolerance_percent: { type: 'number', label: 'Bill price difference allowed before it is flagged (%)', help: 'Three-way match: billed unit price against the purchase order.', default: 1, min: 0, max: 50, decimal: true },
   landed_cost_window_days: { type: 'number', label: 'Freight, duty and fees can be added after receipt for (days)', default: 60, min: 1, max: 365 },
   exception_discount_percent: { type: 'number', label: 'Daily alert: staff discounts above (% of their sales)', default: 10, min: 0, max: 100, decimal: true },
@@ -41,7 +42,7 @@ export const SETTINGS = {
   low_stock_threshold: { type: 'number', label: 'Show "low stock" on the website at or below', default: 3, min: 0, max: 1000 },
   quote_valid_days: { type: 'number', label: 'Quotes are valid for (days)', default: 14, min: 1, max: 365 },
   pickup_hold_days: { type: 'number', label: 'Ready orders are held for pickup (days)', default: 7, min: 1, max: 90 },
-  machine_hourly_rate_cents: { type: 'number', label: 'Embroidery and print machine cost per hour (US cents)', help: 'Used for the job cost of customisation.', default: 1500, min: 0, max: 1000000 },
+  machine_hourly_rate_cents: { type: 'number', label: 'Embroidery and print machine cost per hour ($)', help: 'Used for the job cost of customisation.', default: 1500, min: 0, max: 1000000, money: true },
   shipment_overdue_days: { type: 'number', label: 'Alert when a shipment is late by (days)', default: 3, min: 1, max: 90 },
   document_expiry_warning_days: { type: 'number', label: 'Warn before a company document expires (days)', default: 30, min: 1, max: 365 },
   bank_transfer_details: { type: 'text', label: 'Bank transfer details shown at checkout', default: 'BNCTL, Mr. Loriku Unipessoal Lda. Put your order number in the reference.' },

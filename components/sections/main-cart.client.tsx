@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useState, type CSSProperties, type FormEvent } from 'react';
 import { LeaveConfirm } from '@/components/embroidery/LeaveConfirm.client';
-import { arrangeLines, embroideryGroupOf, useCart, type CartLine } from '@/lib/cart';
+import { arrangeLines, embroideryGroupOf, studioEmbroidery, useCart, type CartLine } from '@/lib/cart';
 import { AddonRow, FixedQuantity } from '@/components/layout/CartDrawer';
 import { imageUrl, money } from '@/lib/format';
 import type { Settings } from '@/lib/types';
@@ -152,7 +152,9 @@ function CartRow({ line, index, ratio }: { line: Line; index: number; ratio: num
   }
   const url = `/products/${line.productHandle}?variant=${line.variantId}`;
   const variantParts = line.variantTitle ? line.variantTitle.split(' / ') : [];
-  const props = Object.entries(line.properties ?? {}).filter(([k, v]) => v && !k.startsWith('_'));
+  // Embroidery from the old Customize studio is never charged: no price shown, and a way out (QA loop 2026-12-03, W4-1)
+  const studio = studioEmbroidery(line);
+  const props = Object.entries(line.properties ?? {}).filter(([k, v]) => v && !k.startsWith('_') && !(studio && k === 'Branding price'));
   const onSale = line.compareAtPrice !== null && line.compareAtPrice > line.price;
   const total = money(line.price * line.quantity);
 
@@ -204,6 +206,12 @@ function CartRow({ line, index, ratio }: { line: Line; index: number; ratio: num
                 </div>
               ))}
             </dl>
+          )}
+          {studio && (
+            <p className="ml-acct__error" role="alert">
+              We can’t take embroidery chosen this way. Remove this item, then{' '}
+              <a href={`/embroidery?product=${encodeURIComponent(line.productHandle)}&variant=${line.variantId}&qty=${line.quantity}`}>add it again with embroidery</a>.
+            </p>
           )}
         </div>
         <div className="cart-items__unit-price-wrapper">

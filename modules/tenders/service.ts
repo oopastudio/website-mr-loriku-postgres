@@ -28,12 +28,19 @@ export const tenderNext = (s: string) => TENDER_NEXT[s] ?? [];
 
 export type TenderInput = { reference: string; title: string; issuerId?: number | null; type?: 'tender' | 'rfq' | 'project'; salesOfficerId: number; backupId?: number | null; deadline: Date; valueCents?: number; bidSecurityCents?: number | null; documents?: { name: string; required?: boolean; libraryDocumentId?: number | null }[] };
 
+/** "-5" was saved as $0 value and −$5.00 bid security (QA loop 2026-12-03, B4-20). */
+function checkAmounts(input: { valueCents?: number | null; bidSecurityCents?: number | null }) {
+  if ((input.valueCents ?? 0) < 0) fail('The estimated value can’t be negative. Leave it blank if you don’t know it.');
+  if ((input.bidSecurityCents ?? 0) < 0) fail('The bid security can’t be negative. Leave it blank if none is asked for.');
+}
+
 export async function createTender(actor: Actor, input: TenderInput) {
   requirePermission(actor, 'tender.manage');
   if (!input.reference.trim() || !input.title.trim()) fail('Enter the issuer’s reference and a title.');
   if (!input.salesOfficerId) fail('Choose the sales officer.');
   if (input.backupId && input.backupId === input.salesOfficerId) fail('The backup must be someone else.');
   if (Number.isNaN(input.deadline.getTime())) fail('Enter the submission deadline.');
+  checkAmounts(input);
   return withOrg(async (tx) => {
     const { number } = await allocate(tx, actor.organisationId, 'tender');
     const [{ id: tenderId }] = await tx.insert(tenders).values({ organisationId: actor.organisationId, number, reference: input.reference.trim(), title: input.title.trim(), issuerId: input.issuerId ?? null, type: input.type ?? 'tender', salesOfficerId: input.salesOfficerId, backupId: input.backupId ?? null, deadline: input.deadline, valueCents: Math.max(0, input.valueCents ?? 0), bidSecurityCents: input.bidSecurityCents ?? null }).$returningId();
@@ -48,6 +55,7 @@ export async function createTender(actor: Actor, input: TenderInput) {
 
 export async function updateTender(actor: Actor, id: number, input: Partial<Pick<Tender, 'status' | 'resultNotes' | 'salesOfficerId' | 'backupId' | 'valueCents' | 'bidSecurityCents' | 'bidSecurityReturnedOn' | 'guaranteeExpiresOn'>> & { deadline?: Date }) {
   requirePermission(actor, 'tender.manage');
+  checkAmounts(input); // (QA loop 2026-12-03, B4-20)
   return withOrg(async (tx) => {
     const [t] = await tx.select().from(tenders).where(eq(tenders.id, id)).for('update');
     if (!t) return fail('Tender not found.');

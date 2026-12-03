@@ -171,7 +171,7 @@ export default async function SpecialPricesPage({ searchParams }: { searchParams
                 </select>
               </label>
               <label>{tr('Special price ($)')} <small>{tr('For every size of this product. Must be below the shop price.')}</small>
-                <input name="price" inputMode="decimal" required pattern="\d+(\.\d{1,2})?" placeholder="65.00" />
+                <input name="price" inputMode="decimal" required placeholder="65.00" />{/* no browser pattern: it blocked "12,50", which the server reads (QA loop 2026-12-03, B4-16) */}
               </label>
               <label>{tr('Reason')} {direct ? <small>{tr('Optional')}</small> : <small>{tr('Required, so the Manager knows why.')}</small>}
                 <textarea name="reason" rows={2} maxLength={500} required={!direct} />

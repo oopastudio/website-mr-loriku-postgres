@@ -393,7 +393,9 @@ export async function cancelOrder(who: { staff: Actor } | { customer: CustomerSe
 /** Changes or waives the deposit (deposit.change: Owner and Manager; Cashier and Sales Staff with approval). */
 export async function changeDeposit(actor: Actor, orderId: number, cents: number, approvalId?: number | null) {
   const d = requirePermission(actor, 'deposit.change');
-  if (!Number.isInteger(cents) || cents < 0) fail('Enter the deposit in cents.');
+  // The field is in dollars; say what is wrong (QA loop 2026-12-03, B4-17)
+  if (!Number.isInteger(cents)) fail('Enter the deposit like 12.50. Enter 0 to waive it.');
+  if (cents < 0) fail('The deposit can’t be negative. Enter 0 to waive it.');
   return withOrg(async (tx) => {
     const [o] = await tx.select().from(orders).where(eq(orders.id, orderId)).for('update');
     if (!o || o.status !== 'open') return fail('Only an open order’s deposit can change.');

@@ -7,4 +7,6 @@ export function middleware(req: NextRequest) {
   return NextResponse.next({ request: { headers } });
 }
 
-export const config = { matcher: ['/((?!_next|assets|fonts|shop-images|favicon.ico).*)'] };
+// The logo upload is left out: middleware reads at most 10 MB of a body, so a 10–15 MB logo arrived cut off and
+// failed with "No file received." (QA loop 2026-12-03, W4-13)
+export const config = { matcher: ['/((?!_next|assets|fonts|shop-images|favicon.ico|api/embroidery/upload).*)'] };

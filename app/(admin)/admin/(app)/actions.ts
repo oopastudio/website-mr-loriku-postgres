@@ -6,7 +6,8 @@ import { clientIp, requireStaff } from '@/lib/auth/staff';
 import { isLang } from '@/lib/i18n';
 import { PermissionDenied } from '@/lib/permissions';
 import { ROLES, type RoleKey } from '@/lib/permissions/matrix';
-import { SETTING_KEYS, type SettingKey } from '@/lib/settings/defaults';
+import { SETTINGS, SETTING_KEYS, type SettingDef, type SettingKey } from '@/lib/settings/defaults';
+import { moneyCents } from '@/lib/money-input';
 import {
   assignRole, createStaff, deactivateStaff, InputError, registerDevice, removeRole, resetCredentials, parseSetting, revokeDevice, setLanguage, updateSetting,
 } from '@/modules/identity/admin';
@@ -40,7 +41,7 @@ export async function createStaffAction(f: FormData) {
   const { actor } = await requireStaff();
   let id: number;
   try {
-    const s = await createStaff(actor, { name: str(f, 'name'), email: str(f, 'email'), password: String(f.get('password') ?? ''), pin: str(f, 'pin') || undefined, language: str(f, 'language') === 'en' ? 'en' : 'tet', role: role(f), locationId: loc(f) }, { ip: await clientIp() });
+    const s = await createStaff(actor, { name: str(f, 'name'), email: str(f, 'email'), password: String(f.get('password') ?? ''), language: str(f, 'language') === 'en' ? 'en' : 'tet', role: role(f), locationId: loc(f) }, { ip: await clientIp() });
     id = s.id;
   } catch (e) {
     if (e instanceof PermissionDenied) redirect('/admin/staff/new?error=not_allowed');
@@ -66,12 +67,22 @@ export async function deactivateStaffAction(f: FormData) {
   await run(`/admin/staff/${str(f, 'staffId')}`, 'Staff member deactivated. Their sessions have ended.', (ip) => deactivateStaff(actor, Number(str(f, 'staffId')), { ip }));
 }
 
-export async function resetCredentialsAction(f: FormData) {
+export type ResetCredentialsState = { error?: string; ok?: string; pin?: string } | null;
+
+/** The new PIN comes back to the form to show once, never in a URL. Managers no longer type a PIN: the system
+ *  picks an unused one (QA loop 2026-12-03, B4-2). */
+export async function resetCredentialsAction(_prev: ResetCredentialsState, f: FormData): Promise<ResetCredentialsState> {
   const { actor } = await requireStaff();
   const id = Number(str(f, 'staffId'));
-  await run(`/admin/staff/${id}`, 'Updated.', (ip) =>
-    resetCredentials(actor, id, { password: String(f.get('password') ?? '') || undefined, pin: str(f, 'pin') || undefined, resetTwoFactor: f.get('resetTwoFactor') === 'on' }, { ip }),
-  );
+  try {
+    const r = await resetCredentials(actor, id, { password: String(f.get('password') ?? '') || undefined, newPin: f.get('newPin') === 'on', resetTwoFactor: f.get('resetTwoFactor') === 'on' }, { ip: await clientIp() });
+    revalidatePath(`/admin/staff/${id}`);
+    return r.pin ? { ok: 'Updated.', pin: r.pin } : { ok: 'Updated.' };
+  } catch (e) {
+    if (e instanceof PermissionDenied) return { error: 'Your role doesn’t allow that.' };
+    if (e instanceof InputError) return { error: e.message };
+    throw e;
+  }
 }
 
 export type RegisterDeviceState = { error?: string; code?: string; token?: string } | null;
@@ -97,13 +108,24 @@ export async function revokeDeviceAction(f: FormData) {
   await run('/admin/devices', 'Device revoked.', (ip) => revokeDevice(actor, Number(str(f, 'deviceId')), { ip }));
 }
 
+/** Money settings are typed in dollars and stored in cents: "500" meant $500 but set $5.00 (QA loop 2026-12-03, B4-13). */
+function settingRaw(key: SettingKey, raw: string): string {
+  const def = SETTINGS[key] as SettingDef;
+  if (def.type !== 'number' || !def.money) return raw;
+  const c = moneyCents(raw);
+  const dollars = (n: number) => `$${(n / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  if (raw.trim() === '' || Number.isNaN(c) || c < (def.min ?? 0) || (def.max != null && c > def.max)) throw new InputError(`${def.label}: enter an amount from ${dollars(def.min ?? 0)} to ${dollars(def.max ?? 0)}, like 12.50.`);
+  return String(c);
+}
+
 export async function updateSettingsAction(f: FormData) {
   const { actor } = await requireStaff();
   await run('/admin/settings', 'Settings saved.', async (ip) => {
     // Check every value before saving any, so a bad one doesn't leave the form half saved (29 Nov test)
     const keys = SETTING_KEYS.filter((key) => f.has(key));
-    for (const key of keys) parseSetting(key as SettingKey, String(f.get(key)));
-    for (const key of keys) await updateSetting(actor, key as SettingKey, String(f.get(key)), { ip });
+    const raw = new Map(keys.map((key) => [key, settingRaw(key as SettingKey, String(f.get(key)))]));
+    for (const key of keys) parseSetting(key as SettingKey, raw.get(key)!);
+    for (const key of keys) await updateSetting(actor, key as SettingKey, raw.get(key)!, { ip });
   });
 }
 

@@ -22,7 +22,10 @@ export async function saveZone(actor: Actor, input: ZoneInput, id?: number) {
   const areas = [...new Set(input.areas.map((a) => a.trim()).filter(Boolean))];
   if (!input.name.trim()) fail('Name the zone.');
   if (!areas.length) fail('List at least one area in the zone.');
+  // A blank fee was read as $0, and a negative "Free from" made every order ship free (QA loop 2026-12-03, B4-8, B4-18)
+  if (!Number.isSafeInteger(input.feeCents)) fail('Enter the fee, like 5.00. Enter 0 for free delivery.');
   if (!(input.feeCents >= 0)) fail('The fee can’t be negative.');
+  if (input.freeFromCents != null && !(Number.isSafeInteger(input.freeFromCents) && input.freeFromCents > 0)) fail('“Free from” must be more than 0. Leave it blank if delivery is never free.');
   const days = [...new Set(input.days)].filter((d) => d >= 1 && d <= 7).sort();
   if (!days.length) fail('Choose the days the zone runs.');
   const values = { name: input.name.trim(), areas, feeCents: Math.round(input.feeCents), freeFromCents: input.freeFromCents == null ? null : Math.round(input.freeFromCents), days, active: input.active };
@@ -130,7 +133,9 @@ export async function savePriceList(actor: Actor, input: { name: string; kind: '
 export async function setPriceListItem(actor: Actor, priceListId: number, input: { variantId: number; minQty: number; priceCents: number | null }) {
   requirePermission(actor, 'pricelist.manage');
   if (!(input.minQty >= 1)) fail('The minimum quantity is at least 1.');
-  if (input.priceCents != null && !(input.priceCents >= 0)) fail('Enter a price.');
+  // Say what is wrong: "-5" said only "Enter a price." (QA loop 2026-12-03, B4-17)
+  if (input.priceCents != null && !Number.isSafeInteger(input.priceCents)) fail('Enter the price like 12.50.');
+  if (input.priceCents != null && input.priceCents < 0) fail('A price can’t be negative. Clear it and save to remove it.');
   return withOrg(async (tx) => {
     const where = and(eq(priceListItems.priceListId, priceListId), eq(priceListItems.variantId, input.variantId), eq(priceListItems.minQty, input.minQty));
     if (input.priceCents == null) await tx.delete(priceListItems).where(where);

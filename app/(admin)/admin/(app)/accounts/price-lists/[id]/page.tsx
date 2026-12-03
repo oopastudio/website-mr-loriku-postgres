@@ -98,29 +98,21 @@ export default async function PriceListPage({ params, searchParams }: { params: 
               <input className="grow" name="find" defaultValue={sp.find} placeholder={tr('SKU, barcode or product name')} aria-label={tr('Find an item')} />
               <button className="adm-btn ghost">{tr('Find')}</button>
             </form>
+            {/* One wrapping row per item instead of a table, so From qty, Price and Add price show at 390 px (QA loop 2026-12-03, B4-12) */}
             {sp.find && (
-              <div className="adm-table-wrap">
-                <table className="adm-table">
-                  <thead><tr><th>{tr('Item')}</th><th className="adm-num">{tr('Shop price')}</th><th /></tr></thead>
-                  <tbody>
-                    {found.map((v) => (
-                      <tr key={v.id}>
-                        <td>{v.product}<div className="adm-sub">{v.variant}{v.sku ? ` · ${v.sku}` : ''}</div></td>
-                        <td className="adm-num">{money(shopPrice(v))}</td>
-                        <td>
-                          <form action={setPriceListItemAction} className="adm-row" style={{ flexWrap: 'nowrap' }}>
-                            <input type="hidden" name="priceListId" value={id} /><input type="hidden" name="variantId" value={v.id} />
-                            <input name="minQty" type="number" min={1} defaultValue={1} aria-label={tr('From quantity')} style={{ width: 80 }} />
-                            <input name="price" inputMode="decimal" required placeholder={tr('Price')} aria-label={tr('List price in dollars')} style={{ width: 96 }} />
-                            <button className="adm-btn small">{tr('Add price')}</button>
-                          </form>
-                        </td>
-                      </tr>
-                    ))}
-                    {!found.length && <EmptyRows cols={3}>{tr('Nothing matches “{find}”.', { find: sp.find })}</EmptyRows>}
-{found.length >= FIND_LIMIT && <tr><td colSpan={3}><FindMore count={found.length} find={sp.find} /></td></tr>}
-                  </tbody>
-                </table>
+              <div>
+                {found.map((v) => (
+                  <form key={v.id} action={setPriceListItemAction} className="adm-po-found">
+                    <input type="hidden" name="priceListId" value={id} /><input type="hidden" name="variantId" value={v.id} />
+                    <input type="hidden" name="adding" value="1" /><input type="hidden" name="find" value={sp.find} />
+                    <div className="grow">{v.product}<div className="adm-sub">{v.variant}{v.sku ? ` · ${v.sku}` : ''} · {tr('Shop price')} {money(shopPrice(v))}</div></div>
+                    <label className="adm-sub">{tr('From qty')} <input name="minQty" type="number" min={1} defaultValue={1} aria-label={tr('From quantity')} style={{ width: 80 }} /></label>
+                    <label className="adm-sub">{tr('List price ($)')} <input name="price" inputMode="decimal" required placeholder={tr('Price')} aria-label={tr('List price in dollars')} style={{ width: 96 }} /></label>
+                    <button className="adm-btn small">{tr('Add price')}</button>
+                  </form>
+                ))}
+                {!found.length && <p className="adm-muted">{tr('Nothing matches “{find}”.', { find: sp.find })}</p>}
+                {found.length >= FIND_LIMIT && <FindMore count={found.length} find={sp.find} />}
               </div>
             )}
           </section>

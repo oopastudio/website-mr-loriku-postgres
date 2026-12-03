@@ -32,7 +32,11 @@ export async function signOutAction() {
 export async function cancelOrderAction(f: FormData) {
   const s = await requireCustomer();
   const id = Number(str(f, 'orderId'));
-  await run(`/account/orders/${id}`, 'Your order is cancelled.', () => cancelOrder({ customer: s }, id, str(f, 'reason') || 'Cancelled by the customer'));
+  // A double click: the first click cancelled it, so the second is not an error (QA loop 2026-12-03, W4-17)
+  await run(`/account/orders/${id}`, 'Your order is cancelled.', () => cancelOrder({ customer: s }, id, str(f, 'reason') || 'Cancelled by the customer').catch((e) => {
+    if (e instanceof OrderError && e.message === 'This order is already cancelled.') return;
+    throw e;
+  }));
 }
 
 export async function requestReturnAction(f: FormData) {

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useId, useMemo, useState, type FormEvent } from 'react';
-import { arrangeLines, useCart } from '@/lib/cart';
+import { arrangeLines, studioEmbroidery, useCart } from '@/lib/cart';
 import { placeOrderAction, previewTotalsAction, type PreviewResult } from '@/app/(public)/checkout/actions';
 
 const CHECKOUT_ID = 'ml-checkout-id';
@@ -90,6 +90,9 @@ export function Checkout({ options, customer, lang = 'en' }: { options: Options;
     );
   }
 
+  const studio = lines.find(studioEmbroidery);
+  const studioMsg = (product: string) => tr('{product} has embroidery chosen on the product page, which we can’t take that way. Remove it from your cart, then add it again from our embroidery page.', { product });
+
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
@@ -99,7 +102,11 @@ export function Checkout({ options, customer, lang = 'en' }: { options: Options;
     if (!v('phone')) errs.phone = tr('Enter a phone number like 7723 4567.');
     if (fulfilment === 'delivery' && !area) errs.area = tr('Choose your area.');
     if (fulfilment === 'delivery' && !v('deliveryAddress')) errs.deliveryAddress = tr('Enter the delivery address.');
+    // A line with embroidery from the product page's old Customize studio: nothing would charge it or make a job,
+    // so it is refused until the customer adds the embroidery from the embroidery page (QA loop 2026-12-03, W4-1)
+    if (studio) errs.form = studioMsg(studio.productTitle);
     setErrors(errs);
+    if (errs.form) return window.scrollTo({ top: 0, behavior: 'smooth' });
     if (Object.keys(errs).length) return document.querySelector<HTMLElement>(`[name="${Object.keys(errs)[0]}"]`)?.focus();
     setBusy(true);
     try {
@@ -132,7 +139,7 @@ export function Checkout({ options, customer, lang = 'en' }: { options: Options;
       <h1 className="ml-co__title">{tr('Checkout')}</h1>
       <form className="ml-co__grid" onSubmit={submit} noValidate>
         <div className="ml-co__main">
-          {errors.form && <div className="ml-acct__alert" role="alert">{errors.form}</div>}
+          {errors.form ? <div className="ml-acct__alert" role="alert">{errors.form}</div> : studio && <div className="ml-acct__alert" role="alert">{studioMsg(studio.productTitle)} <a href="/cart">{tr('Back to cart')}</a></div>}
 
           <section className="ml-co__step" aria-labelledby={`${id}-who`}>
             <h2 id={`${id}-who`} className="ml-co__h">{tr('Your details')}</h2>

@@ -870,6 +870,7 @@ function PayModal({ total, tenders, online, hasCustomer, onClose, onPaid }: { to
   const unpaidTransfer = due === 0 && receivedOf(pays) < total && !hasCustomer;
   // A reference typed has to be one the statement can show (QA loop 2026-12-03, TF3-2)
   const shortRef = ref.trim() !== '' && !realRef(ref);
+  // The note covers wallets too, so a 3-letter reference blocks Mobile wallet as well (QA loop 2026-12-03, B4-23)
   return (
     <Modal title={tr('Payment · {amount}', { amount: money(total) })} onClose={onClose} wide>
       <div className="till-pay">
@@ -880,7 +881,7 @@ function PayModal({ total, tenders, online, hasCustomer, onClose, onPaid }: { to
           {shortRef && <p className="till-note bad">{tr('A transfer reference needs at least 4 letters or digits, as on the customer’s bank slip. Without one, leave it blank: the sale waits for the bank statement.')}</p>}
           <div className="till-tenders">
             {options.map((m) => (
-              <button key={m} className="till-btn" disabled={!due || badMoney(amount) || (m === 'wallet' && !online) || (m === 'bank_transfer' && shortRef)} onClick={() => add(m)} title={m === 'wallet' && !online ? tr('Not available offline') : undefined}>
+              <button key={m} className="till-btn" disabled={!due || badMoney(amount) || (m === 'wallet' && !online) || ((m === 'bank_transfer' || m === 'wallet') && shortRef)} onClick={() => add(m)} title={m === 'wallet' && !online ? tr('Not available offline') : undefined}>
                 {m === 'cash' ? <Banknote size={18} /> : <Wallet size={18} />} {tr.msg(TENDER_LABEL[m])}
               </button>
             ))}

@@ -815,16 +815,18 @@ function DetailBlocks({ ctx, blocks }: { ctx: DetailsCtx; blocks: DetailBlock[] 
           case 'ml-branding':
             return (
               <div key={b.id} id={`shopify-block-${b.id}`} className="shopify-block">
-                {ctx.branding && (
+                {/* Embroidery is ordered through /embroidery only: the studio's embroidery was shown with a price but
+                    never charged or made into a job, so the studio keeps only UV DTF stickers (QA loop 2026-12-03, W4-1) */}
+                {ctx.branding?.canStk && (
                   <MlBranding
-                    config={ctx.branding}
+                    config={{ ...ctx.branding, canEmb: false }}
                     productTitle={ctx.product.title}
                     variantId={ctx.variant?.id ?? null}
                     onChange={ctx.setBrandingProps}
                   />
                 )}
                 {ctx.branding?.canEmb && (
-                  <a className="ml-emb-cta" href={`/embroidery?product=${encodeURIComponent(ctx.product.handle)}${ctx.variant ? `&variant=${ctx.variant.id}` : ''}`}>
+                  <a className="ml-emb-cta" href={`/embroidery?product=${encodeURIComponent(ctx.product.handle)}${ctx.variant ? `&variant=${ctx.variant.id}${Number(ctx.quantity) > 1 ? `&qty=${Math.floor(Number(ctx.quantity))}` : ''}` : ''}`}>
                     <strong>Add embroidery</strong>
                     <span>Your logo or name on several sizes and colours in one order</span>
                   </a>

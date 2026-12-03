@@ -86,7 +86,7 @@ export function OrderDetail({ v, children, tr = makeTrFrom('en', {}) }: { v: Vie
           {v.jobs.length > 0 && (
             <section className="ml-portal__card" aria-labelledby="job-h">
               <h2 id="job-h">{tr('Customisation')}</h2>
-              {v.jobs.map((j) => <p key={j.id}>{j.number}: {tr(j.status === 'awaiting_artwork' && logoReceived(j.artwork) ? 'Logo received: we’re preparing your proof' : JOB[j.status as keyof typeof JOB] ?? j.status)}</p>)}
+              {v.jobs.map((j) => <p key={j.id}>{j.number}: {tr(j.status === 'awaiting_artwork' && logoReceived(j.artwork) ? 'Logo received: we’re preparing your proof' : j.status === 'approved' && !j.artwork && !j.proofDecision ? 'Text only: we stitch it exactly as you typed it, with no proof' /* (QA loop 2026-12-03, W4-3) */ : JOB[j.status as keyof typeof JOB] ?? j.status)}</p>)}
             </section>
           )}
           {v.returns.length > 0 && (

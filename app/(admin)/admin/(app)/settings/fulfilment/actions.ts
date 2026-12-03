@@ -41,7 +41,7 @@ export async function saveZoneAction(f: FormData) {
   await run(editPath, id ? 'Zone saved.' : 'Zone added.', async () => saveZone(actor, {
     name: str(f, 'name'),
     areas: str(f, 'areas').split(/\r?\n/),
-    feeCents: checked(centsOrNull(f, 'fee') ?? 0),
+    feeCents: centsOrNull(f, 'fee') === null ? NaN : checked(centsOrNull(f, 'fee')!), // blank is refused by the module, not saved as $0 (QA loop 2026-12-03, B4-18)
     freeFromCents: checked(centsOrNull(f, 'freeFrom')),
     days: days(f, 'days'),
     active: f.get('active') === 'on',

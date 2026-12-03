@@ -66,7 +66,8 @@ export default function SearchHeader({ section, context }: SectionProps) {
             </search-page-input-component>
             {noResults && (
               <div className="search-results__no-results">
-                <p>{`No results found for "${terms}". Check the spelling or use a different word or phrase.`}</p>
+                {/* A long query wraps instead of widening the page (QA loop 2026-12-03, W4-16) */}
+                <p style={{ overflowWrap: 'anywhere' }}>{`No results found for "${terms}". Check the spelling or use a different word or phrase.`}</p>
               </div>
             )}
           </form>

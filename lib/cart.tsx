@@ -1,12 +1,16 @@
 'use client';
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 // Client-side cart. Kept in localStorage until the new backend provides a cart API;
 // components only use useCart(), so the storage can be swapped without touching them.
 
 /** The embroidery order a line belongs to, if any (its quantity is fixed). */
 export const embroideryGroupOf = (l: { properties?: Record<string, string> | null }) => l.properties?._Embroidery ?? null;
+
+/** A line carrying embroidery chosen in the product page's old Customize studio, without an embroidery order:
+ *  nothing charges or makes a job for it, so checkout refuses it (QA loop 2026-12-03, W4-1). */
+export const studioEmbroidery = (l: { properties?: Record<string, string> | null }) => !embroideryGroupOf(l) && l.properties?.Branding === 'Embroidery';
 
 type Lineish = { productHandle: string; quantity: number; properties?: Record<string, string> | null };
 /** An embroidery service line (logo, setup, text, names) rather than a garment. */
@@ -95,29 +99,78 @@ type CartContextValue = {
 const CartContext = createContext<CartContextValue | null>(null);
 const KEY = 'ml-cart-v1';
 
+type StoredCart = { lines: CartLine[]; note: string };
+
+/** The cart as stored, or null when there is none (or it can't be read). */
+function stored(raw: string | null): StoredCart | null {
+  try {
+    const saved = JSON.parse(raw || 'null');
+    if (!saved) return null;
+    return { lines: (saved.lines ?? []).map((l: CartLine) => ({ ...l, key: l.key ?? lineKey(l.variantId, l.properties) })), note: saved.note ?? '' };
+  } catch {
+    return null;
+  }
+}
+
+/** Applies a change to the cart as it is stored now (another tab may have changed it since this tab read it),
+ *  writes the result back and returns it; `fallback` is this tab's cart, used when nothing can be read
+ *  (QA loop 2026-12-03, W4-6). */
+export function changeStored(storage: Pick<Storage, 'getItem' | 'setItem'> | null, fallback: StoredCart, change: (prev: StoredCart) => StoredCart): StoredCart {
+  let base = fallback;
+  try {
+    base = stored(storage?.getItem(KEY) ?? null) ?? fallback;
+  } catch {}
+  const next = change(base);
+  try {
+    storage?.setItem(KEY, JSON.stringify(next));
+  } catch {}
+  return next;
+}
+
 export function CartProvider({ children }: { children: ReactNode }) {
   const [lines, setLines] = useState<CartLine[]>([]);
   const [note, setNote] = useState('');
   const [isOpen, setOpen] = useState(false);
-  const [loaded, setLoaded] = useState(false);
 
+  // Two tabs share one cart (QA loop 2026-12-03, W4-6): every change re-reads what is stored, applies itself to
+  // that and writes it back, so a change in one tab never wipes what another tab added; the other tab follows
+  // through the storage event
+  const linesRef = useRef(lines);
+  linesRef.current = lines;
+  const noteRef = useRef(note);
+  noteRef.current = note;
   useEffect(() => {
+    const apply = (raw: string | null) => {
+      const saved = stored(raw);
+      setLines(saved?.lines ?? []);
+      setNote(saved?.note ?? '');
+    };
     try {
-      const saved = JSON.parse(localStorage.getItem(KEY) || 'null');
+      const saved = stored(localStorage.getItem(KEY));
       if (saved) {
-        setLines((saved.lines ?? []).map((l: CartLine) => ({ ...l, key: l.key ?? lineKey(l.variantId, l.properties) })));
-        setNote(saved.note ?? '');
+        setLines(saved.lines);
+        setNote(saved.note);
       }
     } catch {}
-    setLoaded(true);
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === KEY || e.key === null) apply(e.key === null ? null : e.newValue);
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
   }, []);
 
-  useEffect(() => {
-    if (!loaded) return;
+  const commit = useCallback((change: (prev: StoredCart) => StoredCart) => {
+    let storage: Storage | null = null;
     try {
-      localStorage.setItem(KEY, JSON.stringify({ lines, note }));
+      storage = localStorage;
     } catch {}
-  }, [lines, note, loaded]);
+    const next = changeStored(storage, { lines: linesRef.current, note: noteRef.current }, change);
+    linesRef.current = next.lines;
+    noteRef.current = next.note;
+    setLines(next.lines);
+    setNote(next.note);
+  }, []);
+  const changeLines = useCallback((fn: (prev: CartLine[]) => CartLine[]) => commit((c) => ({ ...c, lines: fn(c.lines) })), [commit]);
 
   // A signed-in business or reseller sees their own price (special price, or their price list's single-unit
   // price) on every line, with the shop price struck through. Rechecked when the cart's items change and when
@@ -155,21 +208,22 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const add = useCallback<CartContextValue['add']>((line, quantity = 1) => {
     if (!(line.price > 0)) return; // $0 = price not set: quote only (lib/format.ts hasPrice)
     const key = lineKey(line.variantId, line.properties);
-    setLines((prev) => {
+    changeLines((prev) => {
       if (prev.some((l) => l.key === key)) return prev.map((l) => (l.key === key ? { ...l, quantity: l.quantity + quantity } : l));
       return [...prev, { ...line, key, quantity }];
     });
-  }, []);
+  }, [changeLines]);
 
   // Lines of an embroidery order (the "_Embroidery" group id) keep the quantities the order was priced with
   // (Han, 3 Dec 2026): their quantity can't change, and removing one removes the whole order
   const update = useCallback((key: string, quantity: number) => {
-    setLines((prev) => {
+    changeLines((prev) => {
       const group = prev.find((l) => l.key === key)?.properties?._Embroidery;
       if (group) return quantity <= 0 ? prev.filter((l) => l.properties?._Embroidery !== group) : prev;
       return quantity <= 0 ? prev.filter((l) => l.key !== key) : prev.map((l) => (l.key === key ? { ...l, quantity } : l));
     });
-  }, []);
+  }, [changeLines]);
+  const saveNote = useCallback((n: string) => commit((c) => ({ ...c, note: n })), [commit]);
 
   const value = useMemo<CartContextValue>(
     () => ({
@@ -184,10 +238,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
       add,
       update,
       remove: (id) => update(id, 0),
-      setNote,
-      clear: () => setLines([]),
+      setNote: saveNote,
+      clear: () => changeLines(() => []),
     }),
-    [shown, lines, note, isOpen, add, update],
+    [shown, lines, note, isOpen, add, update, saveNote, changeLines],
   );
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;

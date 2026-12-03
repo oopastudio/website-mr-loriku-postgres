@@ -13,7 +13,7 @@ import { writeAudit } from '@/lib/audit';
 import { money } from '@/lib/format';
 import { idempotent } from '@/lib/idempotency';
 import { allocate } from '@/lib/numbering';
-import { requirePermission, type Actor } from '@/lib/permissions';
+import { can, requirePermission, type Actor } from '@/lib/permissions';
 import { notify, staffWithRoles } from '@/modules/approvals/service';
 import { addDays, diliDay } from '@/modules/platform/fx';
 import { requireOpenPeriod, requireRecentDay } from '@/modules/finance/periods';
@@ -29,10 +29,19 @@ const isDay = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d);
 
 export type CompanyInput = { name: string; type: 'business' | 'reseller'; phone?: string; email?: string; address?: string; taxNumber?: string; paymentTermsDays: number; creditLimitCents: number };
 
+/** Terms are whole days from 0 to 365 and the limit isn't negative: "-5" was saved as 0 and "100000" days was
+ *  accepted (QA loop 2026-12-03, B4-10). */
+function checkCredit(input: { paymentTermsDays: number; creditLimitCents: number }) {
+  if (!Number.isInteger(input.paymentTermsDays) || input.paymentTermsDays < 0 || input.paymentTermsDays > 365) fail('Enter the payment terms as whole days from 0 to 365.');
+  if (!Number.isSafeInteger(input.creditLimitCents)) fail('Enter the credit limit like 500.00.');
+  if (input.creditLimitCents < 0) fail('The credit limit can’t be negative. Enter 0 or leave it blank if they can’t buy on account.');
+}
+
 export async function createCompany(actor: Actor, input: CompanyInput, ctx: { ip?: string | null } = {}) {
   requirePermission(actor, 'account.approve');
   if (!input.name.trim()) fail('Enter the company name.');
   if (!['business', 'reseller'].includes(input.type)) fail('Choose business or reseller.');
+  checkCredit(input);
   if (input.paymentTermsDays !== 0 || input.creditLimitCents !== 0) requirePermission(actor, 'credit.manage');
   return withOrg(async (tx) => {
     const { number: code } = await allocate(tx, actor.organisationId, input.type === 'reseller' ? 'reseller_account' : 'business_account');
@@ -52,13 +61,32 @@ export async function updateCompany(actor: Actor, id: number, input: CompanyInpu
   return withOrg(async (tx) => {
     const [before] = await tx.select().from(companies).where(eq(companies.id, id));
     if (!before) fail('Account not found.');
-    if (input.paymentTermsDays !== before.paymentTermsDays || input.creditLimitCents !== before.creditLimitCents) requirePermission(actor, 'credit.manage');
+    if (input.paymentTermsDays !== before.paymentTermsDays || input.creditLimitCents !== before.creditLimitCents) {
+      // A Manager's page sends the values it showed; if they changed since, say so rather than "not allowed" (QA loop 2026-12-03, B4-21)
+      if (!can(actor, 'credit.manage')) fail('The terms or credit limit changed since you opened this page. Reload it and save again.');
+      checkCredit(input);
+    }
     await tx.update(companies).set({
       name: input.name.trim() || before.name, phone: input.phone?.trim() || null, email: input.email?.trim() || null, address: input.address?.trim() || null, taxNumber: input.taxNumber?.trim() || null,
       paymentTermsDays: Math.max(0, Math.round(input.paymentTermsDays)), creditLimitCents: Math.max(0, Math.round(input.creditLimitCents)), status: input.status ?? before.status,
     }).where(eq(companies.id, id));
     const [c] = await tx.select().from(companies).where(eq(companies.id, id));
     await writeAudit(tx, { organisationId: actor.organisationId, action: 'company.update', actorStaffId: actor.staffId, entityType: 'company', entityId: id, before, after: c, ip: ctx.ip });
+    return c;
+  }, actor.organisationId);
+}
+
+/** Terms and credit limit alone (credit.manage), for the Accountant, who has no account.approve to save the
+ *  rest of the details (QA loop 2026-12-03, B4-11). */
+export async function setCompanyCredit(actor: Actor, id: number, input: { paymentTermsDays: number; creditLimitCents: number }, ctx: { ip?: string | null } = {}) {
+  requirePermission(actor, 'credit.manage');
+  checkCredit(input);
+  return withOrg(async (tx) => {
+    const [before] = await tx.select().from(companies).where(eq(companies.id, id)).for('update');
+    if (!before) fail('Account not found.');
+    await tx.update(companies).set({ paymentTermsDays: input.paymentTermsDays, creditLimitCents: input.creditLimitCents }).where(eq(companies.id, id));
+    const [c] = await tx.select().from(companies).where(eq(companies.id, id));
+    await writeAudit(tx, { organisationId: actor.organisationId, action: 'company.credit', actorStaffId: actor.staffId, entityType: 'company', entityId: id, before: { paymentTermsDays: before.paymentTermsDays, creditLimitCents: before.creditLimitCents }, after: { paymentTermsDays: c.paymentTermsDays, creditLimitCents: c.creditLimitCents }, ip: ctx.ip });
     return c;
   }, actor.organisationId);
 }

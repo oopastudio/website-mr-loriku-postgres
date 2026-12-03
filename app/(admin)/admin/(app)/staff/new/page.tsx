@@ -33,10 +33,8 @@ export default async function NewStaff({ searchParams }: { searchParams: FlashPa
           {tr('Temporary password')} <small>{tr('At least 10 characters. They sign in with it, then set up two-factor.')}</small>
           <input name="password" type="password" minLength={10} autoComplete="new-password" required />
         </label>
-        <label>
-          {tr('Till PIN')} <small>{tr('Optional. 4 digits, unique to them.')}</small>
-          <input name="pin" inputMode="numeric" pattern="\d{4}" maxLength={4} autoComplete="off" />
-        </label>
+        {/* No PIN here: the system picks one on their page and shows it once (QA loop 2026-12-03, B4-2) */}
+        <p className="adm-muted" style={{ margin: 0 }}>{tr('To give them a till PIN, open their page after adding them.')}</p>
         <label>
           {tr('Language')}
           <select name="language" defaultValue="tet"><option value="tet">Tetun</option><option value="en">English</option></select>

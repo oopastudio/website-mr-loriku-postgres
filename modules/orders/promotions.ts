@@ -36,14 +36,16 @@ export function discountFor(p: Pick<Promotion, 'kind' | 'value' | 'buyQty' | 'ge
       // Every group of buy + get units (most expensive first): the cheapest `get` in the group are free
       let off = 0;
       for (let i = 0; i + buy + get <= units.length; i += buy + get) off += units.slice(i + buy, i + buy + get).reduce((n, u) => n + u, 0);
-      return off;
+      return Math.min(subtotal, off); // (QA loop 2026-12-03, B4-1)
     }
     case 'bundle': {
       const size = p.buyQty ?? 0;
       if (size < 2) return 0;
       let off = 0;
-      for (let i = 0; i + size <= units.length; i += size) off += Math.max(0, units.slice(i, i + size).reduce((n, u) => n + u, 0) - p.value);
-      return off;
+      // A bundle price below 0 can't take off more than the items cost (QA loop 2026-12-03, B4-1)
+      for (let i = 0; i + size <= units.length; i += size) { const sum = units.slice(i, i + size).reduce((n, u) => n + u, 0); off += Math.min(sum, Math.max(0, sum - p.value)); }
+      // Never more than the lines it applies to, whatever was saved (B4-1)
+      return Math.min(subtotal, off);
     }
     default:
       return 0;
@@ -116,7 +118,12 @@ export type PromotionInput = {
 export async function savePromotion(actor: Actor, input: PromotionInput, id?: number) {
   requirePermission(actor, 'promotion.manage');
   if (!input.name.trim()) throw new PromotionError('Name the promotion.');
-  if (input.kind === 'percent' && (input.value < 1 || input.value > 100)) throw new PromotionError('A percentage is between 1 and 100.');
+  // Amounts are checked here, not only in the form: a blank or negative bundle price gave the bundle away, and
+  // a percent like 12.5 was quietly rounded to 13 (QA loop 2026-12-03, B4-1, B4-9)
+  if (input.kind === 'percent' && (!Number.isInteger(input.value) || input.value < 1 || input.value > 100)) throw new PromotionError('Enter the percentage as a whole number from 1 to 100, like 15.');
+  if (input.kind === 'fixed' && !(Number.isSafeInteger(input.value) && input.value > 0)) throw new PromotionError('Enter the amount off, more than 0, like 5.00.');
+  if (input.kind === 'bundle' && !(Number.isSafeInteger(input.value) && input.value > 0)) throw new PromotionError('Enter the bundle price, more than 0, like 30.00.');
+  if (input.minSpendCents != null && !(Number.isSafeInteger(input.minSpendCents) && input.minSpendCents >= 0)) throw new PromotionError('The minimum spend can’t be negative. Leave it blank for none.');
   if (input.kind === 'buy_x_get_y' && (!input.buyQty || !input.getQty)) throw new PromotionError('Say how many to buy and how many are free.');
   if (input.kind === 'bundle' && (!input.buyQty || input.buyQty < 2)) throw new PromotionError('A bundle has at least 2 items.');
   if (input.startsAt && input.endsAt && input.endsAt < input.startsAt) throw new PromotionError('The end date is before the start date.');

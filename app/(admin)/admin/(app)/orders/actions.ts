@@ -56,9 +56,10 @@ export async function staffDeclineOrderAction(f: FormData) {
 export async function changeDepositAction(f: FormData) {
   const { actor } = await requireStaff();
   const id = int(f, 'orderId');
-  const amount = cents(f, 'deposit');
+  // Only spaces said "Deposit waived."; blank is refused, 0 waives (QA loop 2026-12-03, B4-18)
+  const amount = str(f, 'deposit') === '' ? NaN : cents(f, 'deposit');
   await run(order(id), amount ? `Deposit changed to $${(amount / 100).toFixed(2)}.` : 'Deposit waived.', () => {
-    if (Number.isNaN(amount)) throw new OrderError(MONEY_INPUT_ERROR); // (QA loop 2026-12-03, SO3-1)
+    if (Number.isNaN(amount)) throw new OrderError(str(f, 'deposit') === '' ? 'Enter the deposit like 12.50. Enter 0 to waive it.' : MONEY_INPUT_ERROR); // (QA loop 2026-12-03, SO3-1, B4-18)
     return changeDeposit(actor, id, amount, int(f, 'approvalId') || null);
   });
 }

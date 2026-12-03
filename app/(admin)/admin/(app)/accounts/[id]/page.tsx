@@ -7,7 +7,7 @@ import { phone as fmtPhone } from '@/lib/format';
 import { can } from '@/lib/permissions';
 import { companyWithDocs, statement } from '@/modules/customers/service';
 import { addDays, diliDay } from '@/modules/platform/fx';
-import { applyAccountCreditAction, createInvoiceAction, creditNoteAction, customerPaymentAction, releaseHoldAction, updateCompanyAction, voidInvoiceAction } from '../../purchasing/actions';
+import { applyAccountCreditAction, createInvoiceAction, creditNoteAction, customerPaymentAction, releaseHoldAction, setCompanyCreditAction, updateCompanyAction, voidInvoiceAction } from '../../purchasing/actions';
 import { label, money } from '../../purchasing/data';
 import { Flash } from '../../Flash';
 import { NotAllowed } from '../../NotAllowed';
@@ -183,6 +183,18 @@ export default async function AccountPage({ params, searchParams }: { params: Pr
             <div><dt>{tr('Status')}</dt><dd>{tr.msg(c.status)}</dd></div>
           </dl>
           <p className="adm-sub" style={{ marginBottom: 0 }}>{tr('A Manager or the Owner changes these details.')}</p>
+        </section>
+      )}
+      {/* The Accountant has credit.manage but not account.approve: terms and limit get their own form (QA loop 2026-12-03, B4-11) */}
+      {can(s.actor, 'credit.manage') && !can(s.actor, 'account.approve') && (
+        <section className="adm-card" style={{ marginTop: 24 }}>
+          <h2 style={{ marginTop: 0 }}>{tr('Terms and credit limit')}</h2>
+          <form action={setCompanyCreditAction} className="adm-filters">
+            <input type="hidden" name="id" value={id} />
+            <label>{tr('Terms (days)')} <input name="termsDays" inputMode="numeric" defaultValue={c.paymentTermsDays} style={{ width: 96 }} /></label>
+            <label>{tr('Credit limit ($)')} <small>{tr('Blank or 0: can’t buy on account')}</small><input name="creditLimit" inputMode="decimal" defaultValue={c.creditLimitCents ? (c.creditLimitCents / 100).toFixed(2) : ''} style={{ width: 130 }} /></label>
+            <button className="adm-btn">{tr('Save changes')}</button>
+          </form>
         </section>
       )}
       {can(s.actor, 'account.approve') && (

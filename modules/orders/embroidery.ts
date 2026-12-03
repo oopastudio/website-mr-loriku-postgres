@@ -21,7 +21,9 @@ export class EmbroideryError extends Error {
   readonly status = 400;
 }
 const fail = (m: string): never => { throw new EmbroideryError(m); };
+const PLACEMENT_MAX = 100; // customisation_jobs.placement is varchar(100)
 const CHANGED = 'Your embroidery order changed in the cart. Remove its lines and add it again from the embroidery page.';
+export const TEXT_ON_LOGO = 'Your embroidery order has text on the same spot as a logo. Remove its lines and add it again from the embroidery page, with the text on another spot.';
 
 const str = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 const int = (v: unknown) => (Number.isInteger(v) ? (v as number) : null);
@@ -109,7 +111,8 @@ export function embroideryGroups(lines: { variantId: number; quantity: number; e
     if (qtyOf(sv.logo) !== sum(logoQty)) fail(CHANGED);
     for (const [id, n] of setupQty) if (qtyOf(sv.setup, id) !== n) fail(CHANGED);
     if (qtyOf(sv.setup) !== sum(setupQty)) fail(CHANGED);
-    // Text: one per item (same text), or one per named item
+    // Text: one per item (same text), or one per named item, on a spot no logo uses (QA loop 2026-12-03, W4-2)
+    if (texts && used.has(job.textPosition)) fail(TEXT_ON_LOGO);
     if (texts) {
       if (!job.textSize || !sv.text.has(job.textSize) || qtyOf(sv.text, job.textSize) !== texts || qtyOf(sv.text) !== texts) fail(CHANGED);
     } else if (qtyOf(sv.text)) fail(CHANGED);
@@ -119,26 +122,46 @@ export function embroideryGroups(lines: { variantId: number; quantity: number; e
   return out;
 }
 
+/** Where everything goes, in full (for the order note), and the version that fits the job's placement column. */
+export function placementOf(j: EmbJob) {
+  const at = j.textPosition ? ` (${j.textPosition})` : '';
+  const many = j.logos.length > 1;
+  const logoLabel = (k: number) => (many ? `Logo ${k + 1}` : 'Logo');
+  const placement = [
+    ...j.logos.map((l, k) => `${logoLabel(k)}: ${l.positions.join(', ')}`),
+    j.names.length ? `${j.names.length} names${at}` : j.text ? `Text: ${j.text}${at}` : '',
+  ].filter(Boolean).join(' · ');
+  // The job's placement column holds 100 characters and the proof page says "exactly as shown", so it is never
+  // cut (QA loop 2026-12-03, W4-4): when the full wording doesn't fit, the text itself is left out (it is on the
+  // job's text line, which the proof page lists) and then the logo numbers, keeping every position
+  const short = [
+    ...j.logos.map((l, k) => `${logoLabel(k)}: ${l.positions.join(', ')}`),
+    j.names.length ? `${j.names.length} names${at}` : j.text ? `Text${at}` : '',
+  ].filter(Boolean).join(' · ');
+  const shortest = [
+    j.logos.length ? `${many ? 'Logos' : 'Logo'}: ${j.logos.flatMap((l) => l.positions).join(', ')}` : '',
+    j.names.length ? `Names${at}` : j.text ? `Text${at}` : '',
+  ].filter(Boolean).join(' · ');
+  const jobPlacement = [placement, short, shortest].find((p) => p.length <= PLACEMENT_MAX) ?? null;
+  return { placement, jobPlacement };
+}
+
 /** One customisation job per group, linked to the group's order lines; staff are told, and own items are noted. */
 export async function createEmbroideryJobs(tx: Tx, o: { orgId: number; orderId: number; number: string; locationId: number; note: string | null }, groups: EmbGroup[], lineIds: number[]) {
   const extra: string[] = [];
   for (const g of groups) {
     const j = g.job;
     const { number: jobNo } = await allocate(tx, o.orgId, 'job');
-    const at = j.textPosition ? ` (${j.textPosition})` : '';
     const many = j.logos.length > 1;
     const logoLabel = (k: number) => (many ? `Logo ${k + 1}` : 'Logo');
-    const placement = [
-      ...j.logos.map((l, k) => `${logoLabel(k)}: ${l.positions.join(', ')}`),
-      j.names.length ? `${j.names.length} names${at}` : j.text ? `Text: ${j.text}${at}` : '',
-    ].filter(Boolean).join(' · ');
+    const { placement, jobPlacement } = placementOf(j);
     // One line per logo: its file, or where it will come from
     const artwork = j.logos
       .map((l, k) => `${many ? `${logoLabel(k)} (${l.positions.join(', ')}): ` : ''}${l.source === 'upload' ? l.file : l.source === 'on-file' ? LOGO_ON_FILE : LOGO_TO_FOLLOW}`)
       .join('\n') || null;
     const [job] = await tx.insert(customisationJobs).values({
       organisationId: o.orgId, number: jobNo, orderId: o.orderId, service: 'embroidery',
-      status: initialJobStatus({ names: !!j.text || j.names.length > 0, artwork: j.logos.length > 0 }), artwork, placement: placement.slice(0, 100) || null, colours: null,
+      status: initialJobStatus({ names: !!j.text || j.names.length > 0, artwork: j.logos.length > 0 }), artwork, placement: jobPlacement || null, colours: null,
     }).$returningId();
     await tx.update(orderLines).set({ jobId: job.id, service: 'embroidery' }).where(inArray(orderLines.id, g.lineIdx.map((i) => lineIds[i])));
     // Service lines get the same plain titles as in the cart, with the logo number and positions, instead of the

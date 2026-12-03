@@ -11,7 +11,7 @@ export async function CompanyFields({ c, credit = true }: { c?: { name: string; 
       <label>{tr('Type')} <select name="type" defaultValue={c?.type ?? 'business'}><option value="business">{tr('Business')}</option><option value="reseller">{tr('Reseller')}</option></select></label>
       {credit ? (
         <>
-          <label>{tr('Terms (days)')} <input name="termsDays" type="number" min={0} defaultValue={c?.paymentTermsDays ?? 30} style={{ width: 96 }} /></label>
+          <label>{tr('Terms (days)')} <input name="termsDays" type="number" min={0} max={365} step={1} defaultValue={c?.paymentTermsDays ?? 30} style={{ width: 96 }} /></label>
           <label>{tr('Credit limit ($)')} <small>{tr('Blank or 0: can’t buy on account')}</small>{/* (QA loop 2026-12-03, S2-4) */}<input name="creditLimit" inputMode="decimal" defaultValue={limit} style={{ width: 130 }} /></label>
         </>
       ) : (

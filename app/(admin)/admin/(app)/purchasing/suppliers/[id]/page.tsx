@@ -91,7 +91,7 @@ export default async function SupplierPage({ params, searchParams }: { params: P
           </form>
           {found.map((f) => { const cur = items.find((i) => i.stockItemId === f.id); return (
             <form key={f.id} action={setSupplierItemAction} className="adm-filters" style={{ borderTop: '1px solid var(--line)', paddingTop: 12 }}>
-              <input type="hidden" name="supplierId" value={id} /><input type="hidden" name="stockItemId" value={f.id} />
+              <input type="hidden" name="supplierId" value={id} /><input type="hidden" name="stockItemId" value={f.id} /><input type="hidden" name="find" value={sp.find ?? ''} />
               <div className="grow"><b>{f.product}</b><div className="adm-sub">{f.variant} · {f.sku}</div></div>
               <input name="supplierSku" placeholder={tr('Their SKU')} defaultValue={cur?.supplierSku ?? ''} aria-label={tr('Their SKU')} style={{ width: 120 }} />
               <input name="casePack" type="number" min={1} defaultValue={cur?.casePack ?? 1} aria-label={tr('Case pack')} title={tr('Case pack')} style={{ width: 80 }} />

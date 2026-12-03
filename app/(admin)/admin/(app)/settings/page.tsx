@@ -40,8 +40,11 @@ export default async function SettingsPage({ searchParams }: { searchParams: Fla
               {tr.msg(def.label)}
               {def.help && <small>{tr.msg(def.help)}</small>}
               {/* The allowed range is shown and checked again on the server (29 Nov test, R2-M9) */}
-              {def.type === 'number' && def.min != null && def.max != null && <small>{tr('From {min} to {max}.', { min: def.min.toLocaleString(), max: def.max.toLocaleString() })}{def.decimal ? '' : ` ${tr('Whole numbers only.')}`}</small>}
-              {def.type === 'text' && def.options ? (
+              {def.type === 'number' && !def.money && def.min != null && def.max != null && <small>{tr('From {min} to {max}.', { min: def.min.toLocaleString(), max: def.max.toLocaleString() })}{def.decimal ? '' : ` ${tr('Whole numbers only.')}`}</small>}
+              {/* Money settings are typed in dollars; the action converts to the cents stored (QA loop 2026-12-03, B4-13) */}
+              {def.type === 'number' && def.money ? (
+                <input name={key} inputMode="decimal" required defaultValue={(Number(v) / 100).toFixed(2)} />
+              ) : def.type === 'text' && def.options ? (
                 <select name={key} defaultValue={String(v)}>{def.options.map((o) => <option key={o}>{o}</option>)}</select>
               ) : (
                 <input name={key} type={def.type === 'number' ? 'number' : 'text'} min={def.type === 'number' ? def.min : undefined} max={def.type === 'number' ? def.max : undefined} step={def.type === 'number' ? (def.decimal ? 'any' : 1) : undefined} required={def.type === 'number'} defaultValue={Array.isArray(v) ? v.join(', ') : String(v)} />

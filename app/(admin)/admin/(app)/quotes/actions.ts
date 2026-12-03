@@ -43,8 +43,10 @@ function quoteInput(f: FormData): QuoteInput {
   const sameAccount = !f.has('savedCompany') || str(f, 'savedCompany') === String(companyId ?? '');
   const lines = rows.map((i) => {
     const qty = int(f, `qty_${i}`);
-    const price = cents(f, `price_${i}`);
     const variantId = str(f, `variant_${i}`) ? int(f, `variant_${i}`) : null;
+    // Blank means "the account's price" only on a catalogue line; a free-text line with no price was saved at
+    // $0, so it is refused with the line named (QA loop 2026-12-03, B4-6)
+    const price = variantId == null && str(f, `price_${i}`) === '' ? NaN : cents(f, `price_${i}`);
     // Where a catalogue line's price came from: a price staff typed is kept; one Find filled in, or a blank
     // one, takes the account's price; a saved price is kept unless the account changed (QA loop 2026-12-03, SO3-6)
     const shown = f.has(`found_${i}`) ? str(f, `found_${i}`) : f.has(`saved_${i}`) ? str(f, `saved_${i}`) : null;
@@ -86,6 +88,8 @@ export async function reviseQuoteAction(f: FormData) {
   // Lines whose saved price changed to the new account's price are named, so it isn't a silent change (QA loop 2026-12-03, SO3-6)
   const said = (r: unknown) => {
     const lines = (r as { repriced?: string[] }).repriced ?? [];
+    // Moved to no account: the old account's prices go back to the shop price, and say so (QA loop 2026-12-03, B4-3)
+    if (lines.length && !str(f, 'companyId')) return `${wasSent ? 'New version saved as a draft.' : 'Draft saved.'} ${lines.join(', ')}: now at the shop price, because the quote has no account now. To keep another price, type it and save again.`;
     if (lines.length) return `${wasSent ? 'New version saved as a draft.' : 'Draft saved.'} ${lines.join(', ')}: now at the account’s price, because the account changed. To keep another price, type it and save again.`;
     return wasSent ? 'New version saved as a draft. Send it to replace the old link.' : 'Draft saved.';
   };

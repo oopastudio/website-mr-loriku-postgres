@@ -9,7 +9,8 @@ import { can, decide } from '@/lib/permissions';
 import { staffTr } from '@/lib/i18n/server';
 import { ROLES, type RoleKey } from '@/lib/permissions/matrix';
 import { staff } from '@/modules/identity/schema';
-import { assignRoleAction, deactivateStaffAction, removeRoleAction, resetCredentialsAction } from '../../actions';
+import { assignRoleAction, deactivateStaffAction, removeRoleAction } from '../../actions';
+import { ResetCredentialsForm } from './ResetCredentialsForm';
 import { Flash, type FlashParams } from '../../Flash';
 import { NotAllowed } from '../../NotAllowed';
 import { fmtDate, listLocations, staffRoleRows } from '../../data';
@@ -93,13 +94,7 @@ export default async function StaffDetail({ params, searchParams }: { params: Pr
         {canEdit && active && (
           <div className="adm-card">
             <h2 style={{ marginTop: 0 }}>{tr('Sign-in')}</h2>
-            <form className="adm-form" action={resetCredentialsAction}>
-              <input type="hidden" name="staffId" value={p.id} />
-              <label>{tr('New temporary password')} <small>{tr('Leave blank to keep. Ends their sessions.')}</small><input name="password" type="password" minLength={10} autoComplete="new-password" /></label>
-              <label>{tr('New till PIN')} <small>{tr('Leave blank to keep.')}</small><input name="pin" inputMode="numeric" pattern="\d{4}" maxLength={4} autoComplete="off" /></label>
-              <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontWeight: 400 }}><input type="checkbox" name="resetTwoFactor" style={{ width: 'auto' }} /> {tr('Make them set up two-factor again (lost phone)')}</label>
-              <div><button className="adm-btn ghost">{tr('Update')}</button></div>
-            </form>
+            <ResetCredentialsForm staffId={p.id} lang={tr.lang} />
             {p.id !== s.staff.id && (
               <form action={deactivateStaffAction} style={{ marginTop: 16, borderTop: '1px solid var(--line)', paddingTop: 16 }}>
                 <input type="hidden" name="staffId" value={p.id} />

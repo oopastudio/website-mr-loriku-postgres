@@ -89,7 +89,7 @@ const authorOf = (actor: Actor): Author => ({ organisationId: actor.organisation
 
 /** Writes a version: a new row, or (`replaceId`) the unsent draft's own row edited in place, so an approval
  *  asked for on the draft still points at it (29 Nov test, M5). */
-async function writeVersion(tx: Tx, by: Author, number: string, version: number, input: QuoteInput, replaceId?: number) {
+async function writeVersion(tx: Tx, by: Author, number: string, version: number, input: QuoteInput, replaceId?: number, prevCompanyId?: number | null) {
   const lines = check(input);
   const repriced: string[] = [];
   const ids = [...new Set(lines.map((l) => l.variantId).filter((v): v is number => v != null))];
@@ -105,10 +105,16 @@ async function writeVersion(tx: Tx, by: Author, number: string, version: number,
     // A line left at the shop price gets the account's special or price-list price (QA loop 2026-12-03, S2-1),
     // but a price staff typed is kept, and a change they didn't type is reported (QA loop 2026-12-03, SO3-6)
     const own = await accountPrices(tx, input.companyId, lines);
+    // A saved line at the old account's own price goes to the new account's price, or the shop price when it
+    // has none or there is no account now, and is named too (QA loop 2026-12-03, B4-3)
+    const moved = prevCompanyId != null && prevCompanyId !== (input.companyId ?? null);
+    const old = moved ? await accountPrices(tx, prevCompanyId, lines) : new Map<number, { shop: number; own: number | null }>();
     for (const l of lines) {
       const p = l.variantId != null ? own.get(l.variantId) : undefined;
       if (!p || l.priceFrom === 'typed') continue;
+      const was = l.variantId != null ? old.get(l.variantId)?.own : null;
       if (l.priceFrom === 'auto') l.unitPriceCents = p.own ?? p.shop;
+      else if (was != null && l.unitPriceCents === was) { const to = p.own ?? p.shop; if (to !== l.unitPriceCents) { l.unitPriceCents = to; repriced.push(l.title); } }
       else if (p.own != null && l.unitPriceCents === p.shop) { l.unitPriceCents = p.own; repriced.push(l.title); }
     }
   }
@@ -117,6 +123,8 @@ async function writeVersion(tx: Tx, by: Author, number: string, version: number,
   if (discount < 0) fail('The discount can’t be negative. Leave it blank for no discount.'); // (QA loop 2026-12-03, SO3-21)
   if (discount > subtotal) fail(`The discount can’t be more than the quote’s subtotal of $${(subtotal / 100).toFixed(2)}. Enter a smaller discount.`);
   if ((input.depositDueCents ?? 0) > subtotal - discount) fail('The deposit can’t be more than the quote.');
+  // A negative deposit was saved as $0 without a word (QA loop 2026-12-03, B4-5)
+  if (input.depositDueCents != null && !(Number.isSafeInteger(input.depositDueCents) && input.depositDueCents >= 0)) fail('The deposit can’t be negative. Leave it blank to use the deposit rule.');
   const [c] = input.companyId ? await tx.select().from(companies).where(eq(companies.id, input.companyId)) : [];
   if (input.termsDays && input.companyId) {
     if (!c || c.creditLimitCents <= 0) fail('This account has no payment terms; quote it as pay on order.');
@@ -172,8 +180,8 @@ export async function reviseQuote(actor: Actor, quoteId: number, input: QuoteInp
     const [latest] = await tx.select().from(quotes).where(eq(quotes.number, q.number)).orderBy(desc(quotes.version)).limit(1);
     if (['accepted', 'converted'].includes(latest.status)) fail('This quote was accepted; it can’t change now.');
     // An unsent draft is edited in place and keeps its id, so its approval request still applies (29 Nov test, M5)
-    if (latest.status === 'draft') return writeVersion(tx, authorOf(actor), q.number, latest.version, input, latest.id);
-    const v = await writeVersion(tx, authorOf(actor), q.number, latest.version + 1, input);
+    if (latest.status === 'draft') return writeVersion(tx, authorOf(actor), q.number, latest.version, input, latest.id, latest.companyId);
+    const v = await writeVersion(tx, authorOf(actor), q.number, latest.version + 1, input, undefined, latest.companyId);
     await writeAudit(tx, { organisationId: actor.organisationId, action: 'quote.revise', actorStaffId: actor.staffId, entityType: 'quote', entityId: v.id, after: { number: q.number, version: v.version, total: v.totalCents } });
     return v;
   }, actor.organisationId);
@@ -343,7 +351,14 @@ export async function acceptQuote(token: string, input: { name: string; phone?: 
     if (q.status !== 'sent') fail(`This quote is ${q.status}.`);
     if (q.validUntil < diliDay()) fail(`This quote expired on ${q.validUntil}. Ask us for a new one.`);
     if (input.fulfilment === 'delivery' && !input.deliveryAddress?.trim()) fail('Enter the delivery address.');
-    const accountId = q.accountId ?? (signedIn && (!q.companyId || q.companyId === signedIn.companyId) ? signedIn.accountId : null); // (QA loop 2026-12-03, SO3-4)
+    // A company quote goes on a signed-in buyer of that company (QA loop 2026-12-03, SO3-4). A quote with no
+    // account goes on the signed-in customer only when its email or phone is theirs; anyone else who opens the
+    // link and accepts leaves the order unlinked, not on their own account (QA loop 2026-12-03, B4-4)
+    let accountId = q.accountId ?? (signedIn && q.companyId && q.companyId === signedIn.companyId ? signedIn.accountId : null);
+    if (!accountId && signedIn && !q.companyId && (q.customerEmail || q.customerPhone)) {
+      const [me] = await tx.select({ email: customerAccounts.email, phone: customerAccounts.phone }).from(customerAccounts).where(eq(customerAccounts.id, signedIn.accountId));
+      if (me && ((q.customerEmail && me.email?.toLowerCase() === q.customerEmail.toLowerCase()) || (q.customerPhone && me.phone === q.customerPhone))) accountId = signedIn.accountId;
+    }
     const order = await convert(tx, { ...q, accountId }, { name: input.name.trim(), phone: input.phone ? normalisePhone(input.phone) : null, email: input.email?.trim().toLowerCase() || null, fulfilment: input.fulfilment, deliveryAddress: input.deliveryAddress?.trim() || null, clientPo: input.clientPo?.trim() || null });
     await tx.update(quotes).set({ status: 'converted', decidedAt: new Date(), orderId: order.id }).where(eq(quotes.id, q.id));
     await notify(tx, q.organisationId, [q.createdBy], { type: 'quote.accepted', title: `${q.number} accepted: order ${order.number}`, href: `/admin/orders/${order.id}`, refType: 'order', refId: order.id });

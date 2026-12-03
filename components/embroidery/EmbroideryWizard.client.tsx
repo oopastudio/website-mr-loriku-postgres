@@ -20,10 +20,11 @@ type Kind = 'store' | 'own';
 type LogoDraft = { id: number; source: LogoSource; file: { path: string; name: string } | null; preview: string | null; size: number | null; positions: string[] };
 type Step = 1 | 2 | 3;
 
+const LOGO_MAX_MB = 15; // app/api/embroidery/_logos.ts LOGO_MAX_BYTES
 const colourIndex = (p: EmbProduct) => p.options.findIndex((o) => /colou?r/i.test(o));
 const img = (src: string | null, w = 160) => (src ? `${src}${src.includes('?') ? '&' : '?'}width=${w}` : null);
 
-export function EmbroideryWizard({ prices, storePositions, start }: { prices: EmbPrices; storePositions: string[]; start: { product: string | null; variant: number | null } }) {
+export function EmbroideryWizard({ prices, storePositions, start }: { prices: EmbPrices; storePositions: string[]; start: { product: string | null; variant: number | null; qty?: number } }) {
   const cart = useCart();
   const top = useRef<HTMLDivElement>(null);
   const [step, setStep] = useState<Step>(1);
@@ -59,7 +60,12 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
 
   // Ask before leaving once the customer has entered something, until it's in the cart
   const progress = !added && (step > 1 || Object.values(qty).some((n) => n > 0) || ownDesc.trim() !== '' || (kind === 'own' && ownCount !== 1));
-  const guard = useLeaveGuard(progress);
+  // Browser Back goes to the previous step first (QA loop 2026-12-03, W4-11)
+  const guard = useLeaveGuard(progress, () => {
+    if (step === 1) return false;
+    go((step - 1) as Step);
+    return true;
+  });
 
   const loaded = useRef(new Set<string>());
   const loadProduct = async (handle: string, variant?: number | null) => {
@@ -76,7 +82,7 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
     const v = p.variants.find((x) => x.id === variant) ?? p.variants.find((x) => x.available);
     setChosen((c) => [...c, p]);
     if (ci >= 0 && v) setColour((c) => ({ ...c, [p.handle]: v.options[ci] }));
-    if (variant && v?.id === variant && v.available) setQty((x) => ({ ...x, [v.id]: x[v.id] || 1 }));
+    if (variant && v?.id === variant && v.available) setQty((x) => ({ ...x, [v.id]: x[v.id] || start.qty || 1 }));
     setQ('');
     setHits([]);
   };
@@ -127,7 +133,9 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
   const filled = slots.filter((x) => names[x.key]?.trim()).map((x) => ({ v: x.v, item: x.item, name: names[x.key].trim().slice(0, NAME_MAX) }));
   const textQty = textMode === 'same' && text.trim() ? count : textMode === 'each' ? filled.length : 0;
   const textOn = textQty > 0;
-  const textAt = allPositions.includes(textPos) ? textPos : allPositions.includes('Right chest') ? 'Right chest' : allPositions[0] ?? '';
+  // Text never shares a spot with a logo, and doesn't default to one (QA loop 2026-12-03, W4-2)
+  const textFree = allPositions.filter((p) => !positions.includes(p));
+  const textAt = textFree.includes(textPos) ? textPos : textFree.includes('Right chest') ? 'Right chest' : textFree[0] ?? '';
   const total = garments + logoLines.reduce((n, x) => n + (x.size ? x.size.price * x.qty : 0) + (x.setup?.price ?? 0), 0) + (textOn && textS ? textS.price * textQty : 0);
 
   const shape = garmentShape(kind === 'own' ? ownType : null);
@@ -154,7 +162,12 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
   const fillFromPaste = () => {
     const list = paste.split(/[\n,;]/).map((n) => n.trim()).filter(Boolean);
     setNames(Object.fromEntries(slots.map((x, i) => [x.key, (list[i] ?? '').slice(0, NAME_MAX)])));
-    setError(list.length > slots.length ? `You pasted ${list.length} names for ${slots.length} items. The last ${list.length - slots.length} were left out.` : '');
+    // Names cut to fit are named, so the customer can shorten them themselves (QA loop 2026-12-03, W4-12)
+    const cut = list.slice(0, slots.length).filter((n) => n.length > NAME_MAX);
+    setError([
+      list.length > slots.length ? `You pasted ${list.length} names for ${slots.length} items. The last ${list.length - slots.length} were left out.` : '',
+      cut.length ? `${cut.length === 1 ? `“${cut[0]}” is` : `${cut.length} names are`} longer than ${NAME_MAX} characters and ${cut.length === 1 ? 'was' : 'were'} cut short. Check ${cut.length === 1 ? 'it' : 'them'} below and shorten ${cut.length === 1 ? 'it' : 'them'} if needed.` : '',
+    ].filter(Boolean).join(' '));
   };
 
   const itemsLabel = useMemo(() => {
@@ -196,11 +209,14 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
       if (!size) return say('choose the logo size.');
     }
     if (textOn && !textS) return setError('Choose the text size.');
+    if (textOn && !textAt) return setError(`Every spot has a logo. Take a logo off one spot to make room for the ${textMode === 'each' ? 'names' : 'text'}.`); // (QA loop 2026-12-03, W4-2)
     go(3);
   };
 
   const upload = async (id: number, f: File | undefined) => {
     if (!f) return;
+    // Too big: say so before sending it (QA loop 2026-12-03, W4-13)
+    if (f.size > LOGO_MAX_MB * 1024 * 1024) return setError(`That file is over ${LOGO_MAX_MB} MB. Choose a smaller one, or send it to us later.`);
     setError('');
     setUploading(id);
     try {
@@ -221,6 +237,12 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
 
   const summary = [...logos.map((l, k) => `${logoName(k)}: ${l.positions.join(', ')}`), textOn && (textMode === 'each' ? `Names (${textAt})` : `Text: “${text.trim()}” (${textAt})`)].filter(Boolean).join(' · ');
   const namesOn = (v: number | null) => filled.filter((n) => n.v === v).map((n) => n.name).join(', ');
+
+  // Text or names without a logo start straight away, with no proof (29 Nov test, R2-M10): say so, and ask for a
+  // spelling check now instead of promising a proof (QA loop 2026-12-03, W4-3)
+  const proofNote = logoOn
+    ? 'We send you a proof to approve before we stitch anything.'
+    : `We stitch the ${textMode === 'each' ? 'names exactly as you typed them' : 'text exactly as you typed it'}, with no proof first. Check the spelling now.`;
 
   const addToCart = () => {
     const group = `E${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
@@ -261,7 +283,7 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
     return (
       <div className="ml-emb__done" ref={top}>
         <h2>Added to your cart</h2>
-        <p>{kind === 'own' ? 'After you order, bring your items to our shop in Dili. ' : ''}We’ll send you a proof to approve before we start stitching.</p>
+        <p>{kind === 'own' ? 'After you order, bring your items to our shop in Dili. ' : ''}{proofNote}</p>
         <div className="ml-emb__actions">
           <a className="ml-acct__submit" href="/checkout">Go to checkout</a>
           <button type="button" className="ml-acct__submit ml-acct__submit--outline" onClick={() => window.location.assign('/embroidery')}>Start another embroidery order</button>
@@ -398,7 +420,7 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
                 labels={many ? Object.fromEntries(logos.flatMap((l, k) => l.positions.map((p) => [p, String(k + 1)]))) : undefined}
                 images={Object.fromEntries(logos.flatMap((l) => (l.preview ? l.positions.map((p) => [p, l.preview!]) : [])))} />
               <p className="ml-acct__hint">
-                <span className="ml-emb__key is-on" /> Logo <span className="ml-emb__key is-text">Aa</span> Text or names. Tap a spot to add or remove {many ? 'the logo you’re editing' : 'the logo'} there; the arms are on the side views.
+                <span className="ml-emb__key is-on" /> Logo <span className="ml-emb__key is-text">Aa</span> Text or names. Tap a spot to add or remove {many ? 'the logo you’re editing' : 'the logo'} there{allPositions.some((p) => /arm/i.test(p)) ? '; the arms are on the side views' : ''}.{/* (QA loop 2026-12-03, W4-23) */}
               </p>
             </div>
           )}
@@ -508,9 +530,14 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
               <>
                 <p className="ml-emb__label">Where should the {textMode === 'each' ? 'names' : 'text'} go?</p>
                 <div className="ml-emb__chips">
-                  {allPositions.map((p) => (
-                    <button key={p} type="button" aria-pressed={textAt === p} className="ml-emb__chip" onClick={() => setTextPos(p)}>{p}</button>
-                  ))}
+                  {allPositions.map((p) => {
+                    const o = ownerOf(p); // a spot with a logo can't take the text too (QA loop 2026-12-03, W4-2)
+                    return (
+                      <button key={p} type="button" aria-pressed={textAt === p} className="ml-emb__chip" disabled={o >= 0} title={o >= 0 ? `${logoName(o)} is here` : undefined} onClick={() => setTextPos(p)}>
+                        {p}{o >= 0 && <small> · {logoName(o)}</small>}
+                      </button>
+                    );
+                  })}
                 </div>
                 <p className="ml-emb__label">Text size</p>
                 <div className="ml-emb__sizeopts">
@@ -562,7 +589,7 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
             <tfoot><tr><th scope="row">Total</th><td></td><td>{money(total)}</td></tr></tfoot>
           </table>
           <ul className="ml-emb__notes">
-            <li>We send you a proof to approve before we stitch anything.</li>
+            <li>{proofNote}</li>
             {logos.some((l) => l.source === 'email') && <li>Send us {many ? 'the logos you haven’t uploaded' : 'your logo'} after you order, with your order number.</li>}
             {logos.some((l) => l.source === 'on-file') && <li>We’ll use {many ? 'the logos' : 'the logo'} from your earlier order. If we can’t find {many ? 'one' : 'it'}, we’ll ask you for it (setup fee may apply).</li>}
             {kind === 'own' && <li>Bring your {ownCount} item{ownCount > 1 ? 's' : ''} to our shop in Dili. We start when they arrive.</li>}

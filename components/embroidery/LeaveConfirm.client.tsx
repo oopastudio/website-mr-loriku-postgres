@@ -50,13 +50,23 @@ export function LeaveConfirm({ open, title, text = 'What you’ve entered so far
  * While `dirty`, asks before the page is left: links (in-app and external), the browser back button, and
  * reloading or closing the tab (the browser's own prompt; its wording can't be changed).
  */
-export function useLeaveGuard(dirty: boolean) {
+export function useLeaveGuard(dirty: boolean, onBack?: () => boolean) {
   const [pending, setPending] = useState<null | (() => void)>(null);
   const dirtyRef = useRef(dirty);
   dirtyRef.current = dirty;
+  // Back can first step back inside the page (a wizard's earlier step) before asking (QA loop 2026-12-03, W4-11)
+  const backRef = useRef(onBack);
+  backRef.current = onBack;
+  const guarded = useRef(false); // one guard entry in the history at most
 
   useEffect(() => {
-    if (!dirty) return;
+    if (!dirty) {
+      // Nothing to lose any more (added to the cart): take the guard entry back out, so one Back leaves the page
+      // (QA loop 2026-12-03, W4-11)
+      if (guarded.current && window.history.state?.mlLeaveGuard) window.history.back();
+      guarded.current = false;
+      return;
+    }
     const onUnload = (e: BeforeUnloadEvent) => {
       if (!dirtyRef.current) return;
       e.preventDefault();
@@ -74,11 +84,15 @@ export function useLeaveGuard(dirty: boolean) {
       e.stopPropagation();
       setPending(() => () => window.location.assign(url.href));
     };
-    // Back button: a guard entry in the history; going back from it asks first
-    window.history.pushState(window.history.state, '', window.location.href);
+    // Back button: a guard entry in the history (only one, however often the form turns dirty); going back from
+    // it steps back inside the page, or asks first
+    const guard = () => window.history.pushState({ ...window.history.state, mlLeaveGuard: true }, '', window.location.href);
+    if (!guarded.current) guard();
+    guarded.current = true;
     const onPop = () => {
       if (!dirtyRef.current) return;
-      window.history.pushState(window.history.state, '', window.location.href);
+      guard();
+      if (backRef.current?.()) return;
       setPending(() => () => window.history.go(-2));
     };
     window.addEventListener('beforeunload', onUnload);

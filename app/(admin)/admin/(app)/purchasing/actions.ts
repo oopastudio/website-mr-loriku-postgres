@@ -7,7 +7,7 @@ import { withOrg } from '@/lib/db/client';
 import { clientIp, requireStaff } from '@/lib/auth/staff';
 import { money } from '@/lib/format';
 import { can, PermissionDenied } from '@/lib/permissions';
-import { AccountsError, applyAccountCredit, createCompany, createCreditNote, createInvoice, recordCustomerPayment, releaseHold, updateCompany, voidInvoice } from '@/modules/customers/service';
+import { AccountsError, applyAccountCredit, createCompany, createCreditNote, createInvoice, recordCustomerPayment, releaseHold, setCompanyCredit, updateCompany, voidInvoice } from '@/modules/customers/service';
 import { InventoryError } from '@/modules/inventory/service';
 import { FxError, setCurrencyEnabled, setRate } from '@/modules/platform/fx';
 import { acceptVariance, applyCredit, cancelRts, createBill, createRts, creditRts, recordSupplierPayment, sendRts, voidBill, RTS_REASONS } from '@/modules/purchasing/payables';
@@ -77,7 +77,10 @@ export async function updateSupplierAction(f: FormData) {
 export async function setSupplierItemAction(f: FormData) {
   const { actor } = await requireStaff();
   const id = int(f, 'supplierId');
-  await run(`/admin/purchasing/suppliers/${id}`, 'Item saved.', () => setSupplierItem(actor, id, { stockItemId: int(f, 'stockItemId'), supplierSku: str(f, 'supplierSku'), casePack: int(f, 'casePack') || 1, minOrder: int(f, 'minOrder') || 1, leadTimeDays: num(f, 'leadTimeDays'), lastCost: str(f, 'lastCost') ? readable(cents(f, 'lastCost')) : null, preferred: f.get('preferred') === 'on' }));
+  // An error comes back to the same search, so the row and what was typed are still there (QA loop 2026-12-03, B4-19)
+  const find = str(f, 'find');
+  const path = find ? `/admin/purchasing/suppliers/${id}?${new URLSearchParams({ find })}` : `/admin/purchasing/suppliers/${id}`;
+  await run(path, 'Item saved.', () => setSupplierItem(actor, id, { stockItemId: int(f, 'stockItemId'), supplierSku: str(f, 'supplierSku'), casePack: int(f, 'casePack') || 1, minOrder: int(f, 'minOrder') || 1, leadTimeDays: num(f, 'leadTimeDays'), lastCost: str(f, 'lastCost') ? readable(cents(f, 'lastCost')) : null, preferred: f.get('preferred') === 'on' }), () => `/admin/purchasing/suppliers/${id}`);
 }
 
 // ---- Purchase orders ----
@@ -109,7 +112,9 @@ export async function searchPoItemsAction(q: string, supplierId: number | null):
 export async function setPoLineAction(f: FormData) {
   const { actor } = await requireStaff();
   const id = int(f, 'poId');
-  await run(po(id), 'Line saved.', () => setPoLine(actor, id, { stockItemId: int(f, 'stockItemId'), quantity: int(f, 'quantity'), unitCost: cents(f, 'unitCost') }));
+  // A cost of only spaces was read as $0; it's refused like any unreadable cost, except on Remove (QA loop 2026-12-03, B4-18)
+  const quantity = int(f, 'quantity');
+  await run(po(id), 'Line saved.', () => setPoLine(actor, id, { stockItemId: int(f, 'stockItemId'), quantity, unitCost: quantity > 0 && !str(f, 'unitCost') ? NaN : cents(f, 'unitCost') }));
 }
 
 export async function addExtraCostAction(f: FormData) {
@@ -267,7 +272,9 @@ export async function reorderAction(f: FormData) {
 
 // ---- Accounts, invoices, payments ----
 
-const companyInput = (f: FormData) => ({ name: str(f, 'name'), type: (str(f, 'type') === 'reseller' ? 'reseller' : 'business') as 'business' | 'reseller', phone: str(f, 'phone'), email: str(f, 'email'), address: str(f, 'address'), taxNumber: str(f, 'taxNumber'), paymentTermsDays: int(f, 'termsDays'), creditLimitCents: str(f, 'creditLimit') ? readable(cents(f, 'creditLimit')) : 0 });
+/** Whole days only: "30.5" became 31 and "1e2" 100; anything else is NaN and the module says what to enter (QA loop 2026-12-03, B4-10). */
+const days = (f: FormData, k: string) => (str(f, k) === '' ? 0 : /^\d{1,6}$/.test(str(f, k)) ? Number(str(f, k)) : NaN);
+const companyInput = (f: FormData) => ({ name: str(f, 'name'), type: (str(f, 'type') === 'reseller' ? 'reseller' : 'business') as 'business' | 'reseller', phone: str(f, 'phone'), email: str(f, 'email'), address: str(f, 'address'), taxNumber: str(f, 'taxNumber'), paymentTermsDays: days(f, 'termsDays'), creditLimitCents: str(f, 'creditLimit') ? readable(cents(f, 'creditLimit')) : 0 });
 
 export async function createCompanyAction(f: FormData) {
   const { actor } = await requireStaff();
@@ -279,6 +286,13 @@ export async function updateCompanyAction(f: FormData) {
   const { actor } = await requireStaff();
   const id = int(f, 'id');
   await run(`/admin/accounts/${id}`, 'Saved.', async () => updateCompany(actor, id, { ...companyInput(f), status: str(f, 'status') || undefined }, { ip: await clientIp() }));
+}
+
+/** The Accountant's terms and credit limit form (QA loop 2026-12-03, B4-11). */
+export async function setCompanyCreditAction(f: FormData) {
+  const { actor } = await requireStaff();
+  const id = int(f, 'id');
+  await run(`/admin/accounts/${id}`, 'Saved.', async () => setCompanyCredit(actor, id, { paymentTermsDays: days(f, 'termsDays'), creditLimitCents: str(f, 'creditLimit') ? readable(cents(f, 'creditLimit')) : 0 }, { ip: await clientIp() }));
 }
 
 export async function createInvoiceAction(f: FormData) {
@@ -328,7 +342,10 @@ export async function releaseHoldAction(f: FormData) {
 
 export async function setRateAction(f: FormData) {
   const { actor } = await requireStaff();
-  await run('/admin/finance/rates', 'Rate saved.', async () => setRate(actor, { currency: str(f, 'currency'), rateDate: str(f, 'rateDate'), rate: Number(str(f, 'rate')) }, { ip: await clientIp() }));
+  // "0,65" is read as 0.65 like money fields; "1e-5" is refused; a big jump needs the tick (QA loop 2026-12-03, B4-15, B4-17, B4-30)
+  const typed = str(f, 'rate').replace(/^(\d+),(\d+)$/, '$1.$2');
+  const rate = /^\d*\.?\d+$/.test(typed) ? Number(typed) : NaN;
+  await run('/admin/finance/rates', 'Rate saved.', async () => setRate(actor, { currency: str(f, 'currency'), rateDate: str(f, 'rateDate'), rate, confirmed: f.get('confirmed') === 'on' }, { ip: await clientIp() }));
 }
 
 export async function setCurrencyAction(f: FormData) {

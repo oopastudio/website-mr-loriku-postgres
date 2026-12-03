@@ -129,7 +129,7 @@ describe('F-14, F-15 staff', () => {
     const { staff: s } = await freshStaff(owner, 'cashier');
     await expect(assignRole(owner, s.id, 'cashier', null)).rejects.toThrow(/already have that role/);
     await deactivateStaff(owner, s.id);
-    await expect(resetCredentials(owner, s.id, { pin: String(1000 + Math.floor(Math.random() * 8999)) })).rejects.toThrow(/deactivated/);
+    await expect(resetCredentials(owner, s.id, { newPin: true })).rejects.toThrow(/deactivated/);
   });
 });
 

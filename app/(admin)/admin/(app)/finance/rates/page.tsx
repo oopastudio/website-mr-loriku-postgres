@@ -51,6 +51,8 @@ export default async function RatesPage({ searchParams }: { searchParams: FlashP
           <label>{tr('Currency')} <select name="currency">{foreign.map((c) => <option key={c.code}>{c.code}</option>)}</select></label>
           <label>{tr('Date')} <input name="rateDate" type="date" required max={today} defaultValue={today} /></label>
           <label>{tr('USD for 1 unit')} <input name="rate" inputMode="decimal" required placeholder="0.65" style={{ width: 130 }} /></label>
+          {/* Needed only when the rate is more than 10 times up or down from the last one (QA loop 2026-12-03, B4-15) */}
+          <label className="adm-check"><input type="checkbox" name="confirmed" /> {tr('The rate is right')}</label>
           <button className="adm-btn">{tr('Save rate')}</button>
         </form>
       )}

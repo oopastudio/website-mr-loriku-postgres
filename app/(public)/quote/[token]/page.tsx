@@ -15,6 +15,9 @@ const dayOf = (d: string, lang?: string) => {
   const [y, m, day] = d.slice(0, 10).split('-');
   return `${Number(day)} ${TET_MONTHS[Number(m) - 1]} ${y}`;
 };
+// A website request's line note can hold the staff-only path of the customer's photo: the customer can't open it
+// and its length widened the page at 390 px, so it is left out; long links wrap (QA loop 2026-12-03, W4-5, W4-14)
+const lineNote = (n: string | null) => n?.split(' · ').filter((p) => !/^Photo: \/admin\//.test(p)).join(' · ') || null;
 const STATUS = { converted: 'You accepted this quote. Your order is on its way through.', declined: 'This quote was declined.', expired: 'This quote has expired. Ask us for a new one.', draft: 'This quote isn’t ready yet.', accepted: 'Accepted.' } as const;
 
 /** The quote a customer opens from the link in our email: read it, then accept (it becomes an order) or decline. */
@@ -46,7 +49,7 @@ export default async function QuotePage({ params, searchParams }: { params: Prom
               <table className="ml-portal__table">
                 <thead><tr><th>{tr('Item')}</th><th className="num">{tr('Qty')}</th><th className="num">{tr('Each')}</th><th className="num">{tr('Total')}</th></tr></thead>
                 <tbody>
-                  {lines.map((l) => <tr key={l.id}><td>{l.title}{l.note && <><br /><small>{l.note}</small></>}</td><td className="num">{l.quantity}</td><td className="num">{money(l.unitPriceCents)}</td><td className="num">{money(l.quantity * l.unitPriceCents)}</td></tr>)}
+                  {lines.map((l) => { const note = lineNote(l.note); return <tr key={l.id}><td style={{ overflowWrap: 'anywhere' }}>{l.title}{note && <><br /><small>{note}</small></>}</td><td className="num">{l.quantity}</td><td className="num">{money(l.unitPriceCents)}</td><td className="num">{money(l.quantity * l.unitPriceCents)}</td></tr>; })}
                   {quote.discountCents > 0 && <tr><td colSpan={3}>{tr('Discount')}</td><td className="num">{money(-quote.discountCents)}</td></tr>}
                   <tr><td colSpan={3}><b>{tr('Total')}</b></td><td className="num"><b>{money(quote.totalCents)}</b></td></tr>
                   {quote.depositDueCents > 0 && <tr><td colSpan={3}>{tr('Deposit to start')}</td><td className="num">{money(quote.depositDueCents)}</td></tr>}

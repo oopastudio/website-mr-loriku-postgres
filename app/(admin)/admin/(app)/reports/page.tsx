@@ -208,6 +208,8 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
         {['sales', 'tenders', 'products', 'stock', 'profit'].includes(key) && <label>{tr('Location')}<select name="location" defaultValue={sp.location ?? ''}><option value="">{tr('All')}</option>{locations.map((l) => <option key={l.id} value={l.id}>{l.code}</option>)}</select></label>}
         <button className="adm-btn ghost">{tr('Show')}</button>
       </form>
+      {/* A reversed range said only "No sales in this range." (QA loop 2026-12-03, B4-25) */}
+      {from > to && key !== 'stock' && key !== 'payables' && key !== 'receivables' && !access.ownOnly && <p className="adm-msg bad">{tr('From is after To. Swap the dates and press Show.')}</p>}
       <div className="adm-table-wrap">{body}</div>
     </>
   );
