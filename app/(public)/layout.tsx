@@ -22,7 +22,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 
   return (
     <html lang="en">
-      <body className={`page-width-narrow card-hover-effect-scale${christmasDecorOn() ? ' ml-xmas' : ''}`} data-page={pageKind(path)}>
+      <body className={`page-width-narrow card-hover-effect-scale${christmasDecorOn() ? ' ml-xmas' : ''}${/^\/embroidery(\/|$)/.test(path) ? ' ml-focus' : ''}`} data-page={pageKind(path)}>
         <a className="skip-to-content-link button-secondary" href="#MainContent">
           Skip to content
         </a>

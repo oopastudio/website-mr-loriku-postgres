@@ -216,3 +216,22 @@
 .ml-emb__choice-text .ml-emb__why { margin: 0; color: #666; }
 .ml-emb__why a { display: inline-flex; align-items: center; min-height: 44px; margin-block: -12px; color: #111; font-weight: 600; }
 .ml-emb__view.is-zoomed svg path { vector-effect: non-scaling-stroke; }
+
+/* Focused wizard page (Han, 3 Dec 2026): no shop header, footer, WhatsApp bubble or popups; a slim bar instead */
+body.ml-focus #header-group, body.ml-focus .page-wrapper > footer, body.ml-focus .ml-wa { display: none !important; }
+.ml-focusbar { display: none; }
+body.ml-focus .ml-focusbar { display: block; position: sticky; top: 0; z-index: 20; background: #fff; border-bottom: 1px solid #e5e5e5; }
+.ml-focusbar__in { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 64px; padding-block: 8px; }
+.ml-focusbar__logo { display: inline-flex; align-items: center; min-height: 44px; color: #111; font-weight: 700; text-decoration: none; }
+.ml-focusbar__logo img { display: block; height: 32px; width: auto; }
+.ml-focusbar__links { display: flex; align-items: center; gap: 24px; }
+.ml-focusbar__links a { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; color: #111; font-size: 0.9375rem; text-decoration: none; }
+.ml-focusbar__links a:hover { color: #555; }
+.ml-focusbar__links a span { text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 599px) {
+  .ml-focusbar__in { min-height: 56px; }
+  .ml-focusbar__links { gap: 16px; }
+  .ml-focusbar__links a { font-size: 0.875rem; }
+  .ml-focusbar__links a:first-child { font-size: 0; } /* "WhatsApp us" only */
+  .ml-focusbar__links a:first-child span { font-size: 0.875rem; }
+}

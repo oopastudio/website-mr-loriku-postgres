@@ -1,3 +1,4 @@
+import { FocusBar } from '@/components/embroidery/FocusBar';
 import { EmbroideryWizard } from '@/components/embroidery/EmbroideryWizard.client';
 import { embroideryPrices, storePositions } from '@/lib/embroidery';
 import { MAX_ITEMS } from '@/lib/embroidery-shared';
@@ -19,11 +20,14 @@ export default async function EmbroideryPage({ searchParams }: { searchParams: P
   const qty = Math.max(1, Math.min(MAX_ITEMS, Math.floor(Number(one(sp.qty))) || 1));
   const prices = embroideryPrices();
   return (
+    <>
+    <FocusBar />
     <div className="ml-sec ml-emb">
       <div className="ml-wrap ml-emb__wrap">
         <h1 className="ml-title ml-emb__title">Order embroidery</h1>
         <EmbroideryWizard prices={prices} storePositions={storePositions()} start={{ product, variant, qty }} />
       </div>
     </div>
+    </>
   );
 }

@@ -7,7 +7,7 @@ import { Select } from '@/components/ui/Select.client';
 import { LeaveConfirm, useLeaveGuard } from './LeaveConfirm.client';
 import type { EmbProduct, EmbProductHit } from '@/app/api/embroidery/products/route';
 import {
-  EMB_GROUP, EMB_JOB, MAX_ITEMS, MAX_LOGOS, MAX_POSITIONS, NAME_MAX, NOTE_MAX, OWN_TYPES, PNG_ONLY, TEXT_MAX, looksLikePng, money,
+  EMB_GROUP, EMB_JOB, MAX_ITEMS, MAX_LOGOS, MAX_POSITIONS, NAME_MAX, OWN_TYPES, PNG_ONLY, TEXT_MAX, looksLikePng, money,
   sizeCm, sizeFraction, sizeWords, placementCm,
   type EmbJob, type EmbPrices, type LogoSource,
 } from '@/lib/embroidery-shared';
@@ -58,7 +58,6 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
   const [paste, setPaste] = useState('');
   const [textPos, setTextPos] = useState('');
   const [textSize, setTextSize] = useState<number | null>(prices.text[0]?.id ?? null);
-  const [note, setNote] = useState('');
   // (Han, 3 Dec 2026) The position the preview is zoomed in on
   const [zoom, setZoom] = useState<{ pos: string } | null>(null);
 
@@ -291,7 +290,7 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
       own: kind === 'own', items: itemsLabel, count,
       logos: logos.map((l) => ({ source: l.source, file: l.source === 'upload' ? l.file?.path ?? null : null, size: l.size, positions: l.positions })),
       text: textMode === 'same' ? text.trim() : '', textSize: textOn ? textS?.id ?? null : null,
-      names: textMode === 'each' ? filled : [], textPosition: textOn ? textAt : '', note: note.trim(),
+      names: textMode === 'each' ? filled : [], textPosition: textOn ? textAt : '', note: '',
     };
     if (kind === 'store') {
       for (const { p, v, n } of storeLines) {
@@ -616,11 +615,7 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
             )}
           </fieldset>
 
-          <div className="ml-acct__field">
-            <label htmlFor="emb-note">Anything else? <span className="ml-acct__opt">(optional)</span></label>
-            <textarea id="emb-note" className="ml-emb__textarea" maxLength={NOTE_MAX} rows={3} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Thread colours, anything we should know…" />
-          </div>
-
+          {/* (Han, 3 Dec 2026: the "Anything else?" note is removed; the proof step covers details) */}
           {error && <p className="ml-acct__alert" role="alert">{error}</p>}
           <div className="ml-emb__nav">
             <button type="button" className="ml-emb__link" onClick={() => go(1)}>Back</button>
