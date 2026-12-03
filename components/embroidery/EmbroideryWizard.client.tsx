@@ -176,15 +176,17 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
     return `${o >= 0 && many ? `${logoName(o)} · ` : ''}${sizeWords(what.label)}${cm ? `, ${cm} cm wide${capped}` : ''}`;
   })();
   const zoomTo = (pos: string) => setZoom({ pos });
-  // A position belongs to one logo: tapping it adds it to the logo being edited (moving it from another logo),
-  // or removes it when it's already there
+  // (Han, 3 Dec 2026: one logo or one text per position.) Tapping a free spot adds it to the logo being edited;
+  // tapping one of its own spots removes it. A spot that holds another logo or the text is taken: free it there first.
+  const textHere = (p: string) => textMode !== 'none' && textAt === p;
+  const takenFor = (p: string, k: number) => logos.some((l, i) => i !== k && l.positions.includes(p)) || textHere(p);
   const togglePos = (p: string, k = active) =>
     setLogos((ls) => {
       const target = ls[k];
       if (!target) return ls;
       if (target.positions.includes(p)) return ls.map((l, i) => (i === k ? { ...l, positions: l.positions.filter((x) => x !== p) } : l));
-      if (target.positions.length >= MAX_POSITIONS) return ls;
-      return ls.map((l, i) => (i === k ? { ...l, positions: [...l.positions, p] } : { ...l, positions: l.positions.filter((x) => x !== p) }));
+      if (target.positions.length >= MAX_POSITIONS || ls.some((l, i) => i !== k && l.positions.includes(p)) || textHere(p)) return ls;
+      return ls.map((l, i) => (i === k ? { ...l, positions: [...l.positions, p] } : l));
     });
   const addLogo = () => {
     if (logos.length >= MAX_LOGOS) return;
@@ -516,10 +518,11 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
                     {allPositions.map((p) => {
                       const on = l.positions.includes(p);
                       const o = others(p);
+                      const taken = !on && takenFor(p, k); // (Han, 3 Dec 2026: one per position)
                       return (
-                        <button key={p} type="button" aria-pressed={on} className="ml-emb__chip" disabled={!on && l.positions.length >= MAX_POSITIONS}
-                          title={o >= 0 ? `Used by ${logoName(o)}; choosing it here moves it` : undefined} onClick={() => { togglePos(p, k); zoomTo(p); }} onFocus={() => zoomTo(p)}>
-                          {p}{o >= 0 && <small> · {logoName(o)}</small>}
+                        <button key={p} type="button" aria-pressed={on} className="ml-emb__chip" disabled={taken || (!on && l.positions.length >= MAX_POSITIONS)}
+                          title={taken ? `${o >= 0 ? logoName(o) : 'The text'} is here. Remove it there first.` : undefined} onClick={() => { togglePos(p, k); zoomTo(p); }} onFocus={() => zoomTo(p)}>
+                          {p}{o >= 0 ? <small> · {logoName(o)}</small> : textHere(p) && !on ? <small> · Text</small> : null}
                         </button>
                       );
                     })}
