@@ -104,19 +104,20 @@
 /* Garment views: front, back, left side, right side (arms on the side views) */
 .ml-emb__preview { display: flex; flex-direction: column; gap: 8px; }
 .ml-emb__views { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
-.ml-emb__view { margin: 0; padding: 8px 8px 12px; border-radius: 12px; background: var(--ml-beige, #efebe6); text-align: center; }
-.ml-emb__view svg { display: block; width: 100%; height: auto; max-height: 240px; }
-.ml-emb__view svg path { fill: #fff; stroke: #8a8a8a; stroke-width: 1.5; stroke-linejoin: round; }
-.ml-emb__view svg path.is-shade { fill: #f6f4f1; }
+.ml-emb__view { margin: 0; padding: 4px 4px 10px; border-radius: 12px; background: var(--ml-beige, #efebe6); text-align: center; } /* tighter (Han, 3 Dec 2026: better canvas) */
+.ml-emb__view svg { display: block; width: 100%; height: auto; max-height: 360px; overflow: hidden; } /* (Han, 3 Dec 2026: better canvas) larger drawing */
+/* (Han, 3 Dec 2026: better mockup) the fabric colour comes from --g-* variables set by GarmentViews; white by default */
+.ml-emb__view svg path { fill: var(--g-fill, #fff); stroke: var(--g-line, #8a8a8a); stroke-width: 1.5; stroke-linejoin: round; }
+.ml-emb__view svg path.is-shade { fill: var(--g-shade, #f6f4f1); }
 .ml-emb__view svg path.is-cut { fill: var(--ml-beige, #efebe6); }
 .ml-emb__view svg path.is-line { fill: none; }
 .ml-emb__view figcaption { margin-top: 4px; font-size: 0.8125rem; font-weight: 600; }
 .ml-emb__spot { cursor: pointer; }
-.ml-emb__spot rect { fill: transparent; stroke: #9a9a9a; stroke-width: 1.25; stroke-dasharray: 3 2; }
+.ml-emb__spot rect { fill: transparent; stroke: var(--g-spot, #9a9a9a); stroke-width: 1.25; stroke-dasharray: 3 2; }
 .ml-emb__spot rect.ml-emb__hit { stroke: none; fill: transparent; } /* tap area (Han, 3 Dec 2026) */
-.ml-emb__spot:hover rect:not(.ml-emb__hit) { stroke: #111; }
+.ml-emb__spot:hover rect:not(.ml-emb__hit) { stroke: var(--g-thread, #111); }
 .ml-emb__spot.is-on rect:not(.ml-emb__hit) { fill: #e8501f; stroke: #e8501f; stroke-dasharray: none; }
-.ml-emb__spot text { fill: #111; font-size: 13px; font-weight: 700; pointer-events: none; }
+.ml-emb__spot text { fill: var(--g-thread, #111); font-size: 13px; font-weight: 700; pointer-events: none; }
 .ml-emb__key { display: inline-grid; place-items: center; width: 22px; height: 16px; margin: 0 4px 0 8px; border-radius: 4px; vertical-align: -3px; font-size: 10px; font-weight: 700; color: #111; }
 .ml-emb__key:first-child { margin-left: 0; }
 .ml-emb__key.is-on { background: #e8501f; }
@@ -131,10 +132,10 @@
 .ml-studio__side-svg path.is-arm { fill: #e9e2d8; }
 .ml-studio__side-svg path.is-line { fill: none; }
 .ml-studio__canvas > img[hidden] { display: none; }
-.ml-emb__view svg path.is-sleeve, .ml-studio__side-svg path.is-sleeve { fill: #fbfaf8; }
-.ml-emb__view svg path.is-soft, .ml-studio__side-svg path.is-soft { stroke: #c4c4c4; stroke-width: 1.2; }
+.ml-emb__view svg path.is-sleeve, .ml-studio__side-svg path.is-sleeve { fill: var(--g-sleeve, #fbfaf8); }
+.ml-emb__view svg path.is-soft, .ml-studio__side-svg path.is-soft { stroke: var(--g-soft, #c4c4c4); stroke-width: 1.2; }
 
-.ml-emb__view svg path.is-btn, .ml-studio__side-svg path.is-btn { fill: #c4c4c4; stroke: none; }
+.ml-emb__view svg path.is-btn, .ml-studio__side-svg path.is-btn { fill: var(--g-btn, #c4c4c4); stroke: none; }
 
 /* Design step: choices on the left, the garment preview on the right and kept in view while scrolling (Han, 3 Dec 2026) */
 @media (min-width: 990px) {
@@ -195,7 +196,7 @@
 .ml-emb__view.is-zoomed svg { max-height: min(560px, calc(100dvh - 240px)); }
 .ml-emb__view .ml-emb__spot rect { vector-effect: non-scaling-stroke; }
 .ml-emb__mark rect { fill: #e8501f; fill-opacity: .85; }
-.ml-emb__mark text { fill: #111; font-weight: 700; }
+.ml-emb__mark text { fill: var(--g-thread, #111); font-weight: 700; }
 @media (prefers-reduced-motion: reduce) { .ml-emb__zoom { transition: none; } }
 
 /* (Han, 3 Dec 2026) Legend and how-to under the garment views */
@@ -242,7 +243,22 @@ body.ml-focus .ml-focusbar { display: block; position: sticky; top: 0; z-index: 
 .ml-emb__adds { display: flex; flex-wrap: wrap; gap: 12px; }
 /* (Han, 3 Dec 2026) Text on the preview: real words, thread-dark; faint until typed; flip through names */
 .ml-emb__mark text { font-family: var(--font-body--family, system-ui), sans-serif; }
-.ml-emb__mark text.is-placeholder { fill: #9a9a9a; font-weight: 600; }
+.ml-emb__mark text.is-placeholder { fill: var(--g-ph, #9a9a9a); font-weight: 600; }
 .ml-emb__names-nav { display: flex; align-items: center; gap: 8px; margin: 8px 0 0; font-size: 0.875rem; }
 .ml-emb__step-btn { display: inline-grid; place-items: center; width: 44px; height: 44px; border: 1px solid #d0d0d0; border-radius: 999px; background: #fff; color: #111; font-size: 1.25rem; line-height: 1; cursor: pointer; }
 .ml-emb__step-btn:hover { border-color: #111; }
+
+/* (Han, 3 Dec 2026: better mockup) Garment detail: dashed topstitching a little darker than the fabric, rib knit on
+   the collar and sleeve bands, subtle seams, and soft shading shapes (filled inline with gradients, no outline) */
+.ml-emb__view svg path.is-stitch, .ml-studio__side-svg path.is-stitch { fill: none; stroke: var(--g-stitch, #bdbab5); stroke-width: .8; stroke-dasharray: 2.2 1.6; stroke-linecap: round; }
+.ml-emb__view svg path.is-rib, .ml-studio__side-svg path.is-rib { fill: none; stroke: var(--g-soft, #c4c4c4); stroke-width: .6; stroke-opacity: .8; }
+.ml-emb__view svg path.is-seam, .ml-studio__side-svg path.is-seam { stroke-width: .9; }
+.ml-emb__view svg path.is-tone, .ml-studio__side-svg path.is-tone { stroke: none; }
+.ml-emb__view svg path.is-eyelet, .ml-studio__side-svg path.is-eyelet { fill: var(--g-shade, #f6f4f1); stroke: var(--g-line, #8a8a8a); stroke-width: .9; }
+.ml-emb__view svg path.is-inner, .ml-studio__side-svg path.is-inner { fill: var(--g-inner, #ebe7e1); } /* inside of the neck */
+.ml-emb__depth, .ml-emb__floor { pointer-events: none; }
+.ml-studio__side-svg path.is-stitch, .ml-studio__side-svg path.is-rib { vector-effect: non-scaling-stroke; }
+/* (Han, 3 Dec 2026: better canvas) at desktop the four cards share the sticky column, so they fit the screen height */
+@media (min-width: 990px) {
+  .ml-emb__panel--design .ml-emb__view:not(.is-zoomed) svg { max-height: min(340px, calc(50dvh - 150px)); }
+}

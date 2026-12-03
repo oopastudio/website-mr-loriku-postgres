@@ -2,7 +2,7 @@
 
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { useCart } from '@/lib/cart';
-import { GarmentViews, garmentShape, spotView } from './GarmentViews.client';
+import { GarmentViews, garmentHex, garmentShape, spotView } from './GarmentViews.client';
 import { Select } from '@/components/ui/Select.client';
 import { LeaveConfirm, useLeaveGuard } from './LeaveConfirm.client';
 import type { EmbProduct, EmbProductHit } from '@/app/api/embroidery/products/route';
@@ -159,6 +159,14 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
   const shape = garmentShape(kind === 'own' ? ownType : null);
   // (Han, 3 Dec 2026) Real sizes on the preview: each mark's width as a share of the garment's width
   const garmentType = kind === 'own' ? ownType : 'shirt';
+  // (Han, 3 Dec 2026: better mockup) The preview in the garment's colour: a store item's chosen colour (the first
+  // line being ordered, else the first item's colour picker); own items stay white
+  const firstLine = storeLines[0];
+  const shownItem = firstLine?.p ?? chosen[0];
+  const shownCi = shownItem ? colourIndex(shownItem) : -1;
+  const garmentColour = kind === 'store' && shownItem && shownCi >= 0
+    ? garmentHex(firstLine ? firstLine.v.options[shownCi] : colour[shownItem.handle], shownItem.title)
+    : '#ffffff';
   const cmOf = (label?: string) => (label ? sizeCm(label) : null);
   const marks: Record<string, number> = {};
   for (const { l, size } of logoLines) { const cm = cmOf(size?.label); if (cm) for (const p of l.positions) marks[p] = sizeFraction(placementCm(cm, p, garmentType), garmentType); }
@@ -458,7 +466,7 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
           <h2 id="emb-s2">Your design</h2>
           {shape && (
             <div className="ml-emb__preview">
-              <GarmentViews shape={shape} garmentType={garmentType} positions={allPositions} logo={positions} textAt={textOn || textMode !== 'none' ? textAt : null} onToggle={(p) => logoOn && togglePos(p)}
+              <GarmentViews shape={shape} garmentType={garmentType} colour={garmentColour} positions={allPositions} logo={positions} textAt={textOn || textMode !== 'none' ? textAt : null} onToggle={(p) => logoOn && togglePos(p)}
                 labels={many ? Object.fromEntries(logos.flatMap((l, k) => l.positions.map((p) => [p, String(k + 1)]))) : undefined}
                 images={Object.fromEntries(logos.flatMap((l) => (l.preview ? l.positions.map((p) => [p, l.preview!]) : [])))}
                 zoomAt={zoomAt} marks={marks} textSample={textMode === 'same' ? text.trim() : textMode === 'each' ? shownName?.name : ''}
