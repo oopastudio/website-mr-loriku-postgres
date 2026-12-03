@@ -79,6 +79,17 @@ export const sizeWords = (label: string) => label.replace(/\s*logo$/i, '');
 /** Garment width across the chest (or the cap's front panel, the bag's face), in cm, by item type. Store items
  *  are shirts and polos. Fixed references for the preview only. */
 export const GARMENT_WIDTH_CM: Record<string, number> = { shirt: 50, jacket: 56, vest: 56, apron: 60, cap: 20, bag: 40, other: 50 };
+// (Han, 3 Dec 2026: logos must look real on the preview.) The widest a logo or text is stitched at each spot:
+// a "Large" logo on the chest is stitched at chest size, not 20 cm. Industry-typical widths, in cm.
+const MAX_AT_CM: [RegExp, number][] = [
+  [/chest|pocket/i, 10], [/arm|sleeve/i, 8], [/neck/i, 8], [/^back$/i, 28], [/^front$/i, 25], [/side/i, 6],
+];
+const CAP_MAX_CM: Record<string, number> = { Front: 12, Back: 7, Side: 6 };
+/** How wide a mark of `cm` is actually stitched at `position` on this item type. */
+export function placementCm(cm: number, position: string, type: string | null): number {
+  const max = type === 'cap' ? CAP_MAX_CM[position] : MAX_AT_CM.find(([re]) => re.test(position))?.[1];
+  return max ? Math.min(cm, max) : cm;
+}
 /** The share of the garment's width a mark `cm` wide takes, 0–1 (Han, 3 Dec 2026). */
 export function sizeFraction(cm: number, type: string | null): number {
   const across = GARMENT_WIDTH_CM[type ?? 'shirt'] ?? GARMENT_WIDTH_CM.shirt;

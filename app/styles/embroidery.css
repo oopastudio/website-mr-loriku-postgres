@@ -105,7 +105,7 @@
 .ml-emb__preview { display: flex; flex-direction: column; gap: 8px; }
 .ml-emb__views { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .ml-emb__view { margin: 0; padding: 8px 8px 12px; border-radius: 12px; background: var(--ml-beige, #efebe6); text-align: center; }
-.ml-emb__view svg { display: block; width: 100%; height: auto; max-height: 180px; }
+.ml-emb__view svg { display: block; width: 100%; height: auto; max-height: 240px; }
 .ml-emb__view svg path { fill: #fff; stroke: #8a8a8a; stroke-width: 1.5; stroke-linejoin: round; }
 .ml-emb__view svg path.is-shade { fill: #f6f4f1; }
 .ml-emb__view svg path.is-cut { fill: var(--ml-beige, #efebe6); }
@@ -137,7 +137,7 @@
 
 /* Design step: choices on the left, the garment preview on the right and kept in view while scrolling (Han, 3 Dec 2026) */
 @media (min-width: 990px) {
-  .ml-emb__panel--design { display: grid; grid-template-columns: minmax(0, 1fr) 400px; column-gap: 48px; row-gap: 24px; align-items: start; }
+  .ml-emb__panel--design { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 48px; /* wider preview (Han, 3 Dec 2026) */ row-gap: 24px; align-items: start; }
   .ml-emb__panel--design > * { grid-column: 1; }
   .ml-emb__panel--design > .ml-emb__preview { grid-column: 2; grid-row: 1 / span 20; position: sticky; top: 96px; }
   .ml-emb__panel--design .ml-emb__views { grid-template-columns: repeat(2, 1fr); }
@@ -191,7 +191,7 @@
 .ml-emb__views.is-zoomed { grid-template-columns: 1fr; }
 .ml-emb__view[hidden] { display: none; }
 .ml-emb__view.is-zoomed { cursor: zoom-out; }
-.ml-emb__view.is-zoomed svg { max-height: 400px; }
+.ml-emb__view.is-zoomed svg { max-height: min(560px, calc(100dvh - 240px)); }
 .ml-emb__view .ml-emb__spot rect { vector-effect: non-scaling-stroke; }
 .ml-emb__mark rect { fill: #e8501f; fill-opacity: .85; }
 .ml-emb__mark text { fill: #111; font-weight: 700; }

@@ -2,7 +2,7 @@ import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { GARMENT_WIDTH_CM, isPng, looksLikePng, sizeCm, sizeFraction, sizeWords } from '@/lib/embroidery-shared';
+import { GARMENT_WIDTH_CM, placementCm, isPng, looksLikePng, sizeCm, sizeFraction, sizeWords } from '@/lib/embroidery-shared';
 
 // Han, 3 Dec 2026: logos are PNG only (checked by the file's bytes), and the preview shows each logo at its real
 // size as a share of the garment's width.
@@ -75,5 +75,17 @@ describe('logo size on the preview', () => {
     expect(sizeFraction(30, 'cap')).toBe(1); // never wider than the garment
     expect(sizeFraction(7, 'unknown')).toBeCloseTo(0.14);
     expect(sizeFraction(0, 'shirt')).toBe(0);
+  });
+});
+
+// (Han, 3 Dec 2026: logos must look real) a size is stitched no wider than its spot allows
+describe('placementCm', () => {
+  it('caps each spot at a realistic width', () => {
+    expect(placementCm(20, 'Left chest', 'shirt')).toBe(10);
+    expect(placementCm(7, 'Left chest', 'shirt')).toBe(7);
+    expect(placementCm(20, 'Back', 'shirt')).toBe(20);
+    expect(placementCm(20, 'Left arm', null)).toBe(8);
+    expect(placementCm(20, 'Back of neck', 'shirt')).toBe(8);
+    expect(placementCm(20, 'Front', 'cap')).toBe(12);
   });
 });

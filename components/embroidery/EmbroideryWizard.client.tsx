@@ -8,7 +8,7 @@ import { LeaveConfirm, useLeaveGuard } from './LeaveConfirm.client';
 import type { EmbProduct, EmbProductHit } from '@/app/api/embroidery/products/route';
 import {
   EMB_GROUP, EMB_JOB, MAX_ITEMS, MAX_LOGOS, MAX_POSITIONS, NAME_MAX, NOTE_MAX, OWN_TYPES, PNG_ONLY, TEXT_MAX, looksLikePng, money,
-  sizeCm, sizeFraction, sizeWords,
+  sizeCm, sizeFraction, sizeWords, placementCm,
   type EmbJob, type EmbPrices, type LogoSource,
 } from '@/lib/embroidery-shared';
 
@@ -159,9 +159,9 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
   const garmentType = kind === 'own' ? ownType : 'shirt';
   const cmOf = (label?: string) => (label ? sizeCm(label) : null);
   const marks: Record<string, number> = {};
-  for (const { l, size } of logoLines) { const cm = cmOf(size?.label); if (cm) for (const p of l.positions) marks[p] = sizeFraction(cm, garmentType); }
+  for (const { l, size } of logoLines) { const cm = cmOf(size?.label); if (cm) for (const p of l.positions) marks[p] = sizeFraction(placementCm(cm, p, garmentType), garmentType); }
   const textCm = cmOf(textS?.label);
-  if (textMode !== 'none' && textAt && textCm) marks[textAt] = sizeFraction(textCm, garmentType);
+  if (textMode !== 'none' && textAt && textCm) marks[textAt] = sizeFraction(placementCm(textCm, textAt, garmentType), garmentType);
   const zoomAt = zoom && shape && allPositions.includes(zoom.pos) && spotView(shape, zoom.pos) ? zoom.pos : null;
   const zoomInfo = (() => {
     if (!zoomAt) return '';
@@ -169,8 +169,11 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
     const isText = o < 0 && textMode !== 'none' && textAt === zoomAt;
     const what = o >= 0 ? prices.logo.find((x) => x.id === logos[o].size) : isText ? textS : null;
     if (!what) return 'Nothing here yet';
-    const cm = cmOf(what.label);
-    return `${o >= 0 && many ? `${logoName(o)} · ` : ''}${sizeWords(what.label)}${cm ? `, ${cm} cm wide` : ''}`;
+    const full = cmOf(what.label);
+    const cm = full ? placementCm(full, zoomAt, garmentType) : null;
+    // say so when the spot is smaller than the size chosen (Han, 3 Dec 2026)
+    const capped = full && cm && cm < full ? ` (the most that fits on the ${zoomAt.toLowerCase()})` : '';
+    return `${o >= 0 && many ? `${logoName(o)} · ` : ''}${sizeWords(what.label)}${cm ? `, ${cm} cm wide${capped}` : ''}`;
   })();
   const zoomTo = (pos: string) => setZoom({ pos });
   // A position belongs to one logo: tapping it adds it to the logo being edited (moving it from another logo),

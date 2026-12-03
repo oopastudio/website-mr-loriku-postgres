@@ -108,8 +108,8 @@ export function Outline({ shape, view }: { shape: Shape; view: View }) {
 // zooms in on it (CSS scale with the origin at the spot) and the marks there are drawn at their real size: a share
 // of the garment's width (sizeFraction) times the drawing's width across the chest, in drawing units.
 const ACROSS: Record<Shape, number> = { top: 84, cap: 120 }; // top: chest x 58–142; cap: front panel x 40–160
-const ZOOM: Record<Shape, number> = { top: 2.4, cap: 1.8 };
-const ZOOM_WIDE = 1.6; // a top's back: a large logo there needs more of the garment around it
+const ZOOM: Record<Shape, number> = { top: 1.6, cap: 1.3 }; // (Han, 3 Dec 2026: keep the whole garment in sight)
+const ZOOM_WIDE = 1.15; // a top's back: a large logo there needs more of the garment around it
 
 /** Scale `k` about the spot (transform-origin at the spot), and bring the spot to the middle of the view so the
  *  area around it shows. Written out as one translate–scale–translate so that moving from one spot to another
