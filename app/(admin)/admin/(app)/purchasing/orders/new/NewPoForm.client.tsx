@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { ArrowRight, Building2, Check, ChevronDown, MapPin, Package, Search, X } from 'lucide-react';
 import { createPoAction, searchPoItemsAction } from '../../actions';
 import type { PoPickRow } from '../../data';
+import { moneyCents } from '@/lib/money-input';
 
 type Supplier = { id: number; name: string; currency: string; termsDays: number };
 type Location = { id: number; code: string; name: string };
@@ -18,7 +19,8 @@ export type NewPoLabels = Record<
 >;
 
 const fill = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k) => String(v[k] ?? ''));
-const toMinor = (s: string) => { const n = Number(String(s).replace(/[,\s$]/g, '')); return Number.isFinite(n) ? Math.round(n * 100) : 0; };
+// The running total reads "8,50" as $8.50, the same as the server (QA loop 2026-12-03, SO3-1)
+const toMinor = (s: string) => { const n = moneyCents(s); return Number.isNaN(n) ? 0 : n; };
 const fmt = (minor: number, currency: string) => {
   const v = (minor / 100).toLocaleString('en-AU', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   return currency === 'USD' ? `$${v}` : `${v} ${currency}`;

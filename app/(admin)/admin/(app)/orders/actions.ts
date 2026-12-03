@@ -9,6 +9,7 @@ import { PermissionDenied } from '@/lib/permissions';
 import { ApprovalError, REASONS, requestApproval } from '@/modules/approvals/service';
 import { cancelOrder, changeDeposit, handOver, markReady, markSpecialOrder, OrderError, staffDecision, type HandoverPayment } from '@/modules/orders/checkout';
 import { createDocket, FulfilmentError } from '@/modules/orders/fulfilment';
+import { MONEY_INPUT_ERROR, moneyCents } from '@/lib/money-input';
 
 // Server actions for portal, staff-placed and exchange orders. Every one re-checks the permission in the
 // module it calls; errors come back as ?error= on the order page.
@@ -16,7 +17,7 @@ import { createDocket, FulfilmentError } from '@/modules/orders/fulfilment';
 const str = (f: FormData, k: string) => String(f.get(k) ?? '').trim();
 const int = (f: FormData, k: string) => Math.round(Number(str(f, k) || 0));
 /** "12.50" → 1250 (minor units). */
-const cents = (f: FormData, k: string) => { const v = Number(str(f, k).replace(/[,\s$]/g, '')); return Number.isFinite(v) ? Math.round(v * 100) : NaN; };
+const cents = (f: FormData, k: string) => moneyCents(str(f, k)); // (QA loop 2026-12-03, SO3-1) a decimal comma is read as one
 const back = (path: string, p: Record<string, string>) => `${path}${path.includes('?') ? '&' : '?'}${new URLSearchParams(p)}`;
 const order = (id: number) => `/admin/orders/${id}`;
 
@@ -56,7 +57,10 @@ export async function changeDepositAction(f: FormData) {
   const { actor } = await requireStaff();
   const id = int(f, 'orderId');
   const amount = cents(f, 'deposit');
-  await run(order(id), amount ? `Deposit changed to $${(amount / 100).toFixed(2)}.` : 'Deposit waived.', () => changeDeposit(actor, id, amount, int(f, 'approvalId') || null));
+  await run(order(id), amount ? `Deposit changed to $${(amount / 100).toFixed(2)}.` : 'Deposit waived.', () => {
+    if (Number.isNaN(amount)) throw new OrderError(MONEY_INPUT_ERROR); // (QA loop 2026-12-03, SO3-1)
+    return changeDeposit(actor, id, amount, int(f, 'approvalId') || null);
+  });
 }
 
 export async function requestDepositApprovalAction(f: FormData) {

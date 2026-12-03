@@ -35,9 +35,13 @@ export class QuoteError extends Error {
 }
 const fail = (m: string): never => { throw new QuoteError(m); };
 
+/** `priceFrom` (QA loop 2026-12-03, SO3-6): 'typed' is a price staff chose and is kept; 'auto' (filled in by Find,
+ *  or left blank) takes the account's price, else the shop price; unset, a line at the shop price takes the
+ *  account's price and is listed in `repriced`. */
+export type QuoteLineInput = { variantId?: number | null; title: string; sku?: string | null; quantity: number; unitPriceCents: number; priceFrom?: 'typed' | 'auto'; service?: string | null; note?: string | null };
 export type QuoteInput = {
   companyId?: number | null; accountId?: number | null; customerName?: string; customerPhone?: string; customerEmail?: string;
-  lines: { variantId?: number | null; title: string; sku?: string | null; quantity: number; unitPriceCents: number; service?: string | null; note?: string | null }[];
+  lines: QuoteLineInput[];
   termsDays?: number | null; validUntil?: string; discountCents?: number; depositDueCents?: number; note?: string;
 };
 
@@ -46,9 +50,11 @@ function check(input: QuoteInput) {
   // Say what is wrong: a line with no quantity, a negative or unreadable price (QA loop 2026-12-03, O2-14)
   if (!lines.length) fail(input.lines.some((l) => l.title.trim() && l.variantId == null) ? 'Set a quantity for each line you want on the quote.' : 'Add at least one line.');
   if (lines.some((l) => !Number.isInteger(l.quantity))) fail('Quantities are whole numbers.');
-  if (lines.some((l) => Number.isNaN(l.unitPriceCents))) fail('Enter each price as an amount, like 12.50.');
-  if (lines.some((l) => l.unitPriceCents < 0)) fail('Prices can’t be negative. Enter 0 for a free line.');
-  if (lines.some((l) => !Number.isInteger(l.unitPriceCents))) fail('Enter each price as an amount, like 12.50.');
+  // The message names the line (QA loop 2026-12-03, SO3-21)
+  const unreadable = lines.find((l) => !Number.isInteger(l.unitPriceCents));
+  if (unreadable) fail(`${unreadable.title.trim()}: enter the price as an amount, like 12.50.`);
+  const negative = lines.find((l) => l.unitPriceCents < 0);
+  if (negative) fail(`${negative.title.trim()}: a price can’t be negative. Enter 0 for a free line.`);
   if (!input.companyId && !input.customerName?.trim()) fail('Choose an account or enter the customer’s name.');
   if (input.customerPhone && !normalisePhone(input.customerPhone)) fail('Enter a phone number like 7723 4567.');
   if (input.customerEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.customerEmail.trim())) fail('Enter an email address like name@example.com.');
@@ -85,6 +91,7 @@ const authorOf = (actor: Actor): Author => ({ organisationId: actor.organisation
  *  asked for on the draft still points at it (29 Nov test, M5). */
 async function writeVersion(tx: Tx, by: Author, number: string, version: number, input: QuoteInput, replaceId?: number) {
   const lines = check(input);
+  const repriced: string[] = [];
   const ids = [...new Set(lines.map((l) => l.variantId).filter((v): v is number => v != null))];
   if (ids.length) {
     const rows = await tx.select({ id: variants.id, title: variants.title, sku: variants.sku, product: products.title }).from(variants).innerJoin(products, eq(products.id, variants.productId)).where(inArray(variants.id, ids));
@@ -95,16 +102,20 @@ async function writeVersion(tx: Tx, by: Author, number: string, version: number,
       l.title = r.title && r.title !== 'Default Title' ? `${r.product} · ${r.title}` : r.product;
       l.sku = r.sku ?? null;
     }
-    // A line left at the shop price gets the account's special or price-list price (QA loop 2026-12-03, S2-1)
+    // A line left at the shop price gets the account's special or price-list price (QA loop 2026-12-03, S2-1),
+    // but a price staff typed is kept, and a change they didn't type is reported (QA loop 2026-12-03, SO3-6)
     const own = await accountPrices(tx, input.companyId, lines);
     for (const l of lines) {
       const p = l.variantId != null ? own.get(l.variantId) : undefined;
-      if (p?.own != null && l.unitPriceCents === p.shop) l.unitPriceCents = p.own;
+      if (!p || l.priceFrom === 'typed') continue;
+      if (l.priceFrom === 'auto') l.unitPriceCents = p.own ?? p.shop;
+      else if (p.own != null && l.unitPriceCents === p.shop) { l.unitPriceCents = p.own; repriced.push(l.title); }
     }
   }
   const subtotal = lines.reduce((n, l) => n + l.quantity * l.unitPriceCents, 0);
   const discount = Math.round(input.discountCents ?? 0);
-  if (discount < 0 || discount > subtotal) fail('The discount must be between nothing and the quote’s subtotal.');
+  if (discount < 0) fail('The discount can’t be negative. Leave it blank for no discount.'); // (QA loop 2026-12-03, SO3-21)
+  if (discount > subtotal) fail(`The discount can’t be more than the quote’s subtotal of $${(subtotal / 100).toFixed(2)}. Enter a smaller discount.`);
   if ((input.depositDueCents ?? 0) > subtotal - discount) fail('The deposit can’t be more than the quote.');
   const [c] = input.companyId ? await tx.select().from(companies).where(eq(companies.id, input.companyId)) : [];
   if (input.termsDays && input.companyId) {
@@ -134,7 +145,7 @@ async function writeVersion(tx: Tx, by: Author, number: string, version: number,
   }
   const [q] = await tx.select().from(quotes).where(eq(quotes.id, quoteId));
   await tx.insert(quoteLines).values(lines.map((l, i) => ({ organisationId: by.organisationId, quoteId: q.id, position: i + 1, variantId: l.variantId ?? null, title: l.title.trim(), sku: l.sku ?? null, quantity: l.quantity, unitPriceCents: l.unitPriceCents, service: l.service ?? null, note: l.note?.trim() || null })));
-  return q;
+  return Object.assign(q, { repriced });
 }
 
 export async function createQuote(actor: Actor, input: QuoteInput, opts: { idempotencyKey?: string } = {}) {
@@ -223,16 +234,21 @@ export async function quoteApprovalState(tx: Tx, q: Quote, staffId: number, give
 }
 
 /** Asks a Manager to approve what this draft gives away; the request records the lines it was asked for. */
-export async function requestQuoteApproval(actor: Actor, quoteId: number, input: { reason: string; note?: string }) {
+export async function requestQuoteApproval(actor: Actor, quoteId: number, input: { reason: string; note?: string }, opts: { idempotencyKey?: string } = {}) {
   requirePermission(actor, 'quote.create');
   return withOrg(async (tx) => {
-    const [q] = await tx.select().from(quotes).where(eq(quotes.id, quoteId));
-    if (!q || q.status !== 'draft') return fail('Only a draft needs approval.');
-    const given = await concession(tx, q);
-    return requestApproval(tx, actor, {
-      type: 'discount', refType: 'quote', refId: String(q.id), amountCents: given.total, reason: input.reason, note: input.note, locationId: null,
-      details: { number: `${q.number} version ${q.version}`, quoteId: q.id, discountCents: given.discount, belowListCents: given.below, freeTextLines: given.customLines, freeTextCents: given.custom, subtotalCents: q.subtotalCents, contentKey: await quoteContentKey(tx, q.id) },
-    });
+    const ask = async () => {
+      const [q] = await tx.select().from(quotes).where(eq(quotes.id, quoteId));
+      if (!q || q.status !== 'draft') return fail('Only a draft needs approval.');
+      const given = await concession(tx, q);
+      return requestApproval(tx, actor, {
+        type: 'discount', refType: 'quote', refId: String(q.id), amountCents: given.total, reason: input.reason, note: input.note, locationId: null,
+        details: { number: `${q.number} version ${q.version}`, quoteId: q.id, discountCents: given.discount, belowListCents: given.below, freeTextLines: given.customLines, freeTextCents: given.custom, subtotalCents: q.subtotalCents, contentKey: await quoteContentKey(tx, q.id) },
+      });
+    };
+    // The form's key makes a double-click ask once; the second click gets the first request back (QA loop 2026-12-03, SO3-2)
+    if (!opts.idempotencyKey) return ask();
+    return (await idempotent(tx, actor.organisationId, 'quote.approval', opts.idempotencyKey, { quoteId, ...input }, ask)).result;
   }, actor.organisationId);
 }
 
@@ -298,12 +314,25 @@ export async function quoteByToken(token: string) {
     const lines = await tx.select().from(quoteLines).where(eq(quoteLines.quoteId, q.id)).orderBy(asc(quoteLines.position));
     const [latest] = await tx.select({ id: quotes.id }).from(quotes).where(eq(quotes.number, q.number)).orderBy(desc(quotes.version)).limit(1);
     const expired = q.validUntil < diliDay();
-    return { quote: q, lines, superseded: latest.id !== q.id, expired, acceptable: q.status === 'sent' && latest.id === q.id && !expired, language: await recordLanguage(tx, q) };
+    // An account's quote says who it is for, as a request quote does (QA loop 2026-12-03, SO3-26)
+    const [c] = q.companyId ? await tx.select({ name: companies.name }).from(companies).where(eq(companies.id, q.companyId)) : [];
+    return { quote: q, companyName: c?.name ?? null, lines, superseded: latest.id !== q.id, expired, acceptable: q.status === 'sent' && latest.id === q.id && !expired, language: await recordLanguage(tx, q) };
   });
 }
 
-/** The customer accepts from the link: the quote becomes an order at the quoted prices. */
-export async function acceptQuote(token: string, input: { name: string; phone?: string; email?: string; fulfilment: 'pickup' | 'delivery'; deliveryAddress?: string; clientPo?: string }) {
+/** The order a quote link already became, for a second click of Accept (QA loop 2026-12-03, SO3-22). */
+export async function orderFromQuoteLink(token: string) {
+  return withOrg(async (tx) => {
+    const [q] = await tx.select({ status: quotes.status, orderId: quotes.orderId }).from(quotes).where(eq(quotes.accessToken, sha256(token)));
+    if (q?.status !== 'converted' || !q.orderId) return null;
+    const [o] = await tx.select({ number: orders.number }).from(orders).where(eq(orders.id, q.orderId));
+    return o ?? null;
+  });
+}
+
+/** The customer accepts from the link: the quote becomes an order at the quoted prices. `signedIn` is the customer accepting while signed in: the order goes on their account, so it shows in
+ *  /account (QA loop 2026-12-03, SO3-4). A company's quote is linked only for someone of that company. */
+export async function acceptQuote(token: string, input: { name: string; phone?: string; email?: string; fulfilment: 'pickup' | 'delivery'; deliveryAddress?: string; clientPo?: string }, signedIn?: { accountId: number; companyId: number | null } | null) {
   if (!input.name.trim()) fail('Enter your name.');
   if (input.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.email.trim())) fail('Enter an email address like name@example.com.');
   return withOrg(async (tx) => {
@@ -314,7 +343,8 @@ export async function acceptQuote(token: string, input: { name: string; phone?: 
     if (q.status !== 'sent') fail(`This quote is ${q.status}.`);
     if (q.validUntil < diliDay()) fail(`This quote expired on ${q.validUntil}. Ask us for a new one.`);
     if (input.fulfilment === 'delivery' && !input.deliveryAddress?.trim()) fail('Enter the delivery address.');
-    const order = await convert(tx, q, { name: input.name.trim(), phone: input.phone ? normalisePhone(input.phone) : null, email: input.email?.trim().toLowerCase() || null, fulfilment: input.fulfilment, deliveryAddress: input.deliveryAddress?.trim() || null, clientPo: input.clientPo?.trim() || null });
+    const accountId = q.accountId ?? (signedIn && (!q.companyId || q.companyId === signedIn.companyId) ? signedIn.accountId : null); // (QA loop 2026-12-03, SO3-4)
+    const order = await convert(tx, { ...q, accountId }, { name: input.name.trim(), phone: input.phone ? normalisePhone(input.phone) : null, email: input.email?.trim().toLowerCase() || null, fulfilment: input.fulfilment, deliveryAddress: input.deliveryAddress?.trim() || null, clientPo: input.clientPo?.trim() || null });
     await tx.update(quotes).set({ status: 'converted', decidedAt: new Date(), orderId: order.id }).where(eq(quotes.id, q.id));
     await notify(tx, q.organisationId, [q.createdBy], { type: 'quote.accepted', title: `${q.number} accepted: order ${order.number}`, href: `/admin/orders/${order.id}`, refType: 'order', refId: order.id });
     await writeAudit(tx, { organisationId: q.organisationId, action: 'quote.accept', entityType: 'quote', entityId: q.id, after: { order: order.number, by: input.name.trim() } });

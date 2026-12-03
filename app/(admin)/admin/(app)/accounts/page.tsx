@@ -62,13 +62,14 @@ export default async function AccountsPage({ searchParams }: { searchParams: Fla
                   <tr key={c.id}>
                     <td><a href={`/admin/accounts/${c.id}`}>{c.name}</a><div className="adm-sub">{c.code}</div></td>
                     <td>{tr.msg(label(c.type))}</td>
-                    <td>{contact ?? '—'}<div className="adm-sub">{[contactEmail ?? c.email, fmtPhone(c.phone)].filter(Boolean).join(' · ')}</div></td>
+                    {/* Long emails and notes wrap, so Approve and Decline stay on screen at 1280 (QA loop 2026-12-03, SO3-24) */}
+                    <td style={{ maxWidth: 260, overflowWrap: 'anywhere' }}>{contact ?? '—'}<div className="adm-sub">{[contactEmail ?? c.email, fmtPhone(c.phone)].filter(Boolean).join(' · ')}</div></td>
                     <td>{c.taxNumber ?? '—'}</td>
-                    <td>{c.expectedVolume ?? '—'}</td>
+                    <td style={{ maxWidth: 200, overflowWrap: 'anywhere' }}>{c.expectedVolume ?? '—'}</td>
                     <td style={{ whiteSpace: 'nowrap' }}>{fmtDate(c.createdAt, tr.lang)}</td>
                     {canApprove && (
                       <td>
-                        <div className="adm-row" style={{ flexWrap: 'nowrap' }}>
+                        <div className="adm-row" style={{ flexWrap: 'wrap', gap: 8 }}>
                           <form action={decideApplicationAction}><input type="hidden" name="companyId" value={c.id} /><input type="hidden" name="decision" value="approve" /><button className="adm-btn small">{tr('Approve')}</button></form>
                           <form action={decideApplicationAction}><input type="hidden" name="companyId" value={c.id} /><input type="hidden" name="decision" value="decline" /><button className="adm-btn ghost small">{tr('Decline')}</button></form>
                         </div>
@@ -90,7 +91,8 @@ export default async function AccountsPage({ searchParams }: { searchParams: Fla
               <tr key={c.id}>
                 <td><a href={`/admin/accounts/${c.id}`}>{c.code}</a></td>
                 <td>{c.name}<div className="adm-sub">{tr.msg(c.type)}</div></td>
-                <td className="adm-num">{tr('{n} days', { n: c.paymentTermsDays })}</td>
+                {/* Without a credit limit there are no terms to show: say so, not "30 days" (QA loop 2026-12-03, SO3-5) */}
+                <td className="adm-num">{c.creditLimitCents ? tr('{n} days', { n: c.paymentTermsDays }) : tr('Pays on order')}</td>
                 <td className="adm-num">{c.creditLimitCents ? money(c.creditLimitCents) : tr('No account buying')}</td>
                 <td className={`adm-num ${balance < 0 ? 'adm-pos' : ''}`}>{money(balance)}</td>
                 <td>{c.onHold ? <span className="adm-pill bad" title={tr.msg(c.holdReason ?? '')}>{tr('on hold')}</span> : <span className={`adm-pill ${c.status === 'approved' ? 'ok' : ''}`}>{tr.msg(c.status)}</span>}</td>

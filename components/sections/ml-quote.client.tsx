@@ -66,6 +66,7 @@ const T = {
   loadError: 'That product didn’t load. Try again.',
   noItems: 'Add at least one item to your quote.',
   needQty: 'Enter a quantity for [title].',
+  wholeQty: 'Enter whole numbers for [title], like 2 or 10.',
   needName: 'Give the item a name.',
   needRef: 'Add a photo or a link for [title], so we can find it.',
   waitUpload: 'Wait for the photo to finish uploading.',
@@ -356,6 +357,8 @@ export default function QuoteForm({ sectionId, path, blocks, s }: Props) {
     if (!all.length) return { message: T.noItems, focus: 'search' };
     for (const line of all) {
       if (line.type === 'product') {
+        // 2.5 was counted as 2 without a word: a part quantity is refused (QA loop 2026-12-03, SO3-19)
+        if (Object.values(line.qty).some((v) => v.trim() !== '' && !/^\d+$/.test(v.trim()))) return { message: fill(T.wholeQty, { title: line.product.title }), focus: `[data-line="${line.key}"] .ml-qb__num` };
         if (!quantityOf(line)) return { message: fill(T.needQty, { title: line.product.title }), focus: `[data-line="${line.key}"] .ml-qb__num` };
         continue;
       }

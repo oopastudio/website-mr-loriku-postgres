@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation';
 import { requireStaff } from '@/lib/auth/staff';
 import { PermissionDenied } from '@/lib/permissions';
 import { savePriceList, setCompanyPriceList, setPriceListItem, SetupError } from '@/modules/orders/setup';
+import { MONEY_INPUT_ERROR, moneyCentsOrNull } from '@/lib/money-input';
 
 // Price lists: the list itself, its prices and which companies buy from it. The module checks
 // pricelist.manage and writes the audit row; errors come back as ?error= on the page.
@@ -11,7 +12,7 @@ import { savePriceList, setCompanyPriceList, setPriceListItem, SetupError } from
 const str = (f: FormData, k: string) => String(f.get(k) ?? '').trim();
 const int = (f: FormData, k: string) => Math.round(Number(str(f, k) || 0));
 /** "12.50" → 1250 (minor units); blank → null. */
-const centsOrNull = (f: FormData, k: string) => { const t = str(f, k).replace(/[,\s$]/g, ''); if (t === '') return null; const v = Number(t); return Number.isFinite(v) ? Math.round(v * 100) : NaN; };
+const centsOrNull = (f: FormData, k: string) => moneyCentsOrNull(str(f, k)); // (QA loop 2026-12-03, SO3-1) a decimal comma is read as one
 const back = (path: string, p: Record<string, string>) => `${path}${path.includes('?') ? '&' : '?'}${new URLSearchParams(p)}`;
 const KINDS = ['company', 'reseller'] as const;
 const kind = (f: FormData) => (KINDS as readonly string[]).includes(str(f, 'kind')) ? str(f, 'kind') as (typeof KINDS)[number] : 'company';
@@ -46,7 +47,10 @@ export async function setPriceListItemAction(f: FormData) {
   const { actor } = await requireStaff();
   const id = int(f, 'priceListId');
   const price = centsOrNull(f, 'price');
-  await run(list(id), price == null ? 'Price removed.' : 'Price saved.', () => setPriceListItem(actor, id, { variantId: int(f, 'variantId'), minQty: int(f, 'minQty') || 1, priceCents: price }));
+  await run(list(id), price == null ? 'Price removed.' : 'Price saved.', async () => {
+    if (price != null && Number.isNaN(price)) throw new SetupError(MONEY_INPUT_ERROR); // (QA loop 2026-12-03, SO3-1)
+    return setPriceListItem(actor, id, { variantId: int(f, 'variantId'), minQty: int(f, 'minQty') || 1, priceCents: price });
+  });
 }
 
 export async function removePriceListItemAction(f: FormData) {

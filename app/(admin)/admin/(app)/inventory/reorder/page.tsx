@@ -75,7 +75,8 @@ export default async function ReorderPage({ searchParams }: { searchParams: Prom
         .adm-reorder td:first-child, .adm-reorder td[colspan] { grid-column: 1 / -1; }
         .adm-reorder td[data-label]::before { content: attr(data-label); display: block; font-size: 12px; color: var(--muted); }
         .adm-reorder form { flex-wrap: wrap; }
-      }`}</style>
+        .adm-reorder td.adm-num { text-align: left; }
+      }`}</style>{/* numbers sit under their labels at 390 (QA loop 2026-12-03, SO3-18) */}
       <div className="adm-table-wrap adm-reorder">
         <table className="adm-table">
           <thead>
@@ -106,8 +107,8 @@ export default async function ReorderPage({ searchParams }: { searchParams: Prom
                         <form action={reorderAction} className="adm-filters" style={{ margin: 0, flexWrap: 'wrap', alignItems: 'center' }}>
                           <input type="hidden" name="id" value={r.id} />
                           <input type="hidden" name="location" value={locationId ?? ''} />{/* an error keeps the location filter (QA loop 2026-12-03, O2-15) */}
-                          <label className="adm-row" style={{ gap: 8 }}>{tr('Minimum')} <input name="minQty" type="number" min={0} defaultValue={r.suggestedMin} style={{ width: 76 }} /></label>
-                          <label className="adm-row" style={{ gap: 8 }}>{tr('Maximum')} <input name="maxQty" type="number" min={0} defaultValue={r.suggestedMax} style={{ width: 76 }} /></label>
+                          <label className="adm-row" style={{ gap: 8 }}>{tr('Minimum')} <input name="minQty" type="number" min={0} defaultValue={r.suggestedMin} style={{ width: 104 }} /></label>
+                          <label className="adm-row" style={{ gap: 8 }}>{tr('Maximum')} <input name="maxQty" type="number" min={0} defaultValue={r.suggestedMax} style={{ width: 104 }} />{/* wide enough for 4-5 digits (QA loop 2026-12-03, SO3-18) */}</label>
                           <button className="adm-btn">{tr('Accept')}</button>
                           <button className="adm-btn ghost" name="step" value="dismiss">{tr('Dismiss')}</button>
                         </form>

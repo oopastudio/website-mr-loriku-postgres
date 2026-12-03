@@ -38,7 +38,7 @@ type Decided = { id: number; number: string; status: string; approvedAmountCents
 type VoidAsk = { id: number; number: string; status: string; reason: string; error?: string };
 type OpResult = { id: string; ok: boolean; code?: string; error?: string; result?: { number?: string; discrepancyCents?: number; expectedCents?: number; refundCents?: number } };
 type CashAsk = { id: string; direction: 'in' | 'out'; amount: string; reason: string; note: string; approval?: { id: number; number: string; status: string; approvedAmountCents?: number | null } };
-type Recent = { id: string; number: string; total: number; paid?: number; at: string; voided?: boolean; receipt?: Receipt };
+type Recent = { id: string; number: string; total: number; paid?: number; at: string; voided?: boolean; refused?: boolean; receipt?: Receipt }; // refused: the server didn't record it (QA loop 2026-12-03, TF3-3)
 type Receipt = { number: string; at: string; staff: string; lines: Line[]; subtotal: number; discount: number; tax: number; total: number; payments: Pay[]; paid?: number; change: number; training: boolean; customer?: string; offline: boolean };
 
 const money = (c: number) => `$${(c / 100).toFixed(2)}`;
@@ -53,17 +53,28 @@ const parseMoney = (s: string) => {
 };
 const badMoney = (s: string) => s.trim() !== '' && Number.isNaN(parseMoney(s));
 const uuid = () => crypto.randomUUID();
+// The till's clock against the server's, from the server time sent with each bootstrap and sync. Work is dated by the
+// server's clock, so a till whose clock is fast or slow doesn't take money for a sale the server then refuses
+// (QA loop 2026-12-03, TF3-1)
+let skewMs = 0;
+const serverNow = () => Date.now() + skewMs;
+const stamp = () => new Date(serverNow()).toISOString();
+const SKEW_WARN_MS = 5 * 60_000;
 // The staff token from an online PIN unlock ({staffId}.{expiresAtMs}.{signature}): online work carries it (29 Nov test, R2-H7)
-const tokenLive = (u?: User | null) => !!u?.token && Number(u.token.split('.')[1]) > Date.now() + 60_000;
+const tokenLive = (u?: User | null) => !!u?.token && Number(u.token.split('.')[1]) > serverNow() + 60_000;
 const newCashAsk = (): CashAsk => ({ id: uuid(), direction: 'in', amount: '', reason: '', note: '' });
 // What a discount approval was given for: the items, quantities and prices. Swapping the goods afterwards drops it
 // (QA loop 2026-12-03, TF2-5)
 const linesKey = (lines: Line[]) => lines.map((l) => `${l.variantId ?? `c:${l.title.trim()}`}x${l.quantity}@${l.unitPriceCents}`).sort().join('|');
 // A phone worth calling has at least six digits; a name is more than spaces (QA loop 2026-12-03, TF2-11)
-const hasPhoneDigits = (p: string) => (p.match(/\d/g)?.length ?? 0) >= 6;
-const hasCustomerOf = (c: Cart) => !!c.customerName.trim() || hasPhoneDigits(c.customerPhone);
+// ...and a name has two letters, a phone isn't one digit repeated (QA loop 2026-12-03, TF3-7). Same rules as the server.
+const hasPhoneDigits = (p: string) => { const d = p.replace(/\D/g, ''); return d.length >= 6 && !/^(\d)\1*$/.test(d); };
+const hasName = (n: string) => (n.match(/\p{L}/gu)?.length ?? 0) >= 2;
+const hasCustomerOf = (c: Cart) => hasName(c.customerName) || hasPhoneDigits(c.customerPhone);
+// A transfer reference needs at least four letters or digits (QA loop 2026-12-03, TF3-2)
+const realRef = (r?: string) => ((r ?? '').match(/[\p{L}\p{N}]/gu)?.length ?? 0) >= 4;
 // A transfer with no reference isn't money in yet (QA loop 2026-12-03, TF2-1, TF2-6)
-const awaitingPay = (p: Pay) => p.method === 'bank_transfer' && !p.reference;
+const awaitingPay = (p: Pay) => p.method === 'bank_transfer' && !realRef(p.reference);
 const receivedOf = (pays: Pay[]) => pays.filter((p) => !awaitingPay(p)).reduce((n, p) => n + p.amountCents, 0);
 const newCart = (): Cart => ({ id: uuid(), lines: [], cartDiscountCents: 0, customerName: '', customerPhone: '', approvals: {} });
 const DISCOUNT_REASONS = ['Loyal customer', 'Bulk purchase', 'Damaged packaging', 'Price match', 'Staff purchase', 'Other'];
@@ -125,6 +136,7 @@ export function Till() {
   const [closing, setClosing] = useState<Session | null>(null);
   const [voidAsks, setVoidAsks] = useState<Record<string, VoidAsk>>({});
   const [otherTab, setOtherTab] = useState(false);
+  const [skew, setSkew] = useState(0); // (QA loop 2026-12-03, TF3-1)
   // This tab holds the one-tab lock: only then is the saved till state read, so a tab that waited reads what the
   // other tab saved last (sale counter, cart, queue, session), and its timers and saves don't run meanwhile
   // (QA loop 2026-12-03, TF2-2)
@@ -138,6 +150,16 @@ export function Till() {
   const tr = useMemo(() => trFor(user?.language), [user?.language]);
 
   const flash = useCallback((m: string, ms = 3500) => { setToast(m); setTimeout(() => setToast((cur) => (cur === m ? null : cur)), ms); }, []);
+  // The server's time against this till's, half the round trip taken off; the last one is kept for offline work
+  // (QA loop 2026-12-03, TF3-1)
+  const learnClock = useCallback((serverTime: unknown, sentAt: number) => {
+    const srv = typeof serverTime === 'string' ? Date.parse(serverTime) : NaN;
+    if (Number.isNaN(srv)) return;
+    const now = Date.now();
+    skewMs = Math.round(srv - (sentAt + now) / 2);
+    setSkew(skewMs);
+    void set('clockSkew', skewMs);
+  }, []);
 
   // ---- Load local state ----
   useEffect(() => {
@@ -146,8 +168,9 @@ export function Till() {
       let key: string | null = null;
       try { key = localStorage.getItem('till-device-key'); } catch {}
       setDeviceKey(key);
-      const [b, q, p, s, n, ls, r, pk, c, ca, cl, va] = await Promise.all([get<Boot>('boot'), get<Op[]>('queue'), get<Problem[]>('problems'), get<Session | null>('session'), get<number>('seq'), get<number>('lastSyncAt'), get<Recent[]>('recent'), get<Cart[]>('parked'), get<Cart>('cart'), get<CashAsk>('cashAsk'), get<Session | null>('closing'), get<Record<string, VoidAsk>>('voidAsks')]);
+      const [b, q, p, s, n, ls, r, pk, c, ca, cl, va, sk] = await Promise.all([get<Boot>('boot'), get<Op[]>('queue'), get<Problem[]>('problems'), get<Session | null>('session'), get<number>('seq'), get<number>('lastSyncAt'), get<Recent[]>('recent'), get<Cart[]>('parked'), get<Cart>('cart'), get<CashAsk>('cashAsk'), get<Session | null>('closing'), get<Record<string, VoidAsk>>('voidAsks'), get<number>('clockSkew')]);
       if (b) setBoot(b);
+      if (typeof sk === 'number') { skewMs = sk; setSkew(sk); }
       setQueue(q ?? []); setProblems(p ?? []); setSession(s ?? null); setSeq(n ?? 0); setLastSyncAt(ls ?? 0); setRecent(r ?? []); setParked(pk ?? []); if (c) setCart(c); if (ca) setCashAsk(ca); setClosing(cl ?? null); setVoidAsks(va ?? {});
       setOnline(navigator.onLine);
       setReady(true);
@@ -189,9 +212,11 @@ export function Till() {
   const refresh = useCallback(async () => {
     if (!deviceKey) return;
     try {
+      const sentAt = Date.now();
       const r = await api('/api/v1/till/bootstrap', deviceKey);
       if (!r.ok) return;
       const b = r.body as Boot;
+      learnClock(b.serverTime, sentAt);
       setBoot(b);
       await set('boot', b);
       setSeq((s) => Math.max(s, b.till.lastSaleSeq));
@@ -208,7 +233,7 @@ export function Till() {
       });
       setOnline(true);
     } catch { setOnline(false); }
-  }, [deviceKey]);
+  }, [deviceKey, learnClock]);
 
   useEffect(() => { void refresh(); const t = setInterval(refresh, 10 * 60_000); return () => clearInterval(t); }, [refresh]);
 
@@ -236,8 +261,10 @@ export function Till() {
     if (!batch.length) return null;
     syncing.current = true;
     try {
+      const sentAt = Date.now();
       const r = await api('/api/v1/till/sync', deviceKey, { method: 'POST', body: JSON.stringify({ ops: batch }) });
       if (!r.ok) { setOnline(r.status < 500 ? true : false); return null; }
+      learnClock(r.body.serverTime, sentAt);
       const all = (r.body.results ?? []) as OpResult[];
       const results = all.filter((x) => x.id !== extra?.id);
       const done = new Set(results.filter((x) => x.ok || x.code !== 'error').map((x) => x.id));
@@ -255,8 +282,12 @@ export function Till() {
           } else if (!x.ok && x.code !== 'error') {
             const err = tr.msg(x.error ?? 'Rejected');
             setLockNotice((n) => (n?.opId === x.id ? { text: tr('The session didn’t close: {error}', { error: err }) } : n));
+            // Also said on the selling screen the till goes back to (QA loop 2026-12-03, TF3-5)
+            flash(tr('The session didn’t close: {error}', { error: err }), 12000);
             // The server still has it open: back to it, to count again or add the note (QA loop 2026-12-03, L1 T-3)
             if (c?.id === op.sessionId) { setSession((s) => s ?? c); setClosing(null); }
+            // ...or, if the till moved on meanwhile (a training session), picks it up from the server later (QA loop 2026-12-03, TF3-4)
+            else void refresh();
           }
         } else if (op?.kind === 'open_session') {
           // The number shows once the server gives it; a refused open is dropped and the server's session adopted
@@ -266,7 +297,18 @@ export function Till() {
       }
       queueRef.current = queueRef.current.filter((o) => !done.has(o.id));
       setQueue((q) => q.filter((o) => !done.has(o.id)));
-      if (newProblems.length) setProblems((p) => [...p, ...newProblems]);
+      // A refused sale says so at once, not only in the badge, and shows as refused in Recent sales so nobody voids
+      // it (QA loop 2026-12-03, TF3-1, TF3-3)
+      const refusedSales = newProblems.filter((p) => p.op.kind === 'sale');
+      if (refusedSales.length) {
+        const ids = new Set(refusedSales.map((p) => p.op.id));
+        setRecent((rs) => rs.map((y) => (ids.has(y.id) ? { ...y, refused: true } : y)));
+        const p = refusedSales[0];
+        flash(tr('Sale {number} wasn’t recorded: {error} Keep its money aside and tell a Manager. It’s under Menu › Need attention.', { number: String(p.op.number ?? ''), error: tr.msg(p.error) }), 15000);
+      }
+      // A close that went through clears an earlier refused close of the same session (QA loop 2026-12-03, TF3-5)
+      const closedIds = new Set(all.filter((x) => x.ok).map((x) => batch.find((o) => o.id === x.id)).filter((o) => o?.kind === 'close_session').map((o) => String(o!.sessionId)));
+      if (newProblems.length || closedIds.size) setProblems((p) => [...p.filter((x) => !(x.op.kind === 'close_session' && closedIds.has(String(x.op.sessionId)))), ...newProblems]);
       const now = Date.now();
       setLastSyncAt(now);
       await set('lastSyncAt', now);
@@ -278,7 +320,7 @@ export function Till() {
     } finally {
       syncing.current = false;
     }
-  }, [deviceKey, tr, flash, closedText, refresh]);
+  }, [deviceKey, tr, flash, closedText, refresh, learnClock]);
   const sync = useCallback(() => { if (queueRef.current.length) void runSync(); }, [runSync]);
 
   useEffect(() => { const t = setInterval(sync, 4000); return () => clearInterval(t); }, [sync]);
@@ -342,13 +384,18 @@ export function Till() {
   if (!deviceKey || !boot) return <TrContext.Provider value={tr}><Setup onDone={async (k) => { try { localStorage.setItem('till-device-key', k); } catch {} setDeviceKey(k); }} deviceKey={deviceKey} onRetry={refresh} /></TrContext.Provider>;
   if (!user) return <TrContext.Provider value={tr}><Lock boot={boot} online={online} deviceKey={deviceKey} notice={lockNotice?.text} onUnlock={(u) => { lastActivity.current = Date.now(); setLockNotice(null); setUser(u); }} /></TrContext.Provider>;
 
+  // A clock more than 5 minutes off is said plainly: the till dates work by the server's clock, but the clock should
+  // be put right (QA loop 2026-12-03, TF3-1)
+  const skewWarning = Math.abs(skew) > SKEW_WARN_MS ? <div className="till-banner warn" role="alert">{tr('This till’s clock is {n} minutes {way}. Sales are dated by the server’s clock, but set the till’s date and time right, or call a Manager.', { n: Math.round(Math.abs(skew) / 60_000), way: skew > 0 ? tr('slow') : tr('fast') })}</div> : null;
+
   // ---- Session ----
   if (!session) {
     return (
       <TrContext.Provider value={tr}>
       <Shell boot={boot} user={user} online={online} queue={queue.length} problems={problems.length} onLock={() => setUser(null)}>
+        {skewWarning}
         <OpenSession canOpen={can('cash.session.open_close') === 'allow'} canTrain={can('training_mode.use') === 'allow'} onOpen={async (floatCents, training) => {
-          const s: Session = { id: uuid(), openedAt: new Date().toISOString(), floatCents, training };
+          const s: Session = { id: uuid(), openedAt: stamp(), floatCents, training }; // (QA loop 2026-12-03, TF3-1)
           const op: Op = { kind: 'open_session', id: s.id, staffId: user.id, ...signed(), at: s.openedAt, floatCents, training };
           // Online, the session opens only once the server has it; a refusal says why and picks up the server's open
           // session. Offline it opens on the till and syncs later (QA loop 2026-12-03, L1 T-3, T-17)
@@ -358,9 +405,10 @@ export function Till() {
             if (r && r.code !== 'error') { const m = tr.msg(r.error ?? 'Rejected'); flash(m, 8000); void refresh(); return m; }
           }
           // Offline, a new session can't open while the last one's close hasn't reached the server: the server would
-          // refuse the open and every sale in it (QA loop 2026-12-03, TF2-3)
-          if (queueRef.current.some((o) => o.kind === 'close_session')) {
-            const m = tr('The last session’s close hasn’t reached the server yet. Connect the till and let it sync, then open the new session.');
+          // refuse the open and every sale in it (QA loop 2026-12-03, TF2-3). The message says what to do, and a
+          // training session, which the server keeps apart, can still open (QA loop 2026-12-03, TF3-4)
+          if (!training && queueRef.current.some((o) => o.kind === 'close_session')) {
+            const m = tr('The last session’s close hasn’t reached the server yet, so a new session can’t open. Reconnect the till so it can send the close, or call a Manager. You can practise in training mode meanwhile.');
             flash(m, 8000);
             return m;
           }
@@ -385,7 +433,7 @@ export function Till() {
   // A discount approval also has to be for these items at these prices (QA loop 2026-12-03, TF2-5)
   const cartLines = linesKey(cart.lines);
   const sameLines = (a: Approval | undefined, type: 'discount' | 'custom_item') => type !== 'discount' || a?.lines === cartLines;
-  const covers = (a: Approval | undefined, amount: number, type: 'discount' | 'custom_item' = 'custom_item') => !!a && sameLines(a, type) && (a.offline ? a.amountCents >= amount : (a.status === 'approved' || a.status === 'approved_with_changes') && (a.approvedAmountCents ?? a.amountCents) >= amount && (!a.expiresAt || Date.parse(a.expiresAt) > Date.now() + 60_000));
+  const covers = (a: Approval | undefined, amount: number, type: 'discount' | 'custom_item' = 'custom_item') => !!a && sameLines(a, type) && (a.offline ? a.amountCents >= amount : (a.status === 'approved' || a.status === 'approved_with_changes') && (a.approvedAmountCents ?? a.amountCents) >= amount && (!a.expiresAt || Date.parse(a.expiresAt) > serverNow() + 60_000));
   // The approval that covers this amount: the latest, or the one approved before asking for more (QA loop 2026-12-03, L1 T-12)
   const usable = (a: Approval | undefined, amount: number, type: 'discount' | 'custom_item') => (covers(a, amount, type) ? a : covers(a?.prev, amount, type) ? a!.prev : undefined);
   const okApproval = (a: Approval | undefined, amount: number, type: 'discount' | 'custom_item') => !!usable(a, amount, type);
@@ -411,9 +459,9 @@ export function Till() {
   const updateLine = (key: string, patch: Partial<Line>) => setCart((c) => ({ ...c, lines: c.lines.map((l) => (l.key === key ? { ...l, ...patch } : l)).filter((l) => l.quantity > 0) }));
 
   const complete = (pays: Pay[]) => {
-    const at = new Date().toISOString();
+    const at = stamp(); // the server's time, not the till's clock (QA loop 2026-12-03, TF3-1)
     const next = Math.max(seq, boot.till.lastSaleSeq) + 1;
-    const yy = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dili', year: 'numeric' }).format(new Date()).slice(2);
+    const yy = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dili', year: 'numeric' }).format(new Date(at)).slice(2);
     const number = `${session.training ? 'TRN' : 'S'}-${boot.till.short}-${yy}-${String(next).padStart(6, '0')}`;
     const approvals = (Object.entries(cart.approvals) as ['discount' | 'custom_item', Approval][]).map(([type, a]) => [type, usable(a, type === 'discount' ? t.discount : t.overrideCents, type) ?? a] as ['discount' | 'custom_item', Approval]);
     enqueue({
@@ -440,6 +488,7 @@ export function Till() {
   return (
     <TrContext.Provider value={tr}>
     <Shell boot={boot} user={user} online={online} queue={queue.length} problems={problems.length} session={session} onLock={() => setUser(null)} onMenu={() => setModal('menu')}>
+      {skewWarning}
       {offlineTooLong && <div className="till-banner bad">{tr('This till has been offline longer than {n} hours. Reconnect before selling.', { n: boot.settings.offlineLimitHours })}</div>}
       {session.training && <div className="till-banner warn">{tr('Training mode: nothing here changes stock, cash or reports.')}</div>}
       {online && !live && <div className="till-banner warn">{tr('You signed in while offline. Lock the till and enter your PIN again to work online.')}</div>}
@@ -510,7 +559,7 @@ export function Till() {
         onVoid={async (saleId, reason, approvalId) => {
           // A void is online only: it's sent now and the sale shows voided only once the server has done it, so the
           // money goes back only then (QA loop 2026-12-03, L1 T-13)
-          const r = await runSync({ kind: 'void', id: uuid(), orderId: saleId, sessionId: session.id, staffId: user.id, staffToken: user.token, at: new Date().toISOString(), reason, ...(approvalId ? { approvalId } : {}) });
+          const r = await runSync({ kind: 'void', id: uuid(), orderId: saleId, sessionId: session.id, staffId: user.id, staffToken: user.token, at: stamp(), reason, ...(approvalId ? { approvalId } : {}) });
           if (!r) return tr('Couldn’t reach the server. Try again when the till is online.');
           if (!r.ok) return r.code === 'error' ? tr('Couldn’t void right now. Try again.') : tr.msg(r.error ?? 'Rejected');
           setRecent((x) => x.map((y) => (y.id === saleId ? { ...y, voided: true } : y)));
@@ -521,10 +570,10 @@ export function Till() {
           return null;
         }} />}
       {modal === 'cash' && <CashModal user={user} online={live} deviceKey={deviceKey} session={session} ask={cashAsk} setAsk={setCashAsk} onClose={() => setModal(null)}
-        onDone={(op) => { enqueue({ ...op, ...signed() }); setCashAsk(newCashAsk()); setModal(null); flash(tr('Cash movement recorded.')); }} />}
+        onDone={(op) => { enqueue({ ...op, at: stamp(), ...signed() }); setCashAsk(newCashAsk()); setModal(null); flash(tr('Cash movement recorded.')); }} />}
       {modal === 'close' && <CloseModal onClose={() => setModal(null)} onCount={async (counted, note) => {
         const id = uuid();
-        const op: Op = { kind: 'close_session', id, sessionId: session.id, staffId: user.id, ...signed(), at: new Date().toISOString(), countedCents: counted, note };
+        const op: Op = { kind: 'close_session', id, sessionId: session.id, staffId: user.id, ...signed(), at: stamp(), countedCents: counted, note };
         // Online, the till waits for the server: a refused close (say, a count off with no note) stays open here to fix.
         // Offline it's queued, and a refusal later puts the session back (QA loop 2026-12-03, L1 T-3)
         if (live) {
@@ -533,6 +582,7 @@ export function Till() {
           if (r?.ok) {
             setSession(null); setCashAsk(newCashAsk()); setModal(null); setUser(null);
             setLockNotice({ text: closedText(r.result ?? {}) });
+            void refresh(); // a session still open on the server (its offline close was refused) comes back (QA loop 2026-12-03, TF3-4)
             return null;
           }
         }
@@ -818,6 +868,8 @@ function PayModal({ total, tenders, online, hasCustomer, onClose, onPaid }: { to
   // Goods leave before the money is in only against a name or phone; a transfer with no reference isn't money in
   // (QA loop 2026-12-03, TF2-6)
   const unpaidTransfer = due === 0 && receivedOf(pays) < total && !hasCustomer;
+  // A reference typed has to be one the statement can show (QA loop 2026-12-03, TF3-2)
+  const shortRef = ref.trim() !== '' && !realRef(ref);
   return (
     <Modal title={tr('Payment · {amount}', { amount: money(total) })} onClose={onClose} wide>
       <div className="till-pay">
@@ -825,9 +877,10 @@ function PayModal({ total, tenders, online, hasCustomer, onClose, onPaid }: { to
           <label className="till-label">{tr('Amount (leave blank for the rest: {amount})', { amount: money(due) })}<input className="till-input big" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder={(due / 100).toFixed(2)} autoFocus /></label>
           {badMoney(amount) && <p className="till-note bad">{tr('Type an amount like 12.50, up to 1,000,000.')}</p>}
           <label className="till-label">{tr('Reference (bank transfer, wallet)')}<input className="till-input" value={ref} onChange={(e) => setRef(e.target.value)} /></label>
+          {shortRef && <p className="till-note bad">{tr('A transfer reference needs at least 4 letters or digits, as on the customer’s bank slip. Without one, leave it blank: the sale waits for the bank statement.')}</p>}
           <div className="till-tenders">
             {options.map((m) => (
-              <button key={m} className="till-btn" disabled={!due || badMoney(amount) || (m === 'wallet' && !online)} onClick={() => add(m)} title={m === 'wallet' && !online ? tr('Not available offline') : undefined}>
+              <button key={m} className="till-btn" disabled={!due || badMoney(amount) || (m === 'wallet' && !online) || (m === 'bank_transfer' && shortRef)} onClick={() => add(m)} title={m === 'wallet' && !online ? tr('Not available offline') : undefined}>
                 {m === 'cash' ? <Banknote size={18} /> : <Wallet size={18} />} {tr.msg(TENDER_LABEL[m])}
               </button>
             ))}
@@ -840,7 +893,7 @@ function PayModal({ total, tenders, online, hasCustomer, onClose, onPaid }: { to
           <div className="till-sum total"><span>{tr('Still due')}</span><span>{money(due)}</span></div>
           {change > 0 && <div className="till-sum change"><span>{tr('Change due')}</span><span>{money(change)}</span></div>}
           {/* A transfer with no reference isn't money in yet: the sale stays unpaid until the statement shows it (QA loop 2026-12-03, L1 T-18) */}
-          {pays.some((p) => p.method === 'bank_transfer' && !p.reference) && <p className="till-note">{tr('No transfer reference: this payment waits for the bank statement, and the sale shows unpaid until then.')}</p>}
+          {pays.some(awaitingPay) && <p className="till-note">{tr('No transfer reference: this payment waits for the bank statement, and the sale shows unpaid until then.')}</p>}
           {unpaidTransfer && <p className="till-note bad">{tr('Without a reference the transfer isn’t money in yet. Remove it and add it again with the reference, or close this and add the customer’s name or phone.')}</p>}
           <button className="till-btn primary big" disabled={due > 0 || unpaidTransfer} onClick={() => onPaid(pays)}>{tr('Complete sale')}</button>
           {/* Goods leave with a balance only against a name or phone (QA loop 2026-12-03, L1 T-8) */}
@@ -919,7 +972,7 @@ function ApprovalModal({ deviceKey, online, staff, user, cart, needs, amounts, s
   // Approved, but for less than the sale needs now (the sale changed after asking): ask again for the new amount
   const approvedLess = !!current && !current.offline && (current.status === 'approved' || current.status === 'approved_with_changes') && (current.approvedAmountCents ?? current.amountCents) < amount;
   const offlineLess = !!current?.offline && current.amountCents < amount;
-  const stale = !!current && !current.offline && (current.status === 'approved' || current.status === 'approved_with_changes') && !!current.expiresAt && Date.parse(current.expiresAt) <= Date.now() + 60_000;
+  const stale = !!current && !current.offline && (current.status === 'approved' || current.status === 'approved_with_changes') && !!current.expiresAt && Date.parse(current.expiresAt) <= serverNow() + 60_000;
   // Online, the Manager's PIN approves the request waiting for this amount
   const pendingHere = !!current?.id && current.status === 'pending' && current.amountCents === amount && !linesChanged;
   const canAsk = !current || linesChanged || approvedLess || offlineLess || stale || ['rejected', 'expired', 'cancelled', 'completed'].includes(current.status) || (current.status === 'pending' && current.amountCents !== amount);
@@ -1028,6 +1081,9 @@ function Menu({ boot, user, online, live, queue, problems, recent, session, last
   const tr = useTr();
   const voidRule = user.permissions['sale.void'];
   const refundOf = (r: Recent) => (r.receipt ? receivedOf(r.receipt.payments) : (r.paid ?? r.total));
+  // Refused by the server: marked when the refusal comes in, or still listed under Need attention (QA loop 2026-12-03, TF3-3)
+  const refusedIds = new Set(problems.filter((p) => p.op.kind === 'sale').map((p) => p.op.id));
+  const isRefused = (r: Recent) => !!r.refused || refusedIds.has(r.id);
   // Every void is confirmed first, then waits for the server (QA loop 2026-12-03, L1 T-13)
   const [confirm, setConfirm] = useState<{ r: Recent; reason: string; approvalId?: number; error?: string | null; busy?: boolean } | null>(null);
   const askVoid = async (r: Recent, reason: string) => {
@@ -1070,7 +1126,7 @@ function Menu({ boot, user, online, live, queue, problems, recent, session, last
               {refundOf(confirm.r) > 0 ? <span>{tr('Reason: {reason}. Give the money back once the till says it’s voided.', { reason: tr.msg(confirm.reason) })}</span> : <span>{tr('Reason: {reason}. The transfer that was waiting is cancelled.', { reason: tr.msg(confirm.reason) })}</span>}
               {confirm.error && <span><b>{confirm.error}</b></span>}
               <div className="till-row">
-                <button className="till-btn primary" disabled={confirm.busy || !live} onClick={() => void doVoid()}>{tr('Void and refund')}</button>
+                <button className="till-btn primary" disabled={confirm.busy || !live} onClick={() => void doVoid()}>{refundOf(confirm.r) > 0 ? tr('Void and refund') : tr('Void sale')}</button>{/* nothing to refund (QA loop 2026-12-03, TF3-6) */}
                 <button className="till-btn" disabled={confirm.busy} onClick={() => setConfirm(null)}>{tr('Cancel')}</button>
               </div>
             </div>
@@ -1078,7 +1134,7 @@ function Menu({ boot, user, online, live, queue, problems, recent, session, last
           {recent.slice(0, 12).map((r) => (
             <div key={r.id} className="till-sum">
               <span>{r.number}<small> · {clock(r.at)}</small></span>
-              <span>{money(r.total)} {r.receipt && <button className="till-link" onClick={() => onReceipt(r.receipt!)}>{tr('Receipt')}</button>} {r.voided ? <em>{tr('voided')}</em> : asks[r.id] && ['approved', 'approved_with_changes'].includes(asks[r.id].status) ? (
+              <span>{money(r.total)} {r.receipt && <button className="till-link" onClick={() => onReceipt(r.receipt!)}>{tr('Receipt')}</button>} {isRefused(r) ? <em style={{ color: 'var(--bad)' }}>{tr('Refused, not recorded')}</em> : r.voided ? <em>{tr('voided')}</em> : asks[r.id] && ['approved', 'approved_with_changes'].includes(asks[r.id].status) ? (
                 <small>{asks[r.id].number} {tr.msg(asks[r.id].status.replace(/_/g, ' '))} <button className="till-link" disabled={!live} onClick={() => setConfirm({ r, reason: asks[r.id].reason, approvalId: asks[r.id].id })}>{tr('Void now')}</button></small>
               ) : asks[r.id] && asks[r.id].status === 'pending' ? (
                 <small>{asks[r.id].number} {tr.msg('pending')}</small>
@@ -1112,7 +1168,7 @@ function ReceiptView({ r, boot, reprint, onClose }: { r: Receipt; boot: Boot; re
         {r.discount > 0 && <div className="rl"><span>Discount</span><span>−{money(r.discount)}</span></div>}
         {r.tax > 0 && <div className="rl"><span>Tax</span><span>{money(r.tax)}</span></div>}
         <div className="rl b"><span>Total</span><span>{money(r.total)}</span></div>
-        {r.payments.map((p, i) => <div className="rl" key={i}><span>{TENDER_LABEL[p.method]}{p.method === 'bank_transfer' && !p.reference ? ' (to be confirmed)' : ''}</span><span>{money(p.tenderedCents ?? p.amountCents)}</span></div>)}
+        {r.payments.map((p, i) => <div className="rl" key={i}><span>{TENDER_LABEL[p.method]}{awaitingPay(p) ? ' (to be confirmed)' : ''}</span><span>{money(p.tenderedCents ?? p.amountCents)}</span></div>)}
         {r.change > 0 && <div className="rl b"><span>Change</span><span>{money(r.change)}</span></div>}
         {/* A part-paid sale shows what is still owed (QA loop 2026-12-03, L1 T-8) */}
         {r.paid != null && r.paid < r.total && <div className="rl b"><span>Balance due</span><span>{money(r.total - r.paid)}</span></div>}

@@ -201,8 +201,14 @@ export async function syncOps(ctx: TillContext, raw: unknown[]): Promise<OpResul
   return out;
 }
 
-/** A phone worth calling: at least six digits (QA loop 2026-12-03, TF2-11). */
-export const hasPhoneDigits = (phone?: string | null) => (phone?.match(/\d/g)?.length ?? 0) >= 6;
+/** A phone worth calling: at least six digits (QA loop 2026-12-03, TF2-11), and not one digit repeated, like
+ *  000000 (QA loop 2026-12-03, TF3-7). */
+export const hasPhoneDigits = (phone?: string | null) => { const d = (phone ?? '').replace(/\D/g, ''); return d.length >= 6 && !/^(\d)\1*$/.test(d); };
+/** A name someone can be found by: at least two letters, not "." or "x" (QA loop 2026-12-03, TF3-7). */
+export const hasName = (name?: string | null) => ((name ?? '').match(/\p{L}/gu)?.length ?? 0) >= 2;
+/** A transfer reference the bank statement can show: at least four letters or digits. A one-letter "reference"
+ *  turned an unpaid transfer into a paid one (QA loop 2026-12-03, TF3-2). */
+export const realReference = (ref?: string | null) => ((ref ?? '').match(/[\p{L}\p{N}]/gu)?.length ?? 0) >= 4;
 
 const usd = (c: number) => `$${(c / 100).toFixed(2)}`;
 
@@ -444,7 +450,8 @@ async function recordSale(tx: Tx, ctx: TillContext, op: z.infer<typeof Sale>, ve
   if (paid > total) throw new SaleError('Payments add up to more than the total.');
   if (total > 0 && !op.payments.length) throw new SaleError('Take a payment before completing the sale.');
   // A bank transfer with no reference waits for the statement (spec section 12, bank transfer matching)
-  const awaiting = (p: (typeof op.payments)[number]) => p.method === 'bank_transfer' && !p.reference;
+  // ... and needs a real reference (QA loop 2026-12-03, TF3-2)
+  const awaiting = (p: (typeof op.payments)[number]) => p.method === 'bank_transfer' && !realReference(p.reference);
   const captured = op.payments.filter((p) => !awaiting(p)).reduce((n, p) => n + p.amountCents, 0);
   if (op.offline && op.payments.some((p) => p.method === 'wallet')) throw new SaleError('Mobile wallets can’t be taken offline.');
   for (const p of op.payments) if (p.method === 'cash' && p.tenderedCents != null && p.tenderedCents < p.amountCents) throw new SaleError('Cash handed over is less than the amount.');
@@ -452,7 +459,7 @@ async function recordSale(tx: Tx, ctx: TillContext, op: z.infer<typeof Sale>, ve
   // is kept and flagged (QA loop 2026-12-03, L1 T-8)
   // A transfer with no reference isn't money in, so it counts as unpaid here; a phone needs digits and a name more
   // than spaces (QA loop 2026-12-03, TF2-6, TF2-11)
-  const nameless = captured < total && !op.customer?.name?.trim() && !hasPhoneDigits(op.customer?.phone);
+  const nameless = captured < total && !hasName(op.customer?.name) && !hasPhoneDigits(op.customer?.phone); // (QA loop 2026-12-03, TF3-7)
   if (nameless && !op.offline && !op.training) {
     if (paid >= total) throw new SaleError('A bank transfer with no reference isn’t money in yet. Add the transfer reference, or the customer’s name or phone so it can be collected.');
     throw new SaleError('A part-paid sale needs the customer’s name or phone, so the balance can be collected. Add one, or take the full amount.');

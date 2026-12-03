@@ -16,6 +16,7 @@ import { acceptSuggestion, dismissSuggestion, recalculate } from '@/modules/purc
 import { purchaseOrders, reorderSuggestions, returnsToSupplier, transfers } from '@/modules/purchasing/schema';
 import { browsePoItems, type PoPickRow } from './data';
 import { cancelTransfer, createFromSuggestions, createTransfer, markReady, receiveTransfer, setStockRule, shipTransfer, type Suggestion } from '@/modules/purchasing/transfers';
+import { MONEY_INPUT_ERROR, moneyCents } from '@/lib/money-input';
 
 // Server actions for purchasing, transfers, accounts and exchange rates. Every one re-checks the
 // permission in the module it calls; errors come back as ?error= on the page.
@@ -24,7 +25,9 @@ const str = (f: FormData, k: string) => String(f.get(k) ?? '').trim();
 const num = (f: FormData, k: string) => (str(f, k) === '' ? null : Number(str(f, k)));
 const int = (f: FormData, k: string) => Math.round(Number(str(f, k) || 0));
 /** "12.50" → 1250 (minor units). */
-const cents = (f: FormData, k: string) => { const v = Number(str(f, k).replace(/[,\s$]/g, '')); return Number.isFinite(v) ? Math.round(v * 100) : NaN; };
+const cents = (f: FormData, k: string) => moneyCents(str(f, k)); // (QA loop 2026-12-03, SO3-1) a decimal comma is read as one
+/** Refuses an amount the shared reader couldn't read, instead of saving NaN (QA loop 2026-12-03, SO3-1). */
+const readable = <T extends number | null>(v: T): T => { if (typeof v === 'number' && Number.isNaN(v)) throw new PurchasingError(MONEY_INPUT_ERROR); return v; };
 const back = (path: string, p: Record<string, string>) => `${path}${path.includes('?') ? '&' : '?'}${new URLSearchParams(p)}`;
 
 async function run(path: string, ok: string | ((r: unknown) => string), fn: () => Promise<unknown>, next?: (r: unknown) => string): Promise<never> {
@@ -74,7 +77,7 @@ export async function updateSupplierAction(f: FormData) {
 export async function setSupplierItemAction(f: FormData) {
   const { actor } = await requireStaff();
   const id = int(f, 'supplierId');
-  await run(`/admin/purchasing/suppliers/${id}`, 'Item saved.', () => setSupplierItem(actor, id, { stockItemId: int(f, 'stockItemId'), supplierSku: str(f, 'supplierSku'), casePack: int(f, 'casePack') || 1, minOrder: int(f, 'minOrder') || 1, leadTimeDays: num(f, 'leadTimeDays'), lastCost: str(f, 'lastCost') ? cents(f, 'lastCost') : null, preferred: f.get('preferred') === 'on' }));
+  await run(`/admin/purchasing/suppliers/${id}`, 'Item saved.', () => setSupplierItem(actor, id, { stockItemId: int(f, 'stockItemId'), supplierSku: str(f, 'supplierSku'), casePack: int(f, 'casePack') || 1, minOrder: int(f, 'minOrder') || 1, leadTimeDays: num(f, 'leadTimeDays'), lastCost: str(f, 'lastCost') ? readable(cents(f, 'lastCost')) : null, preferred: f.get('preferred') === 'on' }));
 }
 
 // ---- Purchase orders ----
@@ -85,7 +88,7 @@ const po = (id: number) => `/admin/purchasing/orders/${id}`;
 function linesOf(f: FormData): PoLineInput[] {
   try {
     const raw = JSON.parse(str(f, 'lines') || '[]') as { stockItemId: unknown; quantity: unknown; unitCost: unknown }[];
-    return raw.map((l) => ({ stockItemId: Number(l.stockItemId), quantity: Number(l.quantity), unitCost: Math.round(Number(String(l.unitCost).replace(/[,\s$]/g, '')) * 100) }));
+    return raw.map((l) => ({ stockItemId: Number(l.stockItemId), quantity: Number(l.quantity), unitCost: moneyCents(l.unitCost) })); // (QA loop 2026-12-03, SO3-1) a decimal comma is read as one
   } catch { return []; }
 }
 
@@ -215,7 +218,7 @@ export async function rtsStepAction(f: FormData) {
   const id = int(f, 'rtsId');
   const step = str(f, 'step');
   if (step === 'send') await run('/admin/purchasing/returns', 'Sent back to the supplier.', async () => orAlready(async () => sendRts(actor, id, { ip: await clientIp() }), rtsStatus(actor.organisationId, id), 'sent'));
-  if (step === 'cancel') await run('/admin/purchasing/returns', 'Return cancelled: the units are back in stock as they were, available or damaged.', async () => cancelRts(actor, id, { ip: await clientIp() }));
+  if (step === 'cancel') await run('/admin/purchasing/returns', 'Return cancelled: the units are back in stock as they were, available or damaged.', async () => orAlready(async () => cancelRts(actor, id, { ip: await clientIp() }), rtsStatus(actor.organisationId, id), 'cancelled')); // a second click isn't an error (QA loop 2026-12-03, SO3-14)
   await run('/admin/purchasing/returns', 'Credit note recorded.', async () => orAlready(async () => creditRts(actor, id, { supplierRef: str(f, 'supplierRef'), billDate: str(f, 'billDate'), currency: str(f, 'currency'), amount: cents(f, 'amount'), replacementPoId: num(f, 'replacementPoId') }, { ip: await clientIp() }), rtsStatus(actor.organisationId, id), 'credited'));
 }
 
@@ -235,7 +238,7 @@ export async function transferStepAction(f: FormData) {
   const step = str(f, 'step');
   if (step === 'ready') await run(path, 'Ready: the units are set aside.', () => orAlready(() => markReady(actor, id), transferStatus(actor.organisationId, id), 'ready'));
   if (step === 'ship') await run(path, 'Shipped.', () => orAlready(() => shipTransfer(actor, id), transferStatus(actor.organisationId, id), 'in_transit'));
-  if (step === 'cancel') await run(path, 'Cancelled.', () => cancelTransfer(actor, id));
+  if (step === 'cancel') await run(path, 'Cancelled.', () => orAlready(() => cancelTransfer(actor, id), transferStatus(actor.organisationId, id), 'cancelled')); // (QA loop 2026-12-03, SO3-14)
   const lines = f.getAll('lineId').map(Number).map((lid) => ({ lineId: lid, accept: int(f, `accept_${lid}`), reject: int(f, `reject_${lid}`), cancel: int(f, `cancel_${lid}`) }));
   // "In full" only when nothing was damaged or not coming (QA loop 2026-12-03, L1 O-21)
   await run(path, (r) => { const x = r as { done: boolean; rejected?: number; cancelled?: number }; return !x.done ? 'Receipt recorded.' : !x.rejected && !x.cancelled ? 'Received in full.' : `Transfer closed: ${x.rejected ?? 0} damaged and ${x.cancelled ?? 0} not coming.`; }, async () => receiveTransfer(actor, id, { lines }, { ip: await clientIp() }));
@@ -264,7 +267,7 @@ export async function reorderAction(f: FormData) {
 
 // ---- Accounts, invoices, payments ----
 
-const companyInput = (f: FormData) => ({ name: str(f, 'name'), type: (str(f, 'type') === 'reseller' ? 'reseller' : 'business') as 'business' | 'reseller', phone: str(f, 'phone'), email: str(f, 'email'), address: str(f, 'address'), taxNumber: str(f, 'taxNumber'), paymentTermsDays: int(f, 'termsDays'), creditLimitCents: str(f, 'creditLimit') ? cents(f, 'creditLimit') : 0 });
+const companyInput = (f: FormData) => ({ name: str(f, 'name'), type: (str(f, 'type') === 'reseller' ? 'reseller' : 'business') as 'business' | 'reseller', phone: str(f, 'phone'), email: str(f, 'email'), address: str(f, 'address'), taxNumber: str(f, 'taxNumber'), paymentTermsDays: int(f, 'termsDays'), creditLimitCents: str(f, 'creditLimit') ? readable(cents(f, 'creditLimit')) : 0 });
 
 export async function createCompanyAction(f: FormData) {
   const { actor } = await requireStaff();

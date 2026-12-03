@@ -17,7 +17,7 @@ export async function CompanyFields({ c, credit = true }: { c?: { name: string; 
       ) : (
         <>
           <input type="hidden" name="termsDays" value={c?.paymentTermsDays ?? 0} /><input type="hidden" name="creditLimit" value={limit} />
-          <p className="adm-sub" style={{ margin: 0, alignSelf: 'center' }}>{tr('Terms {n} days, credit limit {limit}. The Owner or Accountant sets these.', { n: c?.paymentTermsDays ?? 0, limit: limit ? `$${limit}` : tr('none') })}</p>
+          <p className="adm-sub" style={{ margin: 0, alignSelf: 'center' }}>{limit ? tr('Terms {n} days, credit limit {limit}. The Owner or Accountant sets these.', { n: c?.paymentTermsDays ?? 0, limit: `$${limit}` }) : tr('Can’t buy on account: pays on order. The Owner or Accountant can set terms and a credit limit.')}</p>{/* (QA loop 2026-12-03, SO3-5) */}
         </>
       )}
       <label>{tr('Phone')} <input name="phone" defaultValue={c?.phone ?? ''} /></label>

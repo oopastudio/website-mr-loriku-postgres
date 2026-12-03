@@ -72,7 +72,8 @@ export async function sendProof(actor: Actor, jobId: number, input: { artwork?: 
   requirePermission(actor, 'customisation.update_status');
   if (!input.proof.trim()) fail('Attach the proof.');
   // The customer approves what the link shows, so it has to be a link; and not while a logo is still to come (QA loop 2026-12-03, L1 O-3)
-  if (!isLink(input.proof)) fail('Enter the proof as a link, starting with https:// or /, so the customer can open it.');
+  // Says what a link on this site looks like, so "//host" being refused makes sense (QA loop 2026-12-03, SO3-10)
+  if (!isLink(input.proof)) fail('Enter the proof as a link: a full one starting with https://, or a file on this site starting with a single /, so the customer can open it.');
   return withOrg(async (tx) => {
     const [j] = await tx.select().from(customisationJobs).where(eq(customisationJobs.id, jobId)).for('update');
     // An approved job that isn't scheduled yet can still get a proof, e.g. when the customer adds a logo (29 Nov test, R2-M10)
@@ -82,8 +83,10 @@ export async function sendProof(actor: Actor, jobId: number, input: { artwork?: 
     // Every logo on the job needs its file: count the job's logo lines (one per logo) against the artwork lines that
     // hold a link, so deleting or rewording the placeholder doesn't get round it (QA loop 2026-12-03, O2-2)
     const logos = await jobLogoCount(tx, j.id);
-    const linked = artwork.split('\n').filter((l) => ARTWORK_LINK.test(l)).length;
-    if (linked < logos) fail(logos === 1 ? 'Add a link to the customer’s logo file in Artwork, then send the proof.' : `This job has ${logos} logos but Artwork links to ${linked}. Add a link to each logo’s file, one per line, then send the proof.`);
+    // The same link twice counts once, and a "Logo on file" line is named as the one to replace (QA loop 2026-12-03, SO3-10)
+    const linked = new Set(artwork.split('\n').map((l) => l.match(ARTWORK_LINK)?.[2]).filter((l): l is string => !!l)).size;
+    if (linked < logos && artwork.includes(LOGO_ON_FILE)) fail(`Replace “${LOGO_ON_FILE}” in Artwork with a link to that logo’s file, then send the proof.`);
+    if (linked < logos) fail(logos === 1 ? 'Add a link to the customer’s logo file in Artwork, then send the proof.' : `This job has ${logos} logos but Artwork links to ${linked} different files. Add a link to each logo’s file, one per line, then send the proof.`);
     const token = randomToken();
     await tx.update(customisationJobs).set({ status: 'proof_sent', artwork: input.artwork?.trim() || j.artwork, proof: input.proof.trim(), placement: input.placement?.trim() || j.placement, colours: input.colours?.trim() || j.colours, stitchCount: input.stitchCount ?? j.stitchCount, proofToken: sha256(token), proofDecision: null, proofDecidedAt: null }).where(eq(customisationJobs.id, j.id));
     const [o] = await tx.select({ email: orders.customerEmail, number: orders.number }).from(orders).where(eq(orders.id, j.orderId));

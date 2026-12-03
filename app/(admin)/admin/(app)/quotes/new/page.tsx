@@ -23,7 +23,7 @@ export default async function NewQuotePage({ searchParams }: { searchParams: Pro
       <p><a className="adm-back" href="/admin/quotes">{tr('Back')}</a></p>
       <h1>{tr('New quote')}</h1>
       <Flash ok={sp.ok} error={sp.error} />
-      <FindItems path="/admin/quotes/new" find={sp.find} />
+      <FindItems path="/admin/quotes/new" find={sp.find} error={sp.error} />
       <Editor action={createQuoteAction} hidden={{ key: randomUUID(), ...(sp.find ? { find: sp.find } : {}) }} companies={companies} lines={[]} found={found} find={sp.find} submit={tr('Save draft')} />
     </>
   );

@@ -242,4 +242,13 @@ export const till: Record<string, string> = {
   'A bank transfer with no reference isn’t money in yet. Add the transfer reference, or the customer’s name or phone so it can be collected.': 'Transferénsia banku ne’ebé la iha referénsia seidauk osan tama. Hatama referénsia transferénsia, ka kliente nia naran ka telefone atu bele kobra.',
   'The count is ${amount} short. Explain the difference in the note.': 'Kontajen falta ${amount}. Esplika diferensa iha nota.',
   'The count is ${amount} over. Explain the difference in the note.': 'Kontajen liu ${amount}. Esplika diferensa iha nota.',
+  // QA loop 2026-12-03, iteration 3 (TF3-1 to TF3-7): till clock, refused sales, real transfer references, offline close
+  'Sale {number} wasn’t recorded: {error} Keep its money aside and tell a Manager. It’s under Menu › Need attention.': 'Venda {number} la rejista: {error} Rai nia osan ketak no informa Jerente. Iha Menu › Presiza atensaun.',
+  'The last session’s close hasn’t reached the server yet, so a new session can’t open. Reconnect the till so it can send the close, or call a Manager. You can practise in training mode meanwhile.': 'Taka sesaun ikus seidauk to’o servidór, entaun sesaun foun la bele loke. Liga fali kaixa atu nia haruka taka ne’e, ka bolu Jerente. Entretantu ita bele pratika iha modu treinu.',
+  'This till’s clock is {n} minutes {way}. Sales are dated by the server’s clock, but set the till’s date and time right, or call a Manager.': 'Kaixa nia relójiu {way} minutu {n}. Venda sira hetan data husi servidór nia relójiu, maibé hadi’a kaixa nia data no oras, ka bolu Jerente.',
+  slow: 'tarde',
+  fast: 'adiantadu',
+  'A transfer reference needs at least 4 letters or digits, as on the customer’s bank slip. Without one, leave it blank: the sale waits for the bank statement.': 'Referénsia transferénsia presiza letra ka númeru 4 ka liu, hanesan iha kliente nia talaun banku. Se la iha, husik mamuk: venda hein ekstratu banku.',
+  'Void sale': 'Anula venda',
+  'Refused, not recorded': 'Rejeita ona, la rejista',
 };

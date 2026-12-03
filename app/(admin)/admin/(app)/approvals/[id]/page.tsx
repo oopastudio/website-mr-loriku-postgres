@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { money as fmtMoney } from '@/lib/format';
 import { notFound } from 'next/navigation';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { requireStaff } from '@/lib/auth/staff';
 import { withOrg } from '@/lib/db/client';
 import { decide } from '@/lib/permissions';
@@ -9,7 +9,7 @@ import type { Permission } from '@/lib/permissions/matrix';
 import { approvalRequests } from '@/modules/approvals/schema';
 import { recentRequestsBy, TYPES } from '@/modules/approvals/service';
 import { staff } from '@/modules/identity/schema';
-import { tills } from '@/modules/sales/schema';
+import { orderLines, orders, payments, tills } from '@/modules/sales/schema';
 import { approveRequestAction, decideAction, rejectRequestAction } from '../actions';
 import { Flash, type FlashParams } from '../../Flash';
 import { fmtDate } from '../../data';
@@ -33,7 +33,7 @@ export default async function ApprovalPage({ params, searchParams }: { params: P
     const [row] = await tx.select({ r: approvalRequests, by: staff.name, till: tills.code }).from(approvalRequests).leftJoin(staff, eq(staff.id, approvalRequests.requestedBy)).leftJoin(tills, eq(tills.id, approvalRequests.tillId)).where(eq(approvalRequests.id, id));
     if (!row) return null;
     const [decider] = row.r.decidedBy ? await tx.select({ name: staff.name }).from(staff).where(eq(staff.id, row.r.decidedBy)) : [];
-    return { ...row, decider: decider?.name, recent: await recentRequestsBy(tx, row.r.requestedBy, id), facts: await facts(tx, row.r) };
+    return { ...row, decider: decider?.name, recent: await recentRequestsBy(tx, row.r.requestedBy, id), facts: await facts(tx, row.r), voided: await voidFacts(tx, row.r) };
   }, orgId);
   if (!data) notFound();
   const r = data.r;
@@ -61,8 +61,9 @@ export default async function ApprovalPage({ params, searchParams }: { params: P
         <div className="adm-card">
           <h2 style={{ marginTop: 0 }}>{tr('Request')}</h2>
           <p style={{ fontSize: 28, fontWeight: 800, margin: '4px 0' }}>{head.kind === 'rows' ? (head.cents == null ? '—' : tr('{n} rows', { n: head.cents.toLocaleString('en-AU') })) : money(head.cents)}</p>
+          {r.type === 'void' && <p className="adm-sub" style={{ marginTop: 0 }}>{tr('To give back to the customer')}</p>}{/* (QA loop 2026-12-03, TF3-6) */}
           {head.kind === 'free_text' && <p className="adm-sub" style={{ marginTop: 0 }}>{tr('Value of free-text items. Nothing is taken off the list price.')}</p>}
-          <What r={r} details={details} facts={data.facts} tr={tr} n={n} />
+          {data.voided !== undefined ? <VoidWhat sale={data.voided} number={String(details.number ?? r.refId)} tr={tr} /> : <What r={r} details={details} facts={data.facts} tr={tr} n={n} />}
           <p><b>{tr('Reason:')}</b> {tr.msg(r.reason)}{r.note && <><br /><b>{tr('Note:')}</b> {r.note}</>}</p>
           {r.decidedAt && <p><b>{r.status === 'rejected' ? tr('Rejected') : tr('Approved')}</b> {tr('by {name}', { name: data.decider ?? '' })} {r.decidedOnTill && tr('on the till with their PIN')} · {fmtDate(r.decidedAt, tr.lang)}{r.approvedAmountCents != null && r.approvedAmountCents !== r.amountCents && <> · {tr('for {amount}', { amount: money(r.approvedAmountCents) })}</>}{r.decisionNote && <><br />{r.decisionNote}</>}</p>}
           {r.expiresAt && ['approved', 'approved_with_changes'].includes(r.status) && <p className="adm-sub">{status === 'expired' ? tr('This approval expired unused on {date}.', { date: fmtDate(r.expiresAt, tr.lang) }) : tr('Unused approvals expire {date}.', { date: fmtDate(r.expiresAt, tr.lang) })}</p>}
@@ -88,6 +89,41 @@ export default async function ApprovalPage({ params, searchParams }: { params: P
         </aside>
       </div>
     </>
+  );
+}
+
+/**
+ * What a till void is for: the sale's items, its total, what was received and what is still awaited, so the approver
+ * sees why the amount can be $0.00; and a sale the server never recorded says so (QA loop 2026-12-03, TF3-6, TF3-3).
+ * Undefined when the request isn't a void of a sale; null when the sale isn't on the server.
+ */
+async function voidFacts(tx: Parameters<Parameters<typeof withOrg>[0]>[0], r: { type: string; refType: string; refId: string; organisationId: number }) {
+  if (r.type !== 'void' || r.refType !== 'order') return undefined;
+  const [o] = await tx.select({ id: orders.id, number: orders.number, totalCents: orders.totalCents, status: orders.status }).from(orders).where(and(eq(orders.organisationId, r.organisationId), eq(orders.clientId, r.refId))).limit(1);
+  if (!o) return null;
+  const lines = await tx.select({ title: orderLines.title, sku: orderLines.sku, quantity: orderLines.quantity, totalCents: orderLines.totalCents }).from(orderLines).where(eq(orderLines.orderId, o.id)).orderBy(orderLines.position);
+  const pays = await tx.select({ amountCents: payments.amountCents, status: payments.status }).from(payments).where(eq(payments.orderId, o.id));
+  const received = pays.filter((p) => p.status === 'captured' && p.amountCents > 0).reduce((n, p) => n + p.amountCents, 0);
+  // Still awaited, or already cancelled by the void (a transfer that never came in is kept as a positive "refunded" row)
+  const awaiting = pays.filter((p) => p.status === 'awaiting' || (p.status === 'refunded' && p.amountCents > 0)).reduce((n, p) => n + p.amountCents, 0);
+  return { ...o, lines, received, awaiting };
+}
+
+function VoidWhat({ sale, number, tr }: { sale: Awaited<ReturnType<typeof voidFacts>>; number: string; tr: Awaited<ReturnType<typeof staffTr>> }) {
+  if (!sale) return <p className="adm-msg error">{tr('Sale {number} isn’t on the server: the till’s sale was refused, so there is nothing to void. Reject this request and deal with the refused sale from its notice.', { number })}</p>;
+  const row = (label: string, value: React.ReactNode) => <tr><th scope="row" style={{ textAlign: 'left', whiteSpace: 'normal' }}>{label}</th><td className="adm-num">{value}</td></tr>;
+  return (
+    <div className="adm-table-wrap" style={{ margin: '8px 0 12px' }}>
+      <table className="adm-table">
+        <thead><tr><th style={{ textAlign: 'left' }}><a href={`/admin/orders/${sale.id}`}>{sale.number}</a></th><th className="adm-num">{tr('Amount')}</th></tr></thead>
+        <tbody>
+          {sale.lines.map((l, i) => <tr key={i}><td style={{ whiteSpace: 'normal', overflowWrap: 'anywhere' }}>{l.quantity} × {l.title}{l.sku && <span className="adm-sub"> · {l.sku}</span>}</td><td className="adm-num">{money(l.totalCents)}</td></tr>)}
+          {row(tr('Sale total'), money(sale.totalCents))}
+          {row(tr('Received, given back on the void'), money(sale.received))}
+          {sale.awaiting > 0 && row(tr('Bank transfer not arrived, cancelled on the void'), money(sale.awaiting))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 

@@ -12,12 +12,12 @@ const BLANK_ROWS = 3;
 const variantTitle = (v: FoundVariant) => (v.variant && v.variant !== 'Default Title' ? `${v.product} · ${v.variant}` : v.product);
 
 /** Search for catalogue items; the matches are added to the editor below with a quantity of 0. */
-export async function FindItems({ path, find }: { path: string; find?: string }) {
+export async function FindItems({ path, find, error }: { path: string; find?: string; error?: string }) {
   const tr = await staffTr();
   return (
     <form className="adm-filters" action={path} id="quote-find">
       <input type="hidden" name="company" defaultValue="" />{/* set from the editor's account on Find (QA loop 2026-12-03, S2-1) */}
-      <input className="grow" name="find" placeholder={tr('Find an item to add: scan a barcode, or type a SKU or name')} defaultValue={find} aria-label={tr('Find an item')} autoFocus={!!find} />
+      <input className="grow" name="find" placeholder={tr('Find an item to add: scan a barcode, or type a SKU or name')} defaultValue={find} aria-label={tr('Find an item')} autoFocus={!!find && !error} />{/* after a save error the focus stays off the search (QA loop 2026-12-03, SO3-21) */}
       <button className="adm-btn ghost">{tr('Find')}</button>
     </form>
   );
@@ -37,6 +37,7 @@ export async function Editor({ action, hidden, companies, values, lines, found, 
     <form action={action} id="quote-editor">
       <KeepTyped formId="quote-editor" findId="quote-find" lines={lines.length} found={found.length} />{/* Find keeps what was typed (QA loop 2026-12-03, L1 O-7) */}
       {Object.entries(hidden).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
+      {values && <input type="hidden" name="savedCompany" value={values.companyId ?? ''} />}
       <section className="adm-card">
         <h2 style={{ marginTop: 0 }}>{tr('Customer')}</h2>
         <div className="adm-filters" style={{ marginBottom: 0 }}>
@@ -74,6 +75,8 @@ export async function Editor({ action, hidden, companies, values, lines, found, 
                   <input type="hidden" name="row" value={i} />
                   <input type="hidden" name={`variant_${i}`} value={l.variantId ?? ''} />
                   <input type="hidden" name={`sku_${i}`} value={l.sku ?? ''} />
+                  {/* The price as shown, so the server can tell a typed price from a found or saved one (QA loop 2026-12-03, SO3-6) */}
+                  {l.variantId != null && <input type="hidden" name={`${l.found ? 'found' : 'saved'}_${i}`} value={plain(l.unitPriceCents)} />}
                   {/* A catalogue line keeps the catalogue's name when saved, so it isn't editable here (QA loop 2026-12-03, L1 O-30) */}
                   <input name={`title_${i}`} defaultValue={l.title} readOnly={!!l.variantId} placeholder={l.variantId ? '' : tr('Free-text line, e.g. Logo set-up')} aria-label={tr('Item')} style={{ minWidth: 240 }} />
                   <div className="adm-sub">{l.variantId ? `${l.sku ?? tr('No SKU')} · ${l.found ? tr('found: set a quantity to add it') : tr('catalogue name: add details in the note')}` : tr('Not from the catalogue')}</div>
@@ -101,7 +104,8 @@ export async function Editor({ action, hidden, companies, values, lines, found, 
           <label>{tr('Deposit due ($)')} <small>{tr('Blank: the deposit rule for pay-on-order quotes.')}</small><input name="deposit" inputMode="decimal" defaultValue={plain(values?.depositDueCents || null)} placeholder="0.00" /></label>
           <label>{tr('Payment terms (days)')} <input name="termsDays" type="number" min={0} defaultValue={values?.termsDays ?? ''} placeholder={tr('Pay on order')} /></label>
           <label>{tr('Valid until')} <input name="validUntil" type="date" min={diliDay()} defaultValue={values?.validUntil && values.validUntil >= diliDay() ? values.validUntil : ''} /></label>
-          <label className="grow">{tr('Note to the customer')} <input name="note" defaultValue={values?.note ?? ''} /></label>
+          {/* Several lines, so a website request's note keeps its line breaks; the staff part is named (QA loop 2026-12-03, SO3-8) */}
+          <label className="grow">{tr('Note to the customer')} <small>{tr('Anything after the “For staff only” line is hidden from the customer.')}</small><textarea name="note" rows={values?.note?.includes('\n') ? 6 : 2} defaultValue={values?.note ?? ''} /></label>
         </div>
         <p className="adm-sub">{tr('Leave terms blank for pay on order; only accounts with a credit limit can have terms. Leave the date blank for the standard validity.')}</p>
       </section>

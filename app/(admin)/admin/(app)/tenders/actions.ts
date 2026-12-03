@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation';
 import { requireStaff } from '@/lib/auth/staff';
 import { PermissionDenied } from '@/lib/permissions';
 import { addMilestone, completeMilestone, createTender, saveLibraryDocument, setTenderDocument, TenderError, updateTender } from '@/modules/tenders/service';
+import { moneyCents } from '@/lib/money-input';
 
 // Server actions for tenders, their document checklists and milestones, and the company document
 // library. The module re-checks tender.manage and writes the audit row; errors come back as ?error=.
@@ -11,7 +12,7 @@ import { addMilestone, completeMilestone, createTender, saveLibraryDocument, set
 const str = (f: FormData, k: string) => String(f.get(k) ?? '').trim();
 const int = (f: FormData, k: string) => Math.round(Number(str(f, k) || 0));
 /** "12.50" → 1250 (minor units). */
-const cents = (f: FormData, k: string) => { const v = Number(str(f, k).replace(/[,\s$]/g, '')); return Number.isFinite(v) ? Math.round(v * 100) : NaN; };
+const cents = (f: FormData, k: string) => moneyCents(str(f, k)); // (QA loop 2026-12-03, SO3-1) a decimal comma is read as one
 const optCents = (f: FormData, k: string) => (str(f, k) ? cents(f, k) : null);
 /** A datetime-local value is Dili time (UTC+9, no daylight saving). */
 const diliTime = (v: string) => new Date(v ? `${v.length === 16 ? `${v}:00` : v}+09:00` : 'invalid');

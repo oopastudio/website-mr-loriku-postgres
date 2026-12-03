@@ -81,12 +81,16 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
       const taken = (r: { status: string; amount: number }) => r.status === 'captured' || (r.status === 'refunded' && Number(r.amount) < 0);
       const neverReceived = (r: { status: string; amount: number }) => r.status === 'refunded' && Number(r.amount) > 0;
       const awaiting = rows.filter((r) => r.status === 'awaiting').reduce((n, r) => n + Number(r.amount), 0);
+      // Words, not the stored status; a negative "captured" payment is a back-office return's refund, so it doesn't
+      // read as a second "Cash captured" row (QA loop 2026-12-03, TF3-8)
+      const statusWords = (r: { status: string; amount: number }) => (r.status === 'captured' ? (Number(r.amount) < 0 ? tr('Refunded on a return') : tr('Received'))
+        : r.status === 'awaiting' ? tr('Awaiting transfer') : r.status === 'refunded' ? tr('Refunded on a void or cancellation') : tr.msg(r.status));
       return (
         <>
         <table className="adm-table">
           <thead><tr><th>{tr('Payment method')}</th><th>{tr('Status')}</th><th className="adm-num">{tr('Payments')}</th><th className="adm-num">{tr('Amount')}</th></tr></thead>
           <tbody>
-            {rows.map((r) => <tr key={`${r.method}${r.status}${Number(r.amount) > 0}`}><td>{TENDER[r.method] ? tr.msg(TENDER[r.method]) : r.method}</td><td>{neverReceived(r) ? tr('Cancelled, never received') : tr.msg(r.status)}</td><td className="adm-num">{r.count}</td><td className={`adm-num${taken(r) ? '' : ' adm-muted'}`}>{money(r.amount)}</td></tr>)}
+            {rows.map((r) => <tr key={`${r.method}${r.status}${Number(r.amount) > 0}`}><td>{TENDER[r.method] ? tr.msg(TENDER[r.method]) : r.method}</td><td>{neverReceived(r) ? tr('Cancelled, never received') : statusWords(r)}</td><td className="adm-num">{r.count}</td><td className={`adm-num${taken(r) ? '' : ' adm-muted'}`}>{money(r.amount)}</td></tr>)}
             {!rows.length && <EmptyRows cols={4}>{tr('No payments in this range.')}</EmptyRows>}
             {rows.length > 0 && <tr><td colSpan={3}><b>{tr('Money taken')}</b></td><td className="adm-num"><b>{money(rows.filter(taken).reduce((n, r) => n + Number(r.amount), 0))}</b></td></tr>}
             {awaiting > 0 && <tr><td colSpan={3}>{tr('Still awaiting (not in the total)')}</td><td className="adm-num adm-muted">{money(awaiting)}</td></tr>}

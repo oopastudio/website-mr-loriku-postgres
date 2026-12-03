@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { randomUUID } from 'node:crypto';
 import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import { requireStaff } from '@/lib/auth/staff';
 import { withOrg } from '@/lib/db/client';
@@ -98,6 +99,7 @@ export default async function NewReturnPage({ searchParams }: { searchParams: Pr
               <form action={requestReturnApprovalAction} className="adm-filters" style={{ marginBottom: 0 }}>
                 <input type="hidden" name="orderId" value={o.id} />
                 <input type="hidden" name="orderNumber" value={o.number} />
+                <input type="hidden" name="key" value={randomUUID()} />{/* a double-click asks once (QA loop 2026-12-03, SO3-2) */}
                 <input type="hidden" name="locationId" value={o.locationId} />
                 <label>{tr('Reason')} <select name="reason">{REASONS.return.map((r) => <option key={r} value={r}>{tr.msg(r)}</option>)}</select></label>
                 <label>{tr('Refund up to ($)')} <input name="amount" inputMode="decimal" required placeholder={(lines.reduce((n, x) => n + (x.left > 0 ? Math.round((x.l.totalCents * x.left) / x.l.quantity) : 0), 0) / 100).toFixed(2)} style={{ width: 110 }} /></label>

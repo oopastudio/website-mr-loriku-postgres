@@ -573,4 +573,13 @@ export const finance: Record<string, string> = {
   'Money taken counts captured payments less refunds. Transfers still awaiting proof, and ones cancelled before they arrived, are shown greyed and left out.': 'Osan simu konta pagamentu ne’ebé simu ona hasai devolusaun. Transferénsia ne’ebé sei hein prova, no ne’ebé kansela molok to’o, hatudu ho kór mutin-metan no la konta.',
   // QA loop 2026-12-03, L1 (leftovers)
   'Xero isn’t set up on the server yet. Ask the developer to connect it; until then, use the CSV journal export.': 'Xero seidauk prepara iha servidór. Husu dezenvolvedór atu liga; to’o ne’ebá, uza esportasaun jornál CSV.',
+  // QA loop 2026-12-03, iteration 3 (TF3-6, TF3-3, TF3-8): void approvals and payments by tender
+  'To give back to the customer': 'Atu fó fali ba kliente',
+  'Sale {number} isn’t on the server: the till’s sale was refused, so there is nothing to void. Reject this request and deal with the refused sale from its notice.': 'Venda {number} la iha servidór: kaixa nia venda rejeita ona, entaun la iha buat ida atu anula. Rejeita pedidu ne’e no trata venda ne’ebé rejeita husi nia avizu.',
+  'Sale total': 'Venda totál',
+  'Received, given back on the void': 'Simu ona, fó fali bainhira anula',
+  'Bank transfer not arrived, cancelled on the void': 'Transferénsia banku seidauk to’o, kansela bainhira anula',
+  'Refunded on a return': 'Fó fali iha devolusaun',
+  'Awaiting transfer': 'Hein transferénsia',
+  'Refunded on a void or cancellation': 'Fó fali iha anulasaun ka kanselamentu',
 };

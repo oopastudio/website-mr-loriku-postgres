@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation';
 import { requireStaff } from '@/lib/auth/staff';
 import { PermissionDenied } from '@/lib/permissions';
 import { generateSlots, saveDepositRules, saveZone, setSlotCapacity, SetupError, type DepositRuleInput } from '@/modules/orders/setup';
+import { moneyCentsOrNull } from '@/lib/money-input';
 
 // Pickup and delivery settings: delivery zones, pickup slots and deposit rules. The module checks
 // settings.manage and writes the audit row; errors come back as ?error= on the page.
@@ -12,7 +13,7 @@ const PATH = '/admin/settings/fulfilment';
 const str = (f: FormData, k: string) => String(f.get(k) ?? '').trim();
 const int = (f: FormData, k: string) => Math.round(Number(str(f, k) || 0));
 /** "12.50" → 1250 (minor units); blank → null. */
-const centsOrNull = (f: FormData, k: string) => { const t = str(f, k).replace(/[,\s$]/g, ''); if (t === '') return null; const v = Number(t); return Number.isFinite(v) ? Math.round(v * 100) : NaN; };
+const centsOrNull = (f: FormData, k: string) => moneyCentsOrNull(str(f, k)); // (QA loop 2026-12-03, SO3-1) a decimal comma is read as one
 /** Throws the module's own error when an amount isn't a number, so it shows on the page. */
 const checked = <T extends number | null>(v: T): T => { if (v !== null && !Number.isFinite(v)) throw new SetupError('Enter amounts in dollars, like 12.50.'); return v; };
 const days = (f: FormData, k: string) => f.getAll(k).map(Number).filter((d) => Number.isInteger(d));

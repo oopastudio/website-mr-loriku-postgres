@@ -49,7 +49,7 @@ export default async function AccountPage({ params, searchParams }: { params: Pr
     <>
       <p><a className="adm-back" href="/admin/accounts">{tr('Back')}</a></p>
       <div className="adm-between">
-        <div><h1 style={{ margin: 0 }}>{c.name}</h1><div className="adm-sub">{c.code} · {tr.msg(c.type)} · {tr('{n} days', { n: c.paymentTermsDays })} · {c.creditLimitCents ? tr('limit {amount}', { amount: money(c.creditLimitCents) }) : tr('no credit limit')}</div></div>
+        <div><h1 style={{ margin: 0 }}>{c.name}</h1><div className="adm-sub">{c.code} · {tr.msg(c.type)} · {c.creditLimitCents ? <>{tr('{n} days', { n: c.paymentTermsDays })} · {tr('limit {amount}', { amount: money(c.creditLimitCents) })}</> : tr('can’t buy on account: pays on order')}</div>{/* (QA loop 2026-12-03, SO3-5) */}</div>
         <div style={{ textAlign: 'right' }}><div className="adm-sub">{tr('Balance')}</div><b style={{ fontSize: 25 }}>{money(balance)}</b></div>
       </div>
       <Flash ok={sp.ok} error={sp.error} />

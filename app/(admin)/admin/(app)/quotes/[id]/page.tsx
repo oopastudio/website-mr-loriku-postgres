@@ -67,7 +67,7 @@ export default async function QuotePage({ params, searchParams }: { params: Prom
   }
   const editor = editable && (
     <>
-      <FindItems path={`/admin/quotes/${q.id}`} find={sp.find} />
+      <FindItems path={`/admin/quotes/${q.id}`} find={sp.find} error={sp.error} />
       <Editor action={reviseQuoteAction} hidden={{ quoteId: q.id, status: q.status }} companies={companyList} lines={lines} found={found} find={sp.find} values={q}
         submit={q.status === 'draft' ? tr('Save draft') : tr('Save as a new version')} />
     </>
@@ -192,6 +192,7 @@ function ApprovalBox({ a, id, tr }: { a: Approval; id: number; tr: Awaited<Retur
   return (
     <form action={requestQuoteApprovalAction} className="adm-form">
       <input type="hidden" name="quoteId" value={id} />
+      <input type="hidden" name="key" value={randomUUID()} />{/* a double-click asks once (QA loop 2026-12-03, SO3-2) */}
       <p className="adm-sub" style={{ margin: 0 }}>
         {last && <>{last} </>}
         {g.customLines > 0 && <>{tr('It has {n} free-text items worth {amount}.', { n: String(g.customLines), amount: money(g.custom) })} </>}

@@ -18,7 +18,9 @@ const field = (c: Record<string, string>, ...keys: string[]) => keys.map((k) => 
 function lineOf(raw: unknown) {
   const i = (raw && typeof raw === 'object' ? raw : {}) as Item;
   if (i.type === 'product') {
-    const options = Array.isArray(i.options) ? i.options.filter((o): o is string => typeof o === 'string').slice(0, 5) : [];
+    // The builder sends the picks as { Color: 'Midnight Blue' }; an older list of strings still works (QA loop 2026-12-03, SO3-3)
+    const picked = Array.isArray(i.options) ? i.options : i.options && typeof i.options === 'object' ? Object.values(i.options as Record<string, unknown>) : [];
+    const options = picked.filter((o): o is string => typeof o === 'string' && !!o.trim()).map((o) => str(o, 100)).slice(0, 5);
     const sizes = i.quantities && typeof i.quantities === 'object' ? Object.entries(i.quantities as Record<string, unknown>).filter(([, n]) => typeof n === 'number' && n > 0).slice(0, 30) : [];
     const quantity = Number(i.total) || sizes.reduce((n, [, q]) => n + Number(q), 0) || 1;
     return { title: [str(i.title, 300), ...options].filter(Boolean).join(' · '), quantity, note: [str(i.sku, 60) && `SKU ${str(i.sku, 60)}`, sizes.length && sizes.map(([k, n]) => `${k} × ${n}`).join(', ')].filter(Boolean).join(' · ') || null };

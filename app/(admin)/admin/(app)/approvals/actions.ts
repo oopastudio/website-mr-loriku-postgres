@@ -7,6 +7,7 @@ import { PermissionDenied } from '@/lib/permissions';
 import { eq } from 'drizzle-orm';
 import { approvalRequests } from '@/modules/approvals/schema';
 import { ApprovalError, decideRequest, markRead } from '@/modules/approvals/service';
+import { moneyCents, MONEY_INPUT_ERROR } from '@/lib/money-input';
 
 export async function decideAction(f: FormData) {
   const { actor } = await requireStaff();
@@ -21,8 +22,9 @@ export async function decideAction(f: FormData) {
     await withOrg(async (tx) => {
       // A lower deposit gives more away, so a deposit change is approved as asked or rejected (29 Nov round 2, R2-L2)
       const [r] = amount ? await tx.select({ type: approvalRequests.type }).from(approvalRequests).where(eq(approvalRequests.id, id)) : [];
-      const cents = amount && r?.type !== 'deposit_change' ? Math.round(Number(amount.replace(/[,\s$]/g, '')) * 100) : undefined;
-      if (cents !== undefined && !Number.isFinite(cents)) throw new ApprovalError('Enter the approved amount as a number, like 12.50.');
+      // "12,50" is $12.50, not $1,250 (QA loop 2026-12-03, SO3-1)
+      const cents = amount && r?.type !== 'deposit_change' ? moneyCents(amount) : undefined;
+      if (cents !== undefined && !Number.isFinite(cents)) throw new ApprovalError(MONEY_INPUT_ERROR);
       return decideRequest(tx, actor, id, { decision, note: String(f.get('note') ?? ''), approvedAmountCents: cents });
     }, actor.organisationId);
   } catch (e) {

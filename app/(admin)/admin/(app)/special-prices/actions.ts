@@ -3,6 +3,7 @@
 import { redirect } from 'next/navigation';
 import { clientIp, requireStaff } from '@/lib/auth/staff';
 import { PermissionDenied } from '@/lib/permissions';
+import { moneyCents } from '@/lib/money-input';
 import { decideSpecialPrice, parseTarget, proposeSpecialPrice, SpecialPriceError } from '@/modules/portal/special-prices';
 
 // Special prices (Han, 30 Nov 2026). Sales Staff propose and a Manager or Owner approves; a Manager or Owner
@@ -30,11 +31,11 @@ export async function proposeSpecialPriceAction(f: FormData) {
   const { actor } = await requireStaff();
   const productId = Math.round(Number(str(f, 'productId')));
   const remove = str(f, 'remove') === '1';
-  const raw = str(f, 'price').replace(/[,\s$]/g, '');
+  const raw = str(f, 'price');
   await run(str(f, 'keep'), (r) => ((r as { applied: boolean }).applied ? (remove ? 'Special price removed.' : 'Special price saved. It shows on the website now.') : 'Sent for approval. A Manager or Owner will decide.'), async () => {
     const target = parseTarget(str(f, 'target'));
     if (!target) throw new SpecialPriceError('Choose an account or group.');
-    const priceCents = remove ? null : Math.round(Number(raw) * 100);
+    const priceCents = remove ? null : moneyCents(raw); // a decimal comma is read as one (QA loop 2026-12-03, SO3-1)
     if (!remove && (!raw || !Number.isFinite(priceCents))) throw new SpecialPriceError('Enter the price as a number, like 65.00.');
     return proposeSpecialPrice(actor, { target, productId, priceCents, reason: str(f, 'reason') }, { ip: await clientIp() });
   });

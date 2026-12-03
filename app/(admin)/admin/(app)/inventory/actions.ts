@@ -31,11 +31,14 @@ async function run(path: string, ok: string, fn: (ip: string | null) => Promise<
   redirect(target);
 }
 
+/** The item page at the location the form was for, so an error doesn't drop it (QA loop 2026-12-03, SO3-17). */
+const itemPage = (stockItemId: number, f: FormData) => `/admin/inventory/${stockItemId}${str(f, 'locationId') ? `?${new URLSearchParams({ location: str(f, 'locationId') })}` : ''}`;
+
 export async function adjustStockAction(f: FormData) {
   const { actor } = await requireStaff();
   const stockItemId = Number(str(f, 'stockItemId'));
   const kind = str(f, 'kind') as AdjustKind;
-  await run(`/admin/inventory/${stockItemId}`, 'Stock updated.', (ip) => {
+  await run(itemPage(stockItemId, f), 'Stock updated.', (ip) => {
     if (!(kind in ADJUST_KINDS)) throw new InventoryError('Choose what kind of change this is.');
     const lot = str(f, 'lotId');
     return adjustStock(actor, {
@@ -51,7 +54,7 @@ export async function adjustStockAction(f: FormData) {
 export async function requestStockAdjustAction(f: FormData) {
   const { actor } = await requireStaff();
   const stockItemId = Number(str(f, 'stockItemId'));
-  await run(`/admin/inventory/${stockItemId}`, 'Approval requested. A Manager has been notified; apply the change here once it is approved.', () => {
+  await run(itemPage(stockItemId, f), 'Approval requested. A Manager has been notified; apply the change here once it is approved.', () => {
     const lot = str(f, 'lotId');
     return requestStockAdjust(actor, {
       stockItemId, locationId: Number(str(f, 'locationId')), kind: str(f, 'kind') as AdjustKind, quantity: Number(str(f, 'quantity')), note: str(f, 'note'), reason: str(f, 'reason'),

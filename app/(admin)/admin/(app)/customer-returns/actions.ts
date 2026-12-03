@@ -3,7 +3,8 @@
 import { redirect } from 'next/navigation';
 import { requireStaff } from '@/lib/auth/staff';
 import { withOrg } from '@/lib/db/client';
-import { eq } from 'drizzle-orm';
+import { idempotent } from '@/lib/idempotency';
+import { and, eq } from 'drizzle-orm';
 import { returns } from '@/modules/orders/schema';
 import { PermissionDenied } from '@/lib/permissions';
 import { ApprovalError, requestApproval } from '@/modules/approvals/service';
@@ -11,6 +12,7 @@ import { InventoryError } from '@/modules/inventory/service';
 import { OrderError } from '@/modules/orders/checkout';
 import { PricingError } from '@/modules/orders/pricing';
 import { cheapestReturnableCents, completeReturn, createReturn, DISPOSITIONS, ReturnError, returnableCents, reviewReturn, type CompleteInput, type ReturnInput, type ReturnReason } from '@/modules/orders/returns';
+import { MONEY_INPUT_ERROR, moneyCents } from '@/lib/money-input';
 
 // Server actions for customer returns. The module checks the permission (return.create, order.manage)
 // and writes the audit rows; errors come back as ?error= on the page.
@@ -18,7 +20,7 @@ import { cheapestReturnableCents, completeReturn, createReturn, DISPOSITIONS, Re
 const str = (f: FormData, k: string) => String(f.get(k) ?? '').trim();
 const int = (f: FormData, k: string) => Math.round(Number(str(f, k) || 0));
 /** "12.50" → 1250 (cents). */
-const cents = (f: FormData, k: string) => { const v = Number(str(f, k).replace(/[,\s$]/g, '') || 0); return Number.isFinite(v) ? Math.round(v * 100) : NaN; };
+const cents = (f: FormData, k: string) => moneyCents(str(f, k)); // (QA loop 2026-12-03, SO3-1) a decimal comma is read as one
 const back = (path: string, p: Record<string, string>) => `${path}${path.includes('?') ? '&' : '?'}${new URLSearchParams(p)}`;
 
 async function run(path: string, ok: string | ((r: unknown) => string), fn: () => Promise<unknown>, next?: (r: unknown) => string): Promise<never> {
@@ -40,9 +42,21 @@ const dollars = (c: number) => `$${(c / 100).toFixed(2)}`;
 export async function createReturnAction(f: FormData) {
   const { actor } = await requireStaff();
   const orderId = int(f, 'orderId');
-  const lines = f.getAll('lineId').map(Number).map((lid) => ({ orderLineId: lid, quantity: int(f, `qty_${lid}`), reason: str(f, `reason_${lid}`) as ReturnReason })).filter((l) => l.quantity > 0);
+  // 1.5 goes to the module's whole-number check instead of being rounded to 2 (QA loop 2026-12-03, SO3-16)
+  const lines = f.getAll('lineId').map(Number).map((lid) => ({ orderLineId: lid, quantity: Number(str(f, `qty_${lid}`) || 0), reason: str(f, `reason_${lid}`) as ReturnReason })).filter((l) => l.quantity > 0 || Number.isNaN(l.quantity));
   const input: ReturnInput = { orderId, lines, refundTo: str(f, 'refundTo') as ReturnInput['refundTo'], note: str(f, 'note'), approvalId: str(f, 'approvalId') ? int(f, 'approvalId') : null };
-  await run(`/admin/customer-returns/new?order=${orderId}`, (r) => `Return ${(r as { number: string }).number} opened. Check the items in, then complete it.`, () => createReturn({ staff: actor, source: 'back_office' }, input), (r) => ret((r as { id: number }).id));
+  await run(`/admin/customer-returns/new?order=${orderId}`, (r) => `Return ${(r as { number: string }).number} opened. Check the items in, then complete it.`, async () => {
+    try {
+      return await createReturn({ staff: actor, source: 'back_office' }, input);
+    } catch (e) {
+      // A second click of "Open the return" finds the return the first click opened with this approval, instead
+      // of "That approval was already used." (QA loop 2026-12-03, SO3-13)
+      if (!(e instanceof ApprovalError) || !input.approvalId) throw e;
+      const [made] = await withOrg((tx) => tx.select({ id: returns.id, number: returns.number }).from(returns).where(and(eq(returns.approvalId, input.approvalId!), eq(returns.orderId, orderId))).limit(1), actor.organisationId);
+      if (!made) throw e;
+      return made;
+    }
+  }, (r) => ret((r as { id: number }).id));
 }
 
 /** For roles that need a Manager's approval to take a return (Cashier, Sales Staff). */
@@ -59,7 +73,10 @@ export async function requestReturnApprovalAction(f: FormData) {
       // An amount below the cheapest item can't cover any return: refuse it now, not at the counter (QA loop 2026-12-03, O2-3)
       const min = await cheapestReturnableCents(tx, orderId);
       if (min != null && amount < min) throw new ReturnError(`The cheapest item that can come back is ${dollars(min)}. Ask for at least that much.`);
-      return requestApproval(tx, actor, { type: 'return', refType: 'order', refId: String(orderId), amountCents: amount, details: { order: str(f, 'orderNumber') }, reason: str(f, 'reason'), note: str(f, 'note'), locationId: int(f, 'locationId') || null });
+      const ask = () => requestApproval(tx, actor, { type: 'return', refType: 'order', refId: String(orderId), amountCents: amount, details: { order: str(f, 'orderNumber') }, reason: str(f, 'reason'), note: str(f, 'note'), locationId: int(f, 'locationId') || null });
+      // The form's key makes a double-click ask once (QA loop 2026-12-03, SO3-2)
+      const key = str(f, 'key');
+      return key ? (await idempotent(tx, actor.organisationId, 'return.approval', key, { orderId, amount, reason: str(f, 'reason'), note: str(f, 'note') }, ask)).result : ask();
     }, actor.organisationId));
 }
 
@@ -94,6 +111,7 @@ export async function completeReturnAction(f: FormData) {
   const find = str(f, 'find');
   const path = find ? `${ret(id)}?${new URLSearchParams({ find })}` : ret(id);
   await run(path, (r) => { const x = r as { refund: number; exchangeOrderId: number | null; already?: boolean }; return x.already ? 'This return is already completed.' : `Return completed.${x.exchangeOrderId ? ' Exchange order made.' : ''}${x.refund > 0 ? ` ${dollars(x.refund)} refunded.` : ''}`; }, async () => {
+    if (input.exchangePayment && Number.isNaN(input.exchangePayment.amountCents)) throw new ReturnError(MONEY_INPUT_ERROR); // (QA loop 2026-12-03, SO3-1)
     try {
       return await completeReturn(actor, id, input);
     } catch (e) {

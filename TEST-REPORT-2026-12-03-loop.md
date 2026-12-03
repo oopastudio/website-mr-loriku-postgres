@@ -170,3 +170,65 @@ New tests:
 
 ### Found while checking: business team users removed
 The business team-user feature was removed in the uncommitted work that predates this loop, and it is now in commit 46a2d31. It covered buyer and viewer logins, branch-only buying and buyer approval limits (`setCompanyUser`, and the approval check in `placeOrder`). The QA loop didn't make this change. Confirm it was intended.
+
+## Iteration 3
+
+Focus: re-walk the iteration 2 fixes. Raw findings are in scratchpad `qa3-shopops/` (SO3-) and `qa3-tillfin/` (TF3-).
+
+The dev server had been running pre-iteration-2 code since 12:21. I restarted it, and all seven iteration 2 till and finance server fixes were then re-tested live: TF2-1, 4, 5, 6, 8, 9 and 12 hold.
+
+### Highs (3 found, 3 fixed)
+| Id | Role | Finding | Status |
+|---|---|---|---|
+| L3-SO1 | Sales / Manager | Back-office money fields read "12,50" as $1,250.00. This affected quotes, returns, PO costs, special prices, price lists, promotions, orders, customisation, tenders and approvals. | Fixed: one shared parser, `lib/money-input.ts`, used by every back-office money field. A decimal comma is read as a decimal point, comma thousands are read as thousands, and anything else is refused. |
+| L3-TF1 | Cashier | A till with a wrong clock took the money and printed a receipt, and then the server refused the sale. | Fixed: the till corrects its time with the server's clock, warns when the clock is more than 5 minutes off, and shows a clear message if a sale is refused (`Till.tsx:58-64`, `:154-163`, `:301`). |
+| L3-TF2 | Cashier | A one-letter transfer reference counted as paid. | Fixed: a reference needs at least 4 letters or digits; anything shorter counts as no reference (`sales/service.ts:211`). |
+
+### Mediums (8 found, 8 fixed)
+- SO3-2: a double-click on "Ask for approval" makes one request.
+- SO3-3: a website quote keeps the colour.
+- SO3-4: a quote accepted while signed in goes on the customer's account.
+- SO3-5: accounts that can't buy on account say "Pays on order" everywhere.
+- SO3-6: a price staff type by hand on a special-price account is kept. Find and blank prices take the account price, and the save message names the lines that changed.
+- TF3-3: a refused sale is marked "Refused, not recorded", with no void.
+- TF3-4: the offline-close block says what to do, and training mode is still allowed.
+- TF3-5 / TF3-6: a refused offline close shows a toast. On a void where nothing was received, the button says "Void sale" and the approval shows what is given back.
+
+### Lows (24 found, 18 fixed or partly fixed)
+- **Fixed:**
+  - storefront and operations: SO3-8, 9, 10, 13, 14, 16, 17, 19, 22, 24 and 26;
+  - till and finance: TF3-7 and TF3-8.
+- **Partly fixed:** SO3-18, 21 and 23.
+- **Left:**
+  - SO3-7: the approval page compares against the list price.
+  - SO3-11: the proof page lists service lines. This needs a link between garments and jobs.
+  - SO3-12: a Manager can approve a return below the cheapest item.
+  - SO3-15: the transfer on a fully returned unpaid order shows "refunded".
+  - SO3-20: the cart has no 9,999 cap. Checkout refuses it.
+  - SO3-25: the proof page hydration warning.
+
+### Checks
+- tsc: pass.
+- eslint: 0 errors, 12 warnings.
+- vitest, whole suite: 38 files, 633 passed, 5 skipped.
+- next build: pass.
+
+Re-walked in the browser:
+- TF3 fixes, by the fixer at 1280 and 390:
+  - the clock 65 minutes fast and 10 minutes slow;
+  - offline close, then a training session;
+  - a refused sale.
+- Accounts applications at 1280: Approve and Decline are now on screen. Screenshots are in `qa-loop-shots/L3-*`.
+
+New tests:
+- `tests/qa-loop3-shopops.test.ts`: 15 tests.
+- `tests/qa-loop3-till.test.ts`: 8 tests.
+- One test reference in `tests/finance.test.ts` changed from 'X1' to 'TRX1'.
+
+### Rules picked during fixing
+- **Till clock:** a wrong clock now gets a warning banner, not a block, because sales are dated by the server's clock.
+- **Short transfer references:** a short reference is treated as none, so the sale waits for the bank statement.
+- **Blank quote price:** a blank price on a catalogue quote line now means "use the account or shop price". Before, it meant $0.
+
+### Open question found
+Till bank transfers that have a reference are saved as paid and never reach Finance › Bank matching. A transfer that never arrives isn't flagged anywhere. Should they wait for the statement, like online orders?

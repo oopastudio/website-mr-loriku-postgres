@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation';
 import { requireStaff } from '@/lib/auth/staff';
 import { PermissionDenied } from '@/lib/permissions';
 import { JOB_STATUSES, JobError, sendProof, updateJob, type JobStatus } from '@/modules/orders/jobs';
+import { moneyCents } from '@/lib/money-input';
 
 // Server actions for the customisation board. The module re-checks customisation.update_status and
 // writes the audit row; errors come back as ?error= on the page.
@@ -12,7 +13,7 @@ import { JOB_STATUSES, JobError, sendProof, updateJob, type JobStatus } from '@/
 const str = (f: FormData, k: string) => String(f.get(k) ?? '').trim();
 const int = (f: FormData, k: string) => Math.round(Number(str(f, k) || 0));
 /** "12.50" → 1250 (minor units). */
-const cents = (f: FormData, k: string) => { const v = Number(str(f, k).replace(/[,\s$]/g, '')); return Number.isFinite(v) ? Math.round(v * 100) : NaN; };
+const cents = (f: FormData, k: string) => moneyCents(str(f, k)); // (QA loop 2026-12-03, SO3-1) a decimal comma is read as one
 const back = (path: string, p: Record<string, string>) => `${path}${path.includes('?') ? '&' : '?'}${new URLSearchParams(p)}`;
 
 async function run(path: string, ok: string | ((r: unknown) => string), fn: () => Promise<unknown>, extra?: (r: unknown) => Record<string, string>): Promise<never> {

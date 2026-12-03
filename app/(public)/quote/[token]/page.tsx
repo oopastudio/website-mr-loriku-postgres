@@ -8,7 +8,13 @@ export const metadata = { title: 'Your quote', robots: { index: false } };
 export const dynamic = 'force-dynamic';
 
 const money = (c: number) => `${c < 0 ? '−' : ''}$${(Math.abs(c) / 100).toFixed(2)}`;
-const dayOf = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('en-AU', { day: 'numeric', month: 'long', year: 'numeric' });
+// In Tetun the month is Tetun too, not "Válidu to’o 17 December 2026" (QA loop 2026-12-03, SO3-23)
+const TET_MONTHS = ['Janeiru', 'Fevereiru', 'Marsu', 'Abríl', 'Maiu', 'Juñu', 'Jullu', 'Agostu', 'Setembru', 'Outubru', 'Novembru', 'Dezembru'];
+const dayOf = (d: string, lang?: string) => {
+  if (lang !== 'tet') return new Date(`${d}T12:00:00`).toLocaleDateString('en-AU', { day: 'numeric', month: 'long', year: 'numeric' });
+  const [y, m, day] = d.slice(0, 10).split('-');
+  return `${Number(day)} ${TET_MONTHS[Number(m) - 1]} ${y}`;
+};
 const STATUS = { converted: 'You accepted this quote. Your order is on its way through.', declined: 'This quote was declined.', expired: 'This quote has expired. Ask us for a new one.', draft: 'This quote isn’t ready yet.', accepted: 'Accepted.' } as const;
 
 /** The quote a customer opens from the link in our email: read it, then accept (it becomes an order) or decline. */
@@ -24,7 +30,7 @@ export default async function QuotePage({ params, searchParams }: { params: Prom
       <div className="ml-portal__head">
         <div>
           <h1 className="ml-portal__title">{tr('Quote {number}', { number: quote.number })}{quote.version > 1 ? ` ${tr('(version {n})', { n: quote.version })}` : ''}</h1>
-          <p className="ml-portal__sub">{quote.customerName ? `${tr('For {name}', { name: quote.customerName })} · ` : ''}{tr('Valid until {date}', { date: dayOf(quote.validUntil) })}</p>
+          <p className="ml-portal__sub">{(q.companyName ?? quote.customerName) ? `${tr('For {name}', { name: (q.companyName ?? quote.customerName)! })} · ` : ''}{tr('Valid until {date}', { date: dayOf(quote.validUntil, tr.lang) })}</p>
         </div>
         <LangSwitch lang={tr.lang} back={`/quote/${encodeURIComponent(token)}`} />
       </div>

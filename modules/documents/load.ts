@@ -225,7 +225,8 @@ export async function quoteDoc(tx: Tx, id: number, proforma: boolean): Promise<D
   const groups = group(lines.map((l) => {
     const n = l.variantId ? info.get(l.variantId) : undefined;
     return {
-      product: n?.product ?? l.title, variant: n?.variant ?? '', sku: l.sku ?? n?.sku ?? undefined, image: n?.image,
+      // A free-text line (a website request) shows its note, e.g. the sizes, as the customer page does (QA loop 2026-12-03, SO3-9)
+      product: n?.product ?? l.title, variant: n?.variant ?? l.note ?? '', sku: l.sku ?? n?.sku ?? undefined, image: n?.image,
       custom: !!l.service || CUSTOM.test(n?.type ?? ''), qty: l.quantity, unitCents: l.unitPriceCents, wasCents: n?.priceCents, amountCents: l.quantity * l.unitPriceCents,
     };
   }), (v) => amount(v), shots);

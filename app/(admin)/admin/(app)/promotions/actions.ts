@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation';
 import { requireStaff } from '@/lib/auth/staff';
 import { PermissionDenied } from '@/lib/permissions';
 import { PromotionError, savePromotion, type PromotionInput } from '@/modules/orders/promotions';
+import { moneyCents } from '@/lib/money-input';
 
 // Server actions for promotions. The module checks promotion.manage and writes the audit row; errors come
 // back as ?error= on the page.
@@ -12,7 +13,7 @@ const str = (f: FormData, k: string) => String(f.get(k) ?? '').trim();
 const int = (f: FormData, k: string) => Math.round(Number(str(f, k) || 0));
 const optInt = (f: FormData, k: string) => (str(f, k) === '' ? null : int(f, k));
 /** "12.50" → 1250 (cents). */
-const cents = (f: FormData, k: string) => { const v = Number(str(f, k).replace(/[,\s$]/g, '') || 0); return Number.isFinite(v) ? Math.round(v * 100) : NaN; };
+const cents = (f: FormData, k: string) => moneyCents(str(f, k)); // (QA loop 2026-12-03, SO3-1) a decimal comma is read as one
 const ids = (f: FormData, k: string) => f.getAll(k).map(Number).filter((n) => Number.isSafeInteger(n) && n > 0);
 const back = (path: string, p: Record<string, string>) => `${path}${path.includes('?') ? '&' : '?'}${new URLSearchParams(p)}`;
 /** A date field as a moment in Dili (UTC+9): the start of the first day or the end of the last. */
