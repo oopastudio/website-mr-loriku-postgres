@@ -27,10 +27,10 @@ const SPOTS: Record<Shape, Record<string, { view: View; x: number; y: number }>>
     Front: { view: 'front', x: 100, y: 110 },
     Back: { view: 'back', x: 100, y: 92 },
     'Back of neck': { view: 'back', x: 100, y: 46 },
-    'Left arm': { view: 'left', x: 101, y: 56 },
-    'Left sleeve': { view: 'left', x: 101, y: 56 },
-    'Right arm': { view: 'right', x: 99, y: 56 },
-    'Right sleeve': { view: 'right', x: 99, y: 56 },
+    'Left arm': { view: 'left', x: 100, y: 54 },
+    'Left sleeve': { view: 'left', x: 100, y: 54 },
+    'Right arm': { view: 'right', x: 100, y: 54 },
+    'Right sleeve': { view: 'right', x: 100, y: 54 },
   },
   cap: {
     Front: { view: 'front', x: 100, y: 95 },
@@ -78,13 +78,19 @@ export function Outline({ shape, view }: { shape: Shape; view: View }) {
   const flip = view === 'right' ? 'translate(200 0) scale(-1 1)' : undefined;
   return (
     <g transform={flip}>
-      <path d="M84 24 Q76 26 72 42 L70 200 Q100 205 130 200 L128 42 Q125 27 116 24 Z" />
-      <path d="M100 96 L100 202" className="is-line is-soft" />
-      <path d="M71 191 Q100 196 129 191" className="is-line is-soft" />
-      <path d="M84 24 Q100 18 116 24 L117 31 Q100 26 83 31 Z" className="is-shade" />
-      <path d="M83 31 L75 44 L89 34 Z" className="is-shade" />
-      <path d="M86 29 Q100 21 114 29 Q120 58 123 90 Q101 97 79 90 Q82 58 86 29 Z" className="is-sleeve" />
-      <path d="M80 82 Q101 89 122 82" className="is-line" />
+      {/* (Han, 3 Dec 2026: better side views) the body in profile, chest curving out at the front (left), the back
+          dropping a little longer at the hem, a side seam with the polo's vent, the collar band and its point, and
+          the short sleeve hanging from the shoulder, angled slightly forward, with its hem band */}
+      <path d="M84 24 Q74 27 72 40 Q66 66 68 96 L68 196 Q100 203 132 202 L132 92 Q133 52 127 34 Q122 25 116 24 Z" />
+      <path d="M101 92 L101 186" className="is-line is-soft" />
+      <path d="M101 186 L101 200 M98.5 186 L103.5 186" className="is-line" />
+      <path d="M69 188 Q100 195 131 194" className="is-line is-soft" />
+      <path d="M83 25 Q100 16 117 25 L117 31 Q100 24 83 32 Z" className="is-shade" />
+      <path d="M83 30 L76 44 L90 35 Z" className="is-shade" />
+      <path d="M88 31 Q101 19 115 30 Q120 56 123 83 Q100 93 77 87 Q81 58 88 31 Z" className="is-sleeve" />
+      <path d="M78 79 Q100 86 122.4 76" className="is-line" />
+      <path d="M93 38 Q90 56 89 72" className="is-line is-soft" />
+      <path d="M113 40 Q116 56 117 70" className="is-line is-soft" />
     </g>
   );
 }
@@ -99,13 +105,18 @@ const ZOOM_WIDE = 1.15; // a top's back: a large logo there needs more of the ga
 /** Scale `k` about the spot (transform-origin at the spot), and bring the spot to the middle of the view so the
  *  area around it shows. Written out as one translate–scale–translate so that moving from one spot to another
  *  pans smoothly instead of jumping; at k = 1 it's no change at all. */
-const zoomTransform = (at: { x: number; y: number } | undefined, k: number) => {
+const zoomTransform = (at: { x: number; y: number } | undefined, k: number, mid = { x: 100, y: 110 }) => {
   if (!at) return 'none';
-  const to = k === 1 ? at : { x: 100, y: 110 }; // the middle of the 200 × 220 drawing
+  const to = k === 1 ? at : mid; // the middle of what the view shows
   return `translate(${to.x}px, ${to.y}px) scale(${k}) translate(${-at.x}px, ${-at.y}px)`;
 };
 
 /** The view a position is drawn on, or null when the garment has no spot for it. */
+// (Han, 3 Dec 2026: better side views) A shirt seen from the side is narrow and its only spot is the sleeve, so the
+// side cards frame the shoulder, sleeve and upper body: the same 10 : 11 shape as the other cards, closer in.
+const SIDE_BOX = { x: 40, y: 4, w: 120, h: 132 };
+const boxOf = (shape: Shape, v: View) => (shape === 'top' && (v === 'left' || v === 'right') ? SIDE_BOX : { x: 0, y: 0, w: 200, h: 220 });
+
 export const spotView = (shape: Shape, p: string): View | null => SPOTS[shape][p]?.view ?? null;
 
 /** Width ÷ height of each image, once loaded, so a logo is drawn whole at its real proportions. */
@@ -149,10 +160,11 @@ export function GarmentViews({ shape, garmentType = null, positions, logo, textA
       {VIEWS.filter((v) => v.id === 'front' || positions.some((p) => spots[p]?.view === v.id)).map((v) => {
         const here = positions.filter((p) => spots[p]?.view === v.id);
         const big = zoomed?.view === v.id;
+        const box = boxOf(shape, v.id);
         return (
           <figure key={v.id} className={`ml-emb__view${big ? ' is-zoomed' : ''}`} hidden={!!zoomed && !big} onClick={big ? onZoomOut : undefined}>
-            <svg viewBox="0 0 200 220" aria-hidden="true">
-              <g className="ml-emb__zoom" style={{ transform: zoomTransform(last.current[v.id], big ? (shape === 'top' && zoomAt === 'Back' ? ZOOM_WIDE : ZOOM[shape]) : 1) }}>
+            <svg viewBox={`${box.x} ${box.y} ${box.w} ${box.h}`} aria-hidden="true">
+              <g className="ml-emb__zoom" style={{ transform: zoomTransform(last.current[v.id], big ? (box.w < 200 ? 1.2 : shape === 'top' && zoomAt === 'Back' ? ZOOM_WIDE : ZOOM[shape]) : 1, { x: box.x + box.w / 2, y: box.y + box.h / 2 }) }}>
                 <Outline shape={shape} view={v.id} />
                 {here.map((p) => {
                   const s = spots[p];
