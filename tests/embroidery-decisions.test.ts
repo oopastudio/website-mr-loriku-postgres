@@ -34,7 +34,7 @@ function embroidered(source: LogoSource): CheckoutInput['lines'] {
   const sv = serviceVariants();
   const logo = p.logo[0];
   const group = `Ed${uid()}`;
-  const job: EmbJob = { own: false, items: 'Polo × 1', count: 1, logos: [{ source, file: null, size: logo.id, positions: ['Left chest'] }], text: '', textSize: null, names: [], textPosition: '', note: '' };
+  const job: EmbJob = { own: false, items: 'Polo × 1', count: 1, logos: [{ source, file: null, size: logo.id, positions: ['Left chest'] }], texts: [], note: '' };
   const setup = source === 'on-file' ? null : sv.setupFor(logo.id);
   return [
     { variantId: polo.v, quantity: 1, embroidery: { group, job: JSON.stringify(job) } },

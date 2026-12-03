@@ -21,18 +21,50 @@ export type EmbLogo = {
   positions: string[]; // no position is used by two logos
 };
 
+/** One text in the order (Han, 3 Dec 2026: one spot per logo or text): the same text on every item, or a name per
+ *  item, at its own size on its own spot. An order can have several, each on a different spot. */
+export type EmbText = {
+  text: string; // the same text on every item ('' when each item has its own name)
+  names: EmbName[]; // a different name on each item (crews); empty otherwise
+  size: number | null; // text size variant id
+  position: string;
+};
+
 /** What travels on the cart (the "_Job" property of the group's first service line) and reaches checkout. */
 export type EmbJob = {
   own: boolean; // the customer's own items, dropped off at the shop
   items: string; // "Navy polo × 10" or "Hi Vis Polo – L × 4, XL × 2"
   count: number; // garments in the group
   logos: EmbLogo[]; // empty when it's text only
-  text: string; // the same text on every item ('' when none, or when each item has its own name)
-  textSize: number | null;
-  names: EmbName[]; // a different name on each item (crews); empty otherwise
-  textPosition: string;
+  texts: EmbText[]; // empty when it's logos only; never two on one spot
   note: string;
 };
+
+/** The job as carts made before 3 Dec 2026 carry it: one text at most, in single fields. Checkout still reads it. */
+export type LegacyEmbJob = Omit<EmbJob, 'texts'> & { text: string; textSize: number | null; names: EmbName[]; textPosition: string };
+
+/** A logo card in the wizard (Han, 3 Dec 2026: one spot per logo or text). A card is one spot; "same" reuses an
+ *  earlier card's logo (`same` is that card's id) for no second setup fee. */
+export type LogoCard = { id: number; source: LogoSource | 'same'; same: number | null; file: string | null; size: number | null; position: string | null };
+
+/** Turns the wizard's logo cards into the job's logos: each "same" card's spot joins its original's positions, so
+ *  the job keeps one entry (and one setup fee) per distinct logo. `of` maps each card id to its logo's index.
+ *  Cards without a spot, and "same" cards whose original isn't there, are left out. */
+export function mergeLogoCards(cards: LogoCard[]): { logos: EmbLogo[]; of: Record<number, number> } {
+  const logos: EmbLogo[] = [];
+  const of: Record<number, number> = {};
+  for (const c of cards) {
+    if (c.source === 'same') continue;
+    of[c.id] = logos.length;
+    logos.push({ source: c.source, file: c.source === 'upload' ? c.file : null, size: c.size, positions: c.position ? [c.position] : [] });
+  }
+  for (const c of cards) {
+    if (c.source !== 'same' || c.same == null || of[c.same] == null || !c.position) continue;
+    of[c.id] = of[c.same];
+    logos[of[c.same]].positions.push(c.position);
+  }
+  return { logos, of };
+}
 
 /** One item's name: the store variant it goes on (null for the customer's own items) and a label like "M #2". */
 export type EmbName = { v: number | null; item: string; name: string };
@@ -68,7 +100,8 @@ export const ownTypeLabel = (id: string) => OWN_TYPES.find((t) => t.id === id)?.
 export const TEXT_MAX = 40;
 export const NAME_MAX = 30;
 export const NOTE_MAX = 300;
-export const MAX_POSITIONS = 4; // per logo
+export const MAX_POSITIONS = 4; // per logo (one per card, "same as" cards included)
+export const MAX_TEXTS = 8; // more than any garment has spots
 export const MAX_LOGOS = 4;
 export const MAX_ITEMS = 500;
 

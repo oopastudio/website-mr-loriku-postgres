@@ -160,6 +160,8 @@
 .ml-emb__logo.is-active { border-color: #111; box-shadow: 0 0 0 1px #111; }
 .ml-emb__logo-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; }
 .ml-emb__logo-head strong { font-size: 1rem; }
+/* (Han, 3 Dec 2026: one spot per logo or text) "Logo 2 · same as Logo 1" */
+.ml-emb__same { color: #555; font-weight: 400; }
 .ml-emb__upload { display: flex; align-items: center; gap: 16px; }
 .ml-emb__logo-preview { display: grid; place-items: center; flex: none; width: 96px; height: 96px; padding: 8px; border: 1px solid #e6e6e6; border-radius: 8px; background: #fafafa; overflow: hidden; }
 .ml-emb__logo-preview img { max-width: 100%; max-height: 100%; object-fit: contain; }

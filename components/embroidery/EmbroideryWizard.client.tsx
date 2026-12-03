@@ -7,7 +7,7 @@ import { Select } from '@/components/ui/Select.client';
 import { LeaveConfirm, useLeaveGuard } from './LeaveConfirm.client';
 import type { EmbProduct, EmbProductHit } from '@/app/api/embroidery/products/route';
 import {
-  EMB_GROUP, EMB_JOB, MAX_ITEMS, MAX_LOGOS, MAX_POSITIONS, NAME_MAX, OWN_TYPES, PNG_ONLY, TEXT_MAX, looksLikePng, money,
+  EMB_GROUP, EMB_JOB, MAX_ITEMS, MAX_LOGOS, MAX_POSITIONS, NAME_MAX, OWN_TYPES, PNG_ONLY, TEXT_MAX, looksLikePng, mergeLogoCards, money,
   sizeCm, sizeFraction, sizeWords, placementCm, spotAreaCm, TEXT_LETTER_CM,
   OWN_SLEEVE_CHOICE, SLEEVE_LABELS, defaultSleeve, garmentStyle, ownStyle as styleOfType,
   type EmbJob, type EmbPrices, type LogoSource, type Sleeve,
@@ -19,8 +19,13 @@ import {
 // checkout turns each group into one customisation job, and staff send a proof before anything is stitched.
 
 type Kind = 'store' | 'own';
-// One logo being set up (Han, 3 Dec 2026: an order can have several logos, each with its own file, size and positions)
-type LogoDraft = { id: number; source: LogoSource; file: { path: string; name: string } | null; preview: string | null; size: number | null; positions: string[] };
+// One logo card being set up (Han, 3 Dec 2026: an order can have several logos, each with its own file and size).
+// (Han, 3 Dec 2026: one spot per logo or text) A card goes on one spot; "same" reuses an earlier card's logo (`same`
+// is that card's id), with its file and size and no second setup fee.
+type LogoDraft = { id: number; source: LogoSource | 'same'; same: number | null; file: { path: string; name: string } | null; preview: string | null; size: number | null; position: string | null };
+// One text card: the same text on every item, or a name per item, on one spot
+type TextDraft = { id: number; mode: 'same' | 'each'; text: string; names: Record<string, string>; paste: string; size: number | null; position: string | null };
+type Card = { kind: 'logo' | 'text'; id: number };
 type Step = 1 | 2 | 3;
 
 const LOGO_MAX_MB = 15; // app/api/embroidery/_logos.ts LOGO_MAX_BYTES
@@ -50,18 +55,15 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
   const [ownSleeves, setOwnSleeves] = useState<Record<string, Sleeve>>({});
 
   // Step 2: design
-  const newLogo = (id: number): LogoDraft => ({ id, source: 'upload', file: null, preview: null, size: prices.logo[0]?.id ?? null, positions: [] });
+  // (Han, 3 Dec 2026: one spot per logo or text) every logo card and every text card goes on exactly one spot. To put
+  // one logo in two places the customer adds another logo card and picks "The same logo as Logo 1".
   // (Han, 3 Dec 2026) The design step starts empty: the customer adds a logo, text, or both
   const logoSeq = useRef(0);
+  const textSeq = useRef(0);
   const [logos, setLogos] = useState<LogoDraft[]>([]);
-  const [active, setActive] = useState(0); // the logo that tapping the drawing places
+  const [texts, setTexts] = useState<TextDraft[]>([]);
+  const [active, setActive] = useState<Card | null>(null); // the card that tapping the drawing places
   const [uploading, setUploading] = useState<number | null>(null); // id of the logo being uploaded
-  const [textMode, setTextMode] = useState<'none' | 'same' | 'each'>('none');
-  const [text, setText] = useState('');
-  const [names, setNames] = useState<Record<string, string>>({});
-  const [paste, setPaste] = useState('');
-  const [textPos, setTextPos] = useState('');
-  const [textSize, setTextSize] = useState<number | null>(prices.text[0]?.id ?? null);
   // (Han, 3 Dec 2026) The position the preview is zoomed in on
   const [zoom, setZoom] = useState<{ pos: string } | null>(null);
   const [nameAt, setNameAt] = useState(0); // which name the preview shows (Han, 3 Dec 2026)
@@ -141,30 +143,66 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
     : null;
   const allPositions = kind === 'own' ? ownPositions
     : storeLook?.sleeve === 'none' ? storePositions.filter((p) => !/\b(arm|sleeve)\b/i.test(p)) : storePositions;
+
+  // ---- Logo cards (Han, 3 Dec 2026: one spot per logo or text) ----
   const logoOn = logos.length > 0;
   const many = logos.length > 1;
   const logoName = (k: number) => (many ? `Logo ${k + 1}` : 'Logo');
-  // Each logo: its size, its quantity (one per item per position) and, for a new logo, its setup fee
-  const logoLines = logos.map((l, k) => {
-    const size = prices.logo.find((s) => s.id === l.size) ?? null;
-    return { l, k, size, qty: count * l.positions.length, setup: l.source !== 'on-file' && size ? prices.setup[size.id] ?? null : null };
+  const logoIdx = (id: number) => logos.findIndex((l) => l.id === id);
+  // A logo another card can reuse: uploaded, or from an earlier order
+  const reusableLogo = (o: LogoDraft) => (o.source === 'upload' && !!o.file) || o.source === 'on-file';
+  // A "same as" card's original: an earlier card with a logo it can reuse
+  const origOf = (l: LogoDraft) => (l.source === 'same' ? logos.find((o) => o.id === l.same && reusableLogo(o)) ?? null : l);
+  const distinct = logos.filter((l) => l.source !== 'same');
+  const cardsOf = (id: number) => logos.filter((l) => l.id === id || (l.source === 'same' && l.same === id)).length;
+  // The logos card k can reuse: earlier ones with room for its spot (and its followers'), MAX_POSITIONS each
+  const reusable = (k: number) => {
+    const me = logos[k];
+    const brings = me && me.source !== 'same' ? cardsOf(me.id) : 1;
+    return logos.slice(0, k).filter((o) => reusableLogo(o) && cardsOf(o.id) - (me?.source === 'same' && me.same === o.id ? 1 : 0) + brings <= MAX_POSITIONS);
+  };
+  const sizeOf = (l: LogoDraft) => prices.logo.find((s) => s.id === origOf(l)?.size) ?? null;
+  const merged = mergeLogoCards(logos.map((l) => ({ id: l.id, source: l.source, same: l.same, file: l.file?.path ?? null, size: l.size, position: l.position })));
+  // Each distinct logo: its size, its quantity (one per item per spot) and, for a new logo, one setup fee however
+  // many cards use it
+  const logoLines = merged.logos.map((m, j) => {
+    const card = distinct[j];
+    const size = prices.logo.find((s) => s.id === m.size) ?? null;
+    return { m, j, card, label: logoName(logoIdx(card.id)), uses: cardsOf(card.id), size, qty: count * m.positions.length, setup: m.source !== 'on-file' && size ? prices.setup[size.id] ?? null : null };
   });
-  const positions = logos.flatMap((l) => l.positions); // every position with a logo
-  const ownerOf = (p: string) => logos.findIndex((l) => l.positions.includes(p));
-  const textS = prices.text.find((s) => s.id === textSize) ?? null;
   const patchLogo = (id: number, patch: Partial<LogoDraft>) => setLogos((ls) => ls.map((l) => (l.id === id ? { ...l, ...patch } : l)));
+
+  // ---- Text cards ----
+  const manyTexts = texts.length > 1;
+  const textName = (k: number) => (manyTexts ? `Text ${k + 1}` : 'Text');
+  const patchText = (id: number, patch: Partial<TextDraft>) => setTexts((ts) => ts.map((t) => (t.id === id ? { ...t, ...patch } : t)));
   // One name box per item: store items by size and colour, own items numbered
   const slots = kind === 'own'
     ? Array.from({ length: Math.min(count, MAX_ITEMS) }, (_, k) => ({ key: `o${k}`, v: null as number | null, group: 'Your items', item: `Item ${k + 1}` }))
     : storeLines.flatMap(({ p, v, n }) => Array.from({ length: n }, (_, k) => ({ key: `${v.id}:${k}`, v: v.id as number | null, group: `${p.title}${v.title ? `, ${v.title}` : ''}`, item: `${v.title || p.title} #${k + 1}` })));
-  const filled = slots.filter((x) => names[x.key]?.trim()).map((x) => ({ v: x.v, item: x.item, name: names[x.key].trim().slice(0, NAME_MAX) }));
+  const filledOf = (t: TextDraft) => (t.mode === 'each' ? slots.filter((x) => t.names[x.key]?.trim()).map((x) => ({ v: x.v, item: x.item, name: t.names[x.key].trim().slice(0, NAME_MAX) })) : []);
+  // (my call) one text at most has a name per item, so the name boxes and the garments' names stay one list
+  const eachCard = texts.find((t) => t.mode === 'each') ?? null;
+  const filled = eachCard ? filledOf(eachCard) : [];
   const shownName = filled.length ? filled[nameAt % filled.length] : null;
-  const textQty = textMode === 'same' && text.trim() ? count : textMode === 'each' ? filled.length : 0;
-  const textOn = textQty > 0;
-  // Text never shares a spot with a logo, and doesn't default to one (QA loop 2026-12-03, W4-2)
-  const textFree = allPositions.filter((p) => !positions.includes(p));
-  const textAt = textFree.includes(textPos) ? textPos : textFree.includes('Right chest') ? 'Right chest' : textFree[0] ?? '';
-  const total = garments + logoLines.reduce((n, x) => n + (x.size ? x.size.price * x.qty : 0) + (x.setup?.price ?? 0), 0) + (textOn && textS ? textS.price * textQty : 0);
+  const textLines = texts.map((t, k) => {
+    const fl = filledOf(t);
+    return { t, k, filled: fl, size: prices.text.find((s) => s.id === t.size) ?? null, qty: t.mode === 'same' ? (t.text.trim() ? count : 0) : fl.length };
+  });
+  const total = garments
+    + logoLines.reduce((n, x) => n + (x.size ? x.size.price * x.qty : 0) + (x.setup?.price ?? 0), 0)
+    + textLines.reduce((n, x) => n + (x.size ? x.size.price * x.qty : 0), 0);
+
+  // ---- Spots: one card each ----
+  const cards: Card[] = [...logos.map((l) => ({ kind: 'logo' as const, id: l.id })), ...texts.map((t) => ({ kind: 'text' as const, id: t.id }))];
+  const same = (a: Card | null, b: Card | null) => !!a && !!b && a.kind === b.kind && a.id === b.id;
+  const posOf = (c: Card) => (c.kind === 'logo' ? logos.find((l) => l.id === c.id)?.position : texts.find((t) => t.id === c.id)?.position) ?? null;
+  const holder = (p: string): Card | null => cards.find((c) => posOf(c) === p) ?? null;
+  const cardName = (c: Card) => (c.kind === 'logo' ? logoName(logoIdx(c.id)) : textName(texts.findIndex((t) => t.id === c.id)));
+  const free = allPositions.filter((p) => !holder(p));
+  const room = allPositions.length - cards.length; // spots no card has claimed yet
+  // The card being edited: the one last touched, else the newest
+  const current = active && cards.some((c) => same(c, active)) ? active : cards[cards.length - 1] ?? null;
 
   const shape = garmentShape(kind === 'own' ? ownType : null);
   // (Han, 3 Dec 2026: garment styles) the drawing: own items as chosen; store items from the product's title, type
@@ -184,50 +222,81 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
     : '#ffffff';
   const look = storeLook ?? { style: ownStyle, sleeve: ownSleeve };
   const cmOf = (label?: string) => (label ? sizeCm(label) : null);
+  // (Han, 3 Dec 2026: one spot per logo or text) every card's mark at its own spot, at that card's real size
   const marks: Record<string, number> = {};
-  for (const { l, size } of logoLines) { const cm = cmOf(size?.label); if (cm) for (const p of l.positions) marks[p] = sizeFraction(placementCm(cm, p, garmentType), garmentType); }
+  const images: Record<string, string> = {};
+  const labels: Record<string, string> = {};
+  const textMarks: Record<string, { sample: string; placeholder: string }> = {};
+  logos.forEach((l, k) => {
+    if (!l.position) return;
+    const cm = cmOf(sizeOf(l)?.label);
+    if (cm) marks[l.position] = sizeFraction(placementCm(cm, l.position, garmentType), garmentType);
+    const pv = origOf(l)?.preview;
+    if (pv) images[l.position] = pv;
+    if (many) labels[l.position] = String(k + 1);
+  });
   // Text, name or company name alike, stays inside its spot's area (Han, 3 Dec 2026)
-  if (textMode !== 'none' && textAt) marks[textAt] = sizeFraction(spotAreaCm(textAt, garmentType), garmentType);
+  for (const t of texts) {
+    if (!t.position) continue;
+    marks[t.position] = sizeFraction(spotAreaCm(t.position, garmentType), garmentType);
+    textMarks[t.position] = t.mode === 'each' ? { sample: shownName?.name ?? '', placeholder: 'Name' } : { sample: t.text.trim(), placeholder: 'Your text' };
+  }
   const zoomAt = zoom && shape && allPositions.includes(zoom.pos) && spotView(shape, zoom.pos) ? zoom.pos : null;
   const zoomInfo = (() => {
     if (!zoomAt) return '';
-    const o = ownerOf(zoomAt);
-    const isText = o < 0 && textMode !== 'none' && textAt === zoomAt;
-    const what = o >= 0 ? prices.logo.find((x) => x.id === logos[o].size) : isText ? textS : null;
-    if (!what) return 'Nothing here yet';
-    if (isText) return `${sizeWords(what.label)}, fits within ${Math.round(spotAreaCm(zoomAt, garmentType) * 10) / 10} cm`;
+    const h = holder(zoomAt);
+    if (!h) return 'Nothing here yet';
+    const lead = cards.length > 1 ? `${cardName(h)} · ` : '';
+    if (h.kind === 'text') {
+      const s = prices.text.find((x) => x.id === texts.find((t) => t.id === h.id)?.size);
+      return `${lead}${s ? `${sizeWords(s.label)}, ` : ''}fits within ${Math.round(spotAreaCm(zoomAt, garmentType) * 10) / 10} cm`;
+    }
+    const what = sizeOf(logos.find((l) => l.id === h.id)!);
+    if (!what) return `${lead}No size yet`;
     const full = cmOf(what.label);
     const cm = full ? placementCm(full, zoomAt, garmentType) : null;
     // say so when the spot is smaller than the size chosen (Han, 3 Dec 2026)
     const capped = full && cm && cm < full ? ` (the most that fits on the ${zoomAt.toLowerCase()})` : '';
-    return `${o >= 0 && many ? `${logoName(o)} · ` : ''}${sizeWords(what.label)}${cm ? `, ${cm} cm wide${capped}` : ''}`;
+    return `${lead}${sizeWords(what.label)}${cm ? `, ${cm} cm wide${capped}` : ''}`;
   })();
   const zoomTo = (pos: string) => setZoom({ pos });
-  // (Han, 3 Dec 2026: one logo or one text per position.) Tapping a free spot adds it to the logo being edited;
-  // tapping one of its own spots removes it. A spot that holds another logo or the text is taken: free it there first.
-  const textHere = (p: string) => textMode !== 'none' && textAt === p;
-  const takenFor = (p: string, k: number) => logos.some((l, i) => i !== k && l.positions.includes(p)) || textHere(p);
-  const togglePos = (p: string, k = active) =>
-    setLogos((ls) => {
-      const target = ls[k];
-      if (!target) return ls;
-      if (target.positions.includes(p)) return ls.map((l, i) => (i === k ? { ...l, positions: l.positions.filter((x) => x !== p) } : l));
-      if (target.positions.length >= MAX_POSITIONS || ls.some((l, i) => i !== k && l.positions.includes(p)) || textHere(p)) return ls;
-      return ls.map((l, i) => (i === k ? { ...l, positions: [...l.positions, p] } : l));
-    });
-  // (Han, 3 Dec 2026) Nothing new can be added while a logo or the text already added is still empty, so a second
-  // tap on "Add another logo" doesn't stack up empty logos: the empty one is shown instead, with what it needs.
+  // (Han, 3 Dec 2026: one spot per logo or text) Editing a card makes it the one the drawing places, and the zoom
+  // follows it to its spot
+  const edit = (c: Card) => {
+    setActive(c);
+    const p = posOf(c);
+    if (p && allPositions.includes(p)) zoomTo(p);
+  };
+  // A card goes on one spot: choosing another moves it. A spot another card holds is taken: move that one first.
+  const place = (p: string, c: Card) => {
+    if (!allPositions.includes(p)) return;
+    const h = holder(p);
+    if (h && !same(h, c)) return;
+    if (c.kind === 'logo') patchLogo(c.id, { position: p });
+    else patchText(c.id, { position: p });
+  };
+  // Tapping the drawing: a free spot takes the card being edited; another card's spot opens that card instead
+  const tap = (p: string) => {
+    const h = holder(p);
+    if (h && !same(h, current)) return edit(h);
+    if (current) place(p, current);
+  };
+
+  // (Han, 3 Dec 2026) Nothing new can be added while a logo or text already added is still empty, so a second tap
+  // on "Add another logo" doesn't stack up empty cards: the empty one is shown instead, with what it needs.
   const [addNote, setAddNote] = useState('');
-  useEffect(() => setAddNote(''), [logos, text, names, textMode]);
+  useEffect(() => setAddNote(''), [logos, texts]);
   const unfinished = (): { note: string; focus: string } | null => {
-    const k = logos.findIndex((l) => l.source === 'upload' && !l.file);
-    if (k >= 0) {
-      const l = logos[k];
+    for (const [k, l] of logos.entries()) {
       const name = many ? logoName(k) : 'the logo';
-      return { note: uploading === l.id ? `Wait for ${name} to finish uploading.` : `Choose the file for ${name} first.`, focus: `#emb-logo-${l.id} .ml-emb__file-input` };
+      if (l.source === 'upload' && !l.file) return { note: uploading === l.id ? `Wait for ${name} to finish uploading.` : `Choose the file for ${name} first.`, focus: `#emb-logo-${l.id} .ml-emb__file-input` };
+      if (l.source === 'same' && !origOf(l)) return { note: `Choose which logo ${name} is first.`, focus: `#emb-logo-${l.id} input[type=radio]:not(:disabled)` };
     }
-    if (textMode === 'same' && !text.trim()) return { note: 'Type the text to embroider first.', focus: '#emb-text' };
-    if (textMode === 'each' && !filled.length) return { note: 'Type at least one name first.', focus: '.ml-emb__namegrid input' };
+    for (const [k, t] of texts.entries()) {
+      const name = manyTexts ? textName(k) : 'the text';
+      if (t.mode === 'same' && !t.text.trim()) return { note: `Type ${manyTexts ? `the text for ${name}` : 'the text to embroider'} first.`, focus: `#emb-text-${t.id}` };
+      if (t.mode === 'each' && !filledOf(t).length) return { note: `Type at least one name${manyTexts ? ` for ${name}` : ''} first.`, focus: `#emb-names-${t.id} .ml-emb__namegrid input` };
+    }
     return null;
   };
   const blocked = () => {
@@ -239,23 +308,43 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
     el?.focus({ preventScroll: true });
     return true;
   };
+  // Another logo: a new one while fewer than MAX_LOGOS different logos, else only the same as one already added;
+  // never more cards than the garment has spots
+  const newLogoOk = distinct.length < MAX_LOGOS;
+  const canAddLogo = room > 0 && (newLogoOk || reusable(logos.length).length > 0);
+  const canAddText = room > 0;
   const addLogo = () => {
-    if (logos.length >= MAX_LOGOS || blocked()) return;
-    setLogos((ls) => [...ls, newLogo(logoSeq.current++)]);
-    setActive(logos.length);
+    if (!canAddLogo || blocked()) return;
+    const id = logoSeq.current++;
+    const reuse = newLogoOk ? null : reusable(logos.length)[0];
+    setLogos((ls) => [...ls, { id, source: reuse ? 'same' : 'upload', same: reuse?.id ?? null, file: null, preview: null, size: prices.logo[0]?.id ?? null, position: null }]);
+    setActive({ kind: 'logo', id });
   };
   const addText = () => {
-    if (blocked()) return;
-    setTextMode('same');
+    if (!canAddText || blocked()) return;
+    const id = textSeq.current++;
+    setTexts((ts) => [...ts, { id, mode: 'same', text: '', names: {}, paste: '', size: prices.text[0]?.id ?? null, position: null }]);
+    setActive({ kind: 'text', id });
   };
+  // (my call) Removing a logo also removes the cards that reuse it: they have nothing left to stitch
   const removeLogo = (k: number) => {
-    setLogos((ls) => ls.filter((_, i) => i !== k));
-    setActive((a) => Math.max(0, a > k ? a - 1 : a === k ? 0 : a));
+    const gone = logos[k];
+    const followers = logos.filter((l) => l.source === 'same' && l.same === gone.id);
+    setLogos((ls) => ls.filter((l) => l.id !== gone.id && !(l.source === 'same' && l.same === gone.id)));
+    setActive(null);
+    if (followers.length) setTimeout(() => setAddNote(`${followers.map((l) => logoName(logoIdx(l.id))).join(' and ')} used the same logo, so ${followers.length > 1 ? 'they were' : 'it was'} removed too.`), 0);
   };
+  const removeText = (k: number) => {
+    setTexts((ts) => ts.filter((_, i) => i !== k));
+    setActive(null);
+  };
+  // A logo turned into "the same as" another: the cards that reused it now reuse that one
+  const setSource = (l: LogoDraft, source: LogoDraft['source'], sameAs: number | null = null) =>
+    setLogos((ls) => ls.map((x) => (x.id === l.id ? { ...x, source, same: sameAs } : source === 'same' && x.source === 'same' && x.same === l.id ? { ...x, same: sameAs } : x)));
 
-  const fillFromPaste = () => {
-    const list = paste.split(/[\n,;]/).map((n) => n.trim()).filter(Boolean);
-    setNames(Object.fromEntries(slots.map((x, i) => [x.key, (list[i] ?? '').slice(0, NAME_MAX)])));
+  const fillFromPaste = (t: TextDraft) => {
+    const list = t.paste.split(/[\n,;]/).map((n) => n.trim()).filter(Boolean);
+    patchText(t.id, { names: Object.fromEntries(slots.map((x, i) => [x.key, (list[i] ?? '').slice(0, NAME_MAX)])) });
     // Names cut to fit are named, so the customer can shorten them themselves (QA loop 2026-12-03, W4-12)
     const cut = list.slice(0, slots.length).filter((n) => n.length > NAME_MAX);
     setError([
@@ -291,22 +380,29 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
     if (!kind) return setError('Choose where the items come from.');
     if (count < 1) return setError(kind === 'store' ? 'Add at least one item and choose how many.' : 'Enter how many items you’ll bring.');
     if (count > MAX_ITEMS) return setError(`For more than ${MAX_ITEMS} items, ask us for a quote.`);
-    setLogos((ls) => ls.map((l) => ({ ...l, positions: l.positions.filter((p) => allPositions.includes(p)) })));
+    // A spot this garment doesn't have is cleared, so the card asks for another
+    setLogos((ls) => ls.map((l) => (l.position && !allPositions.includes(l.position) ? { ...l, position: null } : l)));
+    setTexts((ts) => ts.map((t) => (t.position && !allPositions.includes(t.position) ? { ...t, position: null } : t)));
     go(2);
   };
   const next2 = () => {
-    if (textMode === 'same' && !text.trim()) return setError('Enter the text, or remove the text.');
-    if (textMode === 'each' && !filled.length) return setError('Enter at least one name, or remove the text.');
-    if (!logoOn && textMode === 'none') return setError('Add a logo, text, or both.');
-    for (const { l, k, size } of logoLines) {
+    if (!logoOn && !texts.length) return setError('Add a logo, text, or both.');
+    const noSpot = (what: string) => (free.length ? `choose where ${what} goes.` : `every spot is taken. Remove a logo or text to make room for ${what}.`);
+    for (const [k, l] of logos.entries()) {
       // Sentence case with or without the logo name in front (QA loop 2026-12-03, L1 S-17)
       const say = (m: string) => setError(many ? `${logoName(k)}: ${m}` : m.charAt(0).toUpperCase() + m.slice(1));
-      if (!l.positions.length) return say('choose where the logo goes.');
+      if (l.source === 'same' && !origOf(l)) return say('choose which logo this is, or upload one.');
       if (l.source === 'upload' && !l.file) return uploading === l.id ? setError('Wait for the logo to finish uploading.') : say('upload the logo, or choose another option.');
-      if (!size) return say('choose the logo size.');
+      if (!sizeOf(l)) return say('choose the logo size.');
+      if (!l.position) return say(noSpot('the logo'));
     }
-    if (textOn && !textS) return setError('Choose the text size.');
-    if (textOn && !textAt) return setError(`Every spot has a logo. Take a logo off one spot to make room for the ${textMode === 'each' ? 'names' : 'text'}.`); // (QA loop 2026-12-03, W4-2)
+    for (const x of textLines) {
+      const say = (m: string) => setError(manyTexts ? `${textName(x.k)}: ${m}` : m.charAt(0).toUpperCase() + m.slice(1));
+      if (x.t.mode === 'same' && !x.t.text.trim()) return say('enter the text, or remove the text.');
+      if (x.t.mode === 'each' && !x.filled.length) return say('enter at least one name, or remove the text.');
+      if (!x.size) return say('choose the text size.');
+      if (!x.t.position) return say(noSpot(x.t.mode === 'each' ? 'the names' : 'the text')); // (QA loop 2026-12-03, W4-2)
+    }
     go(3);
   };
 
@@ -334,46 +430,55 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
     }
   };
 
-  const summary = [...logos.map((l, k) => `${logoName(k)}: ${l.positions.join(', ')}`), textOn && (textMode === 'each' ? `Names (${textAt})` : `Text: “${text.trim()}” (${textAt})`)].filter(Boolean).join(' · ');
+  const textSays = (x: (typeof textLines)[number]) => (x.t.mode === 'each' ? `Names (${x.t.position})` : `Text: “${x.t.text.trim()}” (${x.t.position})`);
+  const summary = [...logoLines.map((x) => `${x.label}: ${x.m.positions.join(', ')}`), ...textLines.filter((x) => x.qty > 0).map((x) => `${manyTexts ? `${textName(x.k)} · ` : ''}${textSays(x)}`)].join(' · ');
   const namesOn = (v: number | null) => filled.filter((n) => n.v === v).map((n) => n.name).join(', ');
 
   // Text or names without a logo start straight away, with no proof (29 Nov test, R2-M10): say so, and ask for a
   // spelling check now instead of promising a proof (QA loop 2026-12-03, W4-3)
+  const hasSameText = texts.some((t) => t.mode === 'same');
   const proofNote = logoOn
     ? 'We send you a proof to approve before we stitch anything.'
-    : `We stitch the ${textMode === 'each' ? 'names exactly as you typed them' : 'text exactly as you typed it'}, with no proof first. Check the spelling now.`;
+    : `We stitch the ${eachCard ? (hasSameText ? 'text and names exactly as you typed them' : 'names exactly as you typed them') : 'text exactly as you typed it'}, with no proof first. Check the spelling now.`;
 
   const addToCart = () => {
     const group = `E${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+    const shown = textLines.filter((x) => x.qty > 0 && x.size);
+    // (Han, 3 Dec 2026: one spot per logo or text) "same as" cards are merged into their logo's positions, so the
+    // job keeps one entry (and one setup fee) per distinct logo
     const job: EmbJob = {
-      own: kind === 'own', items: itemsLabel, count,
-      logos: logos.map((l) => ({ source: l.source, file: l.source === 'upload' ? l.file?.path ?? null : null, size: l.size, positions: l.positions })),
-      text: textMode === 'same' ? text.trim() : '', textSize: textOn ? textS?.id ?? null : null,
-      names: textMode === 'each' ? filled : [], textPosition: textOn ? textAt : '', note: '',
+      own: kind === 'own', items: itemsLabel, count, logos: merged.logos,
+      texts: shown.map(({ t, filled: fl }) => ({ text: t.mode === 'same' ? t.text.trim() : '', names: t.mode === 'each' ? fl : [], size: t.size, position: t.position ?? '' })),
+      note: '',
     };
     if (kind === 'store') {
       for (const { p, v, n } of storeLines) {
-        cart.add({ variantId: v.id, productHandle: p.handle, productTitle: p.title, variantTitle: v.title || null, sku: v.sku, price: v.price / 100, compareAtPrice: v.compareAt ? v.compareAt / 100 : null, image: v.image ?? p.image, properties: { Embroidery: summary, ...(textMode === 'each' && namesOn(v.id) ? { 'Crew names': namesOn(v.id) } : {}), [EMB_GROUP]: group } }, n);
+        cart.add({ variantId: v.id, productHandle: p.handle, productTitle: p.title, variantTitle: v.title || null, sku: v.sku, price: v.price / 100, compareAtPrice: v.compareAt ? v.compareAt / 100 : null, image: v.image ?? p.image, properties: { Embroidery: summary, ...(eachCard && namesOn(v.id) ? { 'Crew names': namesOn(v.id) } : {}), [EMB_GROUP]: group } }, n);
       }
     }
     const service = (id: number, title: string, variant: string, n: number, first: boolean, price: number, extra: Record<string, string> = {}) =>
       cart.add({ variantId: id, productHandle: 'embroidery-logo', productTitle: title, variantTitle: variant, sku: null, price: price / 100, compareAtPrice: null, image: null, properties: { For: itemsLabel, ...extra, [EMB_GROUP]: group, ...(first ? { [EMB_JOB]: JSON.stringify(job) } : {}) } }, n);
     let first = true;
-    // One line per logo (and one setup per new logo); the "Logo" property tells them apart in the cart
-    for (const { l, k, size, qty: n, setup } of logoLines) {
+    // One line per distinct logo (and one setup per new logo); the "Logo" property tells them apart in the cart
+    for (const { m, j, label, size, qty: n, setup } of logoLines) {
       if (!size) continue;
-      // The logo number and positions go in the line's own title, so the cart, checkout, the order and staff all
+      // The logo name and positions go in the line's own title, so the cart, checkout, the order and staff all
       // tell the logos apart; "_Logo" keeps each logo's lines separate in the cart and tells checkout which is which
-      const which = { _Logo: String(k) };
-      const who = many ? `${logoName(k)}: ` : '';
-      service(size.id, 'Embroidery – logo', `${who}${l.positions.join(', ')} · ${size.label}`, n, first, size.price, which);
+      const which = { _Logo: String(j) };
+      const who = many ? `${label}: ` : '';
+      service(size.id, 'Embroidery – logo', `${who}${m.positions.join(', ')} · ${size.label}`, n, first, size.price, which);
       first = false;
-      if (setup) service(setup.id, 'Embroidery – logo setup', `${many ? `${logoName(k)} · ` : ''}One-off, ${size.label.toLowerCase()}`, 1, false, setup.price, which);
+      if (setup) service(setup.id, 'Embroidery – logo setup', `${many ? `${label} · ` : ''}One-off, ${size.label.toLowerCase()}`, 1, false, setup.price, which);
     }
-    if (textOn && textS) {
-      if (textMode === 'each') service(textS.id, 'Embroidery – names', `One per item, ${textAt} · ${textS.label}`, textQty, first, textS.price, kind === 'own' ? { 'Crew names': namesOn(null) } : {});
-      else service(textS.id, 'Embroidery – text', `“${text.trim()}”, ${textAt} · ${textS.label}`, textQty, first, textS.price);
-    }
+    // One line per text; "_Text" tells checkout which text a line is for (Han, 3 Dec 2026: one spot per logo or text)
+    shown.forEach((x, j) => {
+      const s = x.size!;
+      const lead = manyTexts ? `${textName(x.k)}: ` : '';
+      const which = { _Text: String(j) };
+      if (x.t.mode === 'each') service(s.id, 'Embroidery – names', `${lead}One per item, ${x.t.position} · ${s.label}`, x.qty, first, s.price, { ...which, ...(kind === 'own' ? { 'Crew names': namesOn(null) } : {}) });
+      else service(s.id, 'Embroidery – text', `${lead}“${x.t.text.trim()}”, ${x.t.position} · ${s.label}`, x.qty, first, s.price, which);
+      first = false;
+    });
     setAdded(true);
     cart.open();
   };
@@ -521,11 +626,10 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
           <h2 id="emb-s2">Your design</h2>
           {shape && (
             <div className="ml-emb__preview">
-              <GarmentViews shape={shape} style={look.style} sleeve={look.sleeve} garmentType={garmentType} colour={garmentColour} positions={allPositions} logo={positions} textAt={textOn || textMode !== 'none' ? textAt : null} onToggle={(p) => logoOn && togglePos(p)}
-                labels={many ? Object.fromEntries(logos.flatMap((l, k) => l.positions.map((p) => [p, String(k + 1)]))) : undefined}
-                images={Object.fromEntries(logos.flatMap((l) => (l.preview ? l.positions.map((p) => [p, l.preview!]) : [])))}
-                zoomAt={zoomAt} marks={marks} textSample={textMode === 'same' ? text.trim() : textMode === 'each' ? shownName?.name : ''}
-                textFont={sizeFraction(TEXT_LETTER_CM, garmentType)} textPlaceholder={textMode === 'each' ? 'Name' : 'Your text'} onZoomOut={() => setZoom(null)} />
+              <GarmentViews shape={shape} style={look.style} sleeve={look.sleeve} garmentType={garmentType} colour={garmentColour} positions={allPositions}
+                logo={logos.flatMap((l) => (l.position ? [l.position] : []))} texts={textMarks} onToggle={tap}
+                labels={many ? labels : undefined} images={images}
+                zoomAt={zoomAt} marks={marks} textFont={sizeFraction(TEXT_LETTER_CM, garmentType)} onZoomOut={() => setZoom(null)} />
               {/* (Han, 3 Dec 2026) The legend, then how to use it, or what the zoomed view shows and how to go back */}
               <div className="ml-emb__legend">
                 <ul className="ml-emb__keys" aria-label="Key">
@@ -536,15 +640,15 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
                   {zoomAt ? (
                     <><span><strong>{zoomAt}</strong> · {zoomInfo}</span><button type="button" className="ml-emb__link" onClick={() => setZoom(null)}>Show all views</button></>
                   ) : (
-                    <span>{logoOn ? `Tap a spot on the garment, or choose a position in the list, to add ${many ? 'the logo you’re editing' : 'your logo'} there.` : textMode !== 'none' ? 'Choose where the text goes from the list.' : 'Add a logo or text to place it on the garment.'}{allPositions.some((p) => /arm/i.test(p)) ? ' Arms are on the side views.' : ''}</span>
+                    <span>{current ? `Tap a spot on the garment, or choose one in the list, to place ${cards.length > 1 ? cardName(current) : current.kind === 'logo' ? 'your logo' : 'your text'} there.` : 'Add a logo or text to place it on the garment.'}{allPositions.some((p) => /arm/i.test(p)) ? ' Arms are on the side views.' : ''}</span>
                   )}
                 </p>
                 {/* (Han, 3 Dec 2026) With a name per item, flip through the names on the preview */}
-                {textMode === 'each' && filled.length > 1 && shownName && (
+                {eachCard && filled.length > 1 && shownName && (
                   <p className="ml-emb__names-nav">
-                    <button type="button" className="ml-emb__step-btn" aria-label="Previous name" onClick={() => { setNameAt((i) => (i + filled.length - 1) % filled.length); if (textAt) zoomTo(textAt); }}>‹</button>
+                    <button type="button" className="ml-emb__step-btn" aria-label="Previous name" onClick={() => { setNameAt((i) => (i + filled.length - 1) % filled.length); if (eachCard.position) zoomTo(eachCard.position); }}>‹</button>
                     <span role="status">Showing <strong>{shownName.name}</strong> · {(nameAt % filled.length) + 1} of {filled.length}</span>
-                    <button type="button" className="ml-emb__step-btn" aria-label="Next name" onClick={() => { setNameAt((i) => (i + 1) % filled.length); if (textAt) zoomTo(textAt); }}>›</button>
+                    <button type="button" className="ml-emb__step-btn" aria-label="Next name" onClick={() => { setNameAt((i) => (i + 1) % filled.length); if (eachCard.position) zoomTo(eachCard.position); }}>›</button>
                   </p>
                 )}
               </div>
@@ -553,26 +657,41 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
 
           <fieldset className="ml-emb__group">
             <legend>What to embroider</legend>
-            {!logoOn && textMode === 'none' && <p className="ml-acct__hint">Add a logo, text, or both. You can add more than one logo.</p>}
+            {!logoOn && !texts.length && <p className="ml-acct__hint">Add a logo, text, or both. Each one goes on one spot; add another to fill another spot.</p>}
             {logos.map((l, k) => {
-              const others = (p: string) => { const o = ownerOf(p); return o >= 0 && o !== k ? o : -1; };
+              const me: Card = { kind: 'logo', id: l.id };
+              const o = origOf(l);
+              const oName = o && o !== l ? logoName(logoIdx(o.id)) : '';
+              const reuse = reusable(k);
+              const size = sizeOf(l);
+              // (Han, 3 Dec 2026: one spot per logo or text) at MAX_LOGOS different logos, this card can only reuse one
+              const full = l.source === 'same' && !newLogoOk;
               return (
-                <div key={l.id} id={`emb-logo-${l.id}`} className={`ml-emb__logo${many && active === k ? ' is-active' : ''}`} onFocusCapture={() => setActive(k)} onPointerDown={() => setActive(k)}>
+                <div key={l.id} id={`emb-logo-${l.id}`} className={`ml-emb__logo${cards.length > 1 && same(current, me) ? ' is-active' : ''}`} onFocusCapture={() => edit(me)} onPointerDown={() => edit(me)}>
                   <div className="ml-emb__logo-head">
-                    <strong>{many ? logoName(k) : 'Logo'}</strong>
+                    <strong>{logoName(k)}{oName && <span className="ml-emb__same"> · same as {oName}</span>}</strong>
                     <button type="button" className="ml-emb__link" onClick={() => removeLogo(k)}>Remove</button>
                   </div>
                   <div className="ml-emb__choices">
                     {([['upload', 'Upload the logo'], ['on-file', 'You have it from an earlier order'], ['email', 'I’ll send it later']] as const).map(([v, t]) => {
-                      const off = v === 'on-file' && !onFile?.eligible; // (Han, 3 Dec 2026)
+                      const onFileOff = v === 'on-file' && !onFile?.eligible; // (Han, 3 Dec 2026)
+                      const off = onFileOff || full;
+                      const why = full ? `You have ${MAX_LOGOS} different logos. Use one of them again here.` : onFileOff ? onFileWhy : '';
                       return (
                         <label key={v} className={`ml-acct__check${off ? ' is-disabled' : ''}`}>
-                          <input type="radio" name={`emb-logo-${l.id}`} checked={l.source === v} disabled={off} aria-describedby={off && onFileWhy ? `emb-onfile-${l.id}` : undefined} onChange={() => patchLogo(l.id, { source: v })} />
+                          <input type="radio" name={`emb-logo-${l.id}`} checked={l.source === v} disabled={off} aria-describedby={off && why ? `emb-why-${l.id}-${v}` : undefined} onChange={() => setSource(l, v)} />
                           {/* (Han, 3 Dec 2026) the reason on its own line under the choice */}
-                          <span className="ml-emb__choice-text"><span>{t}</span>{off && onFileWhy && <small id={`emb-onfile-${l.id}`} className="ml-emb__why">{onFileWhy}{!onFile?.signedIn && <> · <a href="/account/login?next=/embroidery">Sign in</a></>}</small>}</span>
+                          <span className="ml-emb__choice-text"><span>{t}</span>{off && why && <small id={`emb-why-${l.id}-${v}`} className="ml-emb__why">{why}{onFileOff && !full && !onFile?.signedIn && <> · <a href="/account/login?next=/embroidery">Sign in</a></>}</small>}</span>
                         </label>
                       );
                     })}
+                    {/* (Han, 3 Dec 2026: one spot per logo or text) one logo in two places: reuse an earlier one, no second setup fee */}
+                    {reuse.map((r) => (
+                      <label key={`same-${r.id}`} className="ml-acct__check">
+                        <input type="radio" name={`emb-logo-${l.id}`} checked={l.source === 'same' && l.same === r.id} onChange={() => setSource(l, 'same', r.id)} />
+                        <span className="ml-emb__choice-text"><span>The same logo as {logoName(logoIdx(r.id))}</span></span>
+                      </label>
+                    ))}
                   </div>
                   {l.source === 'upload' && (
                     <div className="ml-emb__upload">
@@ -588,118 +707,144 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
                       </div>
                     </div>
                   )}
+                  {l.source === 'same' && o && (
+                    <div className="ml-emb__upload">
+                      <div className="ml-emb__logo-preview">
+                        {o.preview ? <img src={o.preview} alt={`${oName}’s logo`} /> : <span>{o.source === 'on-file' ? 'From your earlier order' : 'Same logo'}</span>}
+                      </div>
+                      <div className="ml-emb__upload-side">
+                        <p className="ml-acct__hint">The same file as {oName}, at the same size. No second setup fee: you pay for this spot only.</p>
+                      </div>
+                    </div>
+                  )}
+                  {l.source === 'same' && !o && <p className="ml-acct__hint">Choose which logo goes here.</p>}
                   {l.source === 'email' && <p className="ml-acct__hint">Send the file to us on WhatsApp or by email after you order, with your order number.</p>}
-                  <p className="ml-emb__label">Where should {many ? 'this logo' : 'the logo'} go? <span className="ml-acct__opt">Choose up to {MAX_POSITIONS}</span></p>
-                  <div className="ml-emb__chips">
+                  <p className="ml-emb__label">Where should this logo go?</p>
+                  <div className="ml-emb__chips" role="group" aria-label={`Where ${logoName(k)} goes`}>
                     {allPositions.map((p) => {
-                      const on = l.positions.includes(p);
-                      const o = others(p);
-                      const taken = !on && takenFor(p, k); // (Han, 3 Dec 2026: one per position)
+                      const on = l.position === p;
+                      const h = holder(p);
+                      const taken = !!h && !same(h, me); // (Han, 3 Dec 2026: one per position)
                       return (
-                        <button key={p} type="button" aria-pressed={on} className="ml-emb__chip" disabled={taken || (!on && l.positions.length >= MAX_POSITIONS)}
-                          title={taken ? `${o >= 0 ? logoName(o) : 'The text'} is here. Remove it there first.` : undefined} onClick={() => { togglePos(p, k); zoomTo(p); }} onFocus={() => zoomTo(p)}>
-                          {p}{o >= 0 ? <small> · {logoName(o)}</small> : textHere(p) && !on ? <small> · Text</small> : null}
+                        <button key={p} type="button" aria-pressed={on} className="ml-emb__chip" disabled={taken}
+                          title={taken ? `${cardName(h!)} is here. Move it first.` : undefined} onClick={() => { place(p, me); zoomTo(p); }} onFocus={() => zoomTo(p)}>
+                          {p}{taken && <small> · {cardName(h!)}</small>}
                         </button>
                       );
                     })}
                   </div>
                   <p className="ml-emb__label">Logo size</p>
-                  <div className="ml-emb__sizeopts">
-                    {prices.logo.map((sz) => (
-                      <label key={sz.id} className="ml-emb__sizeopt">
-                        <input type="radio" name={`emb-size-${l.id}`} checked={l.size === sz.id} onChange={() => patchLogo(l.id, { size: sz.id })}
-                          onFocus={() => { const at = zoom && l.positions.includes(zoom.pos) ? zoom.pos : l.positions[0]; if (at) zoomTo(at); }} />
-                        <span><strong>{sz.label}</strong>{money(sz.price)} per position{l.source !== 'on-file' && prices.setup[sz.id] ? `, plus ${money(prices.setup[sz.id].price)} one-off setup` : ''}</span>
-                      </label>
-                    ))}
-                  </div>
-                </div>
-              );
-            })}
-            {textMode !== 'none' && (
-              <div className="ml-emb__logo ml-emb__textcard">
-                <div className="ml-emb__logo-head">
-                  <strong>Text</strong>
-                  <button type="button" className="ml-emb__link" onClick={() => setTextMode('none')}>Remove</button>
-                </div>
-                <div className="ml-emb__choices">
-                  {([['same', 'The same text on every item'], ['each', 'A different name on each item']] as const).map(([v, l]) => (
-                    <label key={v} className="ml-acct__check"><input type="radio" name="emb-tmode" checked={textMode === v} onChange={() => setTextMode(v)} />{l}</label>
-                  ))}
-                </div>
-            {textMode === 'same' && (
-              <div className="ml-acct__field">
-                <label htmlFor="emb-text">Text to embroider</label>
-                <div className="ml-acct__control"><input id="emb-text" maxLength={TEXT_MAX} value={text} onChange={(e) => setText(e.target.value)} placeholder="Company name" /></div>
-              </div>
-            )}
-            {textMode === 'each' && (
-              <div className="ml-emb__names">
-                <p className="ml-acct__hint">One name per item, up to {NAME_MAX} characters. Leave a box empty for an item without a name; you only pay for the names.</p>
-                <details className="ml-emb__paste">
-                  <summary>Paste a list of names</summary>
-                  <textarea className="ml-emb__textarea" rows={4} value={paste} onChange={(e) => setPaste(e.target.value)} placeholder={'Maria\nJoão\nAna'} aria-label="Names, one per line" />
-                  <button type="button" className="ml-acct__submit ml-acct__submit--outline" onClick={fillFromPaste}>Fill the boxes in order</button>
-                </details>
-                {[...new Set(slots.map((x) => x.group))].map((g) => (
-                  <div key={g} className="ml-emb__namegroup">
-                    <p className="ml-emb__label">{g}</p>
-                    <div className="ml-emb__namegrid">
-                      {slots.filter((x) => x.group === g).map((x, k) => (
-                        <label key={x.key}>
-                          <span>{k + 1}</span>
-                          <input maxLength={NAME_MAX} value={names[x.key] ?? ''} onChange={(e) => setNames((m) => ({ ...m, [x.key]: e.target.value }))} aria-label={`Name for ${x.item}`} />
+                  {l.source === 'same' ? (
+                    <p className="ml-acct__hint">{o && size ? `Same size as ${oName}: ${size.label.toLowerCase()}, ${money(size.price)} per position. No setup fee.` : `Same size as the logo it reuses.`}</p>
+                  ) : (
+                    <div className="ml-emb__sizeopts">
+                      {prices.logo.map((sz) => (
+                        <label key={sz.id} className="ml-emb__sizeopt">
+                          <input type="radio" name={`emb-size-${l.id}`} checked={l.size === sz.id} onChange={() => patchLogo(l.id, { size: sz.id })}
+                            onFocus={() => { if (l.position) zoomTo(l.position); }} />
+                          <span><strong>{sz.label}</strong>{money(sz.price)} per position{l.source !== 'on-file' && prices.setup[sz.id] ? `, plus ${money(prices.setup[sz.id].price)} one-off setup` : ''}</span>
                         </label>
                       ))}
                     </div>
+                  )}
+                  {l.source !== 'same' && cardsOf(l.id) > 1 && <p className="ml-acct__hint">{logos.filter((x) => x.source === 'same' && x.same === l.id).map((x) => logoName(logoIdx(x.id))).join(' and ')} use{cardsOf(l.id) > 2 ? '' : 's'} this logo too, at this size.</p>}
+                </div>
+              );
+            })}
+            {texts.map((t, k) => {
+              const me: Card = { kind: 'text', id: t.id };
+              const s = prices.text.find((x) => x.id === t.size) ?? null;
+              const what = t.mode === 'each' ? 'names' : 'text';
+              return (
+                <div key={t.id} id={`emb-textcard-${t.id}`} className={`ml-emb__logo ml-emb__textcard${cards.length > 1 && same(current, me) ? ' is-active' : ''}`} onFocusCapture={() => edit(me)} onPointerDown={() => edit(me)}>
+                  <div className="ml-emb__logo-head">
+                    <strong>{textName(k)}</strong>
+                    <button type="button" className="ml-emb__link" onClick={() => removeText(k)}>Remove</button>
                   </div>
-                ))}
-                <p className="ml-emb__count">{filled.length} of {slots.length} named</p>
-              </div>
-            )}
-            {(
-              <>
-                <p className="ml-emb__label">Where should the {textMode === 'each' ? 'names' : 'text'} go?</p>
-                <div className="ml-emb__chips">
-                  {allPositions.map((p) => {
-                    const o = ownerOf(p); // a spot with a logo can't take the text too (QA loop 2026-12-03, W4-2)
-                    return (
-                      <button key={p} type="button" aria-pressed={textAt === p} className="ml-emb__chip" disabled={o >= 0} title={o >= 0 ? `${logoName(o)} is here` : undefined} onClick={() => { setTextPos(p); zoomTo(p); }} onFocus={() => zoomTo(p)}>
-                        {p}{o >= 0 && <small> · {logoName(o)}</small>}
-                      </button>
-                    );
-                  })}
+                  <div className="ml-emb__choices">
+                    {([['same', 'The same text on every item'], ['each', 'A different name on each item']] as const).map(([v, label]) => {
+                      // (my call) one text at most has a name per item
+                      const off = v === 'each' && !!eachCard && eachCard.id !== t.id;
+                      return (
+                        <label key={v} className={`ml-acct__check${off ? ' is-disabled' : ''}`}>
+                          <input type="radio" name={`emb-tmode-${t.id}`} checked={t.mode === v} disabled={off} aria-describedby={off ? `emb-twhy-${t.id}` : undefined} onChange={() => patchText(t.id, { mode: v })} />
+                          <span className="ml-emb__choice-text"><span>{label}</span>{off && <small id={`emb-twhy-${t.id}`} className="ml-emb__why">{textName(texts.indexOf(eachCard!))} has the names. One text can have a name per item.</small>}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                  {t.mode === 'same' && (
+                    <div className="ml-acct__field">
+                      <label htmlFor={`emb-text-${t.id}`}>Text to embroider</label>
+                      <div className="ml-acct__control"><input id={`emb-text-${t.id}`} maxLength={TEXT_MAX} value={t.text} onChange={(e) => patchText(t.id, { text: e.target.value })} placeholder="Company name" /></div>
+                    </div>
+                  )}
+                  {t.mode === 'each' && (
+                    <div className="ml-emb__names" id={`emb-names-${t.id}`}>
+                      <p className="ml-acct__hint">One name per item, up to {NAME_MAX} characters. Leave a box empty for an item without a name; you only pay for the names.</p>
+                      <details className="ml-emb__paste">
+                        <summary>Paste a list of names</summary>
+                        <textarea className="ml-emb__textarea" rows={4} value={t.paste} onChange={(e) => patchText(t.id, { paste: e.target.value })} placeholder={'Maria\nJoão\nAna'} aria-label="Names, one per line" />
+                        <button type="button" className="ml-acct__submit ml-acct__submit--outline" onClick={() => fillFromPaste(t)}>Fill the boxes in order</button>
+                      </details>
+                      {[...new Set(slots.map((x) => x.group))].map((g) => (
+                        <div key={g} className="ml-emb__namegroup">
+                          <p className="ml-emb__label">{g}</p>
+                          <div className="ml-emb__namegrid">
+                            {slots.filter((x) => x.group === g).map((x, i) => (
+                              <label key={x.key}>
+                                <span>{i + 1}</span>
+                                <input maxLength={NAME_MAX} value={t.names[x.key] ?? ''} onChange={(e) => patchText(t.id, { names: { ...t.names, [x.key]: e.target.value } })} aria-label={`Name for ${x.item}`} />
+                              </label>
+                            ))}
+                          </div>
+                        </div>
+                      ))}
+                      <p className="ml-emb__count">{filledOf(t).length} of {slots.length} named</p>
+                    </div>
+                  )}
+                  <p className="ml-emb__label">Where should {manyTexts ? `this ${what === 'names' ? 'text' : what}` : `the ${what}`} go?</p>
+                  <div className="ml-emb__chips" role="group" aria-label={`Where ${textName(k)} goes`}>
+                    {allPositions.map((p) => {
+                      const on = t.position === p;
+                      const h = holder(p);
+                      const taken = !!h && !same(h, me); // a spot with a logo or another text can't take this one (QA loop 2026-12-03, W4-2)
+                      return (
+                        <button key={p} type="button" aria-pressed={on} className="ml-emb__chip" disabled={taken}
+                          title={taken ? `${cardName(h!)} is here. Move it first.` : undefined} onClick={() => { place(p, me); zoomTo(p); }} onFocus={() => zoomTo(p)}>
+                          {p}{taken && <small> · {cardName(h!)}</small>}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <p className="ml-emb__label">Text size</p>
+                  {prices.text.length > 1 ? (
+                    <div className="ml-emb__sizeopts">
+                      {prices.text.map((sz) => (
+                        <label key={sz.id} className="ml-emb__sizeopt">
+                          <input type="radio" name={`emb-tsize-${t.id}`} checked={t.size === sz.id} onChange={() => patchText(t.id, { size: sz.id })} onFocus={() => { if (t.position) zoomTo(t.position); }} />
+                          <span><strong>{sz.label}</strong>{money(sz.price)} per item</span>
+                        </label>
+                      ))}
+                    </div>
+                  ) : s && <p className="ml-acct__hint">{s.label}, {money(s.price)} per item{t.mode === 'each' ? ' with a name' : ''}.</p>}
                 </div>
-                {/* The customer's chosen spot now has a logo, so the text moved: say where (QA loop 2026-12-03, W5-7) */}
-                {textPos && textAt && textPos !== textAt && ownerOf(textPos) >= 0 && (
-                  <p className="ml-acct__hint" role="status">{logoName(ownerOf(textPos))} is now on {textPos}, so the {textMode === 'each' ? 'names' : 'text'} moved to {textAt}. Choose another spot above if you prefer.</p>
-                )}
-                <p className="ml-emb__label">Text size</p>
-                <div className="ml-emb__sizeopts">
-                  {prices.text.map((s) => (
-                    <label key={s.id} className="ml-emb__sizeopt">
-                      <input type="radio" name="emb-tsize" checked={textSize === s.id} onChange={() => setTextSize(s.id)} onFocus={() => textAt && zoomTo(textAt)} />
-                      <span><strong>{s.label}</strong>{money(s.price)} per item</span>
-                    </label>
-                  ))}
-                </div>
-              </>
-            )}
-              </div>
-            )}
-            {/* (Han, 3 Dec 2026) Add buttons: a logo (several allowed) and the text (once) */}
+              );
+            })}
+            {/* (Han, 3 Dec 2026: one spot per logo or text) Add buttons: each adds one card for one more spot, while spots are free */}
             <div className="ml-emb__adds">
-              {logos.length < MAX_LOGOS && (
+              {canAddLogo && (
                 <button type="button" className="ml-acct__submit ml-acct__submit--outline ml-emb__add-logo" onClick={addLogo}>
                   {logoOn ? 'Add another logo' : 'Add a logo'}
                 </button>
               )}
-              {textMode === 'none' && (
-                <button type="button" className="ml-acct__submit ml-acct__submit--outline ml-emb__add-logo" onClick={addText}>Add text</button>
+              {canAddText && (
+                <button type="button" className="ml-acct__submit ml-acct__submit--outline ml-emb__add-logo" onClick={addText}>{texts.length ? 'Add more text' : 'Add text'}</button>
               )}
             </div>
             <p className="ml-emb__add-note" role="status">{addNote}</p>
-            {logoOn && logos.length < MAX_LOGOS && <p className="ml-acct__hint">Another logo goes on the same items, for example a client’s logo on the sleeve. Each new logo has its own setup fee.</p>}
+            {logoOn && canAddLogo && <p className="ml-acct__hint">To put the same logo on another spot, add another logo and choose “The same logo as {logoName(0)}”: no second setup fee. A different logo has its own setup fee.</p>}
+            {(logoOn || texts.length > 0) && room <= 0 && <p className="ml-acct__hint">Every spot on this item has a logo or text. Remove one to use its spot for something else.</p>}
           </fieldset>
 
           {/* (Han, 3 Dec 2026: the "Anything else?" note is removed; the proof step covers details) */}
@@ -722,22 +867,22 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
               {kind === 'own' && (
                 <tr><th scope="row">{itemsLabel}<small>Drop off at our shop in Dili</small></th><td></td><td>–</td></tr>
               )}
-              {logoLines.map(({ l, k, size, qty: n, setup }) => size && (
-                <Fragment key={l.id}>
-                  <tr><th scope="row">{many ? `${logoName(k)}, ${size.label.toLowerCase()}` : size.label}<small>{l.positions.join(', ')}</small></th><td>{n} × {money(size.price)}</td><td>{money(n * size.price)}</td></tr>
-                  {setup && <tr><th scope="row">{many ? `${logoName(k)} setup` : 'Logo setup'}<small>One-off, for a new logo</small></th><td>1 × {money(setup.price)}</td><td>{money(setup.price)}</td></tr>}
+              {logoLines.map(({ m, card, label, uses, size, qty: n, setup }) => size && (
+                <Fragment key={card.id}>
+                  <tr><th scope="row">{many ? `${label}, ${size.label.toLowerCase()}` : size.label}<small>{m.positions.join(', ')}{uses > 1 ? ` · the same logo on ${uses} spots` : ''}</small></th><td>{n} × {money(size.price)}</td><td>{money(n * size.price)}</td></tr>
+                  {setup && <tr><th scope="row">{many ? `${label} setup` : 'Logo setup'}<small>One-off, for a new logo{uses > 1 ? `, once for ${uses === 2 ? 'both' : `all ${uses}`} spots` : ''}</small></th><td>1 × {money(setup.price)}</td><td>{money(setup.price)}</td></tr>}
                 </Fragment>
               ))}
-              {textOn && textS && (
-                <tr><th scope="row">{textMode === 'each' ? 'Names, one per item' : textS.label}<small>{textMode === 'each' ? [...new Set(slots.map((x) => x.group))].map((g) => { const ns = slots.filter((x) => x.group === g && names[x.key]?.trim()).map((x) => names[x.key].trim()); return ns.length ? `${g}: ${ns.join(', ')}` : ''; }).filter(Boolean).join(' · ') : `“${text.trim()}”`} · {textAt}</small></th><td>{textQty} × {money(textS.price)}</td><td>{money(textQty * textS.price)}</td></tr>
-              )}
+              {textLines.map(({ t, k, size: s, qty: n }) => s && n > 0 && (
+                <tr key={`t${t.id}`}><th scope="row">{t.mode === 'each' ? (manyTexts ? `${textName(k)}, names` : 'Names, one per item') : manyTexts ? `${textName(k)}, ${s.label.toLowerCase()}` : s.label}<small>{t.mode === 'each' ? [...new Set(slots.map((x) => x.group))].map((g) => { const ns = slots.filter((x) => x.group === g && t.names[x.key]?.trim()).map((x) => t.names[x.key].trim()); return ns.length ? `${g}: ${ns.join(', ')}` : ''; }).filter(Boolean).join(' · ') : `“${t.text.trim()}”`} · {t.position}</small></th><td>{n} × {money(s.price)}</td><td>{money(n * s.price)}</td></tr>
+              ))}
             </tbody>
             <tfoot><tr><th scope="row">Total</th><td></td><td>{money(total)}</td></tr></tfoot>
           </table>
           <ul className="ml-emb__notes">
             <li>{proofNote}</li>
-            {logos.some((l) => l.source === 'email') && <li>Send us {many ? 'the logos you haven’t uploaded' : 'your logo'} after you order, with your order number.</li>}
-            {logos.some((l) => l.source === 'on-file') && <li>We’ll use {many ? 'the logos' : 'the logo'} from your earlier order. If we can’t find {many ? 'one' : 'it'}, we’ll ask you for it (setup fee may apply).</li>}
+            {distinct.some((l) => l.source === 'email') && <li>Send us {distinct.length > 1 ? 'the logos you haven’t uploaded' : 'your logo'} after you order, with your order number.</li>}
+            {distinct.some((l) => l.source === 'on-file') && <li>We’ll use {distinct.length > 1 ? 'the logos' : 'the logo'} from your earlier order. If we can’t find {distinct.length > 1 ? 'one' : 'it'}, we’ll ask you for it (setup fee may apply).</li>}
             {kind === 'own' && <li>Bring your {ownCount} item{ownCount > 1 ? 's' : ''} to our shop in Dili. We start when they arrive.</li>}
           </ul>
           {error && <p className="ml-acct__alert" role="alert">{error}</p>}

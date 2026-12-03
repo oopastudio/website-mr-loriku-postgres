@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { embroideryPrices, serviceVariants } from '@/lib/embroidery';
-import type { EmbJob } from '@/lib/embroidery-shared';
+import type { EmbJob, LegacyEmbJob } from '@/lib/embroidery-shared';
 import { changeStored, studioEmbroidery, type CartLine } from '@/lib/cart';
 import { EmbroideryError, TEXT_ON_LOGO, embroideryGroups, placementOf } from '@/modules/orders/embroidery';
 import { POST as uploadLogo } from '@/app/api/embroidery/upload/route';
@@ -38,7 +38,7 @@ describe('text never shares a spot with a logo (W4-2)', () => {
   const setup = sv.setupFor(logo.id)!;
   const text = p.text[0];
   const lines = (textPosition: string) => {
-    const job: EmbJob = { own: false, items: 'Coast Polo: S × 2', count: 2, logos: [{ source: 'on-file', file: null, size: logo.id, positions: ['Right chest'] }], text: 'QA4', textSize: text.id, names: [], textPosition, note: '' };
+    const job: LegacyEmbJob = { own: false, items: 'Coast Polo: S × 2', count: 2, logos: [{ source: 'on-file', file: null, size: logo.id, positions: ['Right chest'] }], text: 'QA4', textSize: text.id, names: [], textPosition, note: '' };
     return [
       { variantId: 999_001, quantity: 2, embroidery: { group: 'Eqa4', job: JSON.stringify(job) } },
       { variantId: logo.id, quantity: 2, embroidery: { group: 'Eqa4', logo: 0 } },
@@ -54,17 +54,17 @@ describe('text never shares a spot with a logo (W4-2)', () => {
 
   it('takes text on a spot of its own', () => {
     const [g] = embroideryGroups(lines('Left chest'));
-    expect(g.job.textPosition).toBe('Left chest');
+    expect(g.job.texts[0].position).toBe('Left chest');
   });
 });
 
 describe('the job placement is never cut (W4-4)', () => {
-  const job = (over: Partial<EmbJob>): EmbJob => ({ own: false, items: 'Coast Polo', count: 4, logos: [], text: '', textSize: null, names: [], textPosition: '', note: '', ...over });
+  const job = (over: Partial<EmbJob>): EmbJob => ({ own: false, items: 'Coast Polo', count: 4, logos: [], texts: [], note: '', ...over });
 
   it('keeps every position, and leaves the long text to the text line instead of cutting it', () => {
     const j = job({
       logos: [{ source: 'upload', file: '/admin/x.png', size: 1, positions: ['Back'] }, { source: 'on-file', file: null, size: 1, positions: ['Right chest', 'Left chest'] }],
-      text: 'MR LORIKU 🧵 DILI TIMOR-LESTE TEAM 2026', textPosition: 'Left arm',
+      texts: [{ text: 'MR LORIKU 🧵 DILI TIMOR-LESTE TEAM 2026', names: [], size: 1, position: 'Left arm' }],
     });
     const { placement, jobPlacement } = placementOf(j);
     expect(placement).toContain('MR LORIKU 🧵 DILI TIMOR-LESTE TEAM 2026 (Left arm)'); // the order note keeps it all
@@ -73,12 +73,12 @@ describe('the job placement is never cut (W4-4)', () => {
   });
 
   it('keeps the full wording when it fits', () => {
-    expect(placementOf(job({ logos: [{ source: 'email', file: null, size: 1, positions: ['Left chest'] }], text: 'ACME', textPosition: 'Back' })).jobPlacement).toBe('Logo: Left chest · Text: ACME (Back)');
+    expect(placementOf(job({ logos: [{ source: 'email', file: null, size: 1, positions: ['Left chest'] }], texts: [{ text: 'ACME', names: [], size: 1, position: 'Back' }] })).jobPlacement).toBe('Logo: Left chest · Text: ACME (Back)');
   });
 
   it('drops the logo numbers before ever cutting a position', () => {
     const many = ['Left chest', 'Right chest', 'Left arm', 'Right arm'].map((p) => ({ source: 'on-file' as const, file: null, size: 1, positions: [p] }));
-    const { jobPlacement } = placementOf(job({ logos: many, names: [{ v: null, item: '1', name: 'Ana' }], textPosition: 'Back of neck' }));
+    const { jobPlacement } = placementOf(job({ logos: many, texts: [{ text: '', names: [{ v: null, item: '1', name: 'Ana' }], size: 1, position: 'Back of neck' }] }));
     expect(jobPlacement!.length).toBeLessThanOrEqual(100);
     for (const p of ['Left chest', 'Right chest', 'Left arm', 'Right arm', 'Back of neck']) expect(jobPlacement).toContain(p);
   });

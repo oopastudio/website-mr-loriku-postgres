@@ -5,7 +5,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { withOrg } from '@/lib/db/client';
 import type { Actor } from '@/lib/permissions';
 import { embroideryPrices } from '@/lib/embroidery';
-import type { EmbJob } from '@/lib/embroidery-shared';
+import type { LegacyEmbJob } from '@/lib/embroidery-shared';
 import { withoutOrdered, type CartLine } from '@/lib/cart';
 import { notifications } from '@/modules/approvals/schema';
 import { products, variants } from '@/modules/catalogue/schema';
@@ -141,7 +141,7 @@ describe('embroidery positions are checked on the server (W5-3)', () => {
   const logo = p.logo[0];
   const text = p.text[0];
   const store = (textPosition: string, logoPositions = ['Right chest']) => {
-    const job: EmbJob = { own: false, items: 'Coast Polo: S × 2', count: 2, logos: [{ source: 'on-file', file: null, size: logo.id, positions: logoPositions }], text: 'QA5', textSize: text.id, names: [], textPosition, note: '' };
+    const job: LegacyEmbJob = { own: false, items: 'Coast Polo: S × 2', count: 2, logos: [{ source: 'on-file', file: null, size: logo.id, positions: logoPositions }], text: 'QA5', textSize: text.id, names: [], textPosition, note: '' };
     return [
       { variantId: 999_001, quantity: 2, embroidery: { group: 'Eqa5', job: JSON.stringify(job) } },
       { variantId: logo.id, quantity: 2 * logoPositions.length, embroidery: { group: 'Eqa5', logo: 0 } },
@@ -149,7 +149,7 @@ describe('embroidery positions are checked on the server (W5-3)', () => {
     ];
   };
   const own = (items: string, textPosition: string) => {
-    const job: EmbJob = { own: true, items, count: 2, logos: [], text: 'QA5', textSize: text.id, names: [], textPosition, note: '' };
+    const job: LegacyEmbJob = { own: true, items, count: 2, logos: [], text: 'QA5', textSize: text.id, names: [], textPosition, note: '' };
     return [{ variantId: text.id, quantity: 2, embroidery: { group: 'Eqa5o', job: JSON.stringify(job) } }];
   };
 
@@ -167,15 +167,15 @@ describe('embroidery positions are checked on the server (W5-3)', () => {
 
   it('takes an offered spot, written the way the wizard writes it', () => {
     const [g] = embroideryGroups(store('left CHEST', ['right chest']));
-    expect(g.job.textPosition).toBe('Left chest');
+    expect(g.job.texts[0].position).toBe('Left chest');
     expect(g.job.logos[0].positions).toEqual(['Right chest']);
-    expect(embroideryGroups(own('Club caps (cap or hat) × 2, your own', 'front'))[0].job.textPosition).toBe('Front');
+    expect(embroideryGroups(own('Club caps (cap or hat) × 2, your own', 'front'))[0].job.texts[0].position).toBe('Front');
   });
 
   // (Han, 3 Dec 2026: garment styles) one type per garment; the sleeves follow the count
   it('reads the new own-item types, with the sleeves after the count', () => {
-    expect(embroideryGroups(own('Polo × 2, long sleeve, your own', 'Back of neck'))[0].job.textPosition).toBe('Back of neck');
-    expect(embroideryGroups(own('Club tees (t-shirt) × 2, short sleeve, your own', 'left arm'))[0].job.textPosition).toBe('Left arm');
+    expect(embroideryGroups(own('Polo × 2, long sleeve, your own', 'Back of neck'))[0].job.texts[0].position).toBe('Back of neck');
+    expect(embroideryGroups(own('Club tees (t-shirt) × 2, short sleeve, your own', 'left arm'))[0].job.texts[0].position).toBe('Left arm');
     expect(() => embroideryGroups(own('Hoodie × 2, your own', 'Back of neck'))).toThrow(EmbroideryError); // a jacket's spots
     expect(() => embroideryGroups(own('Jacket × 2, your own', 'Front'))).toThrow(EmbroideryError);
   });
@@ -183,10 +183,10 @@ describe('embroidery positions are checked on the server (W5-3)', () => {
   // Carts filled before the change still check out: the old labels keep their old positions. "Something else" is
   // no longer offered by the wizard, but a cart line made with it is accepted at its old spots (Front, Back) only.
   it('still reads the legacy own-item types in carts made before the change', () => {
-    expect(embroideryGroups(own('Shirt, polo or T-shirt × 2, your own', 'Back of neck'))[0].job.textPosition).toBe('Back of neck');
-    expect(embroideryGroups(own('Jacket or hoodie × 2, your own', 'Left arm'))[0].job.textPosition).toBe('Left arm');
+    expect(embroideryGroups(own('Shirt, polo or T-shirt × 2, your own', 'Back of neck'))[0].job.texts[0].position).toBe('Back of neck');
+    expect(embroideryGroups(own('Jacket or hoodie × 2, your own', 'Left arm'))[0].job.texts[0].position).toBe('Left arm');
     expect(() => embroideryGroups(own('Jacket or hoodie × 2, your own', 'Back of neck'))).toThrow(EmbroideryError);
-    expect(embroideryGroups(own('Something else × 2, your own', 'front'))[0].job.textPosition).toBe('Front');
+    expect(embroideryGroups(own('Something else × 2, your own', 'front'))[0].job.texts[0].position).toBe('Front');
     expect(() => embroideryGroups(own('Something else × 2, your own', 'Left chest'))).toThrow(EmbroideryError);
   });
 });

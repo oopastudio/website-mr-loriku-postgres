@@ -121,7 +121,7 @@ export function Checkout({ options, customer, lang = 'en' }: { options: Options;
         clientId, fulfilment, paymentMethod: method, name: v('name'), phone: v('phone'), email: v('email') || null,
         pickupSlotId: fulfilment === 'pickup' && v('slot') ? Number(v('slot')) : null, deliveryAddress: v('deliveryAddress') || null, area: area || null,
         addressId: v('addressId') ? Number(v('addressId')) : null, codes: v('code') ? [v('code')] : [], clientPo: v('clientPo') || null, note: [note, v('note')].filter(Boolean).join('\n') || null,
-        lines: lines.map((l) => ({ variantId: l.variantId, quantity: l.quantity, names: namesOf(l.properties), embroidery: l.properties?._Embroidery ? { group: l.properties._Embroidery, job: l.properties._Job ?? null, logo: l.properties._Logo != null ? Number(l.properties._Logo) : null } : null })),
+        lines: lines.map((l) => ({ variantId: l.variantId, quantity: l.quantity, names: namesOf(l.properties), embroidery: l.properties?._Embroidery ? { group: l.properties._Embroidery, job: l.properties._Job ?? null, logo: l.properties._Logo != null ? Number(l.properties._Logo) : null, text: l.properties._Text != null ? Number(l.properties._Text) : null } : null })), // _Text: (Han, 3 Dec 2026: one spot per logo or text)
       });
       if (r.ok) {
         try { localStorage.removeItem(CHECKOUT_ID); } catch {}

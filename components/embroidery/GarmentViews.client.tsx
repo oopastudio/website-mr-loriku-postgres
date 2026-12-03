@@ -795,7 +795,7 @@ function useAspects(urls: string[]) {
   return aspects;
 }
 
-export function GarmentViews({ shape, style = 'polo', sleeve, garmentType = null, colour = '#ffffff', positions, logo, textAt, onToggle, labels, images, zoomAt, marks, textSample, textFont, textPlaceholder = 'Your text', onZoomOut }: {
+export function GarmentViews({ shape, style = 'polo', sleeve, garmentType = null, colour = '#ffffff', positions, logo, texts = {}, onToggle, labels, images, zoomAt, marks, textFont, onZoomOut }: {
   shape: Shape;
   style?: GarmentStyle; // (Han, 3 Dec 2026: garment styles) which top to draw
   sleeve?: Sleeve; // and its sleeves; the style's usual sleeves when not given
@@ -803,15 +803,15 @@ export function GarmentViews({ shape, style = 'polo', sleeve, garmentType = null
   colour?: string; // the fabric colour, as #rrggbb (Han, 3 Dec 2026: better mockup); see garmentHex
   positions: string[]; // the positions the garment offers
   logo: string[]; // where the logo goes
-  textAt: string | null; // where the text or names go
+  // position -> what the text there says (or the name shown) and its faint placeholder until the customer types
+  // (Han, 3 Dec 2026: one spot per logo or text: several texts, each on its own spot)
+  texts?: Record<string, { sample: string; placeholder: string }>;
   onToggle: (p: string) => void;
   labels?: Record<string, string>; // position -> which logo ("1", "2") when there are several
   images?: Record<string, string>; // position -> preview of the logo placed there
   zoomAt?: string | null; // the position zoomed in on (Han, 3 Dec 2026)
   marks?: Record<string, number>; // position -> the logo's or text's width as a share of the garment's width
-  textSample?: string; // what the text says, for the real-size text
   textFont?: number; // the letters' height as a share of the garment's width (Han, 3 Dec 2026)
-  textPlaceholder?: string; // shown faintly until the customer types
   onZoomOut?: () => void;
 }) {
   const spots = SPOTS[shape];
@@ -856,7 +856,9 @@ export function GarmentViews({ shape, style = 'polo', sleeve, garmentType = null
                 {here.map((p) => {
                   const s = spots[p];
                   const on = logo.includes(p);
-                  const text = textAt === p;
+                  const tx = texts[p];
+                  const text = !!tx;
+                  const textSample = tx?.sample ?? '';
                   const real = marks?.[p] && (on || text) ? marks[p] * ACROSS[shape] : 0; // real size in every view (Han, 3 Dec 2026) // real-size width, in drawing units
                   if (real) {
                     const img = on ? images?.[p] : undefined;
@@ -869,7 +871,7 @@ export function GarmentViews({ shape, style = 'polo', sleeve, garmentType = null
                           : (() => {
                               // (Han, 3 Dec 2026) The actual words at their real letter height, in their natural width;
                               // squeezed only when longer than the spot allows, as the embroiderer would
-                              const word = textSample || textPlaceholder;
+                              const word = textSample || tx?.placeholder || 'Your text';
                               // too long for the spot: smaller letters, never squashed ones
                               const fs = Math.min(textFont ? (textFont * ACROSS[shape]) / 0.7 : real * 0.22, real / (word.length * 0.58)); // cap height ≈ 0.7 em
                               return <text x={s.x} y={s.y + fs * 0.35} fontSize={fs} textAnchor="middle" className={textSample ? undefined : 'is-placeholder'}>{word}</text>;
