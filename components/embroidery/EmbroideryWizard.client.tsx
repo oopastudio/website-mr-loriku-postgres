@@ -48,8 +48,9 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
 
   // Step 2: design
   const newLogo = (id: number): LogoDraft => ({ id, source: 'upload', file: null, preview: null, size: prices.logo[0]?.id ?? null, positions: [] });
-  const logoSeq = useRef(1);
-  const [logos, setLogos] = useState<LogoDraft[]>(() => [newLogo(0)]);
+  // (Han, 3 Dec 2026) The design step starts empty: the customer adds a logo, text, or both
+  const logoSeq = useRef(0);
+  const [logos, setLogos] = useState<LogoDraft[]>([]);
   const [active, setActive] = useState(0); // the logo that tapping the drawing places
   const [uploading, setUploading] = useState<number | null>(null); // id of the logo being uploaded
   const [textMode, setTextMode] = useState<'none' | 'same' | 'each'>('none');
@@ -236,9 +237,9 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
     go(2);
   };
   const next2 = () => {
-    if (textMode === 'same' && !text.trim()) return setError('Enter the text, or choose “No text”.');
-    if (textMode === 'each' && !filled.length) return setError('Enter at least one name, or choose “No text”.');
-    if (!logoOn && !textOn) return setError('Add a logo, a text, or both.');
+    if (textMode === 'same' && !text.trim()) return setError('Enter the text, or remove the text.');
+    if (textMode === 'each' && !filled.length) return setError('Enter at least one name, or remove the text.');
+    if (!logoOn && textMode === 'none') return setError('Add a logo, text, or both.');
     for (const { l, k, size } of logoLines) {
       // Sentence case with or without the logo name in front (QA loop 2026-12-03, L1 S-17)
       const say = (m: string) => setError(many ? `${logoName(k)}: ${m}` : m.charAt(0).toUpperCase() + m.slice(1));
@@ -468,7 +469,7 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
                   {zoomAt ? (
                     <><span><strong>{zoomAt}</strong> · {zoomInfo}</span><button type="button" className="ml-emb__link" onClick={() => setZoom(null)}>Show all views</button></>
                   ) : (
-                    <span>{logoOn ? `Tap a spot on the garment, or choose a position in the list, to add ${many ? 'the logo you’re editing' : 'your logo'} there.` : 'Choose where the text goes from the list.'}{allPositions.some((p) => /arm/i.test(p)) ? ' Arms are on the side views.' : ''}</span>
+                    <span>{logoOn ? `Tap a spot on the garment, or choose a position in the list, to add ${many ? 'the logo you’re editing' : 'your logo'} there.` : textMode !== 'none' ? 'Choose where the text goes from the list.' : 'Add a logo or text to place it on the garment.'}{allPositions.some((p) => /arm/i.test(p)) ? ' Arms are on the side views.' : ''}</span>
                   )}
                 </p>
               </div>
@@ -476,14 +477,15 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
           )}
 
           <fieldset className="ml-emb__group">
-            <legend>{many ? 'Logos' : 'Logo'}</legend>
+            <legend>What to embroider</legend>
+            {!logoOn && textMode === 'none' && <p className="ml-acct__hint">Add a logo, text, or both. You can add more than one logo.</p>}
             {logos.map((l, k) => {
               const others = (p: string) => { const o = ownerOf(p); return o >= 0 && o !== k ? o : -1; };
               return (
                 <div key={l.id} className={`ml-emb__logo${many && active === k ? ' is-active' : ''}`} onFocusCapture={() => setActive(k)} onPointerDown={() => setActive(k)}>
                   <div className="ml-emb__logo-head">
-                    <strong>{many ? logoName(k) : 'Your logo'}</strong>
-                    <button type="button" className="ml-emb__link" onClick={() => removeLogo(k)}>{many ? 'Remove' : 'No logo, only text'}</button>
+                    <strong>{many ? logoName(k) : 'Logo'}</strong>
+                    <button type="button" className="ml-emb__link" onClick={() => removeLogo(k)}>Remove</button>
                   </div>
                   <div className="ml-emb__choices">
                     {([['upload', 'Upload the logo'], ['on-file', 'You have it from an earlier order'], ['email', 'I’ll send it later']] as const).map(([v, t]) => {
@@ -539,22 +541,17 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
                 </div>
               );
             })}
-            {!logoOn && <p className="ml-acct__hint">No logo: only text or names.</p>}
-            {logos.length < MAX_LOGOS && (
-              <button type="button" className="ml-acct__submit ml-acct__submit--outline ml-emb__add-logo" onClick={addLogo}>
-                {logoOn ? 'Add another logo' : 'Add a logo'}
-              </button>
-            )}
-            {logoOn && logos.length < MAX_LOGOS && <p className="ml-acct__hint">Another logo on the same items, for example a client’s logo on the sleeve. Each new logo has its own setup fee.</p>}
-          </fieldset>
-
-          <fieldset className="ml-emb__group">
-            <legend>Text or names</legend>
-            <div className="ml-emb__choices">
-              {([['none', 'No text'], ['same', 'The same text on every item'], ['each', 'A different name on each item']] as const).map(([v, l]) => (
-                <label key={v} className="ml-acct__check"><input type="radio" name="emb-tmode" checked={textMode === v} onChange={() => setTextMode(v)} />{l}</label>
-              ))}
-            </div>
+            {textMode !== 'none' && (
+              <div className="ml-emb__logo ml-emb__textcard">
+                <div className="ml-emb__logo-head">
+                  <strong>Text</strong>
+                  <button type="button" className="ml-emb__link" onClick={() => setTextMode('none')}>Remove</button>
+                </div>
+                <div className="ml-emb__choices">
+                  {([['same', 'The same text on every item'], ['each', 'A different name on each item']] as const).map(([v, l]) => (
+                    <label key={v} className="ml-acct__check"><input type="radio" name="emb-tmode" checked={textMode === v} onChange={() => setTextMode(v)} />{l}</label>
+                  ))}
+                </div>
             {textMode === 'same' && (
               <div className="ml-acct__field">
                 <label htmlFor="emb-text">Text to embroider</label>
@@ -585,7 +582,7 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
                 <p className="ml-emb__count">{filled.length} of {slots.length} named</p>
               </div>
             )}
-            {textMode !== 'none' && (
+            {(
               <>
                 <p className="ml-emb__label">Where should the {textMode === 'each' ? 'names' : 'text'} go?</p>
                 <div className="ml-emb__chips">
@@ -613,6 +610,20 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
                 </div>
               </>
             )}
+              </div>
+            )}
+            {/* (Han, 3 Dec 2026) Add buttons: a logo (several allowed) and the text (once) */}
+            <div className="ml-emb__adds">
+              {logos.length < MAX_LOGOS && (
+                <button type="button" className="ml-acct__submit ml-acct__submit--outline ml-emb__add-logo" onClick={addLogo}>
+                  {logoOn ? 'Add another logo' : 'Add a logo'}
+                </button>
+              )}
+              {textMode === 'none' && (
+                <button type="button" className="ml-acct__submit ml-acct__submit--outline ml-emb__add-logo" onClick={() => setTextMode('same')}>Add text</button>
+              )}
+            </div>
+            {logoOn && logos.length < MAX_LOGOS && <p className="ml-acct__hint">Another logo goes on the same items, for example a client’s logo on the sleeve. Each new logo has its own setup fee.</p>}
           </fieldset>
 
           {/* (Han, 3 Dec 2026: the "Anything else?" note is removed; the proof step covers details) */}

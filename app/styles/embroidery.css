@@ -238,3 +238,5 @@ body.ml-focus .ml-focusbar { display: block; position: sticky; top: 0; z-index: 
   .ml-focusbar__links a:first-child { font-size: 0; } /* "WhatsApp us" only */
   .ml-focusbar__links a:first-child span { font-size: 0.875rem; }
 }
+/* (Han, 3 Dec 2026) Add a logo / Add text buttons side by side */
+.ml-emb__adds { display: flex; flex-wrap: wrap; gap: 12px; }
