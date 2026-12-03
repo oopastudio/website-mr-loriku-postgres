@@ -58,7 +58,7 @@
 .ml-emb__sizeopt input { width: 18px; height: 18px; margin-top: 2px; accent-color: #111; }
 .ml-emb__sizeopt strong { display: block; color: #111; font-size: 0.9375rem; }
 .ml-emb__nav { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-.ml-emb__nav .ml-acct__submit { width: auto; padding: 0 32px; margin: 0; }
+.ml-emb__nav .ml-acct__submit { width: auto; padding: 0 32px; margin: 0; white-space: nowrap; } /* (Han, 3 Dec 2026) Back is a button too */
 .ml-emb__count { color: #555; font-size: 0.875rem; }
 .ml-emb__link { min-height: 44px; padding: 0 4px; border: 0; background: none; color: #111; font: inherit; font-size: 0.875rem; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .ml-emb__table { width: 100%; border-collapse: collapse; font-size: 0.9375rem; }
@@ -79,7 +79,7 @@
   .ml-emb__kinds { grid-template-columns: 1fr; }
   .ml-emb__steps li { font-size: 0.75rem; }
   .ml-emb__nav { flex-wrap: wrap; }
-  .ml-emb__nav .ml-acct__submit { flex: 1; }
+  .ml-emb__nav .ml-acct__submit { flex: 1; padding: 0 16px; }
 }
 
 /* Product page shortcut into the flow */

@@ -705,7 +705,7 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
           {/* (Han, 3 Dec 2026: the "Anything else?" note is removed; the proof step covers details) */}
           {error && <p className="ml-acct__alert" role="alert">{error}</p>}
           <div className="ml-emb__nav">
-            <button type="button" className="ml-emb__link" onClick={() => go(1)}>Back</button>
+            <button type="button" className="ml-acct__submit ml-acct__submit--outline" onClick={() => go(1)}>Back</button>
             <button type="button" className="ml-acct__submit" onClick={next2} disabled={uploading != null}>Review price</button>
           </div>
         </section>
@@ -742,7 +742,7 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
           </ul>
           {error && <p className="ml-acct__alert" role="alert">{error}</p>}
           <div className="ml-emb__nav">
-            <button type="button" className="ml-emb__link" onClick={() => go(2)}>Back</button>
+            <button type="button" className="ml-acct__submit ml-acct__submit--outline" onClick={() => go(2)}>Back</button>
             <button type="button" className="ml-acct__submit" onClick={addToCart}>Add to cart · {money(total)}</button>
           </div>
         </section>
