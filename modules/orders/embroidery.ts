@@ -1,7 +1,7 @@
 import { and, eq, inArray, ne } from 'drizzle-orm';
 import { isLogoPath } from '@/app/api/embroidery/_logos';
 import { embroideryPrices, serviceVariants, storePositions } from '@/lib/embroidery';
-import { MAX_ITEMS, MAX_LOGOS, MAX_POSITIONS, NAME_MAX, NOTE_MAX, OWN_TYPES, TEXT_MAX, type EmbJob, type EmbLogo, type EmbName, type LogoSource } from '@/lib/embroidery-shared';
+import { LEGACY_OWN_TYPES, MAX_ITEMS, MAX_LOGOS, MAX_POSITIONS, NAME_MAX, NOTE_MAX, OWN_TYPES, TEXT_MAX, type EmbJob, type EmbLogo, type EmbName, type LogoSource } from '@/lib/embroidery-shared';
 import type { Tx } from '@/lib/db/client';
 import { allocate } from '@/lib/numbering';
 import { notify, staffWithRoles } from '@/modules/approvals/service';
@@ -62,8 +62,11 @@ function parseJob(raw: string | null | undefined): EmbJob {
 export function offeredPositions(job: Pick<EmbJob, 'own' | 'items'>): string[] {
   if (!job.own) return storePositions();
   const items = job.items.toLowerCase();
-  // The wizard writes "Shirt, polo or T-shirt × 4, your own" or "Club polos (shirt, polo or t-shirt) × 4, your own"
-  const type = OWN_TYPES.find((t) => items.includes(`(${t.label.toLowerCase()}) ×`)) ?? OWN_TYPES.find((t) => items.startsWith(`${t.label.toLowerCase()} ×`));
+  // The wizard writes "Polo × 4, long sleeve, your own" or "Club polos (polo) × 4, long sleeve, your own". Carts made
+  // before 3 Dec 2026 say "Shirt, polo or T-shirt", "Jacket or hoodie" or "Something else": still read, with their
+  // old positions, so a cart already filled checks out (Han, 3 Dec 2026: garment styles)
+  const all = [...OWN_TYPES, ...LEGACY_OWN_TYPES];
+  const type = all.find((t) => items.includes(`(${t.label.toLowerCase()}) ×`)) ?? all.find((t) => items.startsWith(`${t.label.toLowerCase()} ×`));
   return type ? type.positions : [...new Set(OWN_TYPES.flatMap((t) => t.positions))];
 }
 

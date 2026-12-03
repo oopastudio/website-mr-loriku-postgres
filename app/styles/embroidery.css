@@ -262,3 +262,8 @@ body.ml-focus .ml-focusbar { display: block; position: sticky; top: 0; z-index: 
 @media (min-width: 990px) {
   .ml-emb__panel--design .ml-emb__view:not(.is-zoomed) svg { max-height: min(340px, calc(50dvh - 150px)); }
 }
+/* (Han, 3 Dec 2026: garment styles) reflective tape on the hi-vis vest, with a faint sheen down its middle; drawcords */
+.ml-emb__view svg path.is-tape, .ml-studio__side-svg path.is-tape { fill: var(--g-tape, #c9ccd1); stroke: var(--g-line, #8a8a8a); stroke-width: .9; }
+.ml-emb__view svg path.is-tape-shine, .ml-studio__side-svg path.is-tape-shine { fill: none; stroke: #fff; stroke-width: 2.4; stroke-opacity: .45; }
+.ml-emb__view svg path.is-cord, .ml-studio__side-svg path.is-cord { fill: none; stroke: var(--g-cord, #9a9a9a); stroke-width: 1.6; stroke-linecap: round; }
+.ml-emb__styles { display: flex; flex-direction: column; gap: 8px; }

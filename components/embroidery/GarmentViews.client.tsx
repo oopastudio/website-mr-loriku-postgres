@@ -5,8 +5,8 @@
 // are the wearer's: on the front view the wearer's left chest is on the viewer's right. Tapping a spot toggles
 // the logo there; the chips under the views are the keyboard and screen-reader way to do the same.
 
-import { useEffect, useId, useRef, useState, type CSSProperties } from 'react';
-import { sizeFraction, spotAreaCm } from '@/lib/embroidery-shared';
+import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { defaultSleeve, ownStyle, sizeFraction, spotAreaCm, type GarmentStyle, type Sleeve } from '@/lib/embroidery-shared';
 
 export type View = 'front' | 'back' | 'left' | 'right';
 type Shape = 'top' | 'cap';
@@ -93,6 +93,9 @@ function palette(fill: string): CSSProperties {
     '--g-spot': white ? '#9a9a9a' : mix(fill, ink, dark ? 0.6 : 0.45),
     '--g-thread': dark ? '#ffffff' : '#111111',
     '--g-ph': white ? '#9a9a9a' : mix(fill, ink, dark ? 0.55 : 0.45),
+    // (Han, 3 Dec 2026: garment styles) silver-grey reflective tape on hi-vis, and drawcords
+    '--g-tape': '#c9ccd1',
+    '--g-cord': white ? '#9a9a9a' : mix(fill, ink, dark ? 0.5 : 0.4),
   } as CSSProperties;
 }
 
@@ -123,131 +126,542 @@ function offset(a: P, b: P, by: number, trim = 0.05) {
   const q = lerp(a, b, 1 - trim);
   return `M${f(p[0] + nx)} ${f(p[1] + ny)}L${f(q[0] + nx)} ${f(q[1] + ny)}`;
 }
-const mirror = (d: string) => d.replace(/([ML]|^| )(-?[\d.]+) (-?[\d.]+)/g, (_, c, x, y) => `${c}${f(200 - Number(x))} ${y}`);
 
-// Polo sleeve (viewer's left): shoulder 52,40 → cuff 18,86 → 42,100 → underarm 60,80; band line 23,79 → 46,93
+// ---------- (Han, 3 Dec 2026: garment styles) a drawing for each kind of top and each sleeve length ----------
+// Every style keeps the same chest (x 58–142), shoulders and neck as the polo, so the shared spots land on the garment
+// and the real-size maths stay true. The wearer's right half is drawn once and mirrored for the left.
+
+const MIRROR = 'translate(200 0) scale(-1 1)';
+/** The viewer's-left half, then the same mirrored for the right. */
+function Both({ children }: { children: ReactNode }) {
+  return <>{children}<g transform={MIRROR}>{children}</g></>;
+}
+
+// Short sleeves (viewer's left): shoulder 52,40 → hem → underarm 60,80. The polo's hem band is CUFF → BAND.
 const CUFF: P[] = [[18, 86], [42, 100]];
 const BAND: P[] = [[23, 79], [46, 93]];
 const SLEEVE_RIBS = ribs(CUFF, BAND, 14);
 const SLEEVE_STITCH = offset(BAND[0], BAND[1], -1.8, 0.07);
+const SHORT_D = 'M52 40 L18 86 L42 100 L60 80 L62 60 Z';
+// A work shirt's short sleeve is a little longer and looser, with a plain turned hem
+const SHIRT_HEM: P[] = [[15.5, 90.5], [42.6, 104]];
+const SHIRT_SHORT_D = 'M52 40 L15.5 90.5 L42.6 104 L60 80 L62 60 Z';
+// Long sleeves angle down beside the body to the wrist; the cuff is LONG_CUFF_TOP → LONG_CUFF_BOT
+const LONG_D = 'M52 40 Q36 64 30 150 L27.4 180.5 L47 182.5 L49.4 150 Q53 112 60 80 L62 60 Z';
+const LONG_CUFF_TOP: P[] = [[28.6, 166], [48.2, 167.4]];
+const LONG_CUFF_BOT: P[] = [[27.4, 180.5], [47, 182.5]];
+const LONG_RIBS = ribs(LONG_CUFF_BOT, LONG_CUFF_TOP, 10, 0.08, 0.92);
 
-/** Soft depth: shading from transparent black (and a faint highlight), so it suits every fabric colour. */
-function Depth({ id, view }: { id: string; view: View }) {
-  if (view === 'front' || view === 'back') {
+const seg = (e: P[]) => `M${e[0][0]} ${e[0][1]}L${e[1][0]} ${e[1][1]}`;
+
+/** One sleeve, viewer's left, with its hem or cuff for the style. */
+function Sleeve({ id, style, sleeve }: { id: string; style: GarmentStyle; sleeve: Sleeve }) {
+  if (sleeve === 'none') return null;
+  if (sleeve === 'long') {
+    const rib = style !== 'workshirt';
     return (
       <>
-        <defs>
-          <clipPath id={`${id}-body`}><path d="M60 80 L58 200 Q100 207 142 200 L140 80 L148 40 Q134 30 120 26 Q100 34 80 26 Q66 30 52 40 Z" /></clipPath>
-          <linearGradient id={`${id}-edge`} gradientUnits="userSpaceOnUse" x1="58" x2="142" y1="0" y2="0">
-            <stop offset="0" stopOpacity=".1" /><stop offset=".2" stopOpacity="0" /><stop offset=".8" stopOpacity="0" /><stop offset="1" stopOpacity=".1" />
-          </linearGradient>
-          <radialGradient id={`${id}-neck`}><stop offset="0" stopOpacity=".1" /><stop offset="1" stopOpacity="0" /></radialGradient>
-          <radialGradient id={`${id}-lit`}><stop offset="0" stopColor="#fff" stopOpacity=".09" /><stop offset="1" stopColor="#fff" stopOpacity="0" /></radialGradient>
-          <linearGradient id={`${id}-hem`} gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="176" y2="204"><stop offset="0" stopOpacity="0" /><stop offset="1" stopOpacity=".06" /></linearGradient>
-          <linearGradient id={`${id}-under-l`} gradientUnits="userSpaceOnUse" x1="51" y1="90" x2="43" y2="82.5"><stop offset="0" stopOpacity=".12" /><stop offset="1" stopOpacity="0" /></linearGradient>
-          <linearGradient id={`${id}-under-r`} gradientUnits="userSpaceOnUse" x1="149" y1="90" x2="157" y2="82.5"><stop offset="0" stopOpacity=".12" /><stop offset="1" stopOpacity="0" /></linearGradient>
-        </defs>
-        <g clipPath={`url(#${id}-body)`} className="ml-emb__depth">
-          <rect x="56" y="20" width="88" height="190" fill={`url(#${id}-edge)`} />
-          <rect x="56" y="176" width="88" height="34" fill={`url(#${id}-hem)`} />
-          <ellipse cx="100" cy="100" rx="40" ry="62" fill={`url(#${id}-lit)`} />
-          <ellipse cx="100" cy={view === 'front' ? 36 : 31} rx="30" ry="12" fill={`url(#${id}-neck)`} />
-        </g>
-        <polygon className="ml-emb__depth" points="52,40 18,86 42,100 60,80" fill={`url(#${id}-under-l)`} />
-        <polygon className="ml-emb__depth" points="148,40 182,86 158,100 140,80" fill={`url(#${id}-under-r)`} />
-      </>
-    );
-  }
-  return null;
-}
-
-export function Outline({ shape, view }: { shape: Shape; view: View }) {
-  const id = `g${useId().replace(/[^a-zA-Z0-9]/g, '')}`; // (Han, 3 Dec 2026: better mockup) ids for gradients
-  if (shape === 'cap') return <Cap id={id} view={view} />;
-  if (view === 'front' || view === 'back') {
-    // (Han, 3 Dec 2026: a cleaner mockup.) A flat technical sketch of a polo, as embroidery placement sheets draw
-    // it: no arms, short sleeves out at an angle with a hem band, set-in armhole seams, curved hem.
-    const front = view === 'front';
-    return (
-      <>
-        <path d={`M80 26 Q66 30 52 40 L18 86 L42 100 L60 80 L58 200 Q100 207 142 200 L140 80 L158 100 L182 86 L148 40 Q134 30 120 26 ${front ? 'Q100 42' : 'Q100 31'} 80 26 Z`} />
-        {/* (Han, 3 Dec 2026: better mockup) shading for volume, then seams, topstitching and rib knit */}
-        <Depth id={id} view={view} />
-        <path d="M52 40 Q58 62 60 80" className="is-line" />
-        <path d="M148 40 Q142 62 140 80" className="is-line" />
-        <path d="M54.4 42 Q60.2 62 62.3 79" className="is-stitch" />
-        <path d="M145.6 42 Q139.8 62 137.7 79" className="is-stitch" />
-        <path d="M78.5 29.6 Q66 33.4 55 41.6" className="is-line is-soft is-seam" />
-        <path d="M121.5 29.6 Q134 33.4 145 41.6" className="is-line is-soft is-seam" />
-        <path d="M23 79 L46 93" className="is-line" />
-        <path d="M177 79 L154 93" className="is-line" />
-        <path d={SLEEVE_RIBS + mirror(SLEEVE_RIBS)} className="is-rib" />
-        <path d={SLEEVE_STITCH + mirror(SLEEVE_STITCH)} className="is-stitch" />
-        <path d="M59 191 Q100 198 141 191" className="is-line is-soft" />
-        <path d="M59.2 195.2 Q100 202.2 140.8 195.2" className="is-stitch" />
-        {front ? (
+        <path d={LONG_D} />
+        <path d={LONG_D} className="is-tone ml-emb__depth" style={{ fill: `url(#${id}-under-long)` }} />
+        {/* an elbow crease */}
+        <path d="M37.6 118 Q42 121 46.6 119.4" className="is-line is-soft" />
+        <path d={seg(LONG_CUFF_TOP)} className="is-line" />
+        {rib ? (
           <>
-            <path d="M80 26 Q100 33 120 26 Q100 42 80 26 Z" className="is-inner" />
-            <path d="M80 26 Q100 17 120 26 Q100 33 80 26 Z" className="is-shade" />
-            <path d={ribs([[82, 26], [100, 18.6], [118, 26]], [[82, 26.4], [100, 31.6], [118, 26.4]], 16, 0.08, 0.92)} className="is-rib" />
-            <path d="M95 40 L95 76 L105 76 L105 40" className="is-line" />
-            <path d="M96.6 42 L96.6 74.4 L103.4 74.4 L103.4 42" className="is-stitch" />
-            <path d="M98.4 53 a1.6 1.6 0 1 0 3.2 0 a1.6 1.6 0 1 0 -3.2 0 Z" className="is-btn" />
-            <path d="M98.4 65 a1.6 1.6 0 1 0 3.2 0 a1.6 1.6 0 1 0 -3.2 0 Z" className="is-btn" />
-            <path d="M80 26 Q90 34 100 41 L89 52 Q81 40 77 29 Z" className="is-shade is-collar" />
-            <path d="M120 26 Q110 34 100 41 L111 52 Q119 40 123 29 Z" className="is-shade is-collar" />
-            <path d="M79.4 30.4 Q83 40.6 89.2 49.4 M120.6 30.4 Q117 40.6 110.8 49.4" className="is-stitch" />
+            <path d={LONG_RIBS} className="is-rib" />
+            <path d={offset(LONG_CUFF_TOP[0], LONG_CUFF_TOP[1], 1.8, 0.06)} className="is-stitch" />
           </>
         ) : (
           <>
-            <path d="M78 25 Q100 15 122 25 L123 33 Q100 40 77 33 Z" className="is-shade" />
-            <path d={ribs([[78.4, 25.6], [100, 16.2], [121.6, 25.6]], [[77.6, 32.6], [100, 39.2], [122.4, 32.6]], 22, 0.03, 0.97)} className="is-rib" />
-            <path d="M80 36.4 Q100 43.4 120 36.4" className="is-stitch" />
+            {/* a buttoned shirt cuff, the sleeve placket above it with its button, and two pleats */}
+            <path d={offset(LONG_CUFF_TOP[0], LONG_CUFF_TOP[1], -1.6, 0.06) + offset(LONG_CUFF_BOT[0], LONG_CUFF_BOT[1], 1.6, 0.06)} className="is-stitch" />
+            <path d="M38.6 166.6 L39.6 142" className="is-line is-soft" />
+            <path d="M40.4 166.4 L41.3 143.4" className="is-stitch" />
+            <path d="M42.6 167 L43.2 160.4 M45 167.2 L45.5 161" className="is-line is-soft" />
+            <path d="M31.2 174 a1.7 1.7 0 1 0 3.4 0 a1.7 1.7 0 1 0 -3.4 0 Z" className="is-btn" />
+            <path d="M38.2 152 a1.2 1.2 0 1 0 2.4 0 a1.2 1.2 0 1 0 -2.4 0 Z" className="is-btn" />
           </>
         )}
       </>
     );
   }
-  // Side views: the shirt from the wearer's side, front edge on the left, the short sleeve over the side seam.
-  // The right side is the mirror image.
-  const flip = view === 'right' ? 'translate(200 0) scale(-1 1)' : undefined;
+  if (style === 'workshirt') {
+    return (
+      <>
+        <path d={SHIRT_SHORT_D} />
+        <polygon className="ml-emb__depth" points="52,40 15.5,90.5 42.6,104 60,80" fill={`url(#${id}-under)`} />
+        <path d={offset(SHIRT_HEM[0], SHIRT_HEM[1], -3.4, 0.05)} className="is-stitch" />
+      </>
+    );
+  }
   return (
-    <g transform={flip}>
-      {/* (Han, 3 Dec 2026: better side views) the body in profile, chest curving out at the front (left), the back
-          dropping a little longer at the hem, a side seam with the polo's vent, the collar band and its point, and
-          the short sleeve hanging from the shoulder, angled slightly forward, with its hem band */}
+    <>
+      <path d={SHORT_D} />
+      <polygon className="ml-emb__depth" points="52,40 18,86 42,100 60,80" fill={`url(#${id}-under)`} />
+      {style === 'tshirt' ? (
+        // a plain hem with double-needle stitching
+        <path d={offset(CUFF[0], CUFF[1], -2.6, 0.05) + offset(CUFF[0], CUFF[1], -4, 0.05)} className="is-stitch" />
+      ) : (
+        <>
+          <path d={seg(BAND)} className="is-line" />
+          <path d={SLEEVE_RIBS} className="is-rib" />
+          <path d={SLEEVE_STITCH} className="is-stitch" />
+        </>
+      )}
+    </>
+  );
+}
+
+// The body from the front or back: neck depth by style; a work shirt has a curved shirt-tail hem
+const NECK_FRONT: Partial<Record<GarmentStyle, number>> = { polo: 42, tshirt: 54, workshirt: 40, jacket: 36, hoodie: 40 };
+function bodyPath(style: GarmentStyle, front: boolean) {
+  if (style === 'vest') {
+    const sides = 'L61 29 C64 52 64 82 52 100 L55 200 Q100 205 145 200 L148 100 C136 82 136 52 139 29 L116 24';
+    return front ? `M100 76 L84 24 ${sides} Z` : `M84 24 ${sides} Q100 32 84 24 Z`;
+  }
+  if (style === 'apron') return APRON_D;
+  const hem = style === 'workshirt' ? 'L58.3 183 C60 200 78 206 100 206 C122 206 140 200 141.7 183' : 'L58 200 Q100 207 142 200';
+  return `M80 26 Q66 30 52 40 Q58 62 60 80 ${hem} L140 80 Q142 62 148 40 Q134 30 120 26 Q100 ${front ? NECK_FRONT[style] ?? 42 : 31} 80 26 Z`;
+}
+
+/** Soft depth: shading from transparent black (and a faint highlight), so it suits every fabric colour. */
+function Depth({ id, view, wide = false }: { id: string; view: View; wide?: boolean }) {
+  const [a, b] = wide ? [48, 152] : [56, 144];
+  return (
+    <>
       <defs>
-        {/* (Han, 3 Dec 2026: better mockup) shading: the body's front and back edges, the sleeve's shadow on the
-            body, and the sleeve darker underneath */}
-        <clipPath id={`${id}-sbody`}><path d="M84 24 Q74 27 72 40 Q66 66 68 96 L68 196 Q100 203 132 202 L132 92 Q133 52 127 34 Q122 25 116 24 Z" /></clipPath>
-        <linearGradient id={`${id}-sedge`} gradientUnits="userSpaceOnUse" x1="68" x2="133" y1="0" y2="0">
-          <stop offset="0" stopOpacity=".06" /><stop offset=".22" stopOpacity="0" /><stop offset=".78" stopOpacity="0" /><stop offset="1" stopOpacity=".07" />
+        <linearGradient id={`${id}-edge`} gradientUnits="userSpaceOnUse" x1={a + 2} x2={b - 2} y1="0" y2="0">
+          <stop offset="0" stopOpacity=".1" /><stop offset=".2" stopOpacity="0" /><stop offset=".8" stopOpacity="0" /><stop offset="1" stopOpacity=".1" />
         </linearGradient>
-        <radialGradient id={`${id}-cast`}><stop offset="0" stopOpacity=".08" /><stop offset="1" stopOpacity="0" /></radialGradient>
-        <linearGradient id={`${id}-sunder`} gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="90" y2="64"><stop offset="0" stopOpacity=".07" /><stop offset="1" stopOpacity="0" /></linearGradient>
-        <linearGradient id={`${id}-slit`} gradientUnits="userSpaceOnUse" x1="80" x2="122" y1="0" y2="0"><stop offset="0" stopColor="#fff" stopOpacity="0" /><stop offset=".45" stopColor="#fff" stopOpacity=".1" /><stop offset="1" stopColor="#fff" stopOpacity="0" /></linearGradient>
+        <radialGradient id={`${id}-neck`}><stop offset="0" stopOpacity=".1" /><stop offset="1" stopOpacity="0" /></radialGradient>
+        <radialGradient id={`${id}-lit`}><stop offset="0" stopColor="#fff" stopOpacity=".09" /><stop offset="1" stopColor="#fff" stopOpacity="0" /></radialGradient>
+        <linearGradient id={`${id}-hem`} gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="176" y2="206"><stop offset="0" stopOpacity="0" /><stop offset="1" stopOpacity=".06" /></linearGradient>
       </defs>
-      <path d="M84 24 Q74 27 72 40 Q66 66 68 96 L68 196 Q100 203 132 202 L132 92 Q133 52 127 34 Q122 25 116 24 Z" />
-      <g clipPath={`url(#${id}-sbody)`} className="ml-emb__depth">
-        <rect x="66" y="20" width="68" height="185" fill={`url(#${id}-sedge)`} />
-        <ellipse cx="100" cy="92" rx="26" ry="8" fill={`url(#${id}-cast)`} />
+      <g clipPath={`url(#${id}-body)`} className="ml-emb__depth">
+        <rect x={a} y="10" width={b - a} height="200" fill={`url(#${id}-edge)`} />
+        <rect x={a} y="176" width={b - a} height="34" fill={`url(#${id}-hem)`} />
+        <ellipse cx="100" cy="100" rx="40" ry="62" fill={`url(#${id}-lit)`} />
+        {!wide && <ellipse cx="100" cy={view === 'front' ? 36 : 31} rx="30" ry="12" fill={`url(#${id}-neck)`} />}
       </g>
-      <path d="M101 92 L101 186" className="is-line is-soft" />
-      <path d="M101 186 L101 200 M98.5 186 L103.5 186" className="is-line" />
-      <path d="M69 188 Q100 195 131 194" className="is-line is-soft" />
-      <path d="M68.8 192.2 Q100 199.2 131.2 198.2" className="is-stitch" />
-      <path d="M83 25 Q100 16 117 25 L117 31 Q100 24 83 32 Z" className="is-shade" />
-      <path d={ribs([[83.4, 25.2], [100, 16.8], [116.6, 25.2]], [[83.4, 31.4], [100, 24.6], [116.6, 30.6]], 16, 0.04, 0.96)} className="is-rib" />
-      <path d="M83 30 L76 44 L90 35 Z" className="is-shade" />
-      <path d="M88 31 Q101 19 115 30 Q120 56 123 83 Q100 93 77 87 Q81 58 88 31 Z" className="is-sleeve" />
-      <path d="M88 31 Q101 19 115 30 Q120 56 123 83 Q100 93 77 87 Q81 58 88 31 Z" className="is-tone" style={{ fill: `url(#${id}-slit)` }} />
-      <path d="M88 31 Q101 19 115 30 Q120 56 123 83 Q100 93 77 87 Q81 58 88 31 Z" className="is-tone" style={{ fill: `url(#${id}-sunder)` }} />
-      <path d={ribs([[77.6, 86.6], [100, 92.6], [122.6, 82.4]], [[78.4, 79.6], [100, 86.4], [122.2, 76.6]], 18, 0.04, 0.96)} className="is-rib" />
-      <path d="M78 79 Q100 86 122.4 76" className="is-line" />
-      <path d="M79.2 76.6 Q100 83.4 121.9 73.6" className="is-stitch" />
-      <path d="M90.4 33.6 Q101 23.2 112.8 32.4" className="is-stitch" />
-      <path d="M93 38 Q90 56 89 72" className="is-line is-soft" />
-      <path d="M113 40 Q116 56 117 70" className="is-line is-soft" />
+    </>
+  );
+}
+
+/** Gradients the sleeves share (userSpaceOnUse, so they suit the mirrored sleeve too). */
+const SleeveDefs = ({ id }: { id: string }) => (
+  <defs>
+    <linearGradient id={`${id}-under`} gradientUnits="userSpaceOnUse" x1="51" y1="90" x2="43" y2="82.5"><stop offset="0" stopOpacity=".12" /><stop offset="1" stopOpacity="0" /></linearGradient>
+    <linearGradient id={`${id}-under-long`} gradientUnits="userSpaceOnUse" x1="56" y1="112" x2="42" y2="110"><stop offset="0" stopOpacity=".1" /><stop offset="1" stopOpacity="0" /></linearGradient>
+  </defs>
+);
+
+// Reflective tape on the hi-vis vest: two bands around the body and braces over the shoulders, 5 cm wide
+const TAPE_BANDS = [142, 166];
+const TAPE_W = 7.5;
+function Tape({ id }: { id: string }) {
+  const band = (y: number) => `M40 ${y} L160 ${y} L160 ${y + TAPE_W} L40 ${y + TAPE_W} Z`;
+  const brace = (x: number) => `M${x} 10 L${x + TAPE_W} 10 L${x + TAPE_W} ${TAPE_BANDS[0]} L${x} ${TAPE_BANDS[0]} Z`;
+  const edges = (x1: number, y1: number, x2: number, y2: number, across: boolean) =>
+    across ? `M${x1} ${y1 + 1.2} L${x2} ${y1 + 1.2} M${x1} ${y2 - 1.2} L${x2} ${y2 - 1.2}` : `M${x1 + 1.2} ${y1} L${x1 + 1.2} ${y2} M${x2 - 1.2} ${y1} L${x2 - 1.2} ${y2}`;
+  return (
+    <g clipPath={`url(#${id}-body)`}>
+      <Both>
+        <path d={brace(63)} className="is-tape" />
+        <path d={`M66.75 10 L66.75 ${TAPE_BANDS[0]}`} className="is-tape-shine" />
+        <path d={edges(63, 10, 63 + TAPE_W, TAPE_BANDS[0], false)} className="is-stitch" />
+      </Both>
+      {TAPE_BANDS.map((y) => (
+        <g key={y}>
+          <path d={band(y)} className="is-tape" />
+          <path d={`M40 ${y + TAPE_W / 2} L160 ${y + TAPE_W / 2}`} className="is-tape-shine" />
+          <path d={edges(40, y, 160, y + TAPE_W, true)} className="is-stitch" />
+        </g>
+      ))}
+    </g>
+  );
+}
+
+// Bib apron: bib, curved sides to the waist, a skirt to the hem
+const APRON_D = 'M72 46 L128 46 L128 54 Q131 92 152 104 L150 204 Q100 208 50 204 L48 104 Q69 92 72 54 Z';
+function Apron({ id }: { id: string }) {
+  return (
+    <>
+      <defs><clipPath id={`${id}-body`}><path d={APRON_D} /></clipPath></defs>
+      {/* neck strap behind the bib, and the waist ties */}
+      <path d="M75 46 L84 19 Q100 13 116 19 L125 46 L120.4 46 L112.4 23.6 Q100 18.6 87.6 23.6 L79.6 46 Z" className="is-shade" />
+      <path d="M77.6 44 L85.6 21.2 Q100 15.8 114.4 21.2 L122.4 44" className="is-stitch" />
+      <Both>
+        <path d="M49.4 103 L31 107 Q24 109 24.6 118 L27 168 L32.4 168 L30.2 119 Q30.2 113.4 35 112.6 L49.6 109.6 Z" className="is-shade" />
+        <path d="M27.4 164.6 L32 164.6" className="is-stitch" />
+      </Both>
+      <path d={APRON_D} />
+      <Depth id={id} view="front" wide />
+      {/* hems with topstitching, bar tacks where the strap and ties join */}
+      <path d="M73.6 49.2 L126.4 49.2" className="is-stitch" />
+      <Both>
+        <path d="M74.2 54 Q71.6 93.8 50.6 106.4 M51 109 L52.6 200" className="is-stitch" />
+        <path d="M73.8 47.6 L78.4 47.6 L78.4 52.4 L73.8 52.4 Z M51.4 104.6 L55.6 102.6 L56.4 107.4 L52 109 Z" className="is-stitch" />
+      </Both>
+      <path d="M52.6 200.4 Q100 204.2 147.4 200.4" className="is-stitch" />
+      {/* the front pocket, with a pen slot */}
+      <path d="M64 130 L136 130 L136 170 Q100 172.4 64 170 Z" className="is-tone ml-emb__depth" style={{ fill: 'rgba(0,0,0,.025)' }} />
+      <path d="M64 130 L136 130 L136 170 Q100 172.4 64 170 Z" className="is-line" />
+      <path d="M65.6 133 L134.4 133 M65.6 131.6 L65.6 168.6 M134.4 131.6 L134.4 168.6 M65.6 168.6 Q100 171 134.4 168.6 M121 133.6 L121 170.6" className="is-stitch" />
+    </>
+  );
+}
+
+/** A top from the front or back: sleeves, body, shading, then seams, hems, the neck and the style's details. */
+function Top({ id, view, style, sleeve }: { id: string; view: 'front' | 'back'; style: GarmentStyle; sleeve: Sleeve }) {
+  if (style === 'apron') return <Apron id={id} />;
+  const front = view === 'front';
+  const body = bodyPath(style, front);
+  const sleeved = style !== 'vest' && sleeve !== 'none';
+  const band = style === 'jacket' || style === 'hoodie'; // a rib hem band
+  return (
+    <>
+      <defs><clipPath id={`${id}-body`}><path d={body} /></clipPath></defs>
+      <SleeveDefs id={id} />
+      {/* behind the body: the hoodie's hood, the vest's back seen through its V-neck */}
+      {style === 'hoodie' && front && <path d="M72 40 Q62 14 100 14 Q138 14 128 40 Z" className="is-shade" />}
+      {style === 'vest' && front && <path d="M84 24 Q100 32 116 24 L100 76 Z" className="is-inner" />}
+      {sleeved && <Both><Sleeve id={id} style={style} sleeve={sleeve} /></Both>}
+      <path d={body} />
+      <Depth id={id} view={view} />
+      {sleeved && (
+        <>
+          <path d="M52 40 Q58 62 60 80 M148 40 Q142 62 140 80" className="is-line" />
+          <path d="M54.4 42 Q60.2 62 62.3 79 M145.6 42 Q139.8 62 137.7 79" className="is-stitch" />
+          <path d="M78.5 29.6 Q66 33.4 55 41.6 M121.5 29.6 Q134 33.4 145 41.6" className="is-line is-soft is-seam" />
+        </>
+      )}
+      {/* hem */}
+      {style === 'polo' && <><path d="M59 191 Q100 198 141 191" className="is-line is-soft" /><path d="M59.2 195.2 Q100 202.2 140.8 195.2" className="is-stitch" /></>}
+      {style === 'tshirt' && <path d="M59.2 194 Q100 201 140.8 194 M59.3 196.4 Q100 203.4 140.7 196.4" className="is-stitch" />}
+      {style === 'workshirt' && <path d="M58.6 180 C60.8 196.6 78 202.6 100 202.6 C122 202.6 139.2 196.6 141.4 180" className="is-stitch" />}
+      {band && (
+        <>
+          <path d={ribs([[58.2, 187], [100, 194], [141.8, 187]], [[58, 200], [100, 207], [142, 200]], 44, 0.01, 0.99)} className="is-rib" />
+          <path d="M58.2 187 Q100 194 141.8 187" className="is-line" />
+          <path d="M58.4 184.4 Q100 191.4 141.6 184.4" className="is-stitch" />
+        </>
+      )}
+      {style === 'vest' && (
+        <>
+          <Tape id={id} />
+          {/* bound edges: neck, armholes, hem; the front opening */}
+          <Both><path d="M62.8 31 C65.8 53 65.8 82 54.4 99" className="is-stitch" /></Both>
+          <path d="M57.4 196.4 Q100 201.2 142.6 196.4" className="is-stitch" />
+          {front ? (
+            <>
+              <path d="M100 76 L100 202.6" className="is-line" />
+              <path d="M86.4 26.4 L98.4 66 M113.6 26.4 L101.6 66" className="is-stitch" />
+            </>
+          ) : <path d="M85.6 27.4 Q100 34.4 114.4 27.4" className="is-stitch" />}
+        </>
+      )}
+      {style === 'polo' && <PoloNeck front={front} />}
+      {style === 'tshirt' && (front ? (
+        <>
+          {/* crew neck: the inside of the back neck, its rib band, and the front rib band with double-needle stitching */}
+          <path d="M84 27.6 Q100 33 116 27.6 Q100 44 84 27.6 Z" className="is-inner" />
+          <path d="M80 26 Q100 30 120 26 L116 27.6 Q100 33 84 27.6 Z" className="is-shade" />
+          <path d={ribs([[80.8, 26.3], [100, 30], [119.2, 26.3]], [[84.4, 27.7], [100, 33], [115.6, 27.7]], 16, 0.05, 0.95)} className="is-rib" />
+          <path d="M80 26 Q100 54 120 26 L116 27.6 Q100 44 84 27.6 Z" className="is-shade" />
+          <path d={ribs([[80.4, 26.6], [100, 53.4], [119.6, 26.6]], [[84, 27.8], [100, 44.4], [116, 27.8]], 22, 0.04, 0.96)} className="is-rib" />
+          <path d="M79.4 29.4 Q100 57 120.6 29.4 M79 31.4 Q100 59.4 121 31.4" className="is-stitch" />
+        </>
+      ) : (
+        <>
+          <path d="M80 26 Q100 31 120 26 L119.4 29.6 Q100 35 80.6 29.6 Z" className="is-shade" />
+          <path d={ribs([[80.6, 26.4], [100, 31], [119.4, 26.4]], [[81, 29.4], [100, 34.8], [119, 29.4]], 22, 0.03, 0.97)} className="is-rib" />
+          <path d="M81.2 31.6 Q100 37.2 118.8 31.6" className="is-stitch" />
+        </>
+      ))}
+      {style === 'workshirt' && (front ? (
+        <>
+          {/* the collar stand behind, the button placket to the hem, two chest pockets with flaps */}
+          <path d="M79 26 Q100 15 121 26 Q100 33 79 26 Z" className="is-shade" />
+          <path d="M81.6 24.4 Q100 16.8 118.4 24.4" className="is-stitch" />
+          <path d="M95.5 37 L95.5 205.9 M104.5 37 L104.5 205.9" className="is-line" />
+          <path d="M96.9 40 L96.9 204 M103.1 40 L103.1 204" className="is-stitch" />
+          {[50, 74, 98, 122, 146, 170, 194].map((y) => <path key={y} d={`M98.1 ${y} a1.9 1.9 0 1 0 3.8 0 a1.9 1.9 0 1 0 -3.8 0 Z`} className="is-btn" />)}
+          <Both>
+            <path d="M64 64 L92 64 L92 92.6 L89 96 L67 96 L64 92.6 Z" className="is-line" />
+            <path d="M65.6 65 L65.6 92 L67.8 94.4 L88.2 94.4 L90.4 92 L90.4 65" className="is-stitch" />
+            <path d="M63.4 57 L92.6 57 L92.6 65.6 L78 72 L63.4 65.6 Z" className="is-shade" />
+            <path d="M65 58.6 L91 58.6 M65 64.6 L78 70.2 L91 64.6" className="is-stitch" />
+            <path d="M76.6 67 a1.4 1.4 0 1 0 2.8 0 a1.4 1.4 0 1 0 -2.8 0 Z" className="is-btn" />
+            {/* the pointed collar on its stand */}
+            <path d="M80 26 Q90 33 99.2 36.6 L86.4 52 Q79.4 41 76.6 29 Z" className="is-shade is-collar" />
+            <path d="M78.4 30.4 Q81 41 86.2 48.6 M88.4 49 L97 38.6" className="is-stitch" />
+          </Both>
+          <path d="M98.4 33.4 a1.6 1.6 0 1 0 3.2 0 a1.6 1.6 0 1 0 -3.2 0 Z" className="is-btn" />
+        </>
+      ) : (
+        <>
+          {/* the collar from the back, the back yoke and a box pleat under it */}
+          <path d="M78 25 Q100 19 122 25 L123.4 34 Q100 40 76.6 34 Z" className="is-shade" />
+          <path d="M77.4 31.6 Q100 37.6 122.6 31.6" className="is-stitch" />
+          <path d="M54.6 54 Q100 59 145.4 54" className="is-line is-soft is-seam" />
+          <path d="M55 56.2 Q100 61.2 145 56.2" className="is-stitch" />
+          <path d="M95.6 59 L96.4 72 M104.4 59 L103.6 72" className="is-line is-soft" />
+        </>
+      ))}
+      {style === 'jacket' && (front ? (
+        <>
+          {/* the stand collar zipped up, the inside of its back above; zip to the hem; side pockets */}
+          <path d="M78.5 16 Q100 11 121.5 16 Q100 22 78.5 16 Z" className="is-inner" />
+          <path d="M79.5 27 Q100 37 120.5 27 L121.5 16 Q100 22 78.5 16 Z" className="is-shade" />
+          <path d="M79.4 19.4 Q100 25.4 120.6 19.4" className="is-stitch" />
+          <Zip from={21} />
+          <path d="M54.6 54 Q76 57 97.6 57 M102.4 57 Q124 57 145.4 54" className="is-line is-soft is-seam" />
+          <path d="M55 56.2 Q76 59.2 97.4 59.2 M102.6 59.2 Q124 59.2 145 56.2" className="is-stitch" />
+          <Both>
+            <path d="M64.4 134 L70 132.4 L76.6 163 L71 164.6 Z" className="is-shade" />
+            <path d="M66.2 135.4 L72.2 162.4" className="is-stitch" />
+          </Both>
+        </>
+      ) : (
+        <>
+          <path d="M78 16 Q100 11 122 16 L121 27 Q100 32 79 27 Z" className="is-shade" />
+          <path d="M79.4 24.4 Q100 29 120.6 24.4" className="is-stitch" />
+          <path d="M54.6 54 Q100 59 145.4 54" className="is-line is-soft is-seam" />
+          <path d="M55 56.2 Q100 61.2 145 56.2" className="is-stitch" />
+        </>
+      ))}
+      {style === 'hoodie' && !front && (
+        <>
+          {/* the hood lying down over the upper back, with its centre seam */}
+          <path d="M77 27 Q100 34 123 27 Q131 50 112 70 Q100 78 88 70 Q69 50 77 27 Z" className="is-shade" />
+          <path d="M100 32.4 L100 76" className="is-line is-soft is-seam" />
+          <path d="M98.4 33 L98.4 74.6 M101.6 33 L101.6 74.6" className="is-stitch" />
+          <path d="M79.6 30.4 Q72.6 50 89.6 67.6 Q100 74.8 110.4 67.6 Q127.4 50 120.4 30.4" className="is-stitch" />
+        </>
+      )}
+      {style === 'hoodie' && front && (
+        <>
+          {/* the hood's lining, its edge with the drawcord channel, the cords; the kangaroo pocket */}
+          <path d="M80 30 Q80 18 100 18 Q120 18 120 30 Q110 40 100 47 Q90 40 80 30 Z" className="is-inner" />
+          <path d="M82.4 30.4 Q82.6 21 100 20.6 Q117.4 21 117.6 30.4 Q109 38.6 100 44.4 Q91 38.6 82.4 30.4 Z" className="is-stitch" />
+          <path d="M92.6 40.4 a1.4 1.4 0 1 0 2.8 0 a1.4 1.4 0 1 0 -2.8 0 Z M104.6 40.4 a1.4 1.4 0 1 0 2.8 0 a1.4 1.4 0 1 0 -2.8 0 Z" className="is-eyelet" />
+          <path d="M94 41 Q93 60 91.6 80 M106 41 Q107 60 108.4 80" className="is-cord" />
+          <path d="M90.4 80 L92.8 80 L92.6 85.6 L90.6 85.6 Z M107.2 80 L109.6 80 L109.4 85.6 L107.4 85.6 Z" className="is-btn" />
+          <path d="M74 138 L126 138 Q128 160 139 166 L139 187.2 Q100 194 61 187.2 L61 166 Q72 160 74 138 Z" className="is-shade" />
+          <path d="M75.4 140.4 L124.6 140.4 M76.4 139.4 Q74.4 160.6 62.4 167.4 M123.6 139.4 Q125.6 160.6 137.6 167.4" className="is-stitch" />
+        </>
+      )}
+    </>
+  );
+}
+
+/** The jacket's zip: tape, teeth and the pull. */
+function Zip({ from }: { from: number }) {
+  return (
+    <>
+      <path d={`M98.6 ${from} L98.6 203.4 M101.4 ${from} L101.4 203.4`} className="is-line is-soft" />
+      <path d={ribs([[99.2, from + 6], [99.2, 202]], [[100.8, from + 6], [100.8, 202]], 70, 0, 1)} className="is-rib" />
+      <path d={`M98.2 ${from} L101.8 ${from} L101.4 ${from + 5} L98.6 ${from + 5} Z M99.1 ${from + 5} L100.9 ${from + 5} L100.7 ${from + 12} L99.3 ${from + 12} Z`} className="is-btn" />
+    </>
+  );
+}
+
+/** The polo's collar and placket (front) or its collar from the back. */
+function PoloNeck({ front }: { front: boolean }) {
+  return front ? (
+    <>
+      <path d="M80 26 Q100 33 120 26 Q100 42 80 26 Z" className="is-inner" />
+      <path d="M80 26 Q100 17 120 26 Q100 33 80 26 Z" className="is-shade" />
+      <path d={ribs([[82, 26], [100, 18.6], [118, 26]], [[82, 26.4], [100, 31.6], [118, 26.4]], 16, 0.08, 0.92)} className="is-rib" />
+      <path d="M95 40 L95 76 L105 76 L105 40" className="is-line" />
+      <path d="M96.6 42 L96.6 74.4 L103.4 74.4 L103.4 42" className="is-stitch" />
+      <path d="M98.4 53 a1.6 1.6 0 1 0 3.2 0 a1.6 1.6 0 1 0 -3.2 0 Z" className="is-btn" />
+      <path d="M98.4 65 a1.6 1.6 0 1 0 3.2 0 a1.6 1.6 0 1 0 -3.2 0 Z" className="is-btn" />
+      <path d="M80 26 Q90 34 100 41 L89 52 Q81 40 77 29 Z" className="is-shade is-collar" />
+      <path d="M120 26 Q110 34 100 41 L111 52 Q119 40 123 29 Z" className="is-shade is-collar" />
+      <path d="M79.4 30.4 Q83 40.6 89.2 49.4 M120.6 30.4 Q117 40.6 110.8 49.4" className="is-stitch" />
+    </>
+  ) : (
+    <>
+      <path d="M78 25 Q100 15 122 25 L123 33 Q100 40 77 33 Z" className="is-shade" />
+      <path d={ribs([[78.4, 25.6], [100, 16.2], [121.6, 25.6]], [[77.6, 32.6], [100, 39.2], [122.4, 32.6]], 22, 0.03, 0.97)} className="is-rib" />
+      <path d="M80 36.4 Q100 43.4 120 36.4" className="is-stitch" />
+    </>
+  );
+}
+
+// ---------- side views ----------
+// (Han, 3 Dec 2026: redraw the side views) the shirt from the wearer's left: body in profile and the sleeve
+const SIDE_BODY = 'M84 30 Q78 34 77 46 Q75 70 76 100 L77 194 Q100 200 123.4 199 L124 100 Q125 60 122.4 38 Q120.4 27.4 116 24 Q100 22 84 30 Z';
+// (Han, 3 Dec 2026: garment styles) a work shirt's shirt-tail hem rises to the side seam
+const SIDE_BODY_SHIRT = 'M84 30 Q78 34 77 46 Q75 70 76 100 L77 197 C91 197 99 188 101 185.6 C103 188 110 199.6 123.4 199.6 L124 100 Q125 60 122.4 38 Q120.4 27.4 116 24 Q100 22 84 30 Z';
+const SIDE_SLEEVE = 'M86 34 Q101 27 118 32 Q123 56 126 80 Q102 90 78 84 Q81 58 86 34 Z';
+// A long sleeve hangs from the same armhole to a cuff at the wrist (SIDE_CUFF_TOP → SIDE_CUFF_BOT)
+const SIDE_LONG = 'M86 34 Q101 27 118 32 Q124 56 125 84 L118.4 155 L116.4 171.6 Q103 176 90 171 L87.8 155 L78.4 84 Q81 58 86 34 Z';
+const SIDE_CUFF_TOP: P[] = [[87.8, 155], [103, 159.4], [118.4, 155]];
+const SIDE_CUFF_BOT: P[] = [[90, 171], [103, 175.6], [116.4, 171.6]];
+
+function Side({ id, style, sleeve }: { id: string; style: GarmentStyle; sleeve: Sleeve }) {
+  const body = style === 'workshirt' ? SIDE_BODY_SHIRT : SIDE_BODY;
+  const band = style === 'jacket' || style === 'hoodie';
+  const long = sleeve === 'long' && style !== 'vest';
+  const arm = style === 'vest' || sleeve === 'none' ? null : long ? SIDE_LONG : SIDE_SLEEVE;
+  return (
+    <>
+      {/* (Han, 3 Dec 2026: redraw the side views) the body in profile is narrower than from the front (a chest is
+          about half as deep as it is wide), front edge on the left with the chest curving out, the back neck higher
+          than the front. The sleeve hangs from the armhole seam below the shoulder, so the shoulder shows between
+          the collar and the sleeve. */}
+      <defs>
+        <clipPath id={`${id}-sbody`}><path d={body} /></clipPath>
+        <linearGradient id={`${id}-sedge`} gradientUnits="userSpaceOnUse" x1="75" x2="125" y1="0" y2="0">
+          <stop offset="0" stopOpacity=".08" /><stop offset=".25" stopOpacity="0" /><stop offset=".75" stopOpacity="0" /><stop offset="1" stopOpacity=".09" />
+        </linearGradient>
+        <radialGradient id={`${id}-cast`}><stop offset="0" stopOpacity=".1" /><stop offset="1" stopOpacity="0" /></radialGradient>
+        <linearGradient id={`${id}-sunder`} gradientUnits="userSpaceOnUse" x1="0" x2="0" y1={long ? 176 : 88} y2={long ? 120 : 60}><stop offset="0" stopOpacity=".08" /><stop offset="1" stopOpacity="0" /></linearGradient>
+        <linearGradient id={`${id}-slit`} gradientUnits="userSpaceOnUse" x1="78" x2="126" y1="0" y2="0"><stop offset="0" stopColor="#fff" stopOpacity="0" /><stop offset=".45" stopColor="#fff" stopOpacity=".1" /><stop offset="1" stopColor="#fff" stopOpacity="0" /></linearGradient>
+      </defs>
+      {/* the hoodie's hood lies behind the neck */}
+      {style === 'hoodie' && (
+        <>
+          <path d="M86 30 Q83 8 106 5.6 Q130 4.6 131 30 Q131 44 124.4 52 L123.4 36 Q121 27 116 24 Z" className="is-shade" />
+          <path d="M88.8 28.6 Q86.6 10.6 106 8.2 Q127.6 7.4 128.4 30" className="is-stitch" />
+        </>
+      )}
+      <path d={body} />
+      <g clipPath={`url(#${id}-sbody)`} className="ml-emb__depth">
+        <rect x="70" y="10" width="60" height="195" fill={`url(#${id}-sedge)`} />
+        {arm && <ellipse cx="102" cy={long ? 120 : 88} rx="24" ry={long ? 40 : 7} fill={`url(#${id}-cast)`} />}
+      </g>
+      {/* side seam down from the underarm and the hem: the polo's vent, a shirt's curved tail, a rib band */}
+      {style === 'polo' && <path d="M101 186 L101 198 M98.5 186 L103.5 186" className="is-line" />}
+      <path d={`M101 88 L101 ${band ? 184 : style === 'workshirt' ? 185.6 : 186}`} className="is-line is-soft" />
+      {style === 'polo' && <><path d="M77.5 189 Q100 195 123.2 194" className="is-line is-soft" /><path d="M77.6 193 Q100 198.6 123.2 197.8" className="is-stitch" /></>}
+      {style === 'vest' && <path d="M77.6 195.4 Q100 199.6 123.2 199" className="is-stitch" />}
+      {style === 'tshirt' && <path d="M77.6 192.4 Q100 198 123.2 197.2 M77.6 190.2 Q100 195.8 123.2 195" className="is-stitch" />}
+      {style === 'workshirt' && <path d="M77.4 194.2 C91 194 98.4 185.6 100 183.4 M102 183.4 C103.6 185.6 110 196.8 123.2 196.8" className="is-stitch" />}
+      {band && (
+        <>
+          <path d={ribs([[76.95, 184], [100, 190], [123.45, 189]], [[77, 194], [100, 200], [123.4, 199]], 18, 0.02, 0.98)} className="is-rib" />
+          <path d="M76.95 184 Q100 190 123.45 189" className="is-line" />
+          <path d="M77 181.6 Q100 187.6 123.4 186.6" className="is-stitch" />
+        </>
+      )}
+      {style === 'vest' && (
+        <g clipPath={`url(#${id}-sbody)`}>
+          {TAPE_BANDS.map((y) => <path key={y} d={`M70 ${y} L130 ${y} L130 ${y + TAPE_W} L70 ${y + TAPE_W} Z`} className="is-tape" />)}
+          <path d="M70 10 L130 10" className="is-tape" />
+        </g>
+      )}
+      {/* shoulder seam from the neck to the top of the sleeve */}
+      <path d="M100 23 L101 30.5" className="is-line is-soft is-seam" />
+      <SideNeck style={style} />
+      {/* the sleeve */}
+      {arm && (
+        <>
+          <path d={arm} className="is-sleeve" />
+          <path d={arm} className="is-tone" style={{ fill: `url(#${id}-slit)` }} />
+          <path d={arm} className="is-tone" style={{ fill: `url(#${id}-sunder)` }} />
+          <path d="M88.4 35.6 Q101.6 28.8 116.4 33.4" className="is-stitch" />
+          <path d="M91 42 Q88 58 86.6 70" className="is-line is-soft" />
+          <path d="M114 41 Q117.4 56 119.4 66" className="is-line is-soft" />
+          {long ? (
+            <>
+              {/* folds at the elbow, then the cuff */}
+              <path d="M84.6 112 Q90 115.6 96 113.4 M110.4 116 Q115 113.6 121 114.6" className="is-line is-soft" />
+              <path d={`M${SIDE_CUFF_TOP[0].join(' ')} Q${SIDE_CUFF_TOP[1].join(' ')} ${SIDE_CUFF_TOP[2].join(' ')}`} className="is-line" />
+              {style === 'workshirt' ? (
+                <>
+                  <path d="M89.6 158.2 Q103 162.6 117.4 158.4 M90.4 168.4 Q103 173 115.8 168.8" className="is-stitch" />
+                  <path d="M111 157.4 L112.6 132 M109.2 157.6 L110.8 133" className="is-line is-soft" />
+                  <path d="M110.6 165.2 a1.6 1.6 0 1 0 3.2 0 a1.6 1.6 0 1 0 -3.2 0 Z M110.4 143.6 a1.1 1.1 0 1 0 2.2 0 a1.1 1.1 0 1 0 -2.2 0 Z" className="is-btn" />
+                </>
+              ) : (
+                <>
+                  <path d={ribs(SIDE_CUFF_BOT, SIDE_CUFF_TOP, 14, 0.04, 0.96)} className="is-rib" />
+                  <path d="M87.6 152.4 Q103 156.8 118.6 152.4" className="is-stitch" />
+                </>
+              )}
+            </>
+          ) : style === 'tshirt' ? (
+            <path d="M79 80.6 Q102 86.4 125.4 76.8 M79.4 78.4 Q102 84.2 125.2 74.6" className="is-stitch" />
+          ) : style === 'workshirt' ? (
+            <path d="M79.2 80 Q102 85.8 125.3 76.2" className="is-stitch" />
+          ) : (
+            <>
+              <path d={ribs([[78.6, 84], [102, 89.6], [125.8, 80]], [[79.4, 77], [102, 82.6], [125, 73]], 18, 0.04, 0.96)} className="is-rib" />
+              <path d="M79.4 77 Q102 82.6 125 73" className="is-line" />
+              <path d="M80 74.4 Q102 80 124.6 70.4" className="is-stitch" />
+            </>
+          )}
+        </>
+      )}
+      {style === 'hoodie' && (
+        <>
+          <path d="M82 33 Q77.6 48 78.4 64" className="is-cord" />
+          <path d="M77.2 64 L79.6 64 L79.4 69.4 L77.4 69.4 Z" className="is-btn" />
+        </>
+      )}
+    </>
+  );
+}
+
+/** The neck from the side: the polo's ribbed collar, a T-shirt's rib band, a shirt's collar on its stand, a
+ *  jacket's stand collar with the zip pull. */
+function SideNeck({ style }: { style: GarmentStyle }) {
+  if (style === 'polo') {
+    return (
+      <>
+        <path d="M84 30 Q100 22 116 24 L116.6 16.6 Q100 14 85.4 22.4 Z" className="is-shade" />
+        <path d={ribs([[85.6, 22.8], [100, 15.4], [116.2, 17.2]], [[84.6, 29.4], [100, 22.8], [115.8, 23.6]], 14, 0.05, 0.95)} className="is-rib" />
+        <path d="M85.4 22.4 L79 39 L93 29 Z" className="is-shade is-collar" />
+        <path d="M85.6 26 L81.4 36.4" className="is-stitch" />
+      </>
+    );
+  }
+  if (style === 'tshirt') {
+    return (
+      <>
+        <path d="M84 30 Q100 22 116 24 L116.4 20.2 Q100 18.2 85.4 26.4 Z" className="is-shade" />
+        <path d={ribs([[85.4, 26.4], [100, 18.2], [116.4, 20.2]], [[84, 30], [100, 22], [116, 24]], 16, 0.04, 0.96)} className="is-rib" />
+      </>
+    );
+  }
+  if (style === 'workshirt') {
+    return (
+      <>
+        <path d="M84 30 Q100 22 116 24 L116.6 16 Q100 13.4 85.4 21.6 Z" className="is-shade" />
+        <path d="M86 24.6 Q100 17.4 116.2 19" className="is-stitch" />
+        <path d="M85.4 21.6 L77.2 43 L95 29.6 Z" className="is-shade is-collar" />
+        <path d="M85.8 25.2 L80.4 39.4 M82 40.4 L92.4 31" className="is-stitch" />
+      </>
+    );
+  }
+  if (style === 'jacket') {
+    return (
+      <>
+        <path d="M84 30 Q100 22 116 24 L117 12 Q100 9.6 84.6 16.4 Z" className="is-shade" />
+        <path d="M85 19.6 Q100 13.4 116.6 15.4" className="is-stitch" />
+        <path d="M78.4 36 Q76.6 70 77.6 100 L78.2 182" className="is-line is-soft" />
+        <path d="M84.4 17 L86.6 17 L86.4 24 L84.6 24 Z" className="is-btn" />
+      </>
+    );
+  }
+  if (style === 'vest') return <path d="M84 30 Q100 22 116 24" className="is-stitch" />;
+  return null;
+}
+
+export function Outline({ shape, view, style = 'polo', sleeve }: { shape: Shape; view: View; style?: GarmentStyle; sleeve?: Sleeve }) {
+  const id = `g${useId().replace(/[^a-zA-Z0-9]/g, '')}`; // (Han, 3 Dec 2026: better mockup) ids for gradients
+  if (shape === 'cap') return <Cap id={id} view={view} />;
+  const sl = sleeve ?? defaultSleeve(style);
+  // (Han, 3 Dec 2026: a cleaner mockup.) Flat technical sketches, as embroidery placement sheets draw them
+  if (view === 'front' || view === 'back') return <Top id={id} view={view} style={style} sleeve={sl} />;
+  // Side views: the garment from the wearer's side, front edge on the left. The right side is the mirror image.
+  if (style === 'apron') return <Apron id={id} />;
+  return (
+    <g transform={view === 'right' ? MIRROR : undefined}>
+      <Side id={id} style={style} sleeve={sl} />
     </g>
   );
 }
@@ -342,6 +756,9 @@ const zoomTransform = (at: { x: number; y: number } | undefined, k: number, mid 
 // (Han, 3 Dec 2026: better side views) A shirt seen from the side is narrow and its only spot is the sleeve, so the
 // side cards frame the shoulder, sleeve and upper body: the same 10 : 11 shape as the other cards, closer in.
 const SIDE_BOX = { x: 40, y: 4, w: 120, h: 132 };
+// (Han, 3 Dec 2026: garment styles) a long sleeve is shown whole, from the shoulder to the cuff, still 10 : 11; its
+// zoom is larger by as much, so a zoomed arm shows the same area as on a short sleeve
+const SIDE_BOX_LONG = { x: 20, y: 4, w: 160, h: 176 };
 // (Han, 3 Dec 2026: better canvas) The other cards are framed closer on the garment too, still 10 : 11, so the
 // drawing fills more of the card. The zoom scales down to match, so a zoomed view shows exactly what it did.
 const FULL = { x: 0, y: 0, w: 200, h: 220 };
@@ -351,7 +768,8 @@ const FRAME: Record<Shape, { x: number; y: number; w: number; h: number }> = {
 };
 // a cap's back and sides sit lower in the drawing than its front with the brim, so their cards are centred on them
 const CAP_LOW = { x: 14, y: -6, w: 172, h: 189.2 };
-const boxOf = (shape: Shape, v: View) => (shape === 'top' && (v === 'left' || v === 'right') ? SIDE_BOX : shape === 'cap' && v !== 'front' ? CAP_LOW : FRAME[shape]);
+const boxOf = (shape: Shape, v: View, long = false) =>
+  shape === 'top' && (v === 'left' || v === 'right') ? (long ? SIDE_BOX_LONG : SIDE_BOX) : shape === 'cap' && v !== 'front' ? CAP_LOW : FRAME[shape];
 // A soft shadow on the floor under the garment (not on the close-up side views of a top)
 const FLOOR: Record<Shape, Partial<Record<View, { cx: number; cy: number; rx: number; ry: number }>>> = {
   top: { front: { cx: 100, cy: 205, rx: 50, ry: 5 }, back: { cx: 100, cy: 205, rx: 50, ry: 5 } },
@@ -376,8 +794,10 @@ function useAspects(urls: string[]) {
   return aspects;
 }
 
-export function GarmentViews({ shape, garmentType = null, colour = '#ffffff', positions, logo, textAt, onToggle, labels, images, zoomAt, marks, textSample, textFont, textPlaceholder = 'Your text', onZoomOut }: {
+export function GarmentViews({ shape, style = 'polo', sleeve, garmentType = null, colour = '#ffffff', positions, logo, textAt, onToggle, labels, images, zoomAt, marks, textSample, textFont, textPlaceholder = 'Your text', onZoomOut }: {
   shape: Shape;
+  style?: GarmentStyle; // (Han, 3 Dec 2026: garment styles) which top to draw
+  sleeve?: Sleeve; // and its sleeves; the style's usual sleeves when not given
   garmentType?: string | null; // for the real size of each spot's outline
   colour?: string; // the fabric colour, as #rrggbb (Han, 3 Dec 2026: better mockup); see garmentHex
   positions: string[]; // the positions the garment offers
@@ -421,17 +841,17 @@ export function GarmentViews({ shape, garmentType = null, colour = '#ffffff', po
       {VIEWS.filter((v) => v.id === 'front' || positions.some((p) => spots[p]?.view === v.id)).map((v) => {
         const here = positions.filter((p) => spots[p]?.view === v.id);
         const big = zoomed?.view === v.id;
-        const box = boxOf(shape, v.id);
-        const side = box === SIDE_BOX;
+        const box = boxOf(shape, v.id, (sleeve ?? defaultSleeve(style)) === 'long' && style !== 'vest' && style !== 'apron');
+        const side = box === SIDE_BOX || box === SIDE_BOX_LONG;
         // the zoom, scaled to the card's frame so the zoomed view shows the same area as before the closer framing
-        const k = side ? 1.2 : (shape === 'top' && zoomAt === 'Back' ? ZOOM_WIDE : ZOOM[shape]) * (box.w / FULL.w);
+        const k = side ? 1.2 * (box.w / SIDE_BOX.w) : (shape === 'top' && zoomAt === 'Back' ? ZOOM_WIDE : ZOOM[shape]) * (box.w / FULL.w);
         const floor = FLOOR[shape][v.id];
         return (
           <figure key={v.id} className={`ml-emb__view${big ? ' is-zoomed' : ''}`} hidden={!!zoomed && !big} onClick={big ? onZoomOut : undefined}>
             <svg viewBox={`${box.x} ${box.y} ${box.w} ${box.h}`} aria-hidden="true">
               <g className="ml-emb__zoom" style={{ transform: zoomTransform(last.current[v.id], big ? k : 1, { x: box.x + box.w / 2, y: box.y + box.h / 2 }) }}>
                 {floor && <ellipse className="ml-emb__floor" {...floor} fill={`url(#${uid}-floor)`} />}
-                <Outline shape={shape} view={v.id} />
+                <Outline shape={shape} view={v.id} style={style} sleeve={sleeve} />
                 {here.map((p) => {
                   const s = spots[p];
                   const on = logo.includes(p);
@@ -480,5 +900,6 @@ export function GarmentViews({ shape, garmentType = null, colour = '#ffffff', po
   );
 }
 
+// (Han, 3 Dec 2026: garment styles) every own-item top type, and the legacy "shirt", is drawn as a top
 export const garmentShape = (ownType: string | null): Shape | null =>
-  ownType == null || ['shirt', 'jacket', 'vest', 'apron'].includes(ownType) ? 'top' : ownType === 'cap' ? 'cap' : null;
+  ownType == null || ownStyle(ownType) ? 'top' : ownType === 'cap' ? 'cap' : null;

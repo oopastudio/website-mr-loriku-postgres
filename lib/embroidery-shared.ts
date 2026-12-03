@@ -40,16 +40,30 @@ export type EmbName = { v: number | null; item: string; name: string };
 export const EMB_GROUP = '_Embroidery';
 export const EMB_JOB = '_Job';
 
-/** Garments customers can bring in, and where each can be embroidered. */
+/** Garments customers can bring in, and where each can be embroidered. (Han, 3 Dec 2026: garment styles) one entry
+ *  per kind of garment, so the preview draws it; "Something else" is gone. */
+const SHIRT_SPOTS = ['Left chest', 'Right chest', 'Left arm', 'Right arm', 'Back', 'Back of neck'];
+const JACKET_SPOTS = ['Left chest', 'Right chest', 'Left arm', 'Right arm', 'Back'];
 export const OWN_TYPES: { id: string; label: string; positions: string[] }[] = [
-  { id: 'shirt', label: 'Shirt, polo or T-shirt', positions: ['Left chest', 'Right chest', 'Left arm', 'Right arm', 'Back', 'Back of neck'] },
-  { id: 'jacket', label: 'Jacket or hoodie', positions: ['Left chest', 'Right chest', 'Left arm', 'Right arm', 'Back'] },
+  { id: 'tshirt', label: 'T-shirt', positions: SHIRT_SPOTS },
+  { id: 'polo', label: 'Polo', positions: SHIRT_SPOTS },
+  { id: 'workshirt', label: 'Work shirt', positions: SHIRT_SPOTS },
+  { id: 'jacket', label: 'Jacket', positions: JACKET_SPOTS },
+  { id: 'hoodie', label: 'Hoodie', positions: JACKET_SPOTS },
   { id: 'vest', label: 'Hi-vis vest', positions: ['Left chest', 'Right chest', 'Back'] },
   { id: 'cap', label: 'Cap or hat', positions: ['Front', 'Side', 'Back'] },
   { id: 'apron', label: 'Apron', positions: ['Chest', 'Pocket'] },
   { id: 'bag', label: 'Bag', positions: ['Front'] },
+];
+/** The types the wizard offered before 3 Dec 2026. Orders and carts made with them stay readable and keep their
+ *  positions; the wizard no longer offers them. ('jacket' was "Jacket or hoodie"; it is now "Jacket".) */
+export const LEGACY_OWN_TYPES: { id: string; label: string; positions: string[] }[] = [
+  { id: 'shirt', label: 'Shirt, polo or T-shirt', positions: SHIRT_SPOTS },
+  { id: 'jacket', label: 'Jacket or hoodie', positions: JACKET_SPOTS },
   { id: 'other', label: 'Something else', positions: ['Front', 'Back'] },
 ];
+/** An own-item type's label, current or legacy ("shirt" → "Shirt, polo or T-shirt"). */
+export const ownTypeLabel = (id: string) => OWN_TYPES.find((t) => t.id === id)?.label ?? LEGACY_OWN_TYPES.find((t) => t.id === id)?.label ?? id;
 
 export const TEXT_MAX = 40;
 export const NAME_MAX = 30;
@@ -84,7 +98,10 @@ export const sizeWords = (label: string) => label.replace(/\s*logo$/i, '');
 
 /** Garment width across the chest (or the cap's front panel, the bag's face), in cm, by item type. Store items
  *  are shirts and polos. Fixed references for the preview only. */
-export const GARMENT_WIDTH_CM: Record<string, number> = { shirt: 50, jacket: 56, vest: 56, apron: 60, cap: 20, bag: 40, other: 50 };
+export const GARMENT_WIDTH_CM: Record<string, number> = {
+  tshirt: 50, polo: 50, workshirt: 50, jacket: 56, hoodie: 56, vest: 56, apron: 60, cap: 20, bag: 40,
+  shirt: 50, other: 50, // legacy types (Han, 3 Dec 2026: garment styles)
+};
 // (Han, 3 Dec 2026: logos must look real on the preview.) The widest a logo or text is stitched at each spot:
 // a "Large" logo on the chest is stitched at chest size, not 20 cm. Industry-typical widths, in cm.
 const MAX_AT_CM: [RegExp, number][] = [
@@ -102,3 +119,56 @@ export function sizeFraction(cm: number, type: string | null): number {
   if (!(cm > 0)) return 0;
   return Math.min(1, cm / across);
 }
+
+// ---------- (Han, 3 Dec 2026: garment styles) ----------
+// "Separate designs for T-Shirts, Polos, Work shirts and etc." and "long sleeve, short sleeve and etc.": the preview
+// draws the kind of garment and its sleeves. For the drawing only; the item types and their positions don't change.
+
+export type GarmentStyle = 'tshirt' | 'polo' | 'workshirt' | 'jacket' | 'hoodie' | 'vest' | 'apron';
+export type Sleeve = 'short' | 'long' | 'none';
+
+export const STYLE_LABELS: Record<GarmentStyle, string> = {
+  tshirt: 'T-shirt', polo: 'Polo', workshirt: 'Work shirt', jacket: 'Jacket', hoodie: 'Hoodie', vest: 'Hi-vis vest', apron: 'Apron',
+};
+export const SLEEVE_LABELS: Record<Sleeve, string> = { short: 'Short sleeve', long: 'Long sleeve', none: 'Sleeveless' };
+
+const STYLES: GarmentStyle[] = ['tshirt', 'polo', 'workshirt', 'jacket', 'hoodie', 'vest', 'apron'];
+/** The drawing for an own-item type: its id is the style; the old "shirt" is drawn as a polo, "jacket" as a jacket. */
+export const ownStyle = (type: string): GarmentStyle | null => (STYLES as string[]).includes(type) ? (type as GarmentStyle) : type === 'shirt' ? 'polo' : null;
+/** Own item types whose sleeves the customer chooses (short or long); jackets and hoodies are long, the vest has none. */
+export const OWN_SLEEVE_CHOICE = ['tshirt', 'polo', 'workshirt'];
+
+/** The sleeves a style has when nothing says otherwise. */
+export const defaultSleeve = (style: GarmentStyle): Sleeve =>
+  style === 'vest' || style === 'apron' ? 'none' : style === 'jacket' || style === 'hoodie' ? 'long' : 'short';
+
+// Matched in this order, so "Softshell Vest" is a vest, "Tee Shirt" a T-shirt and "Long Sleeve Polo" a polo
+const STYLE_RULES: [RegExp, GarmentStyle][] = [
+  [/\baprons?\b/, 'apron'],
+  [/\bvests?\b|\bbodywarmer\b/, 'vest'],
+  [/\bhood(ie|y|ed)s?\b|\bjumpers?\b/, 'hoodie'],
+  [/\bjackets?\b|\bsoft ?shell\b|\bcoats?\b/, 'jacket'],
+  [/\bfleec(e|y)\b|\bpullover\b|\bsweat(er|shirt)?\b/, 'hoodie'],
+  [/\bpolos?\b/, 'polo'],
+  [/\btees?\b|\bt-? ?shirts?\b/, 'tshirt'],
+  // "shirt" with work, drill or button, or a long sleeve shirt; any other plain "shirt" is a button-up shirt too
+  [/\bshirts?\b/, 'workshirt'],
+];
+const LONG = /\blong ?sleeved?\b|\bl\/s\b|\bls\b/;
+const SHORT = /\bshort ?sleeved?\b|\bs\/s\b|\bss\b/;
+
+/** The drawing for a store product, from its title (then its product type and tags): polo, short sleeve, when
+ *  nothing matches. */
+export function garmentStyle(title: string, extra = ''): { style: GarmentStyle; sleeve: Sleeve } {
+  const t = title.toLowerCase();
+  const x = extra.toLowerCase();
+  const style = STYLE_RULES.find(([re]) => re.test(t))?.[1] ?? STYLE_RULES.find(([re]) => re.test(x))?.[1] ?? 'polo';
+  const base = defaultSleeve(style);
+  if (base === 'none') return { style, sleeve: base };
+  const sleeve: Sleeve = LONG.test(t) ? 'long' : SHORT.test(t) ? 'short' : LONG.test(x) ? 'long' : base;
+  return { style, sleeve };
+}
+
+/** "Polo, long sleeve", "Hoodie": what the staff read on an own-item order. */
+export const styleText = (style: GarmentStyle, sleeve: Sleeve) =>
+  `${STYLE_LABELS[style]}${sleeve !== 'none' && (sleeve !== defaultSleeve(style) || OWN_SLEEVE_CHOICE.includes(style)) ? `, ${SLEEVE_LABELS[sleeve].toLowerCase()}` : ''}`;

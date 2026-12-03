@@ -2,7 +2,7 @@ import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { GARMENT_WIDTH_CM, placementCm, spotAreaCm, isPng, looksLikePng, sizeCm, sizeFraction, sizeWords } from '@/lib/embroidery-shared';
+import { GARMENT_WIDTH_CM, OWN_TYPES, garmentStyle, ownStyle, ownTypeLabel, styleText, placementCm, spotAreaCm, isPng, looksLikePng, sizeCm, sizeFraction, sizeWords } from '@/lib/embroidery-shared';
 
 // Han, 3 Dec 2026: logos are PNG only (checked by the file's bytes), and the preview shows each logo at its real
 // size as a share of the garment's width.
@@ -96,5 +96,44 @@ describe('spotAreaCm', () => {
     expect(spotAreaCm('Left chest', 'shirt')).toBeCloseTo(8.5);
     expect(spotAreaCm('Back', 'shirt')).toBeCloseTo(23.8);
     expect(spotAreaCm('Front', 'cap')).toBeCloseTo(10.2);
+  });
+});
+
+// (Han, 3 Dec 2026: garment styles) the preview's drawing from a store product's title, type and tags
+describe('garment style from the title', () => {
+  const g = (t: string, x = '') => { const r = garmentStyle(t, x); return `${r.style} ${r.sleeve}`; };
+  it('tells the kind of garment', () => {
+    expect(g('Men’s Lucky Bamboo Polo')).toBe('polo short');
+    expect(g('Men’s Hi-Vis Segmented Tape Cotton Tee Shirt')).toBe('tshirt short');
+    expect(g('Kids Razor T-Shirt')).toBe('tshirt short');
+    expect(g('Hi-Vis 2 Tone Long Sleeve Cotton Drill Work Shirt')).toBe('workshirt long');
+    expect(g('Men’s Preston L/S Shirt')).toBe('workshirt long');
+    expect(g('Women’s Indie Short Sleeve Shirt')).toBe('workshirt short');
+    expect(g('Stratos Long Sleeve Hoodie')).toBe('hoodie long');
+    expect(g('Women’s Work Fleece Jumper')).toBe('hoodie long');
+    expect(g('Nevada Softshell Jacket')).toBe('jacket long');
+    expect(g('Hi-Vis Softshell Reflective Ripstop Work Vest')).toBe('vest none');
+    expect(g('Bib Apron')).toBe('apron none');
+    expect(g('Women’s Monterey Top')).toBe('polo short'); // unknown tops are polos
+  });
+  it('reads the sleeves', () => {
+    expect(g('Core 2 Tone Hi-Vis Long Sleeve Polo')).toBe('polo long');
+    expect(g('Blade LS Polo')).toBe('polo long');
+    expect(g('Brew Grounds SS Tee')).toBe('tshirt short');
+  });
+  it('falls back on the product type and tags', () => {
+    expect(g('Club Classic', 'Polos long sleeve')).toBe('polo long');
+    expect(g('Club Classic', 'Jackets')).toBe('jacket long');
+  });
+  it('names the own-item types, legacy ones too, and says the sleeves for staff', () => {
+    expect(OWN_TYPES.map((t) => t.id)).toEqual(['tshirt', 'polo', 'workshirt', 'jacket', 'hoodie', 'vest', 'cap', 'apron', 'bag']);
+    expect(ownTypeLabel('shirt')).toBe('Shirt, polo or T-shirt');
+    expect(ownTypeLabel('other')).toBe('Something else');
+    expect(ownStyle('shirt')).toBe('polo');
+    expect(ownStyle('cap')).toBeNull();
+    expect(sizeFraction(7, 'polo')).toBeCloseTo(0.14);
+    expect(sizeFraction(7, 'hoodie')).toBeCloseTo(7 / 56);
+    expect(styleText('polo', 'long')).toBe('Polo, long sleeve');
+    expect(styleText('hoodie', 'long')).toBe('Hoodie');
   });
 });

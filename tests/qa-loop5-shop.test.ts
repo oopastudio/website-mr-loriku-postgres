@@ -171,6 +171,24 @@ describe('embroidery positions are checked on the server (W5-3)', () => {
     expect(g.job.logos[0].positions).toEqual(['Right chest']);
     expect(embroideryGroups(own('Club caps (cap or hat) × 2, your own', 'front'))[0].job.textPosition).toBe('Front');
   });
+
+  // (Han, 3 Dec 2026: garment styles) one type per garment; the sleeves follow the count
+  it('reads the new own-item types, with the sleeves after the count', () => {
+    expect(embroideryGroups(own('Polo × 2, long sleeve, your own', 'Back of neck'))[0].job.textPosition).toBe('Back of neck');
+    expect(embroideryGroups(own('Club tees (t-shirt) × 2, short sleeve, your own', 'left arm'))[0].job.textPosition).toBe('Left arm');
+    expect(() => embroideryGroups(own('Hoodie × 2, your own', 'Back of neck'))).toThrow(EmbroideryError); // a jacket's spots
+    expect(() => embroideryGroups(own('Jacket × 2, your own', 'Front'))).toThrow(EmbroideryError);
+  });
+
+  // Carts filled before the change still check out: the old labels keep their old positions. "Something else" is
+  // no longer offered by the wizard, but a cart line made with it is accepted at its old spots (Front, Back) only.
+  it('still reads the legacy own-item types in carts made before the change', () => {
+    expect(embroideryGroups(own('Shirt, polo or T-shirt × 2, your own', 'Back of neck'))[0].job.textPosition).toBe('Back of neck');
+    expect(embroideryGroups(own('Jacket or hoodie × 2, your own', 'Left arm'))[0].job.textPosition).toBe('Left arm');
+    expect(() => embroideryGroups(own('Jacket or hoodie × 2, your own', 'Back of neck'))).toThrow(EmbroideryError);
+    expect(embroideryGroups(own('Something else × 2, your own', 'front'))[0].job.textPosition).toBe('Front');
+    expect(() => embroideryGroups(own('Something else × 2, your own', 'Left chest'))).toThrow(EmbroideryError);
+  });
 });
 
 describe('a staff placement over 100 characters gets a message, not a crash (W5-4)', () => {

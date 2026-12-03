@@ -11,6 +11,8 @@ const image = (p: Product) => p.images[0]?.src ?? null;
 
 export type EmbProductHit = { handle: string; title: string; image: string | null; from: number };
 export type EmbProduct = EmbProductHit & {
+  productType?: string; // (Han, 3 Dec 2026: garment styles) for the preview's drawing, with the tags
+  tags?: string[];
   options: string[];
   variants: { id: number; title: string; options: string[]; price: number; compareAt: number | null; sku: string | null; image: string | null; available: boolean }[];
 };
@@ -26,6 +28,8 @@ export function GET(req: Request) {
       title: p.title,
       image: image(p),
       from: Math.min(...p.variants.map((v) => cents(v.price))),
+      productType: p.product_type || '',
+      tags: p.tags ?? [],
       options: p.options.map((o) => o.name),
       variants: p.variants.map((v) => ({
         id: v.id,

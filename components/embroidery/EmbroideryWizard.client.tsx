@@ -9,7 +9,8 @@ import type { EmbProduct, EmbProductHit } from '@/app/api/embroidery/products/ro
 import {
   EMB_GROUP, EMB_JOB, MAX_ITEMS, MAX_LOGOS, MAX_POSITIONS, NAME_MAX, OWN_TYPES, PNG_ONLY, TEXT_MAX, looksLikePng, money,
   sizeCm, sizeFraction, sizeWords, placementCm, spotAreaCm, TEXT_LETTER_CM,
-  type EmbJob, type EmbPrices, type LogoSource,
+  OWN_SLEEVE_CHOICE, SLEEVE_LABELS, defaultSleeve, garmentStyle, ownStyle as styleOfType,
+  type EmbJob, type EmbPrices, type LogoSource, type Sleeve,
 } from '@/lib/embroidery-shared';
 
 // The embroidery order flow (Han, 3 Dec 2026): 1. what to embroider (store items, or the customer's own items
@@ -45,6 +46,8 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
   const [ownType, setOwnType] = useState(OWN_TYPES[0].id);
   const [ownCount, setOwnCount] = useState(1);
   const [ownDesc, setOwnDesc] = useState('');
+  // (Han, 3 Dec 2026: garment styles) a T-shirt's, polo's or work shirt's sleeves, for the preview and for staff
+  const [ownSleeves, setOwnSleeves] = useState<Record<string, Sleeve>>({});
 
   // Step 2: design
   const newLogo = (id: number): LogoDraft => ({ id, source: 'upload', file: null, preview: null, size: prices.logo[0]?.id ?? null, positions: [] });
@@ -157,6 +160,10 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
   const total = garments + logoLines.reduce((n, x) => n + (x.size ? x.size.price * x.qty : 0) + (x.setup?.price ?? 0), 0) + (textOn && textS ? textS.price * textQty : 0);
 
   const shape = garmentShape(kind === 'own' ? ownType : null);
+  // (Han, 3 Dec 2026: garment styles) the drawing: own items as chosen; store items from the product's title, type
+  // and tags (the first line being ordered, as for the colour)
+  const ownStyle = styleOfType(ownType) ?? 'polo';
+  const ownSleeve: Sleeve = OWN_SLEEVE_CHOICE.includes(ownType) ? ownSleeves[ownType] ?? defaultSleeve(ownStyle) : defaultSleeve(ownStyle);
   // (Han, 3 Dec 2026) Real sizes on the preview: each mark's width as a share of the garment's width
   const garmentType = kind === 'own' ? ownType : 'shirt';
   // (Han, 3 Dec 2026: better mockup) The preview in the garment's colour: a store item's chosen colour (the first
@@ -166,7 +173,11 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
   const shownCi = shownItem ? colourIndex(shownItem) : -1;
   const garmentColour = kind === 'store' && shownItem && shownCi >= 0
     ? garmentHex(firstLine ? firstLine.v.options[shownCi] : colour[shownItem.handle], shownItem.title)
+    : kind === 'own' && ownType === 'vest' ? garmentHex('Yellow', 'Hi-vis') // (Han, 3 Dec 2026: garment styles) a hi-vis vest is fluoro
     : '#ffffff';
+  const look = kind === 'store' && shownItem
+    ? garmentStyle(shownItem.title, [shownItem.productType, ...(shownItem.tags ?? [])].filter(Boolean).join(' '))
+    : { style: ownStyle, sleeve: ownSleeve };
   const cmOf = (label?: string) => (label ? sizeCm(label) : null);
   const marks: Record<string, number> = {};
   for (const { l, size } of logoLines) { const cm = cmOf(size?.label); if (cm) for (const p of l.positions) marks[p] = sizeFraction(placementCm(cm, p, garmentType), garmentType); }
@@ -223,7 +234,10 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
   const itemsLabel = useMemo(() => {
     if (kind === 'own') {
       const t = OWN_TYPES.find((x) => x.id === ownType)!.label;
-      return `${ownDesc.trim() ? `${ownDesc.trim()} (${t.toLowerCase()})` : t} × ${ownCount}, your own`;
+      // (Han, 3 Dec 2026: garment styles) "Polo × 4, long sleeve, your own", so staff know the sleeves; the type
+      // leads (or sits in brackets after the description) as the server reads it
+      const sleeves = OWN_SLEEVE_CHOICE.includes(ownType) ? `, ${SLEEVE_LABELS[ownSleeve].toLowerCase()}` : '';
+      return `${ownDesc.trim() ? `${ownDesc.trim()} (${t.toLowerCase()})` : t} × ${ownCount}${sleeves}, your own`;
     }
     return chosen
       .map((p) => {
@@ -232,7 +246,7 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
       })
       .filter(Boolean)
       .join('; ');
-  }, [kind, ownType, ownDesc, ownCount, chosen, storeLines]);
+  }, [kind, ownType, ownDesc, ownCount, chosen, storeLines, ownSleeve]);
 
   const go = (s: Step) => {
     setError('');
@@ -445,6 +459,14 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
                   <div className="ml-acct__control"><input id="emb-count" type="number" inputMode="numeric" min={1} max={MAX_ITEMS} value={ownCount} onChange={(e) => setOwnCount(Math.max(0, Math.min(MAX_ITEMS, Math.floor(Number(e.target.value) || 0))))} /></div>
                 </div>
               </div>
+              {/* (Han, 3 Dec 2026: garment styles) a T-shirt's, polo's or work shirt's sleeves, for the preview */}
+              {OWN_SLEEVE_CHOICE.includes(ownType) && (
+                <div className="ml-emb__chips" role="group" aria-label="Sleeves">
+                  {(['short', 'long'] as const).map((v) => (
+                    <button key={v} type="button" className="ml-emb__chip" aria-pressed={ownSleeve === v} onClick={() => setOwnSleeves((m) => ({ ...m, [ownType]: v }))}>{SLEEVE_LABELS[v]}</button>
+                  ))}
+                </div>
+              )}
               <div className="ml-acct__field">
                 <label htmlFor="emb-desc">Colour and description <span className="ml-acct__opt">(optional)</span></label>
                 <div className="ml-acct__control"><input id="emb-desc" maxLength={80} value={ownDesc} onChange={(e) => setOwnDesc(e.target.value)} placeholder="Navy cotton polos" /></div>
@@ -466,7 +488,7 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
           <h2 id="emb-s2">Your design</h2>
           {shape && (
             <div className="ml-emb__preview">
-              <GarmentViews shape={shape} garmentType={garmentType} colour={garmentColour} positions={allPositions} logo={positions} textAt={textOn || textMode !== 'none' ? textAt : null} onToggle={(p) => logoOn && togglePos(p)}
+              <GarmentViews shape={shape} style={look.style} sleeve={look.sleeve} garmentType={garmentType} colour={garmentColour} positions={allPositions} logo={positions} textAt={textOn || textMode !== 'none' ? textAt : null} onToggle={(p) => logoOn && togglePos(p)}
                 labels={many ? Object.fromEntries(logos.flatMap((l, k) => l.positions.map((p) => [p, String(k + 1)]))) : undefined}
                 images={Object.fromEntries(logos.flatMap((l) => (l.preview ? l.positions.map((p) => [p, l.preview!]) : [])))}
                 zoomAt={zoomAt} marks={marks} textSample={textMode === 'same' ? text.trim() : textMode === 'each' ? shownName?.name : ''}
