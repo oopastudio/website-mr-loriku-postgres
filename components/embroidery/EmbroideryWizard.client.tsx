@@ -215,10 +215,38 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
       if (target.positions.length >= MAX_POSITIONS || ls.some((l, i) => i !== k && l.positions.includes(p)) || textHere(p)) return ls;
       return ls.map((l, i) => (i === k ? { ...l, positions: [...l.positions, p] } : l));
     });
+  // (Han, 3 Dec 2026) Nothing new can be added while a logo or the text already added is still empty, so a second
+  // tap on "Add another logo" doesn't stack up empty logos: the empty one is shown instead, with what it needs.
+  const [addNote, setAddNote] = useState('');
+  useEffect(() => setAddNote(''), [logos, text, names, textMode]);
+  const unfinished = (): { note: string; focus: string } | null => {
+    const k = logos.findIndex((l) => l.source === 'upload' && !l.file);
+    if (k >= 0) {
+      const l = logos[k];
+      const name = many ? logoName(k) : 'the logo';
+      return { note: uploading === l.id ? `Wait for ${name} to finish uploading.` : `Choose the file for ${name} first.`, focus: `#emb-logo-${l.id} .ml-emb__file-input` };
+    }
+    if (textMode === 'same' && !text.trim()) return { note: 'Type the text to embroider first.', focus: '#emb-text' };
+    if (textMode === 'each' && !filled.length) return { note: 'Type at least one name first.', focus: '.ml-emb__namegrid input' };
+    return null;
+  };
+  const blocked = () => {
+    const u = unfinished();
+    if (!u) return false;
+    setAddNote(u.note);
+    const el = document.querySelector<HTMLElement>(u.focus);
+    el?.closest('.ml-emb__logo, .ml-acct__field, .ml-emb__names')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    el?.focus({ preventScroll: true });
+    return true;
+  };
   const addLogo = () => {
-    if (logos.length >= MAX_LOGOS) return;
+    if (logos.length >= MAX_LOGOS || blocked()) return;
     setLogos((ls) => [...ls, newLogo(logoSeq.current++)]);
     setActive(logos.length);
+  };
+  const addText = () => {
+    if (blocked()) return;
+    setTextMode('same');
   };
   const removeLogo = (k: number) => {
     setLogos((ls) => ls.filter((_, i) => i !== k));
@@ -529,7 +557,7 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
             {logos.map((l, k) => {
               const others = (p: string) => { const o = ownerOf(p); return o >= 0 && o !== k ? o : -1; };
               return (
-                <div key={l.id} className={`ml-emb__logo${many && active === k ? ' is-active' : ''}`} onFocusCapture={() => setActive(k)} onPointerDown={() => setActive(k)}>
+                <div key={l.id} id={`emb-logo-${l.id}`} className={`ml-emb__logo${many && active === k ? ' is-active' : ''}`} onFocusCapture={() => setActive(k)} onPointerDown={() => setActive(k)}>
                   <div className="ml-emb__logo-head">
                     <strong>{many ? logoName(k) : 'Logo'}</strong>
                     <button type="button" className="ml-emb__link" onClick={() => removeLogo(k)}>Remove</button>
@@ -667,9 +695,10 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
                 </button>
               )}
               {textMode === 'none' && (
-                <button type="button" className="ml-acct__submit ml-acct__submit--outline ml-emb__add-logo" onClick={() => setTextMode('same')}>Add text</button>
+                <button type="button" className="ml-acct__submit ml-acct__submit--outline ml-emb__add-logo" onClick={addText}>Add text</button>
               )}
             </div>
+            <p className="ml-emb__add-note" role="status">{addNote}</p>
             {logoOn && logos.length < MAX_LOGOS && <p className="ml-acct__hint">Another logo goes on the same items, for example a client’s logo on the sleeve. Each new logo has its own setup fee.</p>}
           </fieldset>
 
