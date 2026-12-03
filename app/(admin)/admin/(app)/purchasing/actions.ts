@@ -2,6 +2,8 @@
 
 import { randomUUID } from 'node:crypto';
 import { redirect } from 'next/navigation';
+import { eq } from 'drizzle-orm';
+import { withOrg } from '@/lib/db/client';
 import { clientIp, requireStaff } from '@/lib/auth/staff';
 import { money } from '@/lib/format';
 import { can, PermissionDenied } from '@/lib/permissions';
@@ -11,6 +13,7 @@ import { FxError, setCurrencyEnabled, setRate } from '@/modules/platform/fx';
 import { acceptVariance, applyCredit, cancelRts, createBill, createRts, creditRts, recordSupplierPayment, sendRts, voidBill, RTS_REASONS } from '@/modules/purchasing/payables';
 import { addExtraCost, cancelPo, closePo, createPo, createSupplier, decidePo, EXTRA_TYPES, markOrdered, PurchasingError, receivePo, REJECT_REASONS, setPoLine, type PoLineInput, setSupplierItem, submitPo, updateSupplier } from '@/modules/purchasing/service';
 import { acceptSuggestion, dismissSuggestion, recalculate } from '@/modules/purchasing/reorder';
+import { purchaseOrders, reorderSuggestions, returnsToSupplier, transfers } from '@/modules/purchasing/schema';
 import { browsePoItems, type PoPickRow } from './data';
 import { cancelTransfer, createFromSuggestions, createTransfer, markReady, receiveTransfer, setStockRule, shipTransfer, type Suggestion } from '@/modules/purchasing/transfers';
 
@@ -36,6 +39,21 @@ async function run(path: string, ok: string | ((r: unknown) => string), fn: () =
   }
   redirect(target);
 }
+
+/** A second click after the first one worked: when the record is already where the click takes it, the click
+ *  succeeds with the same message instead of a red error (QA loop 2026-12-03, O2-8). */
+async function orAlready<T>(fn: () => Promise<T>, now: () => Promise<string | undefined>, target: string): Promise<T | null> {
+  try {
+    return await fn();
+  } catch (e) {
+    if (e instanceof PurchasingError && (await now()) === target) return null;
+    throw e;
+  }
+}
+const poStatus = (orgId: number, id: number) => () => withOrg(async (tx) => (await tx.select({ s: purchaseOrders.status }).from(purchaseOrders).where(eq(purchaseOrders.id, id)))[0]?.s, orgId);
+const rtsStatus = (orgId: number, id: number) => () => withOrg(async (tx) => (await tx.select({ s: returnsToSupplier.status }).from(returnsToSupplier).where(eq(returnsToSupplier.id, id)))[0]?.s, orgId);
+const transferStatus = (orgId: number, id: number) => () => withOrg(async (tx) => (await tx.select({ s: transfers.status }).from(transfers).where(eq(transfers.id, id)))[0]?.s, orgId);
+const suggestionStatus = (orgId: number, id: number) => () => withOrg(async (tx) => (await tx.select({ s: reorderSuggestions.status }).from(reorderSuggestions).where(eq(reorderSuggestions.id, id)))[0]?.s, orgId);
 
 // ---- Suppliers ----
 
@@ -100,21 +118,21 @@ export async function addExtraCostAction(f: FormData) {
 export async function submitPoAction(f: FormData) {
   const { actor } = await requireStaff();
   const id = int(f, 'poId');
-  await run(po(id), 'Sent for approval.', async () => submitPo(actor, id, { ip: await clientIp() }));
+  await run(po(id), 'Sent for approval.', async () => orAlready(async () => submitPo(actor, id, { ip: await clientIp() }), poStatus(actor.organisationId, id), 'submitted'));
 }
 
 export async function decidePoAction(f: FormData) {
   const { actor } = await requireStaff();
   const id = int(f, 'poId');
   const d = str(f, 'decision') === 'approve' ? 'approve' : 'reject';
-  await run(po(id), d === 'approve' ? 'Approved: the rate is fixed on the order.' : 'Sent back to draft.', async () => decidePo(actor, id, d, str(f, 'note'), { ip: await clientIp() }));
+  await run(po(id), d === 'approve' ? 'Approved: the rate is fixed on the order.' : 'Sent back to draft.', async () => (d === 'approve' ? orAlready(async () => decidePo(actor, id, d, str(f, 'note'), { ip: await clientIp() }), poStatus(actor.organisationId, id), 'approved') : decidePo(actor, id, d, str(f, 'note'), { ip: await clientIp() })));
 }
 
 export async function markOrderedAction(f: FormData) {
   const { actor } = await requireStaff();
   const id = int(f, 'poId');
   // The incoming transfer's number read like a stock transfer; say what to do instead (QA loop 2026-12-03, L1 O-25)
-  await run(po(id), 'Marked as sent. Receive the goods on this order when they arrive.', async () => markOrdered(actor, id, { ip: await clientIp() }));
+  await run(po(id), 'Marked as sent. Receive the goods on this order when they arrive.', async () => orAlready(async () => markOrdered(actor, id, { ip: await clientIp() }), poStatus(actor.organisationId, id), 'ordered'));
 }
 
 export async function cancelPoAction(f: FormData) {
@@ -189,24 +207,25 @@ export async function applyCreditAction(f: FormData) {
 export async function createRtsAction(f: FormData) {
   const { actor } = await requireStaff();
   const lots = f.getAll('lotId').map(Number);
-  await run('/admin/purchasing/returns', 'Return created: the units are on hold.', async () => createRts(actor, { supplierId: int(f, 'supplierId'), locationId: int(f, 'locationId'), reason: str(f, 'reason') as keyof typeof RTS_REASONS, note: str(f, 'note'), lines: lots.flatMap((l) => [{ lotId: l, quantity: int(f, `qty_${l}`) }, { lotId: l, quantity: int(f, `dmg_${l}`), damaged: true }]).filter((l) => l.quantity > 0) }, { ip: await clientIp() })); // dmg_: damaged units (QA loop 2026-12-03, L1 O-4)
+  await run('/admin/purchasing/returns', 'Return created: the units are on hold.', async () => createRts(actor, { supplierId: int(f, 'supplierId'), locationId: int(f, 'locationId'), reason: str(f, 'reason') as keyof typeof RTS_REASONS, note: str(f, 'note'), lines: lots.flatMap((l) => [{ lotId: l, quantity: int(f, `qty_${l}`) }, { lotId: l, quantity: int(f, `dmg_${l}`), damaged: true }]).filter((l) => l.quantity > 0) }, { ip: await clientIp(), idempotencyKey: str(f, 'key') || undefined })); // dmg_: damaged units (QA loop 2026-12-03, L1 O-4)
 }
 
 export async function rtsStepAction(f: FormData) {
   const { actor } = await requireStaff();
   const id = int(f, 'rtsId');
   const step = str(f, 'step');
-  if (step === 'send') await run('/admin/purchasing/returns', 'Sent back to the supplier.', async () => sendRts(actor, id, { ip: await clientIp() }));
+  if (step === 'send') await run('/admin/purchasing/returns', 'Sent back to the supplier.', async () => orAlready(async () => sendRts(actor, id, { ip: await clientIp() }), rtsStatus(actor.organisationId, id), 'sent'));
   if (step === 'cancel') await run('/admin/purchasing/returns', 'Return cancelled: the units are back in stock as they were, available or damaged.', async () => cancelRts(actor, id, { ip: await clientIp() }));
-  await run('/admin/purchasing/returns', 'Credit note recorded.', async () => creditRts(actor, id, { supplierRef: str(f, 'supplierRef'), billDate: str(f, 'billDate'), currency: str(f, 'currency'), amount: cents(f, 'amount'), replacementPoId: num(f, 'replacementPoId') }, { ip: await clientIp() }));
+  await run('/admin/purchasing/returns', 'Credit note recorded.', async () => orAlready(async () => creditRts(actor, id, { supplierRef: str(f, 'supplierRef'), billDate: str(f, 'billDate'), currency: str(f, 'currency'), amount: cents(f, 'amount'), replacementPoId: num(f, 'replacementPoId') }, { ip: await clientIp() }), rtsStatus(actor.organisationId, id), 'credited'));
 }
 
 // ---- Transfers and replenishment ----
 
+/** The form carries a key, so a double-click drafts one transfer (QA loop 2026-12-03, O2-5). */
 export async function createTransferAction(f: FormData) {
   const { actor } = await requireStaff();
   const lots = f.getAll('lotId').map(Number);
-  await run('/admin/inventory/transfers', 'Transfer drafted.', async () => createTransfer(actor, { originId: int(f, 'originId'), destinationId: int(f, 'destinationId'), note: str(f, 'note'), lines: lots.map((l) => ({ lotId: l, quantity: int(f, `qty_${l}`) })).filter((l) => l.quantity > 0) }, { ip: await clientIp() }), (r) => `/admin/inventory/transfers/${(r as { id: number }).id}`);
+  await run('/admin/inventory/transfers', 'Transfer drafted.', async () => createTransfer(actor, { originId: int(f, 'originId'), destinationId: int(f, 'destinationId'), note: str(f, 'note'), lines: lots.map((l) => ({ lotId: l, quantity: int(f, `qty_${l}`) })).filter((l) => l.quantity > 0) }, { ip: await clientIp(), idempotencyKey: str(f, 'key') || undefined }), (r) => `/admin/inventory/transfers/${(r as { id: number }).id}`);
 }
 
 export async function transferStepAction(f: FormData) {
@@ -214,8 +233,8 @@ export async function transferStepAction(f: FormData) {
   const id = int(f, 'transferId');
   const path = `/admin/inventory/transfers/${id}`;
   const step = str(f, 'step');
-  if (step === 'ready') await run(path, 'Ready: the units are set aside.', () => markReady(actor, id));
-  if (step === 'ship') await run(path, 'Shipped.', () => shipTransfer(actor, id));
+  if (step === 'ready') await run(path, 'Ready: the units are set aside.', () => orAlready(() => markReady(actor, id), transferStatus(actor.organisationId, id), 'ready'));
+  if (step === 'ship') await run(path, 'Shipped.', () => orAlready(() => shipTransfer(actor, id), transferStatus(actor.organisationId, id), 'in_transit'));
   if (step === 'cancel') await run(path, 'Cancelled.', () => cancelTransfer(actor, id));
   const lines = f.getAll('lineId').map(Number).map((lid) => ({ lineId: lid, accept: int(f, `accept_${lid}`), reject: int(f, `reject_${lid}`), cancel: int(f, `cancel_${lid}`) }));
   // "In full" only when nothing was damaged or not coming (QA loop 2026-12-03, L1 O-21)
@@ -235,11 +254,12 @@ export async function createFromSuggestionsAction(f: FormData) {
 
 export async function reorderAction(f: FormData) {
   const { actor } = await requireStaff();
-  const path = '/admin/inventory/reorder';
+  // Back to the same location filter, after an error too (QA loop 2026-12-03, O2-15)
+  const path = str(f, 'location') ? `/admin/inventory/reorder?${new URLSearchParams({ location: str(f, 'location') })}` : '/admin/inventory/reorder';
   const id = int(f, 'id');
   if (str(f, 'step') === 'recalculate') await run(path, (r) => `Recalculated: ${r as number} new.`, () => recalculate(actor));
-  if (str(f, 'step') === 'dismiss') await run(path, 'Dismissed. It comes back only if the numbers change.', () => dismissSuggestion(actor, id));
-  await run(path, 'Minimum and maximum saved.', () => acceptSuggestion(actor, id, { minQty: int(f, 'minQty'), maxQty: int(f, 'maxQty') }));
+  if (str(f, 'step') === 'dismiss') await run(path, 'Dismissed. It comes back only if the numbers change.', () => orAlready(() => dismissSuggestion(actor, id), suggestionStatus(actor.organisationId, id), 'dismissed'));
+  await run(path, 'Minimum and maximum saved.', () => orAlready(() => acceptSuggestion(actor, id, { minQty: int(f, 'minQty'), maxQty: int(f, 'maxQty') }), suggestionStatus(actor.organisationId, id), 'accepted'));
 }
 
 // ---- Accounts, invoices, payments ----

@@ -42,6 +42,7 @@ async function transferSale(price = item.price) {
     kind: 'sale', id: randomUUID(), number: saleNumber(ctx.till.code, 500 + ++seq), sessionId, staffId: ownerId, staffToken: signStaffToken(ctx, ownerId), at: new Date().toISOString(),
     lines: [{ variantId: item.variantId, quantity: 1, unitPriceCents: price, discountCents: 0 }], cartDiscountCents: 0,
     payments: [{ method: 'bank_transfer', amountCents: price }], training: false, offline: false, approvals: [], offlineApprovals: [],
+    customer: { name: 'Transfer customer' }, // no money is in yet, so a name to collect from (QA loop 2026-12-03, TF2-6)
   };
   await ok([op]);
   const [o] = await withOrg((tx) => tx.select().from(orders).where(eq(orders.clientId, op.id)));

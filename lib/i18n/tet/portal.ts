@@ -87,6 +87,8 @@ export const portal: Record<string, string> = {
   'Yes, cancel the order': 'Sin, kansela orden',
   'You can order up to 9,999 of one item online. For more, ask us for a quote.': 'Ita bele hasai orden to’o 9,999 husi sasán ida online. Atu barak liu, husu ami kotasaun ida.',
   'This order was cancelled.': 'Orden ida-ne’e kansela ona.',
+  'You collected this order.': 'Ita foti ona orden ida-ne’e.',
+  'Ready to collect at the shop.': 'Prontu ona atu foti iha loja.',
   'Thank you': 'Obrigadu',
   'Keep this page: it always shows where your order is.': 'Rai pájina ida-ne’e: nia hatudu beibeik ita-nia orden iha ne’ebé.',
   'We also email updates to {email}.': 'Ami mós haruka informasaun ba {email}.',
@@ -164,6 +166,9 @@ export const portal: Record<string, string> = {
   'The proof': 'Prova',
   'Design proof': 'Prova dezeñu',
   'We’ll attach the proof here.': 'Ami sei tau prova iha ne’e.',
+  'Open the proof': 'Loke prova', // QA loop 2026-12-03, S2-6
+  'What it goes on': 'Ba sasán saida', // QA loop 2026-12-03, S2-6
+  'This proof link is out of date: we may have sent a newer proof. Open the link in our latest email, or contact us and we’ll send it again.': 'Ligasaun prova ida-ne’e tuan ona: karik ami haruka ona prova foun. Loke ligasaun iha ami-nia email foun liu, ka kontaktu ami no ami sei haruka fali.', // QA loop 2026-12-03, O2-20
   'Placement': 'Fatin',
   'Colours': 'Kór',
   'Stitches': 'Pontu',

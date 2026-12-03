@@ -27,7 +27,7 @@ type Boot = {
 };
 type User = { id: number; name: string; language?: string; permissions: Perms; token?: string };
 type Line = { key: string; variantId: number | null; title: string; sku: string; unitPriceCents: number; listPriceCents: number | null; quantity: number; discountCents: number };
-type Approval = { id?: number; number?: string; status: string; amountCents: number; approvedAmountCents?: number | null; note?: string | null; offline?: { approverStaffId: number; decidedAt: string; reason: string }; prev?: Approval; expiresAt?: string | null };
+type Approval = { id?: number; number?: string; status: string; amountCents: number; lines?: string; approvedAmountCents?: number | null; note?: string | null; offline?: { approverStaffId: number; decidedAt: string; reason: string }; prev?: Approval; expiresAt?: string | null };
 type Cart = { id: string; lines: Line[]; cartDiscountCents: number; customerName: string; customerPhone: string; approvals: Partial<Record<'discount' | 'custom_item', Approval>> };
 type Pay = { method: 'cash' | 'bank_transfer' | 'wallet' | 'store_credit'; tender?: string; amountCents: number; tenderedCents?: number; reference?: string };
 type Session = { id: string; number?: string; openedAt: string; floatCents: number; training: boolean };
@@ -36,7 +36,7 @@ type Problem = { op: Op; error: string; code: string };
 type Decided = { id: number; number: string; status: string; approvedAmountCents: number | null; decisionNote?: string | null; expiresAt?: string | null };
 // A void request lives in the till (and its local store), so it survives the menu closing and is polled (QA loop 2026-12-03, L1 T-7)
 type VoidAsk = { id: number; number: string; status: string; reason: string; error?: string };
-type OpResult = { id: string; ok: boolean; code?: string; error?: string; result?: { number?: string; discrepancyCents?: number; expectedCents?: number } };
+type OpResult = { id: string; ok: boolean; code?: string; error?: string; result?: { number?: string; discrepancyCents?: number; expectedCents?: number; refundCents?: number } };
 type CashAsk = { id: string; direction: 'in' | 'out'; amount: string; reason: string; note: string; approval?: { id: number; number: string; status: string; approvedAmountCents?: number | null } };
 type Recent = { id: string; number: string; total: number; paid?: number; at: string; voided?: boolean; receipt?: Receipt };
 type Receipt = { number: string; at: string; staff: string; lines: Line[]; subtotal: number; discount: number; tax: number; total: number; payments: Pay[]; paid?: number; change: number; training: boolean; customer?: string; offline: boolean };
@@ -56,11 +56,23 @@ const uuid = () => crypto.randomUUID();
 // The staff token from an online PIN unlock ({staffId}.{expiresAtMs}.{signature}): online work carries it (29 Nov test, R2-H7)
 const tokenLive = (u?: User | null) => !!u?.token && Number(u.token.split('.')[1]) > Date.now() + 60_000;
 const newCashAsk = (): CashAsk => ({ id: uuid(), direction: 'in', amount: '', reason: '', note: '' });
+// What a discount approval was given for: the items, quantities and prices. Swapping the goods afterwards drops it
+// (QA loop 2026-12-03, TF2-5)
+const linesKey = (lines: Line[]) => lines.map((l) => `${l.variantId ?? `c:${l.title.trim()}`}x${l.quantity}@${l.unitPriceCents}`).sort().join('|');
+// A phone worth calling has at least six digits; a name is more than spaces (QA loop 2026-12-03, TF2-11)
+const hasPhoneDigits = (p: string) => (p.match(/\d/g)?.length ?? 0) >= 6;
+const hasCustomerOf = (c: Cart) => !!c.customerName.trim() || hasPhoneDigits(c.customerPhone);
+// A transfer with no reference isn't money in yet (QA loop 2026-12-03, TF2-1, TF2-6)
+const awaitingPay = (p: Pay) => p.method === 'bank_transfer' && !p.reference;
+const receivedOf = (pays: Pay[]) => pays.filter((p) => !awaitingPay(p)).reduce((n, p) => n + p.amountCents, 0);
 const newCart = (): Cart => ({ id: uuid(), lines: [], cartDiscountCents: 0, customerName: '', customerPhone: '', approvals: {} });
 const DISCOUNT_REASONS = ['Loyal customer', 'Bulk purchase', 'Damaged packaging', 'Price match', 'Staff purchase', 'Other'];
 const CUSTOM_REASONS = ['Item not in system', 'Special price agreed', 'Price error on label', 'Other'];
 const CASH_REASONS = ['Change float top-up', 'Banking', 'Petty cash purchase', 'Other'];
 const VOID_REASONS = ['Wrong items', 'Customer changed mind', 'Payment problem', 'Duplicate sale'];
+// Plain names for queued work and a 24-hour clock in both languages (QA loop 2026-12-03, TF2-12)
+const KIND_LABEL: Record<string, string> = { sale: 'Sale', open_session: 'Open session', close_session: 'Close session', cash_move: 'Cash in or out', void: 'Void' };
+const clock = (t: number | string) => new Date(t).toLocaleTimeString('en-GB', { timeZone: 'Asia/Dili', hour: '2-digit', minute: '2-digit', second: '2-digit' });
 const TENDER_LABEL: Record<string, string> = { cash: 'Cash', bank_transfer: 'Bank transfer', store_credit: 'Store credit', wallet: 'Mobile wallet' };
 
 // Till text in the signed-in staff member's language; Tetun before anyone signs in
@@ -113,6 +125,10 @@ export function Till() {
   const [closing, setClosing] = useState<Session | null>(null);
   const [voidAsks, setVoidAsks] = useState<Record<string, VoidAsk>>({});
   const [otherTab, setOtherTab] = useState(false);
+  // This tab holds the one-tab lock: only then is the saved till state read, so a tab that waited reads what the
+  // other tab saved last (sale counter, cart, queue, session), and its timers and saves don't run meanwhile
+  // (QA loop 2026-12-03, TF2-2)
+  const [owner, setOwner] = useState(false);
   const lastActivity = useRef(Date.now());
   const syncing = useRef(false);
   const queueRef = useRef<Op[]>([]);
@@ -125,6 +141,7 @@ export function Till() {
 
   // ---- Load local state ----
   useEffect(() => {
+    if (!owner) return;
     (async () => {
       let key: string | null = null;
       try { key = localStorage.getItem('till-device-key'); } catch {}
@@ -140,7 +157,7 @@ export function Till() {
     addEventListener('online', on);
     addEventListener('offline', off);
     return () => { removeEventListener('online', on); removeEventListener('offline', off); };
-  }, []);
+  }, [owner]);
 
   useEffect(() => { if (ready) void set('queue', queue); }, [queue, ready]);
   useEffect(() => { if (ready) void set('problems', problems); }, [problems, ready]);
@@ -158,13 +175,13 @@ export function Till() {
   // tab waits, says so, and takes over when the first one closes.
   useEffect(() => {
     const locks = (navigator as Navigator & { locks?: LockManager }).locks;
-    if (!locks?.request) return;
+    if (!locks?.request) { setOwner(true); return; }
     let got = false;
     let release = () => {};
     const held = new Promise<void>((res) => { release = res; });
     const ac = new AbortController();
     const timer = setTimeout(() => { if (!got) setOtherTab(true); }, 1000);
-    locks.request('mrloriku-till', { signal: ac.signal }, async () => { got = true; clearTimeout(timer); setOtherTab(false); await held; }).catch(() => undefined);
+    locks.request('mrloriku-till', { signal: ac.signal }, async () => { got = true; clearTimeout(timer); setOtherTab(false); setOwner(true); await held; }).catch(() => undefined);
     return () => { clearTimeout(timer); ac.abort(); release(); };
   }, []);
 
@@ -320,8 +337,8 @@ export function Till() {
   const offlineTooLong = !!boot && !online && lastSyncAt > 0 && Date.now() - lastSyncAt > boot.settings.offlineLimitHours * 3600_000;
   const can = (p: string) => user?.permissions[p] ?? 'deny';
 
+  if (otherTab && !ready) return <div className="till-center"><div className="till-card"><h1>{tr('The till is open in another tab')}</h1><p>{tr('Use the other tab or window. If you close it, this one takes over.')}</p></div></div>;
   if (!ready) return <div className="till-center">{tr('Loading…')}</div>;
-  if (otherTab) return <div className="till-center"><div className="till-card"><h1>{tr('The till is open in another tab')}</h1><p>{tr('Use the other tab or window. If you close it, this one takes over.')}</p></div></div>;
   if (!deviceKey || !boot) return <TrContext.Provider value={tr}><Setup onDone={async (k) => { try { localStorage.setItem('till-device-key', k); } catch {} setDeviceKey(k); }} deviceKey={deviceKey} onRetry={refresh} /></TrContext.Provider>;
   if (!user) return <TrContext.Provider value={tr}><Lock boot={boot} online={online} deviceKey={deviceKey} notice={lockNotice?.text} onUnlock={(u) => { lastActivity.current = Date.now(); setLockNotice(null); setUser(u); }} /></TrContext.Provider>;
 
@@ -339,6 +356,13 @@ export function Till() {
             const r = await runSync(op);
             if (r?.ok) { setSession({ ...s, number: r.result?.number }); return null; }
             if (r && r.code !== 'error') { const m = tr.msg(r.error ?? 'Rejected'); flash(m, 8000); void refresh(); return m; }
+          }
+          // Offline, a new session can't open while the last one's close hasn't reached the server: the server would
+          // refuse the open and every sale in it (QA loop 2026-12-03, TF2-3)
+          if (queueRef.current.some((o) => o.kind === 'close_session')) {
+            const m = tr('The last session’s close hasn’t reached the server yet. Connect the till and let it sync, then open the new session.');
+            flash(m, 8000);
+            return m;
           }
           enqueue(op);
           setSession(s);
@@ -358,11 +382,14 @@ export function Till() {
   // (approvals now stay when the sale is edited, so lowering a price keeps them; QA loop 2026-12-03, L1 T-12)
   // An online approval stops covering a minute before it expires, so the till doesn't take money for a sale the server
   // would refuse as expired (QA loop 2026-12-03, L1 T-12)
-  const covers = (a: Approval | undefined, amount: number) => !!a && (a.offline ? a.amountCents >= amount : (a.status === 'approved' || a.status === 'approved_with_changes') && (a.approvedAmountCents ?? a.amountCents) >= amount && (!a.expiresAt || Date.parse(a.expiresAt) > Date.now() + 60_000));
+  // A discount approval also has to be for these items at these prices (QA loop 2026-12-03, TF2-5)
+  const cartLines = linesKey(cart.lines);
+  const sameLines = (a: Approval | undefined, type: 'discount' | 'custom_item') => type !== 'discount' || a?.lines === cartLines;
+  const covers = (a: Approval | undefined, amount: number, type: 'discount' | 'custom_item' = 'custom_item') => !!a && sameLines(a, type) && (a.offline ? a.amountCents >= amount : (a.status === 'approved' || a.status === 'approved_with_changes') && (a.approvedAmountCents ?? a.amountCents) >= amount && (!a.expiresAt || Date.parse(a.expiresAt) > Date.now() + 60_000));
   // The approval that covers this amount: the latest, or the one approved before asking for more (QA loop 2026-12-03, L1 T-12)
-  const usable = (a: Approval | undefined, amount: number) => (covers(a, amount) ? a : covers(a?.prev, amount) ? a!.prev : undefined);
-  const okApproval = (a?: Approval, amount?: number) => !!usable(a, amount ?? 0);
-  const blockedBy = [needDiscount && !okApproval(cart.approvals.discount, t.discount) && 'discount', needCustom && !okApproval(cart.approvals.custom_item, t.overrideCents) && 'custom_item'].filter(Boolean) as ('discount' | 'custom_item')[];
+  const usable = (a: Approval | undefined, amount: number, type: 'discount' | 'custom_item') => (covers(a, amount, type) ? a : covers(a?.prev, amount, type) ? a!.prev : undefined);
+  const okApproval = (a: Approval | undefined, amount: number, type: 'discount' | 'custom_item') => !!usable(a, amount, type);
+  const blockedBy = [needDiscount && !okApproval(cart.approvals.discount, t.discount, 'discount') && 'discount', needCustom && !okApproval(cart.approvals.custom_item, t.overrideCents, 'custom_item') && 'custom_item'].filter(Boolean) as ('discount' | 'custom_item')[];
   const deniedDiscount = t.discount > 0 && can('discount.apply') === 'deny';
   // Online and without overselling, the till won't take money for stock it doesn't have: the server would refuse
   // the sale after the receipt (29 Nov round 2). Offline sales are still taken and flagged.
@@ -388,18 +415,18 @@ export function Till() {
     const next = Math.max(seq, boot.till.lastSaleSeq) + 1;
     const yy = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dili', year: 'numeric' }).format(new Date()).slice(2);
     const number = `${session.training ? 'TRN' : 'S'}-${boot.till.short}-${yy}-${String(next).padStart(6, '0')}`;
-    const approvals = (Object.entries(cart.approvals) as ['discount' | 'custom_item', Approval][]).map(([type, a]) => [type, usable(a, type === 'discount' ? t.discount : t.overrideCents) ?? a] as ['discount' | 'custom_item', Approval]);
+    const approvals = (Object.entries(cart.approvals) as ['discount' | 'custom_item', Approval][]).map(([type, a]) => [type, usable(a, type === 'discount' ? t.discount : t.overrideCents, type) ?? a] as ['discount' | 'custom_item', Approval]);
     enqueue({
       kind: 'sale', id: cart.id, number, sessionId: session.id, staffId: user.id, ...signed(), at,
       lines: cart.lines.map((l) => ({ variantId: l.variantId, title: l.title, quantity: l.quantity, unitPriceCents: l.unitPriceCents, discountCents: l.discountCents })),
-      cartDiscountCents: cart.cartDiscountCents, customer: { name: cart.customerName || undefined, phone: cart.customerPhone || undefined }, payments: pays, training: session.training,
+      cartDiscountCents: cart.cartDiscountCents, customer: { name: cart.customerName.trim() || undefined, phone: cart.customerPhone.trim() || undefined }, payments: pays, training: session.training,
       approvals: approvals.filter(([, a]) => a.id && !a.offline).map(([type, a]) => ({ type, id: a.id })),
       offlineApprovals: approvals.filter(([, a]) => a.offline).map(([type, a]) => ({ type, ...a.offline })),
     });
     setSeq(next);
     const paid = pays.reduce((n, p) => n + p.amountCents, 0);
     const change = pays.reduce((n, p) => n + Math.max(0, (p.tenderedCents ?? p.amountCents) - p.amountCents), 0);
-    const rc: Receipt = { number, at, staff: user.name, lines: cart.lines, subtotal: t.subtotal, discount: t.discount, tax: t.tax, total: t.total, payments: pays, paid, change, training: session.training, customer: cart.customerName || cart.customerPhone || undefined, offline: !live };
+    const rc: Receipt = { number, at, staff: user.name, lines: cart.lines, subtotal: t.subtotal, discount: t.discount, tax: t.tax, total: t.total, payments: pays, paid, change, training: session.training, customer: cart.customerName.trim() || cart.customerPhone.trim() || undefined, offline: !live };
     setReceipt(rc);
     setReprint(false);
     // Recent sales show the sale's total and keep the receipt for a reprint (29 Nov test, R2-L8)
@@ -465,15 +492,15 @@ export function Till() {
         </section>
       </div>
 
-      {modal === 'pay' && <PayModal hasCustomer={!!(cart.customerName.trim() || cart.customerPhone.trim())} total={t.total} tenders={boot.settings.tenders} online={live} onClose={() => setModal(null)} onPaid={complete} />}
+      {modal === 'pay' && <PayModal hasCustomer={hasCustomerOf(cart)} total={t.total} tenders={boot.settings.tenders} online={live} onClose={() => setModal(null)} onPaid={complete} />}
       {modal === 'custom' && <CustomItem onClose={() => setModal(null)} onAdd={(title, cents) => { setCart((c) => ({ ...c, lines: [...c.lines, { key: uuid(), variantId: null, title, sku: 'CUSTOM', unitPriceCents: cents, listPriceCents: null, quantity: 1, discountCents: 0 }] })); setModal(null); }} />}
       {modal === 'approval' && <ApprovalModal key={blockedBy[0] ?? 'none'} sale={{ subtotal: t.subtotal, discount: t.discount, total: t.total }} deviceKey={deviceKey} online={live} staff={boot.staff} user={user} cart={cart} needs={blockedBy} amounts={{ discount: t.discount, custom_item: t.overrideCents }} session={session}
         onClose={() => setModal(null)} onUpdate={(type, a) => setCart((c) => {
           // Asking for more keeps the approval already given, so lowering the sale back to it still works (QA loop 2026-12-03, L1 T-12)
           const old = c.approvals[type];
           const given = (x?: Approval) => (x ? (x.offline ? x.amountCents : (x.approvedAmountCents ?? x.amountCents)) : 0);
-          const keep = [old, old?.prev].filter((x): x is Approval => !!x && x.id !== a.id && covers(x, 0)).sort((x, y) => given(y) - given(x))[0];
-          return { ...c, approvals: { ...c.approvals, [type]: { ...a, prev: keep && !a.offline ? { ...keep, prev: undefined } : undefined } } };
+          const keep = [old, old?.prev].filter((x): x is Approval => !!x && x.id !== a.id && covers(x, 0, type)).sort((x, y) => given(y) - given(x))[0];
+          return { ...c, approvals: { ...c.approvals, [type]: { ...a, lines: a.lines ?? old?.lines, prev: keep && !a.offline ? { ...keep, prev: undefined } : undefined } } };
         })} />}
       {modal === 'receipt' && receipt && <ReceiptView r={receipt} boot={boot} reprint={reprint} onClose={() => setModal(null)} />}
       {modal === 'menu' && <Menu boot={boot} user={user} online={online} live={live} queue={queue} problems={problems} recent={recent} session={session} lastSyncAt={lastSyncAt} deviceKey={deviceKey} asks={voidAsks} setAsks={setVoidAsks}
@@ -488,7 +515,9 @@ export function Till() {
           if (!r.ok) return r.code === 'error' ? tr('Couldn’t void right now. Try again.') : tr.msg(r.error ?? 'Rejected');
           setRecent((x) => x.map((y) => (y.id === saleId ? { ...y, voided: true } : y)));
           setVoidAsks((m) => { const { [saleId]: _, ...rest } = m; void _; return rest; });
-          flash(tr('Sale voided. Give the money back to the customer.'));
+          // Only money that came in goes back: a transfer still awaiting was cancelled (QA loop 2026-12-03, TF2-1)
+          const back = r.result?.refundCents;
+          flash(back === 0 ? tr('Sale voided. Nothing was received, so nothing goes back.') : back != null ? tr('Sale voided. Give {amount} back to the customer.', { amount: money(back) }) : tr('Sale voided. Give the money back to the customer.'), 8000);
           return null;
         }} />}
       {modal === 'cash' && <CashModal user={user} online={live} deviceKey={deviceKey} session={session} ask={cashAsk} setAsk={setCashAsk} onClose={() => setModal(null)}
@@ -652,7 +681,7 @@ function Lock({ boot, online, deviceKey, notice, onUnlock }: { boot: Boot; onlin
         <img src="/assets/ml-logo-wide-dark.png" alt="Mr. Loriku" className="till-logo" />
         <h1>{tr('Enter your PIN')}</h1>
         <p className="till-muted">{boot.till.code} · {online ? tr('Online') : tr('Offline')}</p>
-        {notice && <p className="till-note" role="status">{notice}</p>}
+        {notice && <p className="till-note" role="status">{tr.msg(notice)}</p>}
         <PinPad value={pin} onChange={typePin} onEnter={enter} />
         {error && <p className="till-note bad">{error}</p>}
       </div>
@@ -786,6 +815,9 @@ function PayModal({ total, tenders, online, hasCustomer, onClose, onPaid }: { to
     setRef('');
   };
   const change = pays.reduce((n, p) => n + Math.max(0, (p.tenderedCents ?? p.amountCents) - p.amountCents), 0);
+  // Goods leave before the money is in only against a name or phone; a transfer with no reference isn't money in
+  // (QA loop 2026-12-03, TF2-6)
+  const unpaidTransfer = due === 0 && receivedOf(pays) < total && !hasCustomer;
   return (
     <Modal title={tr('Payment · {amount}', { amount: money(total) })} onClose={onClose} wide>
       <div className="till-pay">
@@ -809,7 +841,8 @@ function PayModal({ total, tenders, online, hasCustomer, onClose, onPaid }: { to
           {change > 0 && <div className="till-sum change"><span>{tr('Change due')}</span><span>{money(change)}</span></div>}
           {/* A transfer with no reference isn't money in yet: the sale stays unpaid until the statement shows it (QA loop 2026-12-03, L1 T-18) */}
           {pays.some((p) => p.method === 'bank_transfer' && !p.reference) && <p className="till-note">{tr('No transfer reference: this payment waits for the bank statement, and the sale shows unpaid until then.')}</p>}
-          <button className="till-btn primary big" disabled={due > 0} onClick={() => onPaid(pays)}>{tr('Complete sale')}</button>
+          {unpaidTransfer && <p className="till-note bad">{tr('Without a reference the transfer isn’t money in yet. Remove it and add it again with the reference, or close this and add the customer’s name or phone.')}</p>}
+          <button className="till-btn primary big" disabled={due > 0 || unpaidTransfer} onClick={() => onPaid(pays)}>{tr('Complete sale')}</button>
           {/* Goods leave with a balance only against a name or phone (QA loop 2026-12-03, L1 T-8) */}
           <button className="till-btn" disabled={!pays.length || due === 0 || !hasCustomer} onClick={() => onPaid(pays)}>{tr('Part paid: complete and collect later')}</button>
           {pays.length > 0 && due > 0 && !hasCustomer && <p className="till-muted small">{tr('To collect the rest later, close this and add the customer’s name or phone to the sale.')}</p>}
@@ -835,7 +868,7 @@ function ApprovalModal({ deviceKey, online, staff, user, cart, needs, amounts, s
   const [busy, setBusy] = useState(false);
   // The request's own id: kept for a retry of the same amount, new for a new amount or after a refusal, so the
   // server never hands back an old request as if it covered this one (QA loop 2026-12-03, L1 T-1, T-6)
-  const askKey = useRef<{ amount: number; after?: number; id: string } | null>(null);
+  const askKey = useRef<{ amount: number; after?: number; lines?: string; id: string } | null>(null);
   const reasons = type === 'discount' ? DISCOUNT_REASONS : CUSTOM_REASONS;
   const amount = amounts[type];
 
@@ -846,10 +879,11 @@ function ApprovalModal({ deviceKey, online, staff, user, cart, needs, amounts, s
   const ask = async () => {
     if (busy) return;
     setError(null);
-    if (!askKey.current || askKey.current.amount !== amount || askKey.current.after !== current?.id) askKey.current = { amount, after: current?.id, id: `${type}:${uuid()}` };
+    const lk = linesKey(cart.lines);
+    if (!askKey.current || askKey.current.amount !== amount || askKey.current.after !== current?.id || askKey.current.lines !== lk) askKey.current = { amount, after: current?.id, lines: lk, id: `${type}:${uuid()}` };
     // What the Manager sees: the items with their prices (and list prices), the totals and the customer (QA loop 2026-12-03, L1 T-9)
     const details = {
-      items: cart.lines.slice(0, 40).map((l) => ({ title: l.title, sku: l.sku, quantity: l.quantity, unitPriceCents: l.unitPriceCents, listPriceCents: l.listPriceCents, discountCents: l.discountCents })),
+      items: cart.lines.slice(0, 40).map((l) => ({ variantId: l.variantId, title: l.title, sku: l.sku, quantity: l.quantity, unitPriceCents: l.unitPriceCents, listPriceCents: l.listPriceCents, discountCents: l.discountCents })),
       lines: cart.lines.length, subtotalCents: sale.subtotal, discountCents: sale.discount, totalCents: sale.total,
       customer: cart.customerName || cart.customerPhone || undefined, session: session.number ?? undefined,
     };
@@ -857,7 +891,7 @@ function ApprovalModal({ deviceKey, online, staff, user, cart, needs, amounts, s
     const r = await api('/api/v1/till/approvals', deviceKey, { method: 'POST', body: JSON.stringify({ action: 'request', staffId: user.id, staffToken: user.token, type, refType: 'cart', refId: cart.id, amountCents: amount, details, reason, note, clientId: askKey.current.id, sessionId: session.id }) }).catch(() => null);
     setBusy(false);
     if (!r?.ok) return setError(r?.body?.error ? tr.msg(r.body.error) : tr('Couldn’t reach the server. Use a Manager PIN instead.'));
-    onUpdate(type, { id: r.body.id, number: r.body.number, status: r.body.status, amountCents: r.body.amountCents ?? amount, approvedAmountCents: r.body.approvedAmountCents ?? null, note: r.body.decisionNote ?? null, expiresAt: r.body.expiresAt ?? null });
+    onUpdate(type, { id: r.body.id, number: r.body.number, status: r.body.status, lines: linesKey(cart.lines), amountCents: r.body.amountCents ?? amount, approvedAmountCents: r.body.approvedAmountCents ?? null, note: r.body.decisionNote ?? null, expiresAt: r.body.expiresAt ?? null });
   };
 
   // A Manager or Owner at the till enters their PIN
@@ -865,7 +899,7 @@ function ApprovalModal({ deviceKey, online, staff, user, cart, needs, amounts, s
     setError(null);
     // Online, only the waiting request can be approved here (Enter on the pad skipped the disabled button and made an
     // offline-style approval the server then refused after payment)
-    if (online && !(current?.id && current.status === 'pending' && current.amountCents === amount)) return setError(tr('Send the request first; then a Manager can approve it here with their PIN.'));
+    if (online && !(current?.id && current.status === 'pending' && current.amountCents === amount && !linesChanged)) return setError(tr('Send the request first; then a Manager can approve it here with their PIN.'));
     if (online && current?.id) {
       const r = await api('/api/v1/till/approvals', deviceKey, { method: 'POST', body: JSON.stringify({ action: 'decide_on_till', approvalId: current.id, pin, decision: 'approve' }) }).catch(() => null);
       setPin('');
@@ -876,20 +910,23 @@ function ApprovalModal({ deviceKey, online, staff, user, cart, needs, amounts, s
     setPin('');
     const perm = type === 'discount' ? 'discount.apply' : 'sale.custom_item';
     if (!s || s.id === user.id || s.permissions[perm] !== 'allow') return setError(tr('That PIN isn’t a Manager’s or the Owner’s (and nobody approves their own request).'));
-    onUpdate(type, { status: 'approved', amountCents: amount, offline: { approverStaffId: s.id, decidedAt: new Date().toISOString(), reason: reason || reasons[0] } });
+    onUpdate(type, { status: 'approved', amountCents: amount, lines: linesKey(cart.lines), offline: { approverStaffId: s.id, decidedAt: new Date().toISOString(), reason: reason || reasons[0] } });
   };
 
   if (!needs.length) return null;
+  // Approved for other items or prices: ask again (QA loop 2026-12-03, TF2-5)
+  const linesChanged = type === 'discount' && !!current && current.lines !== linesKey(cart.lines) && (!!current.offline || current.status === 'approved' || current.status === 'approved_with_changes' || current.status === 'pending');
   // Approved, but for less than the sale needs now (the sale changed after asking): ask again for the new amount
   const approvedLess = !!current && !current.offline && (current.status === 'approved' || current.status === 'approved_with_changes') && (current.approvedAmountCents ?? current.amountCents) < amount;
   const offlineLess = !!current?.offline && current.amountCents < amount;
   const stale = !!current && !current.offline && (current.status === 'approved' || current.status === 'approved_with_changes') && !!current.expiresAt && Date.parse(current.expiresAt) <= Date.now() + 60_000;
   // Online, the Manager's PIN approves the request waiting for this amount
-  const pendingHere = !!current?.id && current.status === 'pending' && current.amountCents === amount;
-  const canAsk = !current || approvedLess || offlineLess || stale || ['rejected', 'expired', 'cancelled', 'completed'].includes(current.status) || (current.status === 'pending' && current.amountCents !== amount);
+  const pendingHere = !!current?.id && current.status === 'pending' && current.amountCents === amount && !linesChanged;
+  const canAsk = !current || linesChanged || approvedLess || offlineLess || stale || ['rejected', 'expired', 'cancelled', 'completed'].includes(current.status) || (current.status === 'pending' && current.amountCents !== amount);
   return (
     <Modal title={type === 'discount' ? tr('Approve a {amount} discount', { amount: money(amount) }) : tr('Approve a price change')} onClose={onClose}>
-      {current?.status === 'pending' && current.amountCents === amount && <p className="till-note">{tr('Request {number} sent. Waiting for a Manager or the Owner… You can park this sale and serve the next customer.', { number: current.number ?? '' })}</p>}
+      {linesChanged && <p className="till-note bad">{tr('The items or prices changed after request {number}. Ask again.', { number: current?.number ?? '' })}</p>}
+      {current?.status === 'pending' && current.amountCents === amount && !linesChanged && <p className="till-note">{tr('Request {number} sent. Waiting for a Manager or the Owner… You can park this sale and serve the next customer.', { number: current.number ?? '' })}</p>}
       {current?.status === 'pending' && current.amountCents !== amount && <p className="till-note bad">{tr('Request {number} was for {amount}. The sale has changed, so ask again.', { number: current.number ?? '', amount: money(current.amountCents) })}</p>}
       {current?.status === 'rejected' && <p className="till-note bad">{current.note ? tr('Rejected: {note}. Change the sale or ask again.', { note: current.note }) : tr('Rejected. Change the sale or ask again.')}</p>}
       {stale && <p className="till-note bad">{tr('Request {number} can’t be used any more. Ask again.', { number: current?.number ?? '' })}</p>}
@@ -990,12 +1027,13 @@ function Menu({ boot, user, online, live, queue, problems, recent, session, last
   // are kept and polled by the till, and asking again after a refusal is a new request (QA loop 2026-12-03, L1 T-7)
   const tr = useTr();
   const voidRule = user.permissions['sale.void'];
+  const refundOf = (r: Recent) => (r.receipt ? receivedOf(r.receipt.payments) : (r.paid ?? r.total));
   // Every void is confirmed first, then waits for the server (QA loop 2026-12-03, L1 T-13)
   const [confirm, setConfirm] = useState<{ r: Recent; reason: string; approvalId?: number; error?: string | null; busy?: boolean } | null>(null);
   const askVoid = async (r: Recent, reason: string) => {
     if (voidRule === 'allow') return setConfirm({ r, reason });
     // The void refunds what was paid, so that's the amount asked for
-    const res = await api('/api/v1/till/approvals', deviceKey, { method: 'POST', body: JSON.stringify({ action: 'request', staffId: user.id, staffToken: user.token, type: 'void', refType: 'order', refId: r.id, amountCents: r.paid ?? r.total, details: { number: r.number }, reason, clientId: `${r.id}:void:${uuid().slice(0, 8)}`, sessionId: session.id }) }).catch(() => null);
+    const res = await api('/api/v1/till/approvals', deviceKey, { method: 'POST', body: JSON.stringify({ action: 'request', staffId: user.id, staffToken: user.token, type: 'void', refType: 'order', refId: r.id, amountCents: refundOf(r), details: { number: r.number }, reason, clientId: `${r.id}:void:${uuid().slice(0, 8)}`, sessionId: session.id }) }).catch(() => null);
     setAsks((a) => ({ ...a, [r.id]: res?.ok ? { id: res.body.id, number: res.body.number, status: res.body.status, reason } : { id: 0, number: '', status: 'failed', reason, error: res?.body?.error ? tr.msg(res.body.error) : tr('Couldn’t reach the server.') } }));
   };
   const doVoid = async () => {
@@ -1011,14 +1049,14 @@ function Menu({ boot, user, online, live, queue, problems, recent, session, last
           <button className="till-btn" onClick={onCash}>{tr('Cash in or out')}</button>
           <button className="till-btn" onClick={onCloseSession} disabled={user.permissions['cash.session.open_close'] !== 'allow' && !session.training}>{tr('Close cash session')}</button>
           <button className="till-btn" onClick={() => { onSync(); onRefresh(); }} disabled={!online}>{tr('Sync now')}</button>
-          <p className="till-muted small">{online ? tr('Online') : tr('Offline')} · {tr('{n} waiting to send', { n: queue.length })} · {tr('last sync {time}', { time: lastSyncAt ? new Date(lastSyncAt).toLocaleTimeString() : tr('never') })} · {tr('{n} items cached', { n: boot.items.length.toLocaleString() })}</p>
+          <p className="till-muted small">{online ? tr('Online') : tr('Offline')} · {tr('{n} waiting to send', { n: queue.length })} · {tr('last sync {time}', { time: lastSyncAt ? clock(lastSyncAt) : tr('never') })} · {tr('{n} items cached', { n: boot.items.length.toLocaleString() })}</p>
           {problems.length > 0 && (
             <>
               <h3>{tr('Need attention')}</h3>
               {/* Refused sales and cash movements also go to Managers in the back office (QA loop 2026-12-03, L1 T-4) */}
               <p className="till-muted small">{tr('Managers have been told about refused sales and cash movements in the back office. Dismiss one here once it’s sorted.')}</p>
               {problems.map((p, i) => (
-                <div key={i} className="till-problem"><b>{tr.msg(String(p.op.kind).replace('_', ' '))} {String(p.op.number ?? '')}</b><span>{tr.msg(p.error)}</span><button className="till-link" onClick={() => onClearProblem(i)}>{tr('Dismiss')}</button></div>
+                <div key={i} className="till-problem"><b>{KIND_LABEL[String(p.op.kind)] ? tr.msg(KIND_LABEL[String(p.op.kind)]) : String(p.op.kind)} {String(p.op.number ?? '')}</b><span>{tr.msg(p.error)}</span><button className="till-link" onClick={() => onClearProblem(i)}>{tr('Dismiss')}</button></div>
               ))}
             </>
           )}
@@ -1027,8 +1065,9 @@ function Menu({ boot, user, online, live, queue, problems, recent, session, last
           <h3>{tr('Recent sales')}</h3>
           {confirm && (
             <div className="till-problem" role="alertdialog" aria-label={tr('Void this sale')}>
-              <b>{tr('Void {number} and refund {amount}?', { number: confirm.r.number, amount: money(confirm.r.paid ?? confirm.r.total) })}</b>
-              <span>{tr('Reason: {reason}. Give the money back once the till says it’s voided.', { reason: tr.msg(confirm.reason) })}</span>
+              {/* What was received, not what was promised: a transfer with no reference never came in (QA loop 2026-12-03, TF2-1) */}
+              {refundOf(confirm.r) > 0 ? <b>{tr('Void {number} and refund {amount}?', { number: confirm.r.number, amount: money(refundOf(confirm.r)) })}</b> : <b>{tr('Void {number}? Nothing was received, so nothing goes back.', { number: confirm.r.number })}</b>}
+              {refundOf(confirm.r) > 0 ? <span>{tr('Reason: {reason}. Give the money back once the till says it’s voided.', { reason: tr.msg(confirm.reason) })}</span> : <span>{tr('Reason: {reason}. The transfer that was waiting is cancelled.', { reason: tr.msg(confirm.reason) })}</span>}
               {confirm.error && <span><b>{confirm.error}</b></span>}
               <div className="till-row">
                 <button className="till-btn primary" disabled={confirm.busy || !live} onClick={() => void doVoid()}>{tr('Void and refund')}</button>
@@ -1038,7 +1077,7 @@ function Menu({ boot, user, online, live, queue, problems, recent, session, last
           )}
           {recent.slice(0, 12).map((r) => (
             <div key={r.id} className="till-sum">
-              <span>{r.number}<small> · {new Date(r.at).toLocaleTimeString()}</small></span>
+              <span>{r.number}<small> · {clock(r.at)}</small></span>
               <span>{money(r.total)} {r.receipt && <button className="till-link" onClick={() => onReceipt(r.receipt!)}>{tr('Receipt')}</button>} {r.voided ? <em>{tr('voided')}</em> : asks[r.id] && ['approved', 'approved_with_changes'].includes(asks[r.id].status) ? (
                 <small>{asks[r.id].number} {tr.msg(asks[r.id].status.replace(/_/g, ' '))} <button className="till-link" disabled={!live} onClick={() => setConfirm({ r, reason: asks[r.id].reason, approvalId: asks[r.id].id })}>{tr('Void now')}</button></small>
               ) : asks[r.id] && asks[r.id].status === 'pending' ? (

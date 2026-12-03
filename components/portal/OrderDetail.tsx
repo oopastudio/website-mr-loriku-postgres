@@ -78,7 +78,7 @@ export function OrderDetail({ v, children, tr = makeTrFrom('en', {}) }: { v: Vie
         <div className="ml-portal__col">
           <section className="ml-portal__card" aria-labelledby="how-h">
             <h2 id="how-h">{o.fulfilment === 'delivery' ? tr('Delivery') : tr('Pickup')}</h2>
-            {o.fulfilment === 'delivery' ? <p>{o.deliveryAddress}</p> : <p>{v.slot ? tr('Your time: {when}', { when: when(v.slot.startsAt) }) : o.status === 'cancelled' ? tr('This order was cancelled.') : tr('We message you when it’s ready.')}</p>}
+            {o.fulfilment === 'delivery' ? <p>{o.deliveryAddress}</p> : <p>{v.slot ? tr('Your time: {when}', { when: when(v.slot.startsAt) }) : o.status === 'cancelled' ? tr('This order was cancelled.') : o.fulfilmentStatus === 'fulfilled' || o.status === 'completed' ? tr('You collected this order.') /* (QA loop 2026-12-03, S2-8) */ : o.fulfilmentStatus === 'ready' ? tr('Ready to collect at the shop.') : tr('We message you when it’s ready.')}</p>}
             {v.dockets.filter((d) => d.status !== 'cancelled').map((d) => (
               <p key={d.id}>{d.number}: {d.status === 'draft' ? tr('being packed') : d.status === 'dispatched' ? tr('on its way') : `${tr('delivered {when}', { when: d.deliveredAt ? when(d.deliveredAt) : '' })}${d.receivedByName ? `, ${tr('signed by {name}', { name: d.receivedByName })}` : ''}`}</p>
             ))}

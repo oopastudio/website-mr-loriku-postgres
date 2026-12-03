@@ -146,23 +146,26 @@ function What({ r, details, facts: f, tr, n }: { r: { type: string; refType: str
   // A till sale: the items with their prices (was/now), the totals and the customer, not the cart's id (QA loop 2026-12-03, L1 T-9)
   if (r.refType === 'cart' && Array.isArray(details.items)) {
     const items = details.items as { title?: string; sku?: string | null; quantity?: number; unitPriceCents?: number; listPriceCents?: number | null; discountCents?: number }[];
+    // At phone width the item names wrap and the old price goes under the new one, so the table fits (QA loop 2026-12-03, TF2-7)
     return (
-      <table className="adm-table" style={{ margin: '8px 0 12px' }}>
-        <thead><tr><th style={{ textAlign: 'left' }}>{tr('Item')}</th><th>{tr('Quantity')}</th><th>{tr('Price')}</th></tr></thead>
+      <div className="adm-table-wrap" style={{ margin: '8px 0 12px' }}>
+      <table className="adm-table">
+        <thead><tr><th style={{ textAlign: 'left' }}>{tr('Item')}</th><th className="adm-num">{tr('Quantity')}</th><th className="adm-num">{tr('Price')}</th></tr></thead>
         <tbody>
           {items.map((l, i) => (
             <tr key={i}>
-              <td>{l.title ?? ''}{l.listPriceCents == null ? <span className="adm-sub"> · {tr('custom item')}</span> : l.sku ? <span className="adm-sub"> · {l.sku}</span> : null}</td>
-              <td>{l.quantity ?? ''}</td>
-              <td>{money(l.unitPriceCents)}{l.listPriceCents != null && l.listPriceCents !== l.unitPriceCents && <span className="adm-sub"> ({tr('was {price}', { price: money(l.listPriceCents) })})</span>}</td>
+              <td style={{ whiteSpace: 'normal', overflowWrap: 'anywhere' }}>{l.title ?? ''}{l.listPriceCents == null ? <span className="adm-sub"> · {tr('custom item')}</span> : l.sku ? <span className="adm-sub"> · {l.sku}</span> : null}</td>
+              <td className="adm-num">{l.quantity ?? ''}</td>
+              <td className="adm-num" style={{ whiteSpace: 'nowrap' }}>{money(l.unitPriceCents)}{l.listPriceCents != null && l.listPriceCents !== l.unitPriceCents && <div className="adm-sub">{tr('was {price}', { price: money(l.listPriceCents) })}</div>}</td>
             </tr>
           ))}
-          {n('subtotalCents') != null && <tr><th scope="row" style={{ textAlign: 'left' }} colSpan={2}>{tr('Subtotal')}</th><td>{money(n('subtotalCents'))}</td></tr>}
-          {(n('discountCents') ?? 0) > 0 && <tr><th scope="row" style={{ textAlign: 'left' }} colSpan={2}>{tr('Discount')}</th><td>−{money(n('discountCents'))}</td></tr>}
-          {n('totalCents') != null && <tr><th scope="row" style={{ textAlign: 'left' }} colSpan={2}>{tr('Total')}</th><td>{money(n('totalCents'))}</td></tr>}
-          {typeof details.customer === 'string' && details.customer && <tr><th scope="row" style={{ textAlign: 'left' }} colSpan={2}>{tr('Customer')}</th><td>{details.customer}</td></tr>}
+          {n('subtotalCents') != null && <tr><th scope="row" style={{ textAlign: 'left' }} colSpan={2}>{tr('Subtotal')}</th><td className="adm-num">{money(n('subtotalCents'))}</td></tr>}
+          {(n('discountCents') ?? 0) > 0 && <tr><th scope="row" style={{ textAlign: 'left' }} colSpan={2}>{tr('Discount')}</th><td className="adm-num">−{money(n('discountCents'))}</td></tr>}
+          {n('totalCents') != null && <tr><th scope="row" style={{ textAlign: 'left' }} colSpan={2}>{tr('Total')}</th><td className="adm-num">{money(n('totalCents'))}</td></tr>}
+          {typeof details.customer === 'string' && details.customer && <tr><th scope="row" style={{ textAlign: 'left' }} colSpan={2}>{tr('Customer')}</th><td style={{ whiteSpace: 'normal', overflowWrap: 'anywhere' }}>{details.customer}</td></tr>}
         </tbody>
       </table>
+      </div>
     );
   }
   // A return stores the sale number as details.order (QA loop 2026-12-03, L1 T-9)

@@ -219,7 +219,7 @@ describe('stock (O-27, O-29)', () => {
     const [row] = await withOrg((tx) => tx.select().from(stockCounts).where(eq(stockCounts.id, c.id)), ORG);
     expect(row.status).toBe('discarded');
     expect((await lotAt(lot.id, shop2)).available).toBe(3);
-    await expect(setCountLine(logistics, c.id, { stockItemId: itemA, lotId: lot.id, counted: 1 })).rejects.toThrow(/already submitted/);
+    await expect(setCountLine(logistics, c.id, { stockItemId: itemA, lotId: lot.id, counted: 1 })).rejects.toThrow(/was discarded/); // message since QA loop 2, O2-11
     const c2 = await createCount(logistics, shop2);
     await setCountLine(logistics, c2.id, { stockItemId: itemA, lotId: lot.id, counted: 3 });
     await submitCount(logistics, c2.id);

@@ -1,9 +1,8 @@
-import { notFound } from 'next/navigation';
 import { eq } from 'drizzle-orm';
 import { LangSwitch } from '@/components/portal/LangSwitch';
 import { withOrg } from '@/lib/db/client';
 import { portalLang, portalTr } from '@/lib/i18n/portal';
-import { jobByProofToken } from '@/modules/orders/jobs';
+import { isLink, jobByProofToken } from '@/modules/orders/jobs';
 import { recordLanguage } from '@/modules/orders/storefront';
 import { orders } from '@/modules/sales/schema';
 import { approveProofAction, decideProofAction, rejectProofAction } from './actions';
@@ -12,13 +11,24 @@ export const metadata = { title: 'Check your design', robots: { index: false } }
 export const dynamic = 'force-dynamic';
 
 const SERVICE = { embroidery: 'Embroidery', printing: 'Printing', alterations: 'Alterations' } as const;
-const isImage = (ref: string | null) => !!ref && /^(https?:\/\/|\/)/.test(ref);
+// Only https:// or a path on this site is shown: never //host or http:// (QA loop 2026-12-03, O2-1). A PDF or a
+// page is a link to open, not a broken image (QA loop 2026-12-03, S2-6).
+const isImage = (ref: string | null) => !!ref && isLink(ref) && /\.(png|jpe?g|gif|webp|svg|avif)(\?\S*)?$/i.test(ref);
 
 /** The design proof a customer opens from the link in our email: approve it, or say what to change. */
 export default async function ProofPage({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: Promise<{ ok?: string; error?: string }> }) {
   const token = (await params).token;
   const r = await jobByProofToken(token);
-  if (!r) notFound();
+  // A link replaced by a newer proof (or mistyped) says so, instead of the shop's "page not found" (QA loop 2026-12-03, O2-20)
+  if (!r) {
+    const tr0 = portalTr(await portalLang());
+    return (
+      <div className="ml-portal" lang={tr0.lang}>
+        <div className="ml-portal__head"><h1 className="ml-portal__title">{tr0('Check your design')}</h1></div>
+        <p className="ml-portal__msg">{tr0('This proof link is out of date: we may have sent a newer proof. Open the link in our latest email, or contact us and we’ll send it again.')}</p>
+      </div>
+    );
+  }
   const sp = await searchParams;
   const j = r.job;
   // The customer's language (29 Nov round 2, R2-L7)
@@ -39,7 +49,15 @@ export default async function ProofPage({ params, searchParams }: { params: Prom
         <div className="ml-portal__col">
           <section className="ml-portal__card" aria-labelledby="pf-h">
             <h2 id="pf-h">{tr('The proof')}</h2>
-            {isImage(j.proof) ? <img src={j.proof!} alt={tr('Design proof')} style={{ width: '100%', height: 'auto', borderRadius: 8, background: '#f6f6f6' }} /> : <p>{j.proof ?? tr('We’ll attach the proof here.')}</p>}
+            {isImage(j.proof) && <img src={j.proof!} alt={tr('Design proof')} style={{ width: '100%', height: 'auto', borderRadius: 8, background: '#f6f6f6' }} />}
+            {/* Always a link too, in case the image doesn't load or the proof is a PDF (QA loop 2026-12-03, S2-6) */}
+            {j.proof && isLink(j.proof) ? <p><a href={j.proof} target="_blank" rel="noopener noreferrer">{tr('Open the proof')}</a></p> : <p>{tr('We’ll attach the proof here.')}</p>}
+            {r.items.length > 0 && (
+              <>
+                <h3 style={{ marginBottom: 4 }}>{tr('What it goes on')}</h3>
+                <ul style={{ margin: 0, paddingLeft: 20 }}>{r.items.map((l, k) => <li key={k}>{l.quantity} × {l.title}</li>)}</ul>
+              </>
+            )}
             <dl className="ml-co__totals" style={{ marginTop: 16 }}>
               {j.placement && <div><dt>{tr('Placement')}</dt><dd>{j.placement}</dd></div>}
               {j.colours && <div><dt>{tr('Colours')}</dt><dd>{j.colours}</dd></div>}

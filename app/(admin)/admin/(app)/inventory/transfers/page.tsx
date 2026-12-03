@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { randomUUID } from 'node:crypto';
 import { staffTr } from '@/lib/i18n/server';
 import { desc, isNotNull } from 'drizzle-orm';
 import { requireStaff } from '@/lib/auth/staff';
@@ -69,6 +70,7 @@ export default async function TransfersPage({ searchParams }: { searchParams: Pr
           {found.length > 0 && (
             <form action={createTransferAction}>
               <input type="hidden" name="originId" value={fromId} />
+              <input type="hidden" name="key" value={randomUUID()} />{/* a double-click drafts one transfer (QA loop 2026-12-03, O2-5) */}
               {/* At 390 px the lot and available fold into the item cell so "Quantity to move" stays on screen (29 Nov test, R2-L9) */}
               <style>{`@media (max-width: 640px) { .adm-fit .adm-fit-wide { display: none; } .adm-fit td:first-child { white-space: normal; } } @media (min-width: 641px) { .adm-fit .adm-fit-narrow { display: none; } }`}</style>
               <div className="adm-table-wrap adm-fit">

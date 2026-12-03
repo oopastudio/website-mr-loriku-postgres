@@ -1,6 +1,9 @@
 'use server';
 
 import { redirect } from 'next/navigation';
+import { eq } from 'drizzle-orm';
+import { withOrg } from '@/lib/db/client';
+import { deliveryDockets } from '@/modules/orders/schema';
 import { requireStaff } from '@/lib/auth/staff';
 import { PermissionDenied } from '@/lib/permissions';
 import { cancelDocket, dispatchDocket, FulfilmentError } from '@/modules/orders/fulfilment';
@@ -28,7 +31,16 @@ async function run(path: string, ok: string, fn: () => Promise<unknown>): Promis
 export async function dispatchDocketAction(f: FormData) {
   const { actor } = await requireStaff();
   const id = int(f, 'docketId');
-  await run(`/admin/dockets/${id}`, 'Dispatched: the stock has left and the customer is told.', () => dispatchDocket(actor, id, { vehicle: str(f, 'vehicle') || undefined }));
+  // A second click after the docket left says so as success, not "Only a draft docket can be dispatched." (QA loop 2026-12-03, O2-8)
+  await run(`/admin/dockets/${id}`, 'Dispatched: the stock has left and the customer is told.', async () => {
+    try {
+      return await dispatchDocket(actor, id, { vehicle: str(f, 'vehicle') || undefined });
+    } catch (e) {
+      const [d] = e instanceof FulfilmentError ? await withOrg((tx) => tx.select({ status: deliveryDockets.status }).from(deliveryDockets).where(eq(deliveryDockets.id, id)), actor.organisationId) : [];
+      if (d && (d.status === 'dispatched' || d.status.startsWith('delivered'))) return null;
+      throw e;
+    }
+  });
 }
 
 export async function cancelDocketAction(f: FormData) {

@@ -107,7 +107,8 @@ type CustomLine = {
 };
 type Line = ProductLine | CustomLine;
 
-const quantityOf = (line: ProductLine) => Object.values(line.qty).reduce((sum, v) => sum + (parseInt(v, 10) || 0), 0);
+// Negative or blank sizes count as 0 (QA loop 2026-12-03, S2-19: 20 − 5 + 10 showed 25)
+const quantityOf = (line: ProductLine) => Object.values(line.qty).reduce((sum, v) => sum + Math.max(0, parseInt(v, 10) || 0), 0);
 
 function productOptions(product: QuoteProduct) {
   return product.options.filter((o) => !(o.values.length === 1 && o.values[0] === 'Default Title'));

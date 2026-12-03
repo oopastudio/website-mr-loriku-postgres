@@ -295,7 +295,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
                         <button className="adm-btn">{tr('Create docket')}</button>
                       </div>
                     </form>
-                  ) : <p className="adm-muted">{tr('Nothing is ready to send. Stock that is set aside and not on a draft docket can go out.')}</p>
+                  ) : <p className="adm-muted">{data.lines.every((l) => l.fulfilled >= l.quantity) ? tr('Everything on this order has been sent.') /* not "Nothing is ready to send" (QA loop 2026-12-03, O2-23) */ : tr('Nothing is ready to send. Stock that is set aside and not on a draft docket can go out.')}</p>
                 )}
               </section>
             )}

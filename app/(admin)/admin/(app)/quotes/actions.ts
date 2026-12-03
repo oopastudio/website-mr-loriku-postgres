@@ -2,6 +2,10 @@
 
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
+import { eq } from 'drizzle-orm';
+import { withOrg } from '@/lib/db/client';
+import { quotes } from '@/modules/orders/schema';
+import { orders } from '@/modules/sales/schema';
 import { requireStaff } from '@/lib/auth/staff';
 import { PermissionDenied } from '@/lib/permissions';
 import { ApprovalError } from '@/modules/approvals/service';
@@ -41,7 +45,7 @@ function quoteInput(f: FormData): QuoteInput {
       variantId: str(f, `variant_${i}`) ? int(f, `variant_${i}`) : null, title: str(f, `title_${i}`), sku: str(f, `sku_${i}`) || null,
       quantity: qty, unitPriceCents: price, service: str(f, `service_${i}`) || null, note: str(f, `note_${i}`) || null,
     };
-  }).filter((l) => l.title && l.quantity > 0);
+  }).filter((l) => l.title && (l.quantity > 0 || !l.variantId)); // a free-text line without a quantity is reported, not dropped (QA loop 2026-12-03, O2-14)
   const companyId = str(f, 'companyId') ? int(f, 'companyId') : null;
   return {
     companyId, customerName: str(f, 'customerName') || undefined, customerPhone: str(f, 'customerPhone') || undefined, customerEmail: str(f, 'customerEmail') || undefined, lines,
@@ -55,7 +59,9 @@ const quote = (id: number) => `/admin/quotes/${id}`;
 /** The new-quote form carries a key, so a double-click saves one draft (QA loop 2026-12-03, L1 O-2). */
 export async function createQuoteAction(f: FormData) {
   const { actor } = await requireStaff();
-  await run('/admin/quotes/new', 'Draft saved. Send it when it’s ready.', () => createQuote(actor, quoteInput(f), { idempotencyKey: str(f, 'key') || undefined }), (r) => quote((r as { id: number }).id));
+  // A save error comes back with the same search, so the found lines are there for the typed values (QA loop 2026-12-03, O2-6)
+  const find = str(f, 'find');
+  await run(find ? `/admin/quotes/new?${new URLSearchParams({ find })}` : '/admin/quotes/new', 'Draft saved. Send it when it’s ready.', () => createQuote(actor, quoteInput(f), { idempotencyKey: str(f, 'key') || undefined }), (r) => quote((r as { id: number }).id));
 }
 
 export async function reviseQuoteAction(f: FormData) {
@@ -83,6 +89,14 @@ export async function convertQuoteAction(f: FormData) {
   const { actor } = await requireStaff();
   const id = int(f, 'quoteId');
   const fulfilment = str(f, 'fulfilment') === 'delivery' ? 'delivery' : 'pickup';
+  // A stale tab's Create order on a quote that is already an order goes to that order, not an error (QA loop 2026-12-03, O2-12)
+  const made = await withOrg(async (tx) => {
+    const [q] = await tx.select({ number: quotes.number }).from(quotes).where(eq(quotes.id, id));
+    if (!q) return null;
+    const [o] = await tx.select({ id: orders.id, number: orders.number }).from(quotes).innerJoin(orders, eq(orders.id, quotes.orderId)).where(eq(quotes.number, q.number)).limit(1);
+    return o ?? null;
+  }, actor.organisationId);
+  if (made) redirect(`/admin/orders/${made.id}?${new URLSearchParams({ ok: `This quote is already order ${made.number}.` })}`);
   await run(quote(id), 'Order created from the quote.', () => convertQuote(actor, id, { fulfilment, deliveryAddress: str(f, 'deliveryAddress'), clientPo: str(f, 'clientPo') }, { idempotencyKey: str(f, 'key') || undefined }), (r) => `/admin/orders/${(r as { id: number }).id}`);
 }
 

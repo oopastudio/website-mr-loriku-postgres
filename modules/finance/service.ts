@@ -17,6 +17,7 @@ import { notify, staffWithRoles } from '@/modules/approvals/service';
 import { afterOrderPaid } from '@/modules/orders/checkout';
 import { orders, payments } from '@/modules/sales/schema';
 import { bankImports, bankLines, periodLocks } from './schema';
+import { oldestDay } from './periods';
 
 export class FinanceError extends Error {
   readonly status = 400;
@@ -92,6 +93,7 @@ export function parseStatement(csv: string): StatementLine[] {
   const out: StatementLine[] = [];
   const bad: string[] = [];
   const tomorrow = new Date(Date.now() + 33 * 3600_000).toISOString().slice(0, 10); // a day ahead of Dili, for time zones
+  const floor = oldestDay();
   rows.slice(1).forEach((cells, i) => {
     const row = i + 2;
     const r = joinThousands(cells, head.length, amt);
@@ -107,6 +109,7 @@ export function parseStatement(csv: string): StatementLine[] {
     const postedOn = toIsoDate(rawDate);
     if (!postedOn) { bad.push(`row ${row} (date “${rawDate}”, expected day/month/year)`); return; }
     if (postedOn > tomorrow) { bad.push(`row ${row} (date “${rawDate}” is in the future)`); return; } // (QA loop 2026-12-03, L1 F-17)
+    if (postedOn < floor) { bad.push(`row ${row} (date “${rawDate}” is more than a year ago)`); return; } // the payments' floor (QA loop 2026-12-03, TF2-9)
     out.push({ postedOn, description: (r[desc] ?? '').trim(), reference: ref >= 0 ? r[ref]?.trim() || null : null, amountCents: cents });
   });
   if (bad.length) throw new FinanceError(`Nothing was imported. Check these rows and import again: ${bad.slice(0, 5).join('; ')}${bad.length > 5 ? ` and ${bad.length - 5} more` : ''}.`);

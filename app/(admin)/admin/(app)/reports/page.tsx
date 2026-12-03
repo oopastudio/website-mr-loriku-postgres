@@ -25,7 +25,8 @@ const money = (c: number | string) => `${Number(c) < 0 ? '−' : ''}$${(Math.abs
 const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dili' }).format(new Date());
 const BUCKET_LABEL = { current: 'Not due', d1_30: '1–30 days', d31_60: '31–60', d61_90: '61–90', d90_plus: 'Over 90' };
 const minor = (c: number | string, cur: string) => (cur === 'USD' ? money(c) : `${(Number(c) / 100).toLocaleString('en-AU', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${cur}`);
-const TENDER: Record<string, string> = { cash: 'Cash', bank_transfer: 'Bank transfer', wallet: 'Mobile wallet', store_credit: 'Store credit' };
+// An exchange's difference is its own method; it showed as the raw key (QA loop 2026-12-03, TF2-13)
+const TENDER: Record<string, string> = { cash: 'Cash', bank_transfer: 'Bank transfer', wallet: 'Mobile wallet', store_credit: 'Store credit', exchange: 'Exchange' };
 
 type Params = { r?: string; from?: string; to?: string; location?: string; needs?: string; ok?: string; error?: string };
 

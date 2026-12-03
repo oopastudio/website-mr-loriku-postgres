@@ -99,3 +99,74 @@ None from this loop. (Two pre-existing uncommitted migrations, `0001_saved_lists
 - Orders: ORD-26-00295 to 00320.
 - Approvals: APR-26-00345 to 00386.
 - Company QA1-Fin Co (B-0098).
+
+## Iteration 2
+
+Focus: the areas changed in iteration 1, plus what iteration 1 couldn't reach: a business buyer after approval, returns, the proof link and Tetun. Raw findings are in scratchpad `qa2-shopper/`, `qa2-tillfin/` and `qa2-ops/` (ids S2-, TF2-, O2-).
+
+### Highs (7 found, 7 fixed)
+| Id | Role | Finding | Status |
+|---|---|---|---|
+| L2-S1 | Sales / business buyer | Admin quotes ignored the customer's special price: QT-26-00305 was sent at $735 instead of $525 | Fixed: `modules/orders/quotes.ts` `accountPrices`; Find and save use the account's price |
+| L2-S2 | Shopper | Two tabs still placed the same cart twice (the L1 S-2 fix overwrote its id while the cart was loading) | Fixed: `Checkout.client.tsx:46`; re-tested, both tabs land on one order at 1280 and 390 |
+| L2-TF1 | Cashier | Voiding a sale paid by a transfer that never arrived "refunded" money that never came in, and the transfer could still be marked received | Fixed: `modules/sales/service.ts:647`, `Till.tsx` |
+| L2-TF2 | Cashier | The tab waiting for the one-tab lock took over with a stale sale number and cart | Fixed: `Till.tsx:130` reads saved state only after it gets the lock |
+| L2-TF3 | Cashier | An offline close followed by an offline open lost the new session's sales | Fixed (minimal): a new session can't open offline until the close has synced (`Till.tsx:361`) |
+| L2-TF4 | Cashier / Accountant | A till with a wrong clock posted a sale dated 2025 into today's session | Fixed: sales dated before their session, or older than the offline limit, are refused (`sales/service.ts:295`) |
+| L2-TF5 | Cashier | A $5 discount approval stayed on after swapping the item for a cheaper one, so it went from 25% to 50% | Fixed: the approval is tied to its items and prices, on the till and the server (`sales/service.ts:562`) |
+
+### Mediums (16 found, 15 fixed, 1 left)
+- **Fixed, operations:**
+  - O2-1 / S2-17: proof links must be https or a site path.
+  - O2-2: each logo needs an artwork link.
+  - O2-3: a partly approved return now says what to do.
+  - O2-4: the awaited transfer drops after a return.
+  - O2-5: a double-clicked transfer makes one transfer.
+  - O2-6: a failed quote save keeps what was typed.
+  - O2-7: reorder works on a phone.
+- **Fixed, storefront:**
+  - S2-3: whole-number return quantities.
+  - S2-4: the credit-limit label says that blank or 0 means no buying on account.
+  - S2-5: staff notes are off the customer's quote page and PDF.
+  - S2-6: the proof page has an "Open the proof" link and lists the items.
+  - S2-8: the pickup message for ready and collected orders.
+- **Fixed, till:**
+  - TF2-6: a transfer with no reference counts as unpaid.
+  - TF2-7: the approval page fits 390 px.
+  - TF2-8: the refused-sale notice lists the items.
+- **Not fixed:** S2-7. A signed-in buyer's quote request isn't tied to their account, and there's no quotes list in the account. That's a feature.
+
+### Lows (34 found, 24 fixed)
+Fixed:
+- Operations: O2-8 to O2-15, O2-20, O2-21 and O2-23 (O2-12 partly).
+- Storefront: S2-9, S2-13, S2-18, S2-19 and S2-20.
+- Till and finance: TF2-9 and TF2-11 to TF2-13.
+
+Left:
+- O2-16, O2-17, O2-18, O2-19 and O2-22.
+- S2-10: "Your price: N/A" is by design.
+- S2-11, S2-12, S2-14, S2-15, S2-16 and S2-21 (storefront Tetun, part of S-7).
+- TF2-10.
+
+### Checks
+- tsc: pass.
+- eslint: 0 errors, 12 warnings.
+- vitest, whole suite: 36 files, 612 passed, 5 skipped.
+- next build: pass.
+
+Re-walked in the browser: two-tab checkout, and reorder, new quote, transfers and approvals at 390 and 1280. Screenshots are `qa-loop-shots/L2-*`.
+
+New tests:
+- `tests/qa-loop2-ops.test.ts`: 13 tests.
+- `tests/qa-loop2-till.test.ts`: 11 tests.
+- Changed tests:
+  - `tests/finance.test.ts`: an ancient-date sale is now refused, and nameless transfers now carry a name.
+  - `tests/finance-round2.test.ts`: nameless transfers now carry a name.
+  - `tests/qa-loop-ops.test.ts`: the discarded-count message.
+
+### Rules picked during fixing
+- **Offline sales:** they're refused when dated more than about 25 hours back (the till's offline limit plus an hour) or before their session opened. Managers get the itemised notice and the audit log keeps them, but they aren't recorded as sales. The alternative is to accept them flagged for a manager.
+- **Logo on file:** a job whose artwork says "Logo on file from an earlier order" now needs the earlier file's link before a proof can go out.
+
+### Found while checking: business team users removed
+The business team-user feature was removed in the uncommitted work that predates this loop, and it is now in commit 46a2d31. It covered buyer and viewer logins, branch-only buying and buyer approval limits (`setCompanyUser`, and the approval check in `placeOrder`). The QA loop didn't make this change. Confirm it was intended.

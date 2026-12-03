@@ -6,7 +6,7 @@ import { requireStaff } from '@/lib/auth/staff';
 import { withOrg } from '@/lib/db/client';
 import { can, decide } from '@/lib/permissions';
 import { staff } from '@/modules/identity/schema';
-import { JOB_LABELS, jobCost, LOGO_ON_FILE, LOGO_TO_FOLLOW, nextStatuses, PROOF_STATUSES, type JobStatus } from '@/modules/orders/jobs';
+import { isLink, JOB_LABELS, jobCost, LOGO_ON_FILE, LOGO_TO_FOLLOW, nextStatuses, PROOF_STATUSES, type JobStatus } from '@/modules/orders/jobs';
 import { staffWithRoles } from '@/modules/approvals/service';
 import { customisationJobs } from '@/modules/orders/schema';
 import { settingNumber } from '@/modules/purchasing/service';
@@ -117,7 +117,7 @@ export default async function JobPage({ params, searchParams }: { params: Promis
                 return <span key={k} style={{ display: 'block' }}>{m ? <>{artLine(l.slice(0, m.index))}<a href={m[0]}>{m[0]}</a></> : artLine(l)}</span>;
               })
             ) : <span className="adm-muted">{tr('not received')}</span>}</p>
-            <p style={{ margin: '0 0 4px' }}>{tr('Proof:')} {j.proof ? <a href={j.proof}>{j.proof}</a> : <span className="adm-muted">{tr('not sent')}</span>}</p>
+            <p style={{ margin: '0 0 4px' }}>{tr('Proof:')} {j.proof ? (isLink(j.proof) ? <a href={j.proof}>{j.proof}</a> : j.proof) : <span className="adm-muted">{tr('not sent')}</span>}</p>
             <p className="adm-sub" style={{ margin: '0 0 12px' }}>{[j.placement && tr('Placement: {text}', { text: j.placement }), j.colours && tr('Colours: {text}', { text: j.colours }), j.stitchCount != null && tr('{n} stitches', { n: j.stitchCount.toLocaleString('en-AU') })].filter(Boolean).join(' · ') || tr('No placement, colours or stitch count yet.')}</p>
             {j.proofDecision ? (
               <p className={`adm-msg ${j.proofDecision === 'approved' ? 'ok' : 'bad'}`} style={{ margin: 0 }}>
@@ -132,7 +132,7 @@ export default async function JobPage({ params, searchParams }: { params: Promis
               <form action={sendProofAction} className="adm-form" style={{ marginTop: 16 }}>
                 <input type="hidden" name="jobId" value={j.id} />
                 <label>{tr('Artwork')} <small>{tr('Link to the customer’s logo file.')}</small><textarea name="artwork" rows={Math.max(2, (j.artwork ?? '').split('\n').length)} defaultValue={j.artwork ?? ''} /></label>
-                <label>{tr('Proof')} <small>{tr('Link to the mock-up the customer will approve, starting with https:// or /.')}</small><input name="proof" required defaultValue="" pattern="(https?://|/)\S+" placeholder="https://" /></label>
+                <label>{tr('Proof')} <small>{tr('Link to the mock-up the customer will approve, starting with https:// or /.')}</small><input name="proof" required defaultValue="" pattern="https://\S+|/[^\/\\\s]\S*" placeholder="https://" />{/* https:// or a path on this site, never //host (QA loop 2026-12-03, O2-1) */}</label>
                 <label>{tr('Placement')} <input name="placement" defaultValue={j.placement ?? ''} placeholder={tr('Left chest')} /></label>
                 <label>{tr('Colours')} <input name="colours" defaultValue={j.colours ?? ''} /></label>
                 <label>{tr('Stitch count')} <input name="stitchCount" type="number" min={0} defaultValue={j.stitchCount ?? ''} /></label>

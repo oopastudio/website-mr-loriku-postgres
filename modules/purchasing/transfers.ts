@@ -8,6 +8,7 @@ import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { lotPickOrder } from '@/modules/inventory/picking';
 import { withOrg, type Tx } from '@/lib/db/client';
 import { writeAudit } from '@/lib/audit';
+import { idempotent } from '@/lib/idempotency';
 import { allocate } from '@/lib/numbering';
 import { requirePermission, type Actor } from '@/lib/permissions';
 import { notify, staffWithRoles } from '@/modules/approvals/service';
@@ -20,13 +21,21 @@ import { PurchasingError } from './service';
 
 const fail = (m: string): never => { throw new PurchasingError(m); };
 
-export async function createTransfer(actor: Actor, input: { originId: number; destinationId: number; note?: string; lines: { lotId: number; quantity: number }[] }, ctx: { ip?: string | null } = {}) {
+export async function createTransfer(actor: Actor, input: { originId: number; destinationId: number; note?: string; lines: { lotId: number; quantity: number }[] }, ctx: { ip?: string | null; idempotencyKey?: string } = {}) {
   requirePermission(actor, 'transfer.create', { locationId: input.originId });
   if (input.originId === input.destinationId) fail('Choose two different locations.');
   const lines = input.lines.filter((l) => l.quantity > 0);
   if (!lines.length) fail('Add what is moving.');
   if (lines.some((l) => !Number.isInteger(l.quantity))) fail('Quantities are whole numbers.');
   return withOrg(async (tx) => {
+    // The form's key makes a double-click draft one transfer; the second click gets the first back (QA loop 2026-12-03, O2-5)
+    if (ctx.idempotencyKey) return (await idempotent(tx, actor.organisationId, 'transfer.create', ctx.idempotencyKey, input, () => insertTransfer(tx, actor, input, lines, ctx))).result;
+    return insertTransfer(tx, actor, input, lines, ctx);
+  }, actor.organisationId);
+}
+
+async function insertTransfer(tx: Tx, actor: Actor, input: Parameters<typeof createTransfer>[1], lines: { lotId: number; quantity: number }[], ctx: { ip?: string | null }) {
+  {
     const locs = await tx.select().from(locations).where(inArray(locations.id, [input.originId, input.destinationId]));
     if (locs.length !== 2) fail('Location not found.');
     const lotRows = await tx.select().from(lots).where(inArray(lots.id, lines.map((l) => l.lotId)));
@@ -36,7 +45,7 @@ export async function createTransfer(actor: Actor, input: { originId: number; de
     await tx.insert(transferLines).values(lines.map((l) => ({ organisationId: actor.organisationId, transferId: tr.id, stockItemId: (lotRows.find((x) => x.id === l.lotId) ?? fail('Lot not found.')).stockItemId, lotId: l.lotId, quantity: l.quantity })));
     await writeAudit(tx, { organisationId: actor.organisationId, action: 'transfer.create', actorStaffId: actor.staffId, locationId: input.originId, entityType: 'transfer', entityId: tr.id, after: { number, lines }, ip: ctx.ip });
     return tr;
-  }, actor.organisationId);
+  }
 }
 
 async function lockTransfer(tx: Tx, id: number) {

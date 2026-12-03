@@ -6,6 +6,7 @@
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import { writeAudit } from '@/lib/audit';
 import { randomToken, sha256 } from '@/lib/crypto';
+import { serviceVariants } from '@/lib/embroidery';
 import { withOrg, type Tx } from '@/lib/db/client';
 import { enqueue } from '@/lib/outbox';
 import { can, PermissionDenied, requirePermission, type Actor } from '@/lib/permissions';
@@ -50,8 +51,21 @@ export const jobCost = (j: Pick<CustomisationJob, 'machineMinutes' | 'materialsC
 export const LOGO_TO_FOLLOW = 'Customer will send the logo';
 export const LOGO_ON_FILE = 'Logo on file from an earlier order';
 
-/** A proof or artwork is a link: a web address, or a path on this site such as an uploaded logo. */
-export const isLink = (v: string) => /^(https?:\/\/\S+|\/\S+)$/.test(v.trim());
+/** A proof or artwork is a link: a web address, or a path on this site such as an uploaded logo. A proof is
+ *  shown to the customer, so only https:// or a path on this site: never http://, and never //host or /\host,
+ *  which a browser opens on another site (QA loop 2026-12-03, O2-1). */
+export const isLink = (v: string) => /^(https:\/\/\S+|\/[^/\\\s]\S*)$/.test(v.trim());
+
+/** A line of artwork that points at a file: a web address or a path on this site (QA loop 2026-12-03, O2-2). */
+const ARTWORK_LINK = /(^|\s)(https?:\/\/\S+|\/[^/\\\s]\S*)/;
+
+/** How many logos a job has: its embroidery logo lines, one per logo (QA loop 2026-12-03, O2-2). */
+export async function jobLogoCount(tx: Tx, jobId: number) {
+  const logo = serviceVariants().logo;
+  if (!logo.size) return 0;
+  const rows = await tx.select({ variantId: orderLines.variantId }).from(orderLines).where(eq(orderLines.jobId, jobId));
+  return rows.filter((r) => r.variantId != null && logo.has(r.variantId)).length;
+}
 
 /** Artwork arrives, then the proof goes out; returns the approval link path. */
 export async function sendProof(actor: Actor, jobId: number, input: { artwork?: string; proof: string; placement?: string; colours?: string; stitchCount?: number | null }) {
@@ -65,6 +79,11 @@ export async function sendProof(actor: Actor, jobId: number, input: { artwork?: 
     if (!j || !PROOF_STATUSES.includes(j.status as JobStatus)) return fail('A proof can be sent only before the job is scheduled.');
     const artwork = input.artwork?.trim() || j.artwork || '';
     if (artwork.includes(LOGO_TO_FOLLOW)) fail('The customer’s logo hasn’t arrived yet. Replace “Customer will send the logo” in Artwork with a link to their file, then send the proof.');
+    // Every logo on the job needs its file: count the job's logo lines (one per logo) against the artwork lines that
+    // hold a link, so deleting or rewording the placeholder doesn't get round it (QA loop 2026-12-03, O2-2)
+    const logos = await jobLogoCount(tx, j.id);
+    const linked = artwork.split('\n').filter((l) => ARTWORK_LINK.test(l)).length;
+    if (linked < logos) fail(logos === 1 ? 'Add a link to the customer’s logo file in Artwork, then send the proof.' : `This job has ${logos} logos but Artwork links to ${linked}. Add a link to each logo’s file, one per line, then send the proof.`);
     const token = randomToken();
     await tx.update(customisationJobs).set({ status: 'proof_sent', artwork: input.artwork?.trim() || j.artwork, proof: input.proof.trim(), placement: input.placement?.trim() || j.placement, colours: input.colours?.trim() || j.colours, stitchCount: input.stitchCount ?? j.stitchCount, proofToken: sha256(token), proofDecision: null, proofDecidedAt: null }).where(eq(customisationJobs.id, j.id));
     const [o] = await tx.select({ email: orders.customerEmail, number: orders.number }).from(orders).where(eq(orders.id, j.orderId));
@@ -80,7 +99,9 @@ export async function jobByProofToken(token: string) {
     const [j] = await tx.select().from(customisationJobs).where(eq(customisationJobs.proofToken, sha256(token)));
     if (!j) return null;
     const [o] = await tx.select({ number: orders.number }).from(orders).where(eq(orders.id, j.orderId));
-    return { job: j, orderNumber: o.number, open: j.status === 'proof_sent' };
+    // The items the proof is for, shown to the customer (QA loop 2026-12-03, S2-6)
+    const items = await tx.select({ title: orderLines.title, quantity: orderLines.quantity, service: orderLines.service }).from(orderLines).where(eq(orderLines.jobId, j.id)).orderBy(asc(orderLines.position));
+    return { job: j, orderNumber: o.number, open: j.status === 'proof_sent', items };
   });
 }
 
@@ -112,6 +133,8 @@ export async function updateJob(actor: Actor, jobId: number, input: JobUpdate) {
     // A new schedule day is today or later (QA loop 2026-12-03, L1 O-15); an old one can stay as it is
     if (input.scheduledOn && input.scheduledOn !== j.scheduledOn && input.scheduledOn < diliDay()) fail('Choose today or a later day to schedule the job.');
     if ((input.machineMinutes ?? 0) < 0 || (input.materialsCents ?? 0) < 0) fail('Time and materials can’t be negative.');
+    // The operator is someone who runs the board, checked here and not only in the form's list (QA loop 2026-12-03, O2-9)
+    if (input.operatorId != null && input.operatorId !== j.operatorId && !(await staffWithRoles(tx, ['owner', 'manager', 'logistics'])).includes(input.operatorId)) fail('Choose an operator from the list: an active Owner, Manager or Logistics staff member.');
     // Materials are a cost: only a role with cost.edit may change them (29 Nov test, M8)
     if (input.materialsCents !== undefined && input.materialsCents !== j.materialsCents && !can(actor, 'cost.edit')) throw new PermissionDenied('cost.edit');
     const set: Partial<CustomisationJob> = {};

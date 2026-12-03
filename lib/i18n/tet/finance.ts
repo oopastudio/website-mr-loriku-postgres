@@ -19,6 +19,8 @@ export const finance: Record<string, string> = {
   'Terms (days)': 'Prazu (loron)',
   'Credit limit ($)': 'Limite kréditu ($)',
   'Blank for no limit': 'Mamuk = la iha limite',
+  'Blank or 0: can’t buy on account': 'Mamuk ka 0: labele sosa ho konta',
+  'No account buying': 'La sosa ho konta',
   Terms: 'Prazu',
   'Credit limit': 'Limite kréditu',
   '{n} days': '{n} loron',

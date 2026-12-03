@@ -16,7 +16,8 @@ import { approvalRequests } from '@/modules/approvals/schema';
 import { consumeApproval, notify, requestApproval, staffWithRoles } from '@/modules/approvals/service';
 import { products, variants } from '@/modules/catalogue/schema';
 import { companies } from '@/modules/customers/schema';
-import { customerAccounts } from '@/modules/portal/schema';
+import { customerAccounts, priceListItems } from '@/modules/portal/schema';
+import { specialsForBuyer } from '@/modules/portal/special-prices';
 import { balanceOf, holdState } from '@/modules/customers/service';
 import { stockItems } from '@/modules/inventory/schema';
 import { addDays, diliDay } from '@/modules/platform/fx';
@@ -42,13 +43,39 @@ export type QuoteInput = {
 
 function check(input: QuoteInput) {
   const lines = input.lines.filter((l) => l.title.trim() && l.quantity > 0);
-  if (!lines.length) fail('Add at least one line.');
-  if (lines.some((l) => !Number.isInteger(l.quantity) || !Number.isInteger(l.unitPriceCents) || l.unitPriceCents < 0)) fail('Quantities are whole numbers and prices in cents.');
+  // Say what is wrong: a line with no quantity, a negative or unreadable price (QA loop 2026-12-03, O2-14)
+  if (!lines.length) fail(input.lines.some((l) => l.title.trim() && l.variantId == null) ? 'Set a quantity for each line you want on the quote.' : 'Add at least one line.');
+  if (lines.some((l) => !Number.isInteger(l.quantity))) fail('Quantities are whole numbers.');
+  if (lines.some((l) => Number.isNaN(l.unitPriceCents))) fail('Enter each price as an amount, like 12.50.');
+  if (lines.some((l) => l.unitPriceCents < 0)) fail('Prices can’t be negative. Enter 0 for a free line.');
+  if (lines.some((l) => !Number.isInteger(l.unitPriceCents))) fail('Enter each price as an amount, like 12.50.');
   if (!input.companyId && !input.customerName?.trim()) fail('Choose an account or enter the customer’s name.');
   if (input.customerPhone && !normalisePhone(input.customerPhone)) fail('Enter a phone number like 7723 4567.');
   if (input.customerEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.customerEmail.trim())) fail('Enter an email address like name@example.com.');
   if (input.validUntil && (!/^\d{4}-\d{2}-\d{2}$/.test(input.validUntil) || input.validUntil < diliDay())) fail('The quote must be valid until today or later.');
   return lines;
+}
+
+/** What an account pays for catalogue items, per variant: its special price, else its price list, when lower than
+ *  the shop price; and the shop price. The quote editor fills lines with it and the server prices lines left at
+ *  the shop price with it, so a quote for a company gets the company's price (QA loop 2026-12-03, S2-1). */
+export async function accountPrices(tx: Tx, companyId: number | null | undefined, lines: { variantId?: number | null; quantity: number }[]) {
+  const out = new Map<number, { shop: number; own: number | null }>();
+  const ids = [...new Set(lines.map((l) => l.variantId).filter((v): v is number => v != null))];
+  if (!ids.length) return out;
+  const vs = await tx.select({ id: variants.id, productId: variants.productId, priceCents: variants.priceCents, price: variants.price }).from(variants).where(inArray(variants.id, ids));
+  const [c] = companyId ? await tx.select({ type: companies.type, priceListId: companies.priceListId }).from(companies).where(eq(companies.id, companyId)) : [];
+  const specials = c ? await specialsForBuyer(tx, { accountType: c.type, companyId: companyId! }, vs.map((v) => v.productId)) : new Map<number, number>();
+  const breaks = c?.priceListId ? await tx.select().from(priceListItems).where(and(eq(priceListItems.priceListId, c.priceListId), inArray(priceListItems.variantId, ids))).orderBy(desc(priceListItems.minQty)) : [];
+  for (const v of vs) {
+    const shop = v.priceCents ?? Math.round(Number(v.price) * 100);
+    const qty = Math.max(1, ...lines.filter((l) => l.variantId === v.id).map((l) => l.quantity));
+    const sp = specials.get(v.productId);
+    const b = breaks.find((x) => x.variantId === v.id && qty >= x.minQty);
+    const own = sp != null && sp < shop ? sp : b && b.priceCents < shop ? b.priceCents : null;
+    out.set(v.id, { shop, own });
+  }
+  return out;
 }
 
 type Author = { organisationId: number; staffId: number; lowerDeposit: boolean };
@@ -67,6 +94,12 @@ async function writeVersion(tx: Tx, by: Author, number: string, version: number,
       const r = byId.get(l.variantId) ?? fail('A line points at an item that isn’t in the catalogue. Pick it again.');
       l.title = r.title && r.title !== 'Default Title' ? `${r.product} · ${r.title}` : r.product;
       l.sku = r.sku ?? null;
+    }
+    // A line left at the shop price gets the account's special or price-list price (QA loop 2026-12-03, S2-1)
+    const own = await accountPrices(tx, input.companyId, lines);
+    for (const l of lines) {
+      const p = l.variantId != null ? own.get(l.variantId) : undefined;
+      if (p?.own != null && l.unitPriceCents === p.shop) l.unitPriceCents = p.own;
     }
   }
   const subtotal = lines.reduce((n, l) => n + l.quantity * l.unitPriceCents, 0);
@@ -141,7 +174,9 @@ export async function reviseQuote(actor: Actor, quoteId: number, input: QuoteInp
 export async function concession(tx: Tx, q: Quote) {
   const lines = await tx.select({ variantId: quoteLines.variantId, quantity: quoteLines.quantity, unit: quoteLines.unitPriceCents, list: sql<number | null>`coalesce(${variants.priceCents}, round(${variants.price} * 100))`.mapWith(Number) })
     .from(quoteLines).leftJoin(variants, eq(variants.id, quoteLines.variantId)).where(eq(quoteLines.quoteId, q.id));
-  const below = lines.reduce((n, l) => n + (l.variantId != null && l.list != null ? Math.max(0, l.list - l.unit) * l.quantity : 0), 0);
+  // The account's special price is already approved: only going under it gives something away (QA loop 2026-12-03, S2-1)
+  const own = await accountPrices(tx, q.companyId, lines);
+  const below = lines.reduce((n, l) => n + (l.variantId != null && l.list != null ? Math.max(0, (own.get(l.variantId)?.own ?? l.list) - l.unit) * l.quantity : 0), 0);
   const custom = lines.reduce((n, l) => n + (l.variantId == null ? l.unit * l.quantity : 0), 0);
   const customLines = lines.filter((l) => l.variantId == null).length;
   return { discount: q.discountCents, below, custom, customLines, total: q.discountCents + below };
@@ -368,6 +403,17 @@ export async function expireQuotes(tx: Tx, today = diliDay()) {
 
 // ---- Quote requests from the website ----
 
+/** Everything after this line in a quote's note is for staff only: the customer's page doesn't show it
+ *  (QA loop 2026-12-03, S2-5). */
+export const STAFF_NOTE_MARK = '--- For staff only, not shown to the customer ---';
+const LEGACY_REQUEST_NOTE = 'Request from the website.';
+/** The part of a quote's note the customer sees. */
+export function customerNote(note: string | null | undefined) {
+  if (!note) return null;
+  if (note.startsWith(LEGACY_REQUEST_NOTE)) return null; // requests saved before the mark: all staff text
+  return note.split(STAFF_NOTE_MARK)[0].trim() || null;
+}
+
 export type WebQuoteRequest = {
   name: string; email: string; phone?: string; organisation?: string; notes?: string;
   /** The request as the customer wrote it (the builder's item list as text). */
@@ -387,6 +433,7 @@ export async function createQuoteRequest(input: WebQuoteRequest) {
     const phone = input.phone?.trim() && normalisePhone(input.phone) ? input.phone.trim() : undefined;
     const lines = input.items.filter((i) => i.title.trim()).slice(0, 100).map((i) => ({ variantId: null, title: i.title.trim().slice(0, 480), quantity: Math.max(1, Math.min(1_000_000, Math.trunc(i.quantity) || 1)), unitPriceCents: 0, note: i.note?.trim().slice(0, 1000) || null }));
     const note = [
+      STAFF_NOTE_MARK, // the request and the instruction are for staff (QA loop 2026-12-03, S2-5)
       'Request from the website. Price the lines (or swap them for catalogue items) before sending.',
       input.organisation?.trim() && `Organisation: ${input.organisation.trim()}`,
       input.phone?.trim() && !phone && `Phone as typed: ${input.phone.trim()}`,

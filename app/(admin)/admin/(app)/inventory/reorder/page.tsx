@@ -66,7 +66,17 @@ export default async function ReorderPage({ searchParams }: { searchParams: Prom
         <button className="adm-btn ghost">{tr('Show')}</button>
       </form>
       {/* Fewer columns, and Accept and Dismiss on their own row under each item, so they are on screen at 1280 and at phone width (QA loop 2026-12-03, L1 O-10) */}
-      <div className="adm-table-wrap">
+      {/* At 390 px each suggestion becomes a card, so the table is no wider than the screen and Accept and Dismiss
+          stay in view instead of 796 px across (QA loop 2026-12-03, O2-7) */}
+      <style>{`@media (max-width: 640px) {
+        .adm-reorder thead { display: none; }
+        .adm-reorder tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; padding: 12px 16px; }
+        .adm-reorder td { display: block; padding: 0; border: 0; text-align: left; }
+        .adm-reorder td:first-child, .adm-reorder td[colspan] { grid-column: 1 / -1; }
+        .adm-reorder td[data-label]::before { content: attr(data-label); display: block; font-size: 12px; color: var(--muted); }
+        .adm-reorder form { flex-wrap: wrap; }
+      }`}</style>
+      <div className="adm-table-wrap adm-reorder">
         <table className="adm-table">
           <thead>
             <tr>
@@ -84,17 +94,18 @@ export default async function ReorderPage({ searchParams }: { searchParams: Prom
                 <Fragment key={r.id}>
                   <tr style={act ? { borderBottom: 0 } : undefined}>
                     <td className="adm-wrap" style={act ? { borderBottom: 0 } : undefined}>{n?.product}<div className="adm-sub">{n?.variant} · {n?.sku}</div></td>
-                    <td style={act ? { borderBottom: 0 } : undefined}>{code(r.locationId)}</td>
-                    <td className="adm-num" style={act ? { borderBottom: 0 } : undefined}>{perDay.toFixed(perDay < 1 ? 2 : 1)}<div className="adm-sub">{tr('{n} in {days} days', { n: r.unitsSold, days: r.days })}</div><div className="adm-sub">{tr('Lead time {n} days', { n: r.leadTimeDays })}</div></td>
-                    <td className={`adm-num${short ? ' adm-neg' : ''}`} style={act ? { borderBottom: 0 } : undefined}>{r.available}<div className="adm-sub">{days === null ? '—' : tr('{n} days of cover', { n: days })}</div>{short && <div className="adm-sub">{tr('Less than the lead time')}</div>}</td>
-                    <td className="adm-num" style={act ? { borderBottom: 0 } : undefined}>{r.currentMin === null ? <span className="adm-muted">{tr('Not set')}</span> : `${r.currentMin}–${r.currentMax}`}</td>
-                    <td className="adm-num" style={act ? { borderBottom: 0 } : undefined}>{r.suggestedMin}–{r.suggestedMax}{!act && r.decidedAt && <div className="adm-sub">{status === 'accepted' ? tr('Accepted') : tr('Dismissed')} {decidedDay(r.decidedAt)}</div>}</td>
+                    <td data-label={tr('Location')} style={act ? { borderBottom: 0 } : undefined}>{code(r.locationId)}</td>
+                    <td className="adm-num" data-label={tr('Sells per day')} style={act ? { borderBottom: 0 } : undefined}>{perDay.toFixed(perDay < 1 ? 2 : 1)}<div className="adm-sub">{tr('{n} in {days} days', { n: r.unitsSold, days: r.days })}</div><div className="adm-sub">{tr('Lead time {n} days', { n: r.leadTimeDays })}</div></td>
+                    <td className={`adm-num${short ? ' adm-neg' : ''}`} data-label={tr('Available')} style={act ? { borderBottom: 0 } : undefined}>{r.available}<div className="adm-sub">{days === null ? '—' : tr('{n} days of cover', { n: days })}</div>{short && <div className="adm-sub">{tr('Less than the lead time')}</div>}</td>
+                    <td className="adm-num" data-label={tr('Now')} style={act ? { borderBottom: 0 } : undefined}>{r.currentMin === null ? <span className="adm-muted">{tr('Not set')}</span> : `${r.currentMin}–${r.currentMax}`}</td>
+                    <td className="adm-num" data-label={tr('Suggested')} style={act ? { borderBottom: 0 } : undefined}>{r.suggestedMin}–{r.suggestedMax}{!act && r.decidedAt && <div className="adm-sub">{status === 'accepted' ? tr('Accepted') : tr('Dismissed')} {decidedDay(r.decidedAt)}</div>}</td>
                   </tr>
                   {act && (
                     <tr>
                       <td colSpan={6} style={{ paddingTop: 0 }}>
                         <form action={reorderAction} className="adm-filters" style={{ margin: 0, flexWrap: 'wrap', alignItems: 'center' }}>
                           <input type="hidden" name="id" value={r.id} />
+                          <input type="hidden" name="location" value={locationId ?? ''} />{/* an error keeps the location filter (QA loop 2026-12-03, O2-15) */}
                           <label className="adm-row" style={{ gap: 8 }}>{tr('Minimum')} <input name="minQty" type="number" min={0} defaultValue={r.suggestedMin} style={{ width: 76 }} /></label>
                           <label className="adm-row" style={{ gap: 8 }}>{tr('Maximum')} <input name="maxQty" type="number" min={0} defaultValue={r.suggestedMax} style={{ width: 76 }} /></label>
                           <button className="adm-btn">{tr('Accept')}</button>

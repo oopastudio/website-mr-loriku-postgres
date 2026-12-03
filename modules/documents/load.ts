@@ -10,6 +10,7 @@ import { productImages, products, variants } from '@/modules/catalogue/schema';
 import { companies, invoiceLines, invoices } from '@/modules/customers/schema';
 import { stockItems } from '@/modules/inventory/schema';
 import { quoteLines, quotes } from '@/modules/orders/schema';
+import { customerNote } from '@/modules/orders/quotes';
 import { diliDay } from '@/modules/platform/fx';
 import { currencies, locations, settings } from '@/modules/platform/schema';
 import { poWithLines } from '@/modules/purchasing/service';
@@ -251,7 +252,7 @@ export async function quoteDoc(tx: Tx, id: number, proforma: boolean): Promise<D
       ...(proforma ? [{ label: 'Amount due', value: amount(q.totalCents), kind: 'due' as const }] : []),
     ],
     notes: [
-      ...present([q.note]).map((t) => ({ label: 'Note', text: t })),
+      ...present([customerNote(q.note)]).map((t) => ({ label: 'Note', text: t })), // staff part left off (QA loop 2026-12-03, S2-5)
       ...(proforma ? [{ label: 'Reference number', text: ref, strong: true }, { label: 'Pro forma', text: 'Not a tax invoice. The invoice follows when the goods are supplied.' }] : []),
     ],
     pay: proforma ? pay(b) : undefined,

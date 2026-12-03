@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { randomUUID } from 'node:crypto';
 import { canBills } from '../../access';
 import { desc, eq, inArray } from 'drizzle-orm';
 import { requireStaff } from '@/lib/auth/staff';
@@ -105,6 +106,7 @@ export default async function ReturnsPage({ searchParams }: { searchParams: Prom
           {found.length > 0 && (
             <form action={createRtsAction}>
               <input type="hidden" name="locationId" value={locationId} />
+              <input type="hidden" name="key" value={randomUUID()} />{/* a double-click creates one return (QA loop 2026-12-03, O2-8) */}
               <div className="adm-table-wrap">
                 <table className="adm-table">
                   <thead><tr><th>{tr('Item')}</th><th>{tr('Lot')}</th><th>{tr('Return from available')}</th><th>{tr('Return damaged')}</th></tr></thead>

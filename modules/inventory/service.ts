@@ -183,8 +183,12 @@ async function checkAdjustPossible(tx: Tx, d: Pick<AdjustDetails, 'stockItemId' 
 export const MAX_ADJUST_QTY = 100_000;
 const checkSize = (q: number) => { if (Math.abs(Math.trunc(q)) > MAX_ADJUST_QTY) throw new InventoryError('That is more than 100,000 units in one change. Check the quantity; for a large delivery, receive it on a purchase order.'); };
 
+const COUNT_DISCARDED = 'This count was discarded, so it can’t change. Start a new count.';
+const WHOLE_UNITS = 'Enter a whole number of units, like 2 or -3.';
+
 export async function requestStockAdjust(actor: Actor, input: AdjustDetails & { reason: string }) {
   if (!(input.kind in ADJUST_KINDS)) throw new InventoryError('Choose what kind of change this is.');
+  if (!Number.isInteger(input.quantity)) throw new InventoryError(WHOLE_UNITS); // 2.5 was saved as 2 (QA loop 2026-12-03, O2-10)
   if (!Math.trunc(input.quantity) || (input.kind !== 'correction' && input.quantity < 0)) throw new InventoryError('Enter a quantity (negative only for corrections).');
   checkSize(input.quantity);
   if (!input.note?.trim()) throw new InventoryError('Add a note saying why.');
@@ -205,6 +209,7 @@ export async function adjustStock(actor: Actor, input: AdjustInput, ctx: { ip?: 
     if (!r || r.type !== 'stock_adjust' || a.stockItemId !== input.stockItemId) throw new InventoryError('That approval is for a different item.');
     input = { ...input, locationId: a.locationId!, lotId: a.lotId ?? null, newLot: a.newLot, kind: a.kind!, quantity: a.quantity!, note: a.note! };
   }
+  if (!Number.isInteger(input.quantity)) throw new InventoryError(WHOLE_UNITS); // 2.5 was saved as 2 (QA loop 2026-12-03, O2-10)
   const q = Math.trunc(input.quantity);
   if (!q || (input.kind !== 'correction' && q < 0)) throw new InventoryError('Enter a quantity (negative only for corrections).');
   checkSize(q);
@@ -258,7 +263,7 @@ export async function setCountLine(actor: Actor, countId: number, input: { stock
   return withOrg(async (tx) => {
     const c = await openCount(tx, countId);
     requirePermission(actor, 'stock.count.submit', { locationId: c.locationId });
-    if (c.status !== 'open') throw new InventoryError('This count is already submitted.');
+    if (c.status !== 'open') throw new InventoryError(c.status === 'discarded' ? COUNT_DISCARDED : 'This count is already submitted.'); // QA loop 2026-12-03, O2-11
     if (!Number.isInteger(input.counted) || input.counted < 0) throw new InventoryError('Counted quantity must be 0 or more.');
     // A new lot that has already expired needs a tick to confirm it (29 Nov test, R2-M12)
     const exp = input.lotId ? null : input.newLot?.expiresOn;
@@ -283,7 +288,7 @@ export async function discardCount(actor: Actor, countId: number, ctx: { ip?: st
     requirePermission(actor, 'stock.count.submit', { locationId: c.locationId });
     if (c.status === 'discarded') return;
     if (c.status !== 'open') throw new InventoryError('Only an open count can be discarded. A submitted count is approved or rejected.');
-    await tx.delete(stockCountLines).where(eq(stockCountLines.countId, countId));
+    // The counted lines stay on the discarded count as a record of what was counted (QA loop 2026-12-03, O2-11)
     await tx.update(stockCounts).set({ status: 'discarded', decidedBy: actor.staffId, decidedAt: new Date() }).where(eq(stockCounts.id, countId));
     await writeAudit(tx, { organisationId: actor.organisationId, action: 'stock_count.discard', actorStaffId: actor.staffId, locationId: c.locationId, entityType: 'stock_count', entityId: countId, ip: ctx.ip });
   }, actor.organisationId);
@@ -293,7 +298,7 @@ export async function removeCountLine(actor: Actor, countId: number, lineId: num
   return withOrg(async (tx) => {
     const c = await openCount(tx, countId);
     requirePermission(actor, 'stock.count.submit', { locationId: c.locationId });
-    if (c.status !== 'open') throw new InventoryError('This count is already submitted.');
+    if (c.status !== 'open') throw new InventoryError(c.status === 'discarded' ? COUNT_DISCARDED : 'This count is already submitted.'); // QA loop 2026-12-03, O2-11
     await tx.delete(stockCountLines).where(and(eq(stockCountLines.id, lineId), eq(stockCountLines.countId, countId)));
   }, actor.organisationId);
 }
@@ -304,7 +309,7 @@ export async function submitCount(actor: Actor, countId: number, ctx: { ip?: str
     requirePermission(actor, 'stock.count.submit', { locationId: c.locationId });
     // A double-click: the first click submitted it, so the second is not an error (QA loop 2026-12-03, L1 O-11)
     if (c.status === 'submitted' && c.submittedBy === actor.staffId) return;
-    if (c.status !== 'open') throw new InventoryError('This count is already submitted.');
+    if (c.status !== 'open') throw new InventoryError(c.status === 'discarded' ? COUNT_DISCARDED : 'This count is already submitted.'); // QA loop 2026-12-03, O2-11
     const lines = await tx.select().from(stockCountLines).where(eq(stockCountLines.countId, countId));
     if (!lines.length) throw new InventoryError('Count at least one item before submitting.');
     // Each line's expected figure was taken when it was counted (29 Nov test, R2-M2); lines saved before that fix get it now

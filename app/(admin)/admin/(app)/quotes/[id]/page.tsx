@@ -25,7 +25,7 @@ import { statusLabel } from '../../labels';
 
 export async function generateMetadata(): Promise<Metadata> { return { title: (await staffTr())('Quote') }; }
 
-export default async function QuotePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ find?: string; ok?: string; error?: string }> }) {
+export default async function QuotePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ find?: string; company?: string; ok?: string; error?: string }> }) {
   const s = await requireStaff();
   if (!can(s.actor, 'quote.create')) return <NotAllowed />;
   const id = Number((await params).id);
@@ -55,7 +55,8 @@ export default async function QuotePage({ params, searchParams }: { params: Prom
   // An expired quote isn't sent again: the customer couldn't use the link (29 Nov round 2, R2-L3)
   const canSend = isLatest && ['draft', 'sent'].includes(q.status) && !expired;
   const canConvert = ['sent', 'accepted'].includes(q.status) && !expired;
-  const [companyList, found] = editable ? await Promise.all([listCompanies(orgId), findVariants(orgId, sp.find)]) : [[], []];
+  // The quote's own account stays in the list; found items at the account's prices (QA loop 2026-12-03, S2-1 and S2-18)
+  const [companyList, found] = editable ? await Promise.all([listCompanies(orgId, q.companyId), findVariants(orgId, sp.find, Number(sp.company) || q.companyId)]) : [[], []];
   let fullLink: string | null = null;
   // Set by Send for five minutes, so the customer's token never sits in the address bar (29 Nov test, low)
   const sentLink = (await cookies()).get(`quote_link_${q.id}`)?.value;

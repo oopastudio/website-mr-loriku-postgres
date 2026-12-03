@@ -67,6 +67,10 @@ export default async function NewReturnPage({ searchParams }: { searchParams: Pr
   const waiting = approvals.find((a) => a.status === 'pending');
   const needsApproval = d.outcome === 'approval';
   const anything = lines.some((x) => x.left > 0);
+  // An approval for less than can come back: staff may ask again for more, and see what each covers (QA loop 2026-12-03, O2-3)
+  const returnableValue = lines.reduce((n, x) => n + (x.left > 0 ? Math.round((x.l.totalCents * x.left) / x.l.quantity) : 0), 0);
+  const bestApproved = usable.reduce((m, a) => Math.max(m, a.approvedAmountCents ?? a.amountCents ?? 0), 0);
+  const askAgain = usable.length > 0 && bestApproved < returnableValue;
 
   return (
     <>
@@ -82,9 +86,10 @@ export default async function NewReturnPage({ searchParams }: { searchParams: Pr
       </div>
       {open.length > 0 && <p className="adm-msg info">{tr('Already open on this sale:')} {open.map((r, i) => <span key={r.id}>{i > 0 && ', '}<a href={`/admin/customer-returns/${r.id}`}>{r.number}</a> ({tr.msg(label(r.status))})</span>)}. {tr('Their items are not counted below.')}</p>}
 
-      {needsApproval && !usable.length && anything && (
+      {needsApproval && (!usable.length || askAgain) && anything && (
         <section className="adm-card" style={{ marginBottom: 16 }}>
           <h2 style={{ marginTop: 0 }}>{tr('Manager approval needed')}</h2>
+          {askAgain && <p className="adm-sub">{tr('Approved so far: up to {amount}. If the return comes to more, ask again for the full amount.', { amount: money(bestApproved) })}</p>}
           {waiting ? (
             <p>{tr('Request')} <a href={`/admin/approvals/${waiting.id}`}>{waiting.number}</a> {tr('is waiting for a Manager. Reload this page once it is approved.')}</p>
           ) : (
@@ -144,7 +149,7 @@ export default async function NewReturnPage({ searchParams }: { searchParams: Pr
               </select>
             </label>
             {needsApproval && usable.length > 0 && (
-              <label>{tr('Approval')} <select name="approvalId">{usable.map((a) => <option key={a.id} value={a.id}>{a.number}</option>)}</select></label>
+              <label>{tr('Approval')} <select name="approvalId">{usable.map((a) => <option key={a.id} value={a.id}>{tr('{number} · up to {amount}', { number: a.number, amount: money(a.approvedAmountCents ?? a.amountCents ?? 0) })}</option>)}</select></label>
             )}
             <label className="grow">{tr('Note')} <input name="note" placeholder={tr('Condition of the items, what the customer said')} /></label>
             <button className="adm-btn" disabled={needsApproval && !usable.length}>{tr('Open the return')}</button>

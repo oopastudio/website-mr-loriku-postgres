@@ -44,6 +44,9 @@ export function Checkout({ options, customer, lang = 'en' }: { options: Options;
   // (QA loop 2026-12-03, L1 S-2); a new cart gets a new id
   const cartSig = useMemo(() => JSON.stringify(lines.map((l) => [l.key, l.quantity])), [lines]);
   const clientId = useMemo(() => {
+    // The cart loads after the first render: never save an id for the empty cart, or a second tab
+    // overwrites the first tab's id before its own cart appears (QA loop 2026-12-03, S2-2)
+    if (cartSig === '[]') return '';
     try {
       const saved = JSON.parse(localStorage.getItem(CHECKOUT_ID) || 'null');
       if (saved?.sig === cartSig && typeof saved.id === 'string') return saved.id as string;
@@ -69,8 +72,10 @@ export function Checkout({ options, customer, lang = 'en' }: { options: Options;
     }, code ? 500 : 0);
     return () => { live = false; clearTimeout(t); };
   }, [cartSig, code]); // eslint-disable-line react-hooks/exhaustive-deps
-  const goods = preview ? preview.subtotalCents / 100 : subtotal;
-  const discount = preview ? preview.discountCents / 100 : 0;
+  // Over 9,999 of one item the server prices nothing; keep the cart's own total (QA loop 2026-12-03, S2-13)
+  const priced = preview && !lines.some((l) => l.quantity > 9999) ? preview : null;
+  const goods = priced ? priced.subtotalCents / 100 : subtotal;
+  const discount = priced ? priced.discountCents / 100 : 0;
 
   const areas = useMemo(() => options.zones.flatMap((z) => z.areas.map((a) => ({ area: a, zone: z }))).sort((a, b) => a.area.localeCompare(b.area)), [options.zones]);
   const zone = areas.find((a) => a.area === area)?.zone;
@@ -213,7 +218,7 @@ export function Checkout({ options, customer, lang = 'en' }: { options: Options;
           </ul>
           <dl className="ml-co__totals">
             <div><dt>{tr('Subtotal')}</dt><dd>{money(goods)}</dd></div>
-            {discount > 0 && <div><dt>{tr('Discount')}{preview?.promotions.length ? ` (${preview.promotions.join(', ')})` : ''}</dt><dd>{money(-discount)}</dd></div>}
+            {discount > 0 && <div><dt>{tr('Discount')}{preview?.promotions.length ? ` (${preview.promotions.join(', ')})` : ''}</dt><dd>−{money(discount)}</dd></div>}
             {fulfilment === 'delivery' && <div><dt>{tr('Delivery')}</dt><dd>{zone ? (fee ? money(fee) : tr('Free')) : '—'}</dd></div>}
             <div className="ml-co__total"><dt>{tr('Total')}</dt><dd>{money(goods - discount + fee)}</dd></div>
           </dl>

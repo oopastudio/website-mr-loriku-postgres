@@ -1,7 +1,7 @@
 import { notFound } from 'next/navigation';
 import { LangSwitch } from '@/components/portal/LangSwitch';
 import { portalLang, portalTr } from '@/lib/i18n/portal';
-import { quoteByToken } from '@/modules/orders/quotes';
+import { customerNote, quoteByToken } from '@/modules/orders/quotes';
 import { acceptQuoteAction, declineQuoteAction } from './actions';
 
 export const metadata = { title: 'Your quote', robots: { index: false } };
@@ -47,7 +47,8 @@ export default async function QuotePage({ params, searchParams }: { params: Prom
                 </tbody>
               </table>
             </div>
-            {quote.note && <p style={{ marginTop: 16 }}>{quote.note}</p>}
+            {/* Staff notes (a website request and its instruction) stay off the customer's page (QA loop 2026-12-03, S2-5) */}
+            {customerNote(quote.note) && <p style={{ marginTop: 16, whiteSpace: 'pre-line' }}>{customerNote(quote.note)}</p>}
             <p className="ml-co__muted">{quote.termsDays ? tr('Invoiced on {n}-day terms.', { n: quote.termsDays }) : tr('Paid by bank transfer when you accept; we send the details.')}</p>
           </section>
         </div>

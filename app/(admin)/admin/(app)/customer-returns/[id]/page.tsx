@@ -197,6 +197,8 @@ export default async function CustomerReturnPage({ params, searchParams }: { par
                 </label>
               </div>
             )}
+            {/* With one drawer open, say which one pays, as the choice does when there are more (QA loop 2026-12-03, O2-21) */}
+            {data.drawers.length === 1 && cashMayMove && <p className="adm-sub">{tr('Any cash comes from or goes into the drawer of cash session {number}.', { number: `${data.drawers[0].number}${data.drawers[0].opener ? ` (${data.drawers[0].opener})` : ''}` })}</p>}
             <p><button className="adm-btn">{isExchange ? tr('Complete the exchange') : nothingPaid ? tr('Complete the return') : tr('Complete and refund')}</button></p>
           </form>
         </section>

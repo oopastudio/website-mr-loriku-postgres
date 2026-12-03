@@ -226,4 +226,20 @@ export const till: Record<string, string> = {
   'That request was already sent for a different amount. Ask again.': 'Pedidu ne’e haruka tiha ona ho montante seluk. Husu fali.',
   'Nobody approves their own request. A Manager or the Owner enters their PIN.': 'Ema ida la bele aprova nia pedidu rasik. Jerente ka Na’in hatama sira-nia PIN.',
   'A part-paid sale needs the customer’s name or phone, so the balance can be collected. Add one, or take the full amount.': 'Venda ne’ebé selu balu presiza kliente nia naran ka telefone, atu bele simu restu. Hatama ida, ka simu montante tomak.',
+
+  // QA loop 2026-12-03, iteration 2 (TF2-1 to TF2-12): voids of unpaid transfers, offline close, approvals tied to the items, clock checks
+  'Sale voided. Nothing was received, so nothing goes back.': 'Venda anula ona. Osan la tama, entaun la iha buat ida atu fó fali.',
+  'Sale voided. Give {amount} back to the customer.': 'Venda anula ona. Fó fali {amount} ba kliente.',
+  'Void {number}? Nothing was received, so nothing goes back.': 'Anula {number}? Osan la tama, entaun la iha buat ida atu fó fali.',
+  'Reason: {reason}. The transfer that was waiting is cancelled.': 'Razaun: {reason}. Transferénsia ne’ebé hein hela kansela ona.',
+  'The last session’s close hasn’t reached the server yet. Connect the till and let it sync, then open the new session.': 'Taka sesaun ikus seidauk to’o servidór. Liga kaixa no husik nia sinkroniza, depois loke sesaun foun.',
+  'The items or prices changed after request {number}. Ask again.': 'Artigu ka folin muda ona depois pedidu {number}. Husu fali.',
+  'Without a reference the transfer isn’t money in yet. Remove it and add it again with the reference, or close this and add the customer’s name or phone.': 'La iha referénsia, transferénsia seidauk osan tama. Hasai no hatama fali ho referénsia, ka taka ida-ne’e no hatama kliente nia naran ka telefone.',
+  Void: 'Anula',
+  'This is dated too far in the past. Check the till’s clock, then record it again in the back office.': 'Ne’e nia data tuan liu. Verifika kaixa nia relójiu, depois rejista fali iha back office.',
+  'This sale is dated before its cash session opened. Check the till’s clock, then record it again in the back office.': 'Venda ne’e nia data molok sesaun osan loke. Verifika kaixa nia relójiu, depois rejista fali iha back office.',
+  'The items or prices changed after the discount was approved. Ask a Manager to approve the discount again.': 'Artigu ka folin muda ona depois deskontu aprova. Husu Jerente atu aprova fali deskontu.',
+  'A bank transfer with no reference isn’t money in yet. Add the transfer reference, or the customer’s name or phone so it can be collected.': 'Transferénsia banku ne’ebé la iha referénsia seidauk osan tama. Hatama referénsia transferénsia, ka kliente nia naran ka telefone atu bele kobra.',
+  'The count is ${amount} short. Explain the difference in the note.': 'Kontajen falta ${amount}. Esplika diferensa iha nota.',
+  'The count is ${amount} over. Explain the difference in the note.': 'Kontajen liu ${amount}. Esplika diferensa iha nota.',
 };

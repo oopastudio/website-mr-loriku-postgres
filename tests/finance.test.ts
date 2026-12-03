@@ -84,12 +84,13 @@ describe('period lock', () => {
     await expectClosed(withOrg((tx) => tx.update(orders).set({ createdAt: inPeriod }).where(eq(orders.id, anyOrder.id))));
   });
 
-  it('a till sale made in a closed month posts today and is flagged', async () => {
+  // These months are decades back: a till sale dated there is a clock fault now, refused rather than posted today
+  // (QA loop 2026-12-03, TF2-4). The posted-today rule still applies inside the till's offline limit.
+  it('a till sale dated in a long-closed month is refused as a clock fault', async () => {
     const s = sale({ at: inPeriod.toISOString(), offline: true });
-    await ok([s]);
-    const [o] = await withOrg((tx) => tx.select().from(orders).where(eq(orders.clientId, s.id)));
-    expect(o.flags).toContain('posted_after_close');
-    expect(o.createdAt.getTime()).toBeGreaterThan(Date.now() - 60_000);
+    const [r] = await syncOps(ctx, [s]);
+    expect(r).toMatchObject({ ok: false, code: 'rejected' });
+    expect(r.error).toMatch(/Check the till’s clock/);
   });
 
   it('only the Owner reopens, with a reason', async () => {
@@ -141,7 +142,7 @@ describe('bank transfer matching', () => {
   });
 
   it('a transfer without proof waits; the statement line matches it by number and amount, once', async () => {
-    const s = sale({ payments: [{ method: 'bank_transfer', amountCents: item.price }] });
+    const s = sale({ customer: { name: 'Transfer customer' }, payments: [{ method: 'bank_transfer', amountCents: item.price }] }); // a name: no money is in yet (QA loop 2026-12-03, TF2-6)
     await ok([s]);
     let [o] = await withOrg((tx) => tx.select().from(orders).where(eq(orders.clientId, s.id)));
     expect(o).toMatchObject({ paymentStatus: 'unpaid', paidCents: 0 });

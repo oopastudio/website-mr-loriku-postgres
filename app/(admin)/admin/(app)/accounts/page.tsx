@@ -91,7 +91,7 @@ export default async function AccountsPage({ searchParams }: { searchParams: Fla
                 <td><a href={`/admin/accounts/${c.id}`}>{c.code}</a></td>
                 <td>{c.name}<div className="adm-sub">{tr.msg(c.type)}</div></td>
                 <td className="adm-num">{tr('{n} days', { n: c.paymentTermsDays })}</td>
-                <td className="adm-num">{c.creditLimitCents ? money(c.creditLimitCents) : tr('No limit')}</td>
+                <td className="adm-num">{c.creditLimitCents ? money(c.creditLimitCents) : tr('No account buying')}</td>
                 <td className={`adm-num ${balance < 0 ? 'adm-pos' : ''}`}>{money(balance)}</td>
                 <td>{c.onHold ? <span className="adm-pill bad" title={tr.msg(c.holdReason ?? '')}>{tr('on hold')}</span> : <span className={`adm-pill ${c.status === 'approved' ? 'ok' : ''}`}>{tr.msg(c.status)}</span>}</td>
               </tr>

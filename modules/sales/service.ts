@@ -13,13 +13,14 @@ import { allocate, dateParts, formatTillSale } from '@/lib/numbering';
 import { decide, PermissionDenied, type Actor } from '@/lib/permissions';
 import type { Permission } from '@/lib/permissions/matrix';
 import { ApprovalError, consumeApproval, expireForSession, notify, recordOfflineApproval, staffWithRoles, type ApprovalType } from '@/modules/approvals/service';
-import { notifications } from '@/modules/approvals/schema';
+import { approvalRequests, notifications } from '@/modules/approvals/schema';
 import { products, variants } from '@/modules/catalogue/schema';
 import { devices, loginAttempts, staff, type Staff } from '@/modules/identity/schema';
 import { loadActor, LOCKOUT } from '@/modules/identity/service';
 import { pinLookup, verifySecret } from '@/modules/identity/passwords';
 import { applyMovement } from '@/modules/inventory/service';
 import { isClosed } from '@/modules/finance/service';
+import { OLDEST_DAYS_BACK } from '@/modules/finance/periods';
 import { lotLevels, lots, stockItems, stockLevels } from '@/modules/inventory/schema';
 import { locations, organisations, settings } from '@/modules/platform/schema';
 import { returns, storeCreditEntries } from '@/modules/orders/schema';
@@ -200,6 +201,9 @@ export async function syncOps(ctx: TillContext, raw: unknown[]): Promise<OpResul
   return out;
 }
 
+/** A phone worth calling: at least six digits (QA loop 2026-12-03, TF2-11). */
+export const hasPhoneDigits = (phone?: string | null) => (phone?.match(/\d/g)?.length ?? 0) >= 6;
+
 const usd = (c: number) => `$${(c / 100).toFixed(2)}`;
 
 /**
@@ -219,20 +223,32 @@ export async function reportRefused(ctx: TillContext, op: ParsedOp, error: strin
       const paid = op.payments.reduce((n, p) => n + p.amountCents, 0);
       const cash = op.payments.filter((p) => p.method === 'cash').reduce((n, p) => n + p.amountCents, 0);
       title = `Till sale ${op.number} was refused`;
-      body = `${error} Paid ${usd(paid)} (cash ${usd(cash)}), ${op.lines.length} line${op.lines.length === 1 ? '' : 's'}, by ${who?.name ?? `staff ${op.staffId}`} on ${ctx.till.code}${s ? `, session ${s.number}` : ''}. The receipt was given; check the drawer and record the sale again.`;
+      // The items, so a Manager can record the sale again from the notice alone, and the reason in plain words
+      // (QA loop 2026-12-03, TF2-8)
+      const items = op.lines.slice(0, 15).map((l) => `${l.quantity} × ${l.title?.trim() || `item ${l.variantId ?? ''}`.trim()} at ${usd(l.unitPriceCents)}${l.discountCents ? ` less ${usd(l.discountCents)}` : ''}`).join('; ');
+      const more = op.lines.length > 15 ? `; and ${op.lines.length - 15} more` : '';
+      const discount = op.cartDiscountCents ? ` Discount on the whole sale ${usd(op.cartDiscountCents)}.` : '';
+      const customer = op.customer?.name?.trim() || op.customer?.phone?.trim();
+      body = `${plainReason(error)} Items: ${items}${more}.${discount} Paid ${usd(paid)} (cash ${usd(cash)})${customer ? ` by ${customer}` : ''}. Sold by ${who?.name ?? `staff ${op.staffId}`} on ${ctx.till.code}${s ? `, session ${s.number}` : ''}. The receipt was given: check the drawer, then record the sale again in the back office.`;
     } else if (op.kind === 'cash_move') {
       title = `Cash ${op.direction} of ${usd(op.amountCents)} on ${ctx.till.code} was refused`;
-      body = `${error} Note: ${op.note}. By ${who?.name ?? `staff ${op.staffId}`}${s ? `, session ${s.number}` : ''}. Check the drawer.`;
+      body = `${plainReason(error)} Note: ${op.note}. By ${who?.name ?? `staff ${op.staffId}`}${s ? `, session ${s.number}` : ''}. Check the drawer.`;
     } else {
       title = `A void on ${ctx.till.code} was refused`;
-      body = `${error} Reason: ${op.reason}. By ${who?.name ?? `staff ${op.staffId}`}. Check whether money was handed back.`;
+      body = `${plainReason(error)} Reason: ${op.reason}. By ${who?.name ?? `staff ${op.staffId}`}. Check whether money was handed back.`;
     }
     const recipients = await staffWithRoles(tx, ['owner', 'manager'], ctx.till.locationId);
-    await notify(tx, ctx.organisationId, recipients, { type: 'till.refused', title, body, href: s ? `/admin/cash-sessions/${s.id}` : undefined, refType: 'till_op', refId: op.id });
+    await notify(tx, ctx.organisationId, recipients, { type: 'till.refused', title, body, href: s ? `/admin/cash-sessions/${s.id}` : '/admin/audit?action=till.refused', refType: 'till_op', refId: op.id });
     const { staffToken: _t, ...kept } = op;
     void _t;
     await writeAudit(tx, { organisationId: ctx.organisationId, action: 'till.refused', actorStaffId: op.staffId, locationId: ctx.till.locationId, deviceId: ctx.deviceId, entityType: 'cash_session', entityId: s?.id ?? null, after: { error, op: kept } });
   }, ctx.organisationId);
+}
+
+/** The refusal in words a Manager can act on, ending with a full stop (QA loop 2026-12-03, TF2-8). */
+function plainReason(error: string) {
+  const e = /idempotency key/i.test(error) ? 'The till sent this sale number twice with different contents (two tabs, or a till that lost its count), so the second sale was not recorded' : error.trim();
+  return /[.!?]$/.test(e) ? e : `${e}.`;
 }
 
 async function actorFor(tx: Tx, staffId: number): Promise<{ actor: Actor; staff: Staff }> {
@@ -274,6 +290,11 @@ async function runOp(tx: Tx, ctx: TillContext, original: ParsedOp): Promise<unkn
   const when = new Date(op.at);
   if (Number.isNaN(when.getTime())) throw new SaleError('This has no valid time. Check the till’s clock.');
   if (when.getTime() > Date.now() + 10 * 60_000) throw new SaleError('This is dated in the future. Check the till’s clock.');
+  // A till whose clock reset (a flat battery) dated work months or years back, into periods nobody closes or exports.
+  // Nothing older than the till's offline limit (at least a day), and never past the finance module's one-year floor
+  // (QA loop 2026-12-03, TF2-4)
+  const maxAgeMs = Math.min(OLDEST_DAYS_BACK * 86_400_000, (Math.max(24, (await getSettings(tx)).offlineLimitHours) + 1) * 3600_000);
+  if (when.getTime() < Date.now() - maxAgeMs) throw new SaleError('This is dated too far in the past. Check the till’s clock, then record it again in the back office.');
   const verified = staffVerified(ctx, op, when);
   if (await isClosed(tx, ctx.organisationId, new Date(op.at))) op = { ...op, at: new Date().toISOString(), ...(op.kind === 'sale' ? { postedLate: true } : {}) } as ParsedOp;
   switch (op.kind) {
@@ -348,7 +369,7 @@ async function closeSession(tx: Tx, ctx: TillContext, op: z.infer<typeof CloseSe
   const cfg = await getSettings(tx);
   const expected = await expectedCash(tx, s.id);
   const discrepancy = op.countedCents - expected;
-  if (Math.abs(discrepancy) > cfg.discrepancyThreshold && !op.note?.trim()) throw new SaleError(`The count is $${(discrepancy / 100).toFixed(2)} off. Explain the difference in the note.`);
+  if (Math.abs(discrepancy) > cfg.discrepancyThreshold && !op.note?.trim()) throw new SaleError(`The count is $${(Math.abs(discrepancy) / 100).toFixed(2)} ${discrepancy < 0 ? 'short' : 'over'}. Explain the difference in the note.`); // (QA loop 2026-12-03, TF2-12)
   await tx.update(cashSessions).set({ status: 'closed', closedBy: op.staffId, closedAt: new Date(op.at), countedCents: op.countedCents, expectedCents: expected, discrepancyCents: discrepancy, note: op.note?.trim() || null }).where(eq(cashSessions.id, s.id));
   await expireForSession(tx, s.id);
   if (!s.training && Math.abs(discrepancy) > cfg.discrepancyThreshold) {
@@ -365,6 +386,8 @@ async function recordSale(tx: Tx, ctx: TillContext, op: z.infer<typeof Sale>, ve
   if (decide(actor, 'sale.create', { locationId: loc }).outcome !== 'allow') throw new PermissionDenied('sale.create');
   const s = await sessionByClient(tx, ctx, op.sessionId);
   if (s.training !== op.training) throw new SaleError('Training sales belong to a training session.');
+  // A sale can't happen before its cash session opened: the till's clock is wrong (QA loop 2026-12-03, TF2-4)
+  if (new Date(op.at).getTime() < new Date(s.openedAt).getTime() - 10 * 60_000) throw new SaleError('This sale is dated before its cash session opened. Check the till’s clock, then record it again in the back office.');
   const short = ctx.till.code.split('-').pop()!;
   if (!op.number.includes(`-${short}-`)) throw new SaleError('Sale number doesn’t match this till.');
   const cfg = await getSettings(tx);
@@ -410,6 +433,7 @@ async function recordSale(tx: Tx, ctx: TillContext, op: z.infer<typeof Sale>, ve
   if (!op.training) {
     for (const n of needs) {
       const online = op.approvals.find((a) => a.type === n.type)?.id;
+      if (n.type === 'discount' && online) await requireSameSale(tx, online, op, subtotal, discount);
       const off = op.offlineApprovals.find((a) => a.type === n.type);
       await settleApproval(tx, ctx, actor, { type: n.type, refType: 'cart', refId: op.id, amountCents: n.amount, details: { number: op.number, subtotalCents: subtotal, discountCents: discount, lines: lines.length }, cashSessionId: s.id }, online, off, op.offline);
     }
@@ -426,8 +450,13 @@ async function recordSale(tx: Tx, ctx: TillContext, op: z.infer<typeof Sale>, ve
   for (const p of op.payments) if (p.method === 'cash' && p.tenderedCents != null && p.tenderedCents < p.amountCents) throw new SaleError('Cash handed over is less than the amount.');
   // Goods leave with a balance owing only against a name or phone to collect it from; a sale already made offline
   // is kept and flagged (QA loop 2026-12-03, L1 T-8)
-  const nameless = paid < total && !op.customer?.name?.trim() && !op.customer?.phone?.trim();
-  if (nameless && !op.offline && !op.training) throw new SaleError('A part-paid sale needs the customer’s name or phone, so the balance can be collected. Add one, or take the full amount.');
+  // A transfer with no reference isn't money in, so it counts as unpaid here; a phone needs digits and a name more
+  // than spaces (QA loop 2026-12-03, TF2-6, TF2-11)
+  const nameless = captured < total && !op.customer?.name?.trim() && !hasPhoneDigits(op.customer?.phone);
+  if (nameless && !op.offline && !op.training) {
+    if (paid >= total) throw new SaleError('A bank transfer with no reference isn’t money in yet. Add the transfer reference, or the customer’s name or phone so it can be collected.');
+    throw new SaleError('A part-paid sale needs the customer’s name or phone, so the balance can be collected. Add one, or take the full amount.');
+  }
 
   // Store credit is a customer's balance: it needs their account, enough credit, and a live check (29 Nov test, H2)
   const creditCents = op.payments.filter((p) => p.method === 'store_credit').reduce((n, p) => n + p.amountCents, 0);
@@ -529,6 +558,29 @@ async function recordSale(tx: Tx, ctx: TillContext, op: z.infer<typeof Sale>, ve
 }
 
 /**
+ * A discount approval covers the sale the Manager saw: the same items, quantities and prices. Swapping the goods
+ * after approval kept the dollar amount but made a 25% discount 50% or more (QA loop 2026-12-03, TF2-5). Requests
+ * that don't list every item (older tills, very long sales) are held to the percentage that was approved instead.
+ */
+async function requireSameSale(tx: Tx, approvalId: number, op: z.infer<typeof Sale>, subtotal: number, discount: number) {
+  const [req] = await tx.select({ details: approvalRequests.details, amountCents: approvalRequests.amountCents, approvedAmountCents: approvalRequests.approvedAmountCents }).from(approvalRequests).where(eq(approvalRequests.id, approvalId));
+  if (!req) return; // consumeApproval says it isn't there
+  const d = (req.details ?? {}) as { items?: { variantId?: number | null; title?: string; quantity?: number; unitPriceCents?: number }[]; lines?: number; subtotalCents?: number };
+  const changed = () => { throw new SaleError('The items or prices changed after the discount was approved. Ask a Manager to approve the discount again.'); };
+  if (Array.isArray(d.items) && d.items.length && (d.lines == null || d.lines === d.items.length)) {
+    const withId = d.items.every((i) => i.variantId !== undefined);
+    // A catalogue item by its id when the request has ids, a custom item (or an older request) by its description
+    const key = (i: { variantId?: number | null; title?: string; quantity?: number; unitPriceCents?: number }) => `${withId && i.variantId != null ? `v${i.variantId}` : `t:${(i.title ?? '').trim()}`}|${i.quantity}|${i.unitPriceCents}`;
+    const approved = d.items.map(key).sort().join('\n');
+    const now = op.lines.map((l) => key({ variantId: l.variantId, title: l.title, quantity: l.quantity, unitPriceCents: l.unitPriceCents })).sort().join('\n');
+    if (approved !== now) changed();
+    return;
+  }
+  const allowed = req.approvedAmountCents ?? req.amountCents;
+  if (allowed != null && d.subtotalCents && d.subtotalCents > 0 && discount * d.subtotalCents > allowed * subtotal) changed();
+}
+
+/**
  * Earliest-expiry lot first, skipping lots already past their expiry date (29 Nov test, R2-M12). If only expired
  * stock is left, an online sale is refused; a sale already made offline takes it and is flagged. Anything still
  * short comes from the last unexpired lot (going negative, flagged on the order).
@@ -590,13 +642,18 @@ async function voidSale(tx: Tx, ctx: TillContext, op: z.infer<typeof Void>) {
   const lines = await tx.select().from(orderLines).where(eq(orderLines.orderId, order.id));
   const moves = lines.flatMap((l) => (l.stockItemId && l.lots ? l.lots.map((u) => ({ stockItemId: l.stockItemId!, locationId: order.locationId, lotId: u.lotId, deltas: { available: u.quantity } })) : []));
   if (moves.length && !order.training) await applyMovement(tx, { organisationId: ctx.organisationId, reason: 'restock', staffId: op.staffId, deviceId: ctx.deviceId, refType: 'void', refId: order.number, note: op.reason }, moves);
-  // Refund each tender as taken, into the current session
-  const taken = await tx.select().from(payments).where(eq(payments.orderId, order.id));
+  // Refund each tender as taken, into the current session. A bank transfer still awaiting never came in: it is
+  // cancelled (as a cancelled online order's is), not refunded, so it leaves the bank's waiting list and can't be
+  // marked received later (QA loop 2026-12-03, TF2-1)
+  const all = await tx.select().from(payments).where(eq(payments.orderId, order.id));
+  const taken = all.filter((p) => p.status === 'captured' && p.amountCents > 0);
   const at = new Date(op.at);
+  await tx.update(payments).set({ status: 'refunded' }).where(and(eq(payments.orderId, order.id), eq(payments.status, 'awaiting')));
   if (taken.length) {
-    await tx.insert(payments).values(taken.filter((p) => p.amountCents > 0).map((p) => ({ organisationId: ctx.organisationId, orderId: order.id, method: p.method, tender: p.tender, amountCents: -p.amountCents, reference: p.reference, status: 'refunded', cashSessionId: s.id, staffId: op.staffId, createdAt: at })));
+    await tx.insert(payments).values(taken.map((p) => ({ organisationId: ctx.organisationId, orderId: order.id, method: p.method, tender: p.tender, amountCents: -p.amountCents, reference: p.reference, status: 'refunded', cashSessionId: s.id, staffId: op.staffId, createdAt: at })));
   }
-  const credit = taken.filter((p) => p.method === 'store_credit' && p.amountCents > 0).reduce((n, p) => n + p.amountCents, 0);
+  const refundCents = taken.reduce((n, p) => n + p.amountCents, 0);
+  const credit = taken.filter((p) => p.method === 'store_credit').reduce((n, p) => n + p.amountCents, 0);
   if (credit > 0 && order.accountId && !order.training) {
     const [a] = await tx.select({ id: customerAccounts.id, storeCreditCents: customerAccounts.storeCreditCents }).from(customerAccounts).where(eq(customerAccounts.id, order.accountId)).for('update');
     if (a) {
@@ -606,7 +663,7 @@ async function voidSale(tx: Tx, ctx: TillContext, op: z.infer<typeof Void>) {
   }
   await tx.update(orders).set({ status: 'cancelled', paymentStatus: order.paidCents > 0 ? 'refunded' : order.paymentStatus, cancelledAt: at, note: `Voided: ${op.reason}` }).where(eq(orders.id, order.id));
   await writeAudit(tx, { organisationId: ctx.organisationId, action: 'sale.void', actorStaffId: op.staffId, locationId: order.locationId, deviceId: ctx.deviceId, entityType: 'order', entityId: order.id, before: { status: order.status, paidCents: order.paidCents }, after: { status: 'cancelled', reason: op.reason } });
-  return { number: order.number };
+  return { number: order.number, refundCents };
 }
 
 /** The next sale number for a till, from its own sequence (spec: S-{till}-{YY}-{6 digits}). */

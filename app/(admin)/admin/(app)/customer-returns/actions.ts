@@ -10,7 +10,7 @@ import { ApprovalError, requestApproval } from '@/modules/approvals/service';
 import { InventoryError } from '@/modules/inventory/service';
 import { OrderError } from '@/modules/orders/checkout';
 import { PricingError } from '@/modules/orders/pricing';
-import { completeReturn, createReturn, DISPOSITIONS, ReturnError, returnableCents, reviewReturn, type CompleteInput, type ReturnInput, type ReturnReason } from '@/modules/orders/returns';
+import { cheapestReturnableCents, completeReturn, createReturn, DISPOSITIONS, ReturnError, returnableCents, reviewReturn, type CompleteInput, type ReturnInput, type ReturnReason } from '@/modules/orders/returns';
 
 // Server actions for customer returns. The module checks the permission (return.create, order.manage)
 // and writes the audit rows; errors come back as ?error= on the page.
@@ -56,6 +56,9 @@ export async function requestReturnApprovalAction(f: FormData) {
       const max = await returnableCents(tx, orderId);
       if (!Number.isFinite(amount) || amount <= 0) throw new ReturnError('Enter the refund amount to approve.');
       if (amount > max) throw new ReturnError(`The most this sale can refund is ${dollars(max)}. Ask for that much or less.`);
+      // An amount below the cheapest item can't cover any return: refuse it now, not at the counter (QA loop 2026-12-03, O2-3)
+      const min = await cheapestReturnableCents(tx, orderId);
+      if (min != null && amount < min) throw new ReturnError(`The cheapest item that can come back is ${dollars(min)}. Ask for at least that much.`);
       return requestApproval(tx, actor, { type: 'return', refType: 'order', refId: String(orderId), amountCents: amount, details: { order: str(f, 'orderNumber') }, reason: str(f, 'reason'), note: str(f, 'note'), locationId: int(f, 'locationId') || null });
     }, actor.organisationId));
 }

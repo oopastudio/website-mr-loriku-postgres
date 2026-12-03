@@ -291,12 +291,20 @@ export async function applyCredit(actor: Actor, creditId: number, billId: number
 export const RTS_REASONS = { faulty: 'Faulty', wrong_item: 'Wrong item', warranty: 'Customer warranty return', recall: 'Supplier recall' } as const;
 
 /** Creates a return and puts the units on hold at once (rts.create: Owner, Manager, Logistics). */
-export async function createRts(actor: Actor, input: { supplierId: number; poId?: number | null; locationId: number; reason: keyof typeof RTS_REASONS; note?: string; lines: { lotId: number; quantity: number; damaged?: boolean }[] }, ctx: { ip?: string | null } = {}) {
+export async function createRts(actor: Actor, input: { supplierId: number; poId?: number | null; locationId: number; reason: keyof typeof RTS_REASONS; note?: string; lines: { lotId: number; quantity: number; damaged?: boolean }[] }, ctx: { ip?: string | null; idempotencyKey?: string } = {}) {
   requirePermission(actor, 'rts.create', { locationId: input.locationId });
   if (!(input.reason in RTS_REASONS)) fail('Choose why the goods go back.');
   const lines = input.lines.filter((l) => l.quantity > 0);
   if (!lines.length) fail('Add the lots and quantities going back.');
   return withOrg(async (tx) => {
+    // The form's key makes a double-click create one return, not an error (QA loop 2026-12-03, O2-8)
+    if (ctx.idempotencyKey) return (await idempotent(tx, actor.organisationId, 'rts.create', ctx.idempotencyKey, input, () => insertRts(tx, actor, input, lines, ctx))).result;
+    return insertRts(tx, actor, input, lines, ctx);
+  }, actor.organisationId);
+}
+
+async function insertRts(tx: Tx, actor: Actor, input: Parameters<typeof createRts>[1], lines: Parameters<typeof createRts>[1]['lines'], ctx: { ip?: string | null }) {
+  {
     const [s] = await tx.select().from(suppliers).where(eq(suppliers.id, input.supplierId));
     if (!s) fail('Supplier not found.');
     const lotRows = await tx.select().from(lots).where(inArray(lots.id, lines.map((l) => l.lotId)));
@@ -315,7 +323,7 @@ export async function createRts(actor: Actor, input: { supplierId: number; poId?
     await applyMovement(tx, { organisationId: actor.organisationId, reason: 'on_hold', staffId: actor.staffId, refType: 'rts', refId: number, note: RTS_REASONS[input.reason] }, move);
     await writeAudit(tx, { organisationId: actor.organisationId, action: 'rts.create', actorStaffId: actor.staffId, locationId: input.locationId, entityType: 'rts', entityId: rts.id, after: { number, lines }, ip: ctx.ip });
     return rts;
-  }, actor.organisationId);
+  }
 }
 
 async function lockRts(tx: Tx, id: number) {

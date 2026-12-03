@@ -12,7 +12,7 @@ export async function CompanyFields({ c, credit = true }: { c?: { name: string; 
       {credit ? (
         <>
           <label>{tr('Terms (days)')} <input name="termsDays" type="number" min={0} defaultValue={c?.paymentTermsDays ?? 30} style={{ width: 96 }} /></label>
-          <label>{tr('Credit limit ($)')} <small>{tr('Blank for no limit')}</small><input name="creditLimit" inputMode="decimal" defaultValue={limit} style={{ width: 130 }} /></label>
+          <label>{tr('Credit limit ($)')} <small>{tr('Blank or 0: can’t buy on account')}</small>{/* (QA loop 2026-12-03, S2-4) */}<input name="creditLimit" inputMode="decimal" defaultValue={limit} style={{ width: 130 }} /></label>
         </>
       ) : (
         <>

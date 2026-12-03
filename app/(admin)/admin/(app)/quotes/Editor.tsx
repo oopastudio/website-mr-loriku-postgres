@@ -16,6 +16,7 @@ export async function FindItems({ path, find }: { path: string; find?: string })
   const tr = await staffTr();
   return (
     <form className="adm-filters" action={path} id="quote-find">
+      <input type="hidden" name="company" defaultValue="" />{/* set from the editor's account on Find (QA loop 2026-12-03, S2-1) */}
       <input className="grow" name="find" placeholder={tr('Find an item to add: scan a barcode, or type a SKU or name')} defaultValue={find} aria-label={tr('Find an item')} autoFocus={!!find} />
       <button className="adm-btn ghost">{tr('Find')}</button>
     </form>
@@ -54,7 +55,16 @@ export async function Editor({ action, hidden, companies, values, lines, found, 
       <h2>{tr('Lines')}</h2>
       {find && !found.length && <p className="adm-muted">{tr('Nothing in the catalogue matches “{find}”. Add it as a free-text line instead.', { find })}</p>}
       <FindMore count={found.length} find={find} />
-      <div className="adm-table-wrap">
+      {/* At 390 px each line is a card: item on top, then quantity, price, service and note, all on screen (QA loop 2026-12-03, O2-13) */}
+      <style>{`@media (max-width: 640px) {
+        .adm-quote-lines thead { display: none; }
+        .adm-quote-lines tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+        .adm-quote-lines td { display: block; padding: 0; border: 0; text-align: left; }
+        .adm-quote-lines td:first-child { grid-column: 1 / -1; }
+        .adm-quote-lines td[data-label]::before { content: attr(data-label); display: block; font-size: 12px; color: var(--muted); }
+        .adm-quote-lines input, .adm-quote-lines select { width: 100% !important; min-width: 0 !important; }
+      }`}</style>
+      <div className="adm-table-wrap adm-quote-lines">
         <table className="adm-table">
           <thead><tr><th>{tr('Item')}</th><th className="adm-num">{tr('Qty')}</th><th className="adm-num">{tr('Unit price ($)')}</th><th>{tr('Service')}</th><th>{tr('Note')}</th></tr></thead>
           <tbody>
@@ -68,15 +78,15 @@ export async function Editor({ action, hidden, companies, values, lines, found, 
                   <input name={`title_${i}`} defaultValue={l.title} readOnly={!!l.variantId} placeholder={l.variantId ? '' : tr('Free-text line, e.g. Logo set-up')} aria-label={tr('Item')} style={{ minWidth: 240 }} />
                   <div className="adm-sub">{l.variantId ? `${l.sku ?? tr('No SKU')} · ${l.found ? tr('found: set a quantity to add it') : tr('catalogue name: add details in the note')}` : tr('Not from the catalogue')}</div>
                 </td>
-                <td className="adm-num"><input name={`qty_${i}`} type="number" min={0} defaultValue={l.quantity} aria-label={tr('Quantity')} style={{ width: 80 }} /></td>
-                <td className="adm-num"><input name={`price_${i}`} inputMode="decimal" defaultValue={plain(l.unitPriceCents)} aria-label={tr('Unit price')} style={{ width: 100 }} /></td>
-                <td>
+                <td className="adm-num" data-label={tr('Qty')}><input name={`qty_${i}`} type="number" min={0} step={1} defaultValue={l.quantity} aria-label={tr('Quantity')} style={{ width: 80 }} /></td>
+                <td className="adm-num" data-label={tr('Unit price ($)')}><input name={`price_${i}`} inputMode="decimal" defaultValue={plain(l.unitPriceCents)} aria-label={tr('Unit price')} style={{ width: 100 }} /></td>
+                <td data-label={tr('Service')}>
                   <select name={`service_${i}`} defaultValue={l.service ?? ''} aria-label={tr('Service')}>
                     <option value="">{tr('None')}</option>
                     {Object.entries(SERVICES).map(([k, v]) => <option key={k} value={k}>{tr.msg(v)}</option>)}
                   </select>
                 </td>
-                <td><input name={`note_${i}`} defaultValue={l.note ?? ''} aria-label={tr('Line note')} placeholder={tr('e.g. logo on left chest')} /></td>
+                <td data-label={tr('Note')}><input name={`note_${i}`} defaultValue={l.note ?? ''} aria-label={tr('Line note')} placeholder={tr('e.g. logo on left chest')} /></td>
               </tr>
             ))}
           </tbody>

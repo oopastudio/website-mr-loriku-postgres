@@ -11,6 +11,7 @@ import { withOrg, type Tx } from '@/lib/db/client';
 import { allocate } from '@/lib/numbering';
 import { enqueue } from '@/lib/outbox';
 import { decide, requirePermission, type Actor } from '@/lib/permissions';
+import { approvalRequests } from '@/modules/approvals/schema';
 import { consumeApproval, notify, staffWithRoles } from '@/modules/approvals/service';
 import { creditNotes } from '@/modules/customers/schema';
 import { applyMovement, newLotCode } from '@/modules/inventory/service';
@@ -28,6 +29,7 @@ export class ReturnError extends Error {
   readonly status = 400;
 }
 const fail = (m: string): never => { throw new ReturnError(m); };
+const dollars = (c: number) => `$${(c / 100).toFixed(2)}`;
 
 export const RETURN_REASONS = { change_of_mind: 'Changed mind', wrong_size: 'Wrong size', wrong_item: 'Wrong item', faulty: 'Faulty', warranty: 'Warranty' } as const;
 export type ReturnReason = keyof typeof RETURN_REASONS;
@@ -52,11 +54,20 @@ export async function returnableCents(tx: Tx, orderId: number) {
   return (await returnable(tx, orderId)).reduce((n, x) => n + (x.left > 0 && x.line.quantity > 0 ? Math.round((x.line.totalCents * x.left) / x.line.quantity) : 0), 0);
 }
 
+/** The value of the cheapest single unit that can still come back: an approval for less covers nothing
+ *  (QA loop 2026-12-03, O2-3). Null when nothing can be returned. */
+export async function cheapestReturnableCents(tx: Tx, orderId: number) {
+  const units = (await returnable(tx, orderId)).filter((x) => x.left > 0 && x.line.quantity > 0).map((x) => Math.round(x.line.totalCents / x.line.quantity));
+  return units.length ? Math.min(...units) : null;
+}
+
 /** The line reason that matches an approval's reason, so what the Manager approved carries to the return (QA loop 2026-12-03, L1 T-20). */
 export const reasonFromApproval = (r?: string | null): ReturnReason | undefined => (Object.entries(RETURN_REASONS).find(([, v]) => v === r)?.[0] as ReturnReason | undefined);
 
 /** Opens a return: staff at the counter or in the back office (open), or the customer in the portal (requested). */
 export async function createReturn(who: { staff: Actor; source: 'till' | 'back_office' } | { customer: CustomerSession }, input: ReturnInput) {
+  // 1.5 was taken as 2 (QA loop 2026-12-03, S2-3): quantities are whole units
+  if (input.lines.some((l) => !Number.isInteger(l.quantity))) fail('Enter whole numbers for the quantities coming back.');
   const want = input.lines.filter((l) => l.quantity > 0);
   if (!want.length) fail('Choose what is coming back.');
   if (want.some((l) => !(l.reason in RETURN_REASONS))) fail('Give a reason for each item.');
@@ -86,7 +97,12 @@ export async function createReturn(who: { staff: Actor; source: 'till' | 'back_o
     }
     const refundOf = (lineId: number, q: number) => { const l = avail.find((x) => x.line.id === lineId)!.line; return Math.round((l.totalCents * q) / l.quantity); };
     const total = want.reduce((n, w) => n + refundOf(w.orderLineId, w.quantity), 0);
-    // The approval covers up to the amount the Manager saw
+    // The approval covers up to the amount the Manager saw. Too little says by how much and what to do, not just
+    // "Only $100.00 was approved." (QA loop 2026-12-03, O2-3)
+    if (d?.outcome === 'approval') {
+      const [a] = await tx.select({ approved: approvalRequests.approvedAmountCents, type: approvalRequests.type, refId: approvalRequests.refId }).from(approvalRequests).where(eq(approvalRequests.id, input.approvalId!));
+      if (a && a.type === 'return' && a.refId === String(o.id) && a.approved != null && total > a.approved) fail(`This return needs ${dollars(total)} but only ${dollars(a.approved)} was approved. Ask again for the full amount.`);
+    }
     if (d?.outcome === 'approval') await consumeApproval(tx, orgId, input.approvalId!, { type: 'return', refType: 'order', refId: String(o.id), amountCents: total, staffId: staff!.staffId });
     const { number } = await allocate(tx, orgId, 'return');
     const [{ id: returnId }] = await tx.insert(returns).values({
@@ -201,6 +217,20 @@ export async function completeReturn(actor: Actor, returnId: number, input: Comp
       await tx.insert(payments).values({ organisationId: actor.organisationId, orderId: o.id, method, tender: orig?.tender ?? null, kind: 'refund', amountCents: -refund, reference: r.number, status: 'captured', cashSessionId, staffId: actor.staffId, createdAt: new Date() });
       const paid = o.paidCents - refund;
       await tx.update(orders).set({ paidCents: paid, paymentStatus: paid <= 0 ? 'refunded' : 'partially_refunded' }).where(eq(orders.id, o.id));
+    }
+    // A bank transfer still awaited follows what is owed after the return, so the order page and the bank match
+    // ask for $59.70, not the original $79.60 (QA loop 2026-12-03, O2-4). Worked out as the order page does.
+    if (!onTerms) {
+      const after = await tx.select().from(orderLines).where(eq(orderLines.orderId, o.id));
+      const back = after.reduce((n, l) => n + (l.returned ? Math.round(((l.totalCents + l.taxCents) * l.returned) / l.quantity) : 0), 0);
+      const [now] = await tx.select({ paid: orders.paidCents }).from(orders).where(eq(orders.id, o.id));
+      let left = Math.max(0, o.totalCents - back - now.paid);
+      const waiting = await tx.select().from(payments).where(and(eq(payments.orderId, o.id), eq(payments.status, 'awaiting'), eq(payments.method, 'bank_transfer'))).orderBy(asc(payments.id));
+      for (const p of waiting) {
+        const amount = Math.min(p.amountCents, left);
+        left -= amount;
+        if (amount !== p.amountCents) await tx.update(payments).set(amount > 0 ? { amountCents: amount } : { status: 'refunded' }).where(eq(payments.id, p.id));
+      }
     }
     // The return keeps what it actually paid back (or put into the exchange), which the journal posts (29 Nov test, R2-M1)
     await tx.update(returns).set({ status: 'closed', closedAt: new Date(), decidedBy: actor.staffId, exchangeOrderId, refundCents: refundPaid }).where(eq(returns.id, r.id));

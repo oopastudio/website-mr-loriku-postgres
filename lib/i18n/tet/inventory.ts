@@ -474,4 +474,7 @@ export const inventory: Record<string, string> = {
   'That is more than 100,000 units in one change. Check the quantity; for a large delivery, receive it on a purchase order.': 'Ne’e liu unidade 100,000 iha mudansa ida. Haree kuantidade; ba entrega boot, simu iha orden kompra.',
   'Lead time {n} days': 'Tempu entrega loron {n}',
   '{n} days of cover': 'Loron kobertura {n}',
+  // QA loop 2026-12-03, loop 2 (O2-10, O2-11)
+  'Enter a whole number of units, like 2 or -3.': 'Hatama númeru unidade tomak, hanesan 2 ka -3.',
+  'This count was discarded, so it can’t change. Start a new count.': 'Kontajen ida-ne’e hasai tiha ona, entaun la bele muda. Hahú kontajen foun.',
 };
