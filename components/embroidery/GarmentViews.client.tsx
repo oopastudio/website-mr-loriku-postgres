@@ -6,6 +6,7 @@
 // the logo there; the chips under the views are the keyboard and screen-reader way to do the same.
 
 import { useEffect, useRef, useState } from 'react';
+import { placementCm, sizeFraction } from '@/lib/embroidery-shared';
 
 export type View = 'front' | 'back' | 'left' | 'right';
 type Shape = 'top' | 'cap';
@@ -19,17 +20,17 @@ const VIEWS: { id: View; label: string }[] = [
 // Where each position sits: view and centre in the 200 × 220 drawing
 const SPOTS: Record<Shape, Record<string, { view: View; x: number; y: number }>> = {
   top: {
-    'Left chest': { view: 'front', x: 124, y: 78 },
-    'Right chest': { view: 'front', x: 76, y: 78 },
+    'Left chest': { view: 'front', x: 122, y: 66 },
+    'Right chest': { view: 'front', x: 78, y: 66 },
     Chest: { view: 'front', x: 100, y: 78 },
     Pocket: { view: 'front', x: 100, y: 150 },
     Front: { view: 'front', x: 100, y: 110 },
-    Back: { view: 'back', x: 100, y: 105 },
-    'Back of neck': { view: 'back', x: 100, y: 48 },
-    'Left arm': { view: 'left', x: 108, y: 60 },
-    'Left sleeve': { view: 'left', x: 108, y: 60 },
-    'Right arm': { view: 'right', x: 92, y: 60 },
-    'Right sleeve': { view: 'right', x: 92, y: 60 },
+    Back: { view: 'back', x: 100, y: 92 },
+    'Back of neck': { view: 'back', x: 100, y: 46 },
+    'Left arm': { view: 'left', x: 101, y: 56 },
+    'Left sleeve': { view: 'left', x: 101, y: 56 },
+    'Right arm': { view: 'right', x: 99, y: 56 },
+    'Right sleeve': { view: 'right', x: 99, y: 56 },
   },
   cap: {
     Front: { view: 'front', x: 100, y: 95 },
@@ -46,60 +47,44 @@ export function Outline({ shape, view }: { shape: Shape; view: View }) {
     return <g transform={flip}><path d="M58 130 Q60 44 118 42 Q164 50 162 130 Z" /><path d="M58 124 L20 132 Q22 140 60 136 Z" className="is-shade" /></g>;
   }
   if (view === 'front' || view === 'back') {
-    // The polo as worn, seen from the front or the back: arms hang below short sleeves that angle down,
-    // turned-down collar, button placket on the front. Drawn in the same style as the side views.
+    // (Han, 3 Dec 2026: a cleaner mockup.) A flat technical sketch of a polo, as embroidery placement sheets draw
+    // it: no arms, short sleeves out at an angle with a hem band, set-in armhole seams, curved hem.
     const front = view === 'front';
     return (
       <>
-        {/* arms coming out of the sleeves */}
-        <path d="M28 94 Q24 130 30 162 Q36 176 46 172 Q54 168 54 156 Q56 126 58 98 Z" className="is-arm" />
-        <path d="M172 94 Q176 130 170 162 Q164 176 154 172 Q146 168 146 156 Q144 126 142 98 Z" className="is-arm" />
-        {/* torso with a curved hem; the back neckline sits higher */}
-        <path d={`M78 24 Q66 26 56 34 L60 84 Q56 140 58 204 Q100 212 142 204 Q144 140 140 84 L144 34 Q134 26 122 24 ${front ? 'Q100 34' : 'Q100 27'} 78 24 Z`} />
-        <path d="M59 195 Q100 203 141 195" className="is-line is-soft" />
-        {/* short sleeves with a hem band */}
-        <path d="M57 33 Q39 38 31 62 L23 94 Q42 103 62 97 L62 52 Q61 40 57 33 Z" className="is-sleeve" />
-        <path d="M143 33 Q161 38 169 62 L177 94 Q158 103 138 97 L138 52 Q139 40 143 33 Z" className="is-sleeve" />
-        <path d="M25 86 Q43 95 62 89" className="is-line" />
-        <path d="M175 86 Q157 95 138 89" className="is-line" />
-        <path d="M44 48 Q40 64 38 80" className="is-line is-soft" />
-        <path d="M156 48 Q160 64 162 80" className="is-line is-soft" />
+        <path d={`M80 26 Q66 30 52 40 L18 86 L42 100 L60 80 L58 200 Q100 207 142 200 L140 80 L158 100 L182 86 L148 40 Q134 30 120 26 ${front ? 'Q100 42' : 'Q100 31'} 80 26 Z`} />
+        <path d="M52 40 Q58 62 60 80" className="is-line" />
+        <path d="M148 40 Q142 62 140 80" className="is-line" />
+        <path d="M23 79 L46 93" className="is-line" />
+        <path d="M177 79 L154 93" className="is-line" />
+        <path d="M59 191 Q100 198 141 191" className="is-line is-soft" />
         {front ? (
           <>
-            {/* collar stand behind the neck, the two collar points, and the placket with its buttons */}
-            <path d="M78 24 Q100 14 122 24 Q100 31 78 24 Z" className="is-shade" />
-            <path d="M94 40 L94 76 L106 76 L106 40" className="is-line" />
-            <path d="M98.2 54 a1.8 1.8 0 1 0 3.6 0 a1.8 1.8 0 1 0 -3.6 0 Z" className="is-btn" />
-            <path d="M98.2 67 a1.8 1.8 0 1 0 3.6 0 a1.8 1.8 0 1 0 -3.6 0 Z" className="is-btn" />
-            <path d="M77 23 Q88 31 100 38 L88 50 Q78 38 73 27 Z" className="is-shade" />
-            <path d="M123 23 Q112 31 100 38 L112 50 Q122 38 127 27 Z" className="is-shade" />
+            <path d="M80 26 Q100 17 120 26 Q100 33 80 26 Z" className="is-shade" />
+            <path d="M95 40 L95 76 L105 76 L105 40" className="is-line" />
+            <path d="M98.4 53 a1.6 1.6 0 1 0 3.2 0 a1.6 1.6 0 1 0 -3.2 0 Z" className="is-btn" />
+            <path d="M98.4 65 a1.6 1.6 0 1 0 3.2 0 a1.6 1.6 0 1 0 -3.2 0 Z" className="is-btn" />
+            <path d="M80 26 Q90 34 100 41 L89 52 Q81 40 77 29 Z" className="is-shade" />
+            <path d="M120 26 Q110 34 100 41 L111 52 Q119 40 123 29 Z" className="is-shade" />
           </>
         ) : (
-          // the collar folded down over the back of the neck
-          <path d="M76 23 Q100 13 124 23 L126 31 Q100 39 74 31 Z" className="is-shade" />
+          <path d="M78 25 Q100 15 122 25 L123 33 Q100 40 77 33 Z" className="is-shade" />
         )}
       </>
     );
   }
-  // Side views: the shirt seen from the wearer's side, facing left (front edge on the left), with the short
-  // sleeve hanging from the shoulder and the arm coming out below it. The right side is the mirror image.
+  // Side views: the shirt from the wearer's side, front edge on the left, the short sleeve over the side seam.
+  // The right side is the mirror image.
   const flip = view === 'right' ? 'translate(200 0) scale(-1 1)' : undefined;
   return (
     <g transform={flip}>
-      {/* torso: chest curve at the front (left), back on the right, curved hem */}
-      <path d="M72 28 Q54 44 51 82 Q48 124 53 164 L55 204 Q102 213 149 204 L151 154 Q154 104 149 62 Q145 36 128 26 Q102 19 82 23 Q76 25 72 28 Z" />
-      <path d="M103 104 L103 206" className="is-line is-soft" />
-      <path d="M56 195 Q102 203 149 195" className="is-line is-soft" />
-      {/* turned-down polo collar, its point at the front */}
-      <path d="M74 30 Q82 13 104 12 Q124 13 133 26 L128 31 Q112 22 99 23 Q86 25 79 38 Z" className="is-shade" />
-      <path d="M74 30 L64 48 L80 39 Z" className="is-shade" />
-      {/* arm coming out of the sleeve */}
-      <path d="M86 96 Q108 103 129 97 Q127 130 121 160 Q115 176 103 174 Q92 172 90 160 Q86 130 86 96 Z" className="is-arm" />
-      {/* short sleeve: rounded at the shoulder, flaring to the opening */}
-      <path d="M88 30 Q106 17 123 29 Q135 54 141 91 Q108 104 75 95 Q79 58 88 30 Z" className="is-sleeve" />
-      <path d="M76 87 Q108 97 140 83" className="is-line" />
-      <path d="M95 44 Q99 62 96 80" className="is-line is-soft" />
-      <path d="M124 46 Q130 64 130 80" className="is-line is-soft" />
+      <path d="M84 24 Q76 26 72 42 L70 200 Q100 205 130 200 L128 42 Q125 27 116 24 Z" />
+      <path d="M100 96 L100 202" className="is-line is-soft" />
+      <path d="M71 191 Q100 196 129 191" className="is-line is-soft" />
+      <path d="M84 24 Q100 18 116 24 L117 31 Q100 26 83 31 Z" className="is-shade" />
+      <path d="M83 31 L75 44 L89 34 Z" className="is-shade" />
+      <path d="M86 29 Q100 21 114 29 Q120 58 123 90 Q101 97 79 90 Q82 58 86 29 Z" className="is-sleeve" />
+      <path d="M80 82 Q101 89 122 82" className="is-line" />
     </g>
   );
 }
@@ -139,8 +124,9 @@ function useAspects(urls: string[]) {
   return aspects;
 }
 
-export function GarmentViews({ shape, positions, logo, textAt, onToggle, labels, images, zoomAt, marks, textSample, onZoomOut }: {
+export function GarmentViews({ shape, garmentType = null, positions, logo, textAt, onToggle, labels, images, zoomAt, marks, textSample, onZoomOut }: {
   shape: Shape;
+  garmentType?: string | null; // for the real size of each spot's outline
   positions: string[]; // the positions the garment offers
   logo: string[]; // where the logo goes
   textAt: string | null; // where the text or names go
@@ -172,24 +158,29 @@ export function GarmentViews({ shape, positions, logo, textAt, onToggle, labels,
                   const s = spots[p];
                   const on = logo.includes(p);
                   const text = textAt === p;
-                  const real = big && marks?.[p] ? marks[p] * ACROSS[shape] : 0; // real-size width, in drawing units
+                  const real = marks?.[p] && (on || text) ? marks[p] * ACROSS[shape] : 0; // real size in every view (Han, 3 Dec 2026) // real-size width, in drawing units
                   if (real) {
                     const img = on ? images?.[p] : undefined;
                     const h = img ? real / (aspects[img] ?? 1) : on ? real * 0.6 : real * 0.22;
                     return (
-                      <g key={p} className={`ml-emb__mark${on ? ' is-on' : ''}${text ? ' is-text' : ''}`}>
+                      <g key={p} className={`ml-emb__mark${on ? ' is-on' : ''}${text ? ' is-text' : ''}`} onClick={big ? undefined : () => onToggle(p)} style={big ? undefined : { cursor: 'pointer' }}>
                         {img ? <image href={img} x={s.x - real / 2} y={s.y - h / 2} width={real} height={h} preserveAspectRatio="xMidYMid meet" />
                           : on ? <rect x={s.x - real / 2} y={s.y - h / 2} width={real} height={h} rx={1} />
                           : <text x={s.x} y={s.y + h * 0.35} fontSize={h} textAnchor="middle" textLength={real} lengthAdjust="spacingAndGlyphs">{textSample || 'Aa'}</text>}
                       </g>
                     );
                   }
+                  // (Han, 3 Dec 2026: the outline was oversized.) The dashed box is the area a logo is stitched in at
+                  // that spot, at real scale; a larger clear area around it keeps it easy to tap.
+                  const w = Math.max(10, sizeFraction(placementCm(100, p, garmentType), garmentType) * ACROSS[shape] * 0.85);
+                  const bh = w * 0.62;
                   return (
                     <g key={p} className={`ml-emb__spot${on ? ' is-on' : ''}${text ? ' is-text' : ''}`} onClick={big ? undefined : () => onToggle(p)}>
-                      <rect x={s.x - 17} y={s.y - 12} width={34} height={24} rx={6} />
-                      {on && images?.[p] && <image href={images[p]} x={s.x - 14} y={s.y - 9} width={28} height={18} preserveAspectRatio="xMidYMid meet" />}
-                      {on && labels?.[p] && <text className="ml-emb__spot-n" x={s.x + 17} y={s.y - 12} textAnchor="middle">{labels[p]}</text>}
-                      {text && <text x={s.x} y={s.y + (on ? 24 : 4)} textAnchor="middle">Aa</text>}
+                      <rect className="ml-emb__hit" x={s.x - Math.max(w, 30) / 2} y={s.y - Math.max(bh, 22) / 2} width={Math.max(w, 30)} height={Math.max(bh, 22)} />
+                      <rect x={s.x - w / 2} y={s.y - bh / 2} width={w} height={bh} rx={2.5} />
+                      {on && images?.[p] && <image href={images[p]} x={s.x - w / 2 + 1} y={s.y - bh / 2 + 1} width={w - 2} height={bh - 2} preserveAspectRatio="xMidYMid meet" />}
+                      {on && labels?.[p] && <text className="ml-emb__spot-n" x={s.x + w / 2} y={s.y - bh / 2} textAnchor="middle">{labels[p]}</text>}
+                      {text && <text x={s.x} y={s.y + (on ? bh / 2 + 10 : 3)} fontSize={Math.min(10, bh * 0.8)} textAnchor="middle">Aa</text>}
                     </g>
                   );
                 })}

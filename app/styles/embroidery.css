@@ -112,9 +112,10 @@
 .ml-emb__view svg path.is-line { fill: none; }
 .ml-emb__view figcaption { margin-top: 4px; font-size: 0.8125rem; font-weight: 600; }
 .ml-emb__spot { cursor: pointer; }
-.ml-emb__spot rect { fill: transparent; stroke: #b5b5b5; stroke-width: 1.5; stroke-dasharray: 4 3; }
-.ml-emb__spot:hover rect { stroke: #111; }
-.ml-emb__spot.is-on rect { fill: #e8501f; stroke: #e8501f; stroke-dasharray: none; }
+.ml-emb__spot rect { fill: transparent; stroke: #9a9a9a; stroke-width: 1.25; stroke-dasharray: 3 2; }
+.ml-emb__spot rect.ml-emb__hit { stroke: none; fill: transparent; } /* tap area (Han, 3 Dec 2026) */
+.ml-emb__spot:hover rect:not(.ml-emb__hit) { stroke: #111; }
+.ml-emb__spot.is-on rect:not(.ml-emb__hit) { fill: #e8501f; stroke: #e8501f; stroke-dasharray: none; }
 .ml-emb__spot text { fill: #111; font-size: 13px; font-weight: 700; pointer-events: none; }
 .ml-emb__key { display: inline-grid; place-items: center; width: 22px; height: 16px; margin: 0 4px 0 8px; border-radius: 4px; vertical-align: -3px; font-size: 10px; font-weight: 700; color: #111; }
 .ml-emb__key:first-child { margin-left: 0; }
@@ -169,7 +170,7 @@
 .ml-emb__file-input { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
 .ml-emb__add-logo { width: auto; align-self: flex-start; min-height: 44px; margin: 0; padding: 0 24px; }
 .ml-emb__chip small { font-size: 0.75rem; opacity: .7; }
-.ml-emb__spot.is-on:has(image) rect { fill: #fff; stroke: #e8501f; }
+.ml-emb__spot.is-on:has(image) rect:not(.ml-emb__hit) { fill: #fff; stroke: #e8501f; }
 .ml-emb__spot text.ml-emb__spot-n { fill: #fff; stroke: #e8501f; stroke-width: 5px; paint-order: stroke; font-size: 11px; }
 
 /* Embroidery order lines in the cart: fixed quantity instead of +/− (Han, 3 Dec 2026) */

@@ -454,7 +454,7 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
           <h2 id="emb-s2">Your design</h2>
           {shape && (
             <div className="ml-emb__preview">
-              <GarmentViews shape={shape} positions={allPositions} logo={positions} textAt={textOn || textMode !== 'none' ? textAt : null} onToggle={(p) => logoOn && togglePos(p)}
+              <GarmentViews shape={shape} garmentType={garmentType} positions={allPositions} logo={positions} textAt={textOn || textMode !== 'none' ? textAt : null} onToggle={(p) => logoOn && togglePos(p)}
                 labels={many ? Object.fromEntries(logos.flatMap((l, k) => l.positions.map((p) => [p, String(k + 1)]))) : undefined}
                 images={Object.fromEntries(logos.flatMap((l) => (l.preview ? l.positions.map((p) => [p, l.preview!]) : [])))}
                 zoomAt={zoomAt} marks={marks} textSample={textMode === 'same' ? text.trim() : textMode === 'each' ? filled[0]?.name : ''} onZoomOut={() => setZoom(null)} />
