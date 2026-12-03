@@ -1,5 +1,4 @@
 import { redirect } from 'next/navigation';
-import { LangSwitch } from '@/components/portal/LangSwitch';
 import { requireCustomer } from '@/lib/auth/customer';
 import { portalLang, portalTr, sessionLang } from '@/lib/i18n/portal';
 import { buyerOf } from '@/modules/orders/checkout';
@@ -26,7 +25,6 @@ export default async function MyPricesPage() {
           <h1 className="ml-portal__title">{tr('My special prices')}</h1>
           <p className="ml-portal__sub">{s.company?.name ?? s.account.name} · <a href="/account">{tr('Back to your account')}</a></p>
         </div>
-        <LangSwitch lang={tr.lang} back="/account/prices" />
       </div>
       {rows.length ? (
         <section className="ml-portal__card" aria-label={tr('My special prices')}>

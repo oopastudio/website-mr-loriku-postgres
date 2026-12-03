@@ -1,21 +1,16 @@
 import 'server-only';
-import { cookies } from 'next/headers';
-import { isLang, type Lang } from './index';
+import type { Lang } from './index';
 import { TET } from './tet';
 import { portal } from './tet/portal';
 import { makeTrFrom, type Tr } from './tr-core';
 
-// The customer portal's language (29 Nov round 2, R2-L7): /account, /checkout, /quote, /proof and the order
-// page. English for every account, like the rest of the public site; a customer can switch to Tetun with
-// the language link (cookie ml_lang).
+// The customer portal's language: /account, /checkout, /quote, /proof and the order page.
+// English only for every customer; the Tetun switch is gone (Han, 4 Dec 2026). Staff screens keep Tetun.
 
-export const PORTAL_LANG_COOKIE = 'ml_lang';
 const DICT: Record<string, string> = { ...TET, ...portal };
 
 export async function portalLang(recordLang?: string | null): Promise<Lang> {
-  const chosen = (await cookies()).get(PORTAL_LANG_COOKIE)?.value;
-  if (isLang(chosen)) return chosen;
-  void recordLang; // English for everyone unless they pick Tetun with the language link (Han, 30 Nov)
+  void recordLang;
   return 'en';
 }
 

@@ -34,6 +34,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
           <h1 className="ml-portal__title">{a.name === a.phone || a.name === a.email ? tr('Your account') : a.name}</h1>
           <p className="ml-portal__sub">{s.company ? s.company.name : a.phone ?? a.email} · {a.code}</p>
         </div>
+        <div className="ml-portal__actions"><form action={signOutAction}><button className="ml-portal__btn">{tr('Sign out')}</button></form></div>
       </div>
       {sp.ok && <p className="ml-portal__msg" role="status">{tr.msg(sp.ok)}</p>}
       {sp.error && <p className="ml-portal__msg ml-portal__msg--bad" role="alert">{tr.msg(sp.error)}</p>}
@@ -153,8 +154,6 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
           </section>
         </div>
       </div>
-      {/* Sign out as a plain link at the bottom; no language switch (Han, 4 Dec 2026) */}
-      <form action={signOutAction} className="ml-portal__signout"><button>{tr('Sign out')}</button></form>
     </div>
   );
 }

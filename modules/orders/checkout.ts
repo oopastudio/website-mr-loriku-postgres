@@ -330,7 +330,7 @@ export async function placeOrder(session: CustomerSession | null, input: Checkou
       customerName: input.name.trim(), customerPhone: phone, customerEmail: input.email!.trim().toLowerCase(), accountId: session?.account.id ?? null, companyId: buyer.companyId,
       addressId: input.addressId ?? null, clientPo: input.clientPo?.trim() || null, quoteId: input.quoteId ?? null, tenderId: input.tenderId ?? null, approval, paymentMethod: input.paymentMethod,
       fulfilment: input.fulfilment, pickupSlotId: input.fulfilment === 'pickup' ? input.pickupSlotId ?? null : null, pickupCode, deliveryZoneId: zoneId, deliveryAddress, deliveryFeeCents: feeCents,
-      depositDueCents: deposit.cents, depositRuleId: deposit.ruleId, promotionCodes: promo.applied.filter((a) => a.code).map((a) => a.code!), language: input.language === 'en' ? 'en' : 'tet',
+      depositDueCents: deposit.cents, depositRuleId: deposit.ruleId, promotionCodes: promo.applied.filter((a) => a.code).map((a) => a.code!), language: 'en', // English only for customers (Han, 4 Dec 2026)
       subtotalCents: subtotal, discountCents: promo.discountCents, taxCents: tax, totalCents: total, note: input.note?.trim() || null, createdAt: new Date(),
       ...(total === 0 ? { paymentStatus: 'paid' } : {}), // nothing to pay is paid (QA loop 2026-12-03, B5-6)
     }).$returningId();

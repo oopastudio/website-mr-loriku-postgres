@@ -275,7 +275,3 @@ button.ml-acct__forgot { padding: 0; border: 0; background: none; font: inherit;
   .ml-portal__table .ml-portal__state { white-space: normal; }
   .ml-portal__table { font-size: 0.875rem; }
 }
-/* Sign out: a plain link at the bottom of the account page (Han, 4 Dec 2026) */
-.ml-portal__signout { margin-top: 32px; }
-.ml-portal__signout button { background: none; border: 0; padding: 12px 0; min-height: 44px; font: inherit; color: #111; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
-.ml-portal__signout button:hover { color: #555; }

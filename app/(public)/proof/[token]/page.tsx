@@ -1,5 +1,4 @@
 import { eq } from 'drizzle-orm';
-import { LangSwitch } from '@/components/portal/LangSwitch';
 import { withOrg } from '@/lib/db/client';
 import { portalLang, portalTr } from '@/lib/i18n/portal';
 import { isLink, jobByProofToken } from '@/modules/orders/jobs';
@@ -40,7 +39,6 @@ export default async function ProofPage({ params, searchParams }: { params: Prom
           <h1 className="ml-portal__title">{tr('Check your design')}</h1>
           <p className="ml-portal__sub">{tr('{service} for order {number}', { service: tr(SERVICE[j.service as keyof typeof SERVICE] ?? j.service), number: r.orderNumber })} · {j.number}</p>
         </div>
-        <LangSwitch lang={tr.lang} back={`/proof/${encodeURIComponent(token)}`} />
       </div>
       {sp.ok && <p className="ml-portal__msg" role="status">{tr.msg(sp.ok)}</p>}
       {sp.error && <p className="ml-portal__msg ml-portal__msg--bad" role="alert">{tr.msg(sp.error)}</p>}

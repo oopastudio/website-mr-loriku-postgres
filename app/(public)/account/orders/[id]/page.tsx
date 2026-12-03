@@ -1,6 +1,5 @@
 import { notFound } from 'next/navigation';
 import { OrderDetail } from '@/components/portal/OrderDetail';
-import { LangSwitch } from '@/components/portal/LangSwitch';
 import { requireCustomer } from '@/lib/auth/customer';
 import { portalLang, portalTr, sessionLang } from '@/lib/i18n/portal';
 import { withOrg } from '@/lib/db/client';
@@ -26,7 +25,7 @@ export default async function AccountOrderPage({ params, searchParams }: { param
   return (
     <>
       <div className="ml-portal" style={{ paddingBottom: 0 }} lang={tr.lang}>
-        <div className="ml-portal__actions" style={{ justifyContent: 'space-between' }}><a href="/account">← {tr('Your account')}</a><LangSwitch lang={tr.lang} back={`/account/orders/${id}`} /></div>
+        <div className="ml-portal__actions" style={{ justifyContent: 'space-between' }}><a href="/account">← {tr('Your account')}</a></div>
         {sp.ok && <p className="ml-portal__msg" role="status">{tr.msg(sp.ok)}</p>}
         {sp.error && <p className="ml-portal__msg ml-portal__msg--bad" role="alert">{tr.msg(sp.error)}</p>}
       </div>

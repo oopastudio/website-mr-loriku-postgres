@@ -1,5 +1,4 @@
 import { notFound } from 'next/navigation';
-import { LangSwitch } from '@/components/portal/LangSwitch';
 import { portalLang, portalTr } from '@/lib/i18n/portal';
 import { customerNote, quoteByToken } from '@/modules/orders/quotes';
 import { acceptQuoteAction, declineQuoteAction } from './actions';
@@ -35,7 +34,6 @@ export default async function QuotePage({ params, searchParams }: { params: Prom
           <h1 className="ml-portal__title">{tr('Quote {number}', { number: quote.number })}{quote.version > 1 ? ` ${tr('(version {n})', { n: quote.version })}` : ''}</h1>
           <p className="ml-portal__sub">{(q.companyName ?? quote.customerName) ? `${tr('For {name}', { name: (q.companyName ?? quote.customerName)! })} · ` : ''}{tr('Valid until {date}', { date: dayOf(quote.validUntil, tr.lang) })}</p>
         </div>
-        <LangSwitch lang={tr.lang} back={`/quote/${encodeURIComponent(token)}`} />
       </div>
       {sp.ok && <p className="ml-portal__msg" role="status">{tr.msg(sp.ok)}</p>}
       {sp.error && <p className="ml-portal__msg ml-portal__msg--bad" role="alert">{tr.msg(sp.error)}</p>}

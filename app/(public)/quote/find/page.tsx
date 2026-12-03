@@ -1,4 +1,3 @@
-import { LangSwitch } from '@/components/portal/LangSwitch';
 import { portalLang, portalTr } from '@/lib/i18n/portal';
 import { findQuoteAction } from './actions';
 
@@ -16,7 +15,6 @@ export default async function FindQuotePage({ searchParams }: { searchParams: Pr
           <h1 className="ml-portal__title">{tr('Find my quote')}</h1>
           <p className="ml-portal__sub">{tr('Lost the email with your quote? We’ll send the link again.')}</p>
         </div>
-        <LangSwitch lang={tr.lang} back="/quote/find" />
       </div>
       {sp.ok && <p className="ml-portal__msg" role="status">{tr.msg(sp.ok)}</p>}
       {sp.error && <p className="ml-portal__msg ml-portal__msg--bad" role="alert">{tr.msg(sp.error)}</p>}
