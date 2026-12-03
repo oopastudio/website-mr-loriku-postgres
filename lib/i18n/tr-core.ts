@@ -25,7 +25,10 @@ function compiled(dict: Record<string, string>) {
 }
 
 /** A translator over one dictionary. Client components pass only the area files they need. */
-export function makeTrFrom(lang: Lang, dict: Record<string, string>): Tr {
+export function makeTrFrom(chosen: Lang, dict: Record<string, string>): Tr {
+  // English only, for staff and customers alike (Han, 4 Dec 2026); the Tetun dictionaries stay unused
+  void chosen;
+  const lang = 'en' as Lang;
   const tr = ((en: string, vars?: Vars) => fill(lang === 'en' ? en : dict[en] ?? en, vars)) as Tr;
   tr.lang = lang;
   tr.msg = (text: string) => {

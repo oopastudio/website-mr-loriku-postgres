@@ -36,15 +36,12 @@ describe('back-office Tetun', () => {
     expect(bad).toEqual([]);
   });
 
-  it('translates finished messages, with their variable parts', () => {
+  // English only for staff and customers (Han, 4 Dec 2026): even a Tetun choice reads English
+  it('shows English whatever language is stored', () => {
     const tr = makeTr('tet');
-    expect(tr('Save changes')).toBe('Rai mudansa');
-    expect(tr('Page {n}', { n: 2 })).toBe('Pájina 2');
-    expect(tr.msg('Page 3')).toBe('Pájina 3');
-    expect(tr.msg('Something only the English has')).toBe('Something only the English has');
-    expect(tr.msg('Send it to the supplier.')).toBe('Haruka ba fornesedór.');
-    expect(tr.msg('PO-26-0001 approved')).toBe('PO-26-0001 aprova ona');
-    expect(tr.msg('Goods were all approved')).toBe('Goods were all approved');
-    expect(makeTr('en')('Save changes')).toBe('Save changes');
+    expect(tr.lang).toBe('en');
+    expect(tr('Save changes')).toBe('Save changes');
+    expect(tr('Page {n}', { n: 2 })).toBe('Page 2');
+    expect(tr.msg('PO-26-0001 approved')).toBe('PO-26-0001 approved');
   });
 });

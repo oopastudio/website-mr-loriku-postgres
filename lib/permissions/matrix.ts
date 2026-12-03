@@ -119,4 +119,4 @@ export function effectOf(c: Cell): Effect {
 }
 
 /** A role's name in the person's language (Tetun unless they chose English). */
-export const roleName = (role: string, language?: string | null) => ROLE_NAMES[role as RoleKey]?.[language === 'en' ? 'en' : 'tet'] ?? role;
+export const roleName = (role: string, language?: string | null) => ROLE_NAMES[role as RoleKey]?.[(void language, 'en')] ?? role; // English only (Han, 4 Dec 2026)

@@ -2,11 +2,10 @@ import { cookies, headers } from 'next/headers';
 import { requireStaff } from '@/lib/auth/staff';
 import { can, type Actor } from '@/lib/permissions';
 import { ROLE_NAMES } from '@/lib/permissions/matrix';
-import { isLang, translator, type Key } from '@/lib/i18n';
+import { translator, type Key } from '@/lib/i18n';
 import { trFor } from '@/lib/i18n/tr';
 import type { Permission } from '@/lib/permissions/matrix';
 import { signOutAction } from '../auth-actions';
-import { switchLanguageAction } from './actions';
 import { canAccounts, canBills, canCounts, canDockets, canInsights, canReorder, canReplenishment, canRoles, canTransfers } from './access';
 import { canPurchasing } from './purchasing/data';
 import { Shell, type IconName, type NavItem, type NavSection } from './Shell';
@@ -101,7 +100,7 @@ const BOTTOM: Entry[] = [
 
 export default async function AdminAppLayout({ children }: { children: React.ReactNode }) {
   const s = await requireStaff();
-  const lang = isLang(s.staff.language) ? s.staff.language : 'tet';
+  const lang = 'en' as const; // English only (Han, 4 Dec 2026)
   const t = translator(lang);
   const tr = trFor(lang);
   const path = (await headers()).get('x-pathname') ?? '/admin';
@@ -140,9 +139,7 @@ export default async function AdminAppLayout({ children }: { children: React.Rea
       initialCollapsed={collapsed}
       user={{ name: s.staff.name, initials, role: roleNames.join(', ') || s.staff.code, unread }}
       labels={{ notifications: t('nav.notifications'), website: t('nav.website'), signOut: t('auth.sign_out'), language: t('lang.switch_long'), menu: t('nav.menu'), collapse: t('nav.collapse'), close: tr('Close'), nav: tr('Back office'), home: tr('Mr. Loriku back office'), newCount: tr('{n} new'), unreadCount: tr('{n} unread'), skip: tr('Skip to content') }}
-      nextLang={lang === 'tet' ? 'en' : 'tet'}
       signOut={signOutAction}
-      switchLanguage={switchLanguageAction}
     >
       {children}
     </Shell>

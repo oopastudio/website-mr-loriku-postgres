@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import {
-  BarChart3, Bell, Boxes, ChevronsUpDown, Landmark, Lock, CircleCheckBig, Receipt, Wallet, ClipboardCheck, ExternalLink, FolderTree, History, Languages, Package, LayoutDashboard, LogOut, Menu, MonitorSmartphone,
+  BarChart3, Bell, Boxes, ChevronsUpDown, Landmark, Lock, CircleCheckBig, Receipt, Wallet, ClipboardCheck, ExternalLink, FolderTree, History, Package, LayoutDashboard, LogOut, Menu, MonitorSmartphone,
   PanelLeft, ScrollText, Settings, ShieldCheck, Users, X, Truck, FileText, Undo2, ArrowLeftRight, RefreshCw, Building2, Coins, FileDown, ShoppingCart, FileSignature, PackageCheck, RotateCcw, Scissors, BadgePercent, Gavel, Ship, CalendarClock, TrendingUp, RefreshCcwDot, ChartLine, UserRound, type LucideIcon,
   Mail,
 } from 'lucide-react';
@@ -24,9 +24,7 @@ type Props = {
   user: { name: string; initials: string; role: string; unread: number };
   // newCount and unreadCount keep a {n} for the number
   labels: { notifications: string; website: string; signOut: string; language: string; menu: string; collapse: string; close: string; nav: string; home: string; newCount: string; unreadCount: string; skip: string };
-  nextLang: string;
   signOut: (f: FormData) => void;
-  switchLanguage: (f: FormData) => void;
   children: React.ReactNode;
 };
 
@@ -36,7 +34,7 @@ const isCurrent = (href: string, path: string, all: string[]) => {
   return match(href) && !all.some((h) => h !== href && h.startsWith(`${href}/`) && match(h));
 };
 
-export function Shell({ sections, bottom, path, initialCollapsed, user, labels, nextLang, signOut, switchLanguage, children }: Props) {
+export function Shell({ sections, bottom, path, initialCollapsed, user, labels, signOut, children }: Props) {
   const [collapsed, setCollapsed] = useState(initialCollapsed);
   const [open, setOpen] = useState(false); // phone drawer
 
@@ -145,14 +143,6 @@ export function Shell({ sections, bottom, path, initialCollapsed, user, labels, 
                 <ExternalLink size={20} strokeWidth={2} aria-hidden />
                 <span>{labels.website}</span>
               </a>
-              <form action={switchLanguage}>
-                <input type="hidden" name="lang" value={nextLang} />
-                <input type="hidden" name="back" value={path} />
-                <button className="adm-nav-link">
-                  <Languages size={20} strokeWidth={2} aria-hidden />
-                  <span>{labels.language}</span>
-                </button>
-              </form>
               <hr />
               <form action={signOut}>
                 <button className="adm-nav-link">

@@ -90,7 +90,7 @@ const TENDER_LABEL: Record<string, string> = { cash: 'Cash', bank_transfer: 'Ban
 
 // Till text in the signed-in staff member's language; Tetun before anyone signs in
 const DICT = { ...common, ...tillDict, ...messages };
-const trFor = (language?: string) => makeTrFrom(language === 'en' ? 'en' : 'tet', DICT);
+const trFor = (language?: string) => makeTrFrom((void language, 'en'), DICT);
 const TrContext = createContext<Tr>(trFor());
 const useTr = () => useContext(TrContext);
 

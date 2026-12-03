@@ -55,7 +55,7 @@ export default async function StaffDetail({ params, searchParams }: { params: Pr
       <div className="adm-grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))' }}>
         <div className="adm-card">
           <h2 style={{ marginTop: 0 }}>{tr('Details')}</h2>
-          <p>{p.email}<br />{tr('Language:')} {p.language === 'en' ? 'English' : 'Tetun'}<br />
+          <p>{p.email}<br />
             {tr('Two-factor:')} {p.totpEnabledAt ? tr('on since {date}', { date: fmtDate(p.totpEnabledAt, tr.lang) }) : tr('not set up yet')}<br />
             {tr('Till PIN:')} {p.pinHash ? tr('set') : tr('not set')}<br />{tr('Last sign-in:')} {fmtDate(p.lastLoginAt, tr.lang)}</p>
         </div>

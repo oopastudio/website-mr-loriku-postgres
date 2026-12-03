@@ -4,7 +4,7 @@
 
 export const LANGS = ['tet', 'en'] as const;
 export type Lang = (typeof LANGS)[number];
-export const DEFAULT_LANG: Lang = 'tet';
+export const DEFAULT_LANG: Lang = 'en'; // English only (Han, 4 Dec 2026)
 
 const en = {
   'nav.dashboard': 'Home',
@@ -175,5 +175,5 @@ const tet: Record<Key, string> = {
 const DICTS: Record<Lang, Record<Key, string>> = { en, tet };
 
 export const isLang = (v: unknown): v is Lang => LANGS.includes(v as Lang);
-export const t = (lang: Lang, key: Key) => DICTS[lang][key] ?? en[key];
+export const t = (lang: Lang, key: Key) => { void DICTS; void lang; return en[key]; }; // English only (Han, 4 Dec 2026)
 export const translator = (lang: Lang) => (key: Key) => t(lang, key);

@@ -5,7 +5,7 @@ import { and, desc, eq, gt, inArray, isNull, sql } from 'drizzle-orm';
 import { requireStaff } from '@/lib/auth/staff';
 import { rowsOf, withOrg } from '@/lib/db/client';
 import { can } from '@/lib/permissions';
-import { isLang, translator } from '@/lib/i18n';
+import { translator } from '@/lib/i18n';
 import { staffTr } from '@/lib/i18n/server';
 import { auditEvents } from '@/lib/audit/schema';
 import { outbox } from '@/lib/outbox/schema';
@@ -42,7 +42,7 @@ type TenderRow = { id: number; number: string; title: string; status: string; de
 
 export default async function Dashboard() {
   const s = await requireStaff();
-  const t = translator(isLang(s.staff.language) ? s.staff.language : 'tet');
+  const t = translator('en');
   const tr = await staffTr();
   const TENDER_STATUS: Record<string, string> = { open: tr('Open'), preparing: tr('Preparing'), submitted: tr('Submitted'), won: tr('Won'), delivering: tr('Delivering') };
   const has = (...r: string[]) => s.actor.roles.some((x) => r.includes(x.role));

@@ -80,7 +80,7 @@ export async function createStaff(actor: Actor, input: NewStaff, ctx: { ip?: str
     if (dupe) throw new InputError('A staff member already uses that email.');
     if (pin.pinLookup) await assertPinFree(tx, pin.pinLookup);
     const { number: code } = await allocate(tx, actor.organisationId, 'staff');
-    const [{ id: newId }] = await tx.insert(staff).values({ organisationId: actor.organisationId, code, name: input.name.trim(), email, passwordHash, ...pin, language: input.language ?? 'tet' }).$returningId();
+    const [{ id: newId }] = await tx.insert(staff).values({ organisationId: actor.organisationId, code, name: input.name.trim(), email, passwordHash, ...pin, language: input.language ?? 'en' }).$returningId();
     const [s] = await tx.select().from(staff).where(eq(staff.id, newId));
     await tx.insert(staffRoles).values({ organisationId: actor.organisationId, staffId: s.id, roleId: await roleId(tx, input.role), locationId: input.locationId });
     await writeAudit(tx, { organisationId: actor.organisationId, action: 'staff.create', actorStaffId: actor.staffId, entityType: 'staff', entityId: s.id, after: { code, name: s.name, email, role: input.role, locationId: input.locationId }, ip: ctx.ip });

@@ -3,13 +3,12 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { clientIp, requireStaff } from '@/lib/auth/staff';
-import { isLang } from '@/lib/i18n';
 import { PermissionDenied } from '@/lib/permissions';
 import { ROLES, type RoleKey } from '@/lib/permissions/matrix';
 import { SETTINGS, SETTING_KEYS, type SettingDef, type SettingKey } from '@/lib/settings/defaults';
 import { moneyCents } from '@/lib/money-input';
 import {
-  assignRole, createStaff, deactivateStaff, InputError, registerDevice, removeRole, resetCredentials, parseSetting, revokeDevice, setLanguage, updateSetting,
+  assignRole, createStaff, deactivateStaff, InputError, registerDevice, removeRole, resetCredentials, parseSetting, revokeDevice, updateSetting,
 } from '@/modules/identity/admin';
 
 // Thin wrappers: read the form, call the module (which checks permissions and writes the audit row),
@@ -41,7 +40,7 @@ export async function createStaffAction(f: FormData) {
   const { actor } = await requireStaff();
   let id: number;
   try {
-    const s = await createStaff(actor, { name: str(f, 'name'), email: str(f, 'email'), password: String(f.get('password') ?? ''), language: str(f, 'language') === 'en' ? 'en' : 'tet', role: role(f), locationId: loc(f) }, { ip: await clientIp() });
+    const s = await createStaff(actor, { name: str(f, 'name'), email: str(f, 'email'), password: String(f.get('password') ?? ''), language: 'en', role: role(f), locationId: loc(f) }, { ip: await clientIp() });
     id = s.id;
   } catch (e) {
     if (e instanceof PermissionDenied) redirect('/admin/staff/new?error=not_allowed');
@@ -127,12 +126,4 @@ export async function updateSettingsAction(f: FormData) {
     for (const key of keys) parseSetting(key as SettingKey, raw.get(key)!);
     for (const key of keys) await updateSetting(actor, key as SettingKey, raw.get(key)!, { ip });
   });
-}
-
-export async function switchLanguageAction(f: FormData) {
-  const { actor } = await requireStaff();
-  const lang = f.get('lang');
-  if (isLang(lang)) await setLanguage(actor, lang);
-  const to = str(f, 'back');
-  redirect(to.startsWith('/admin') ? to : '/admin');
 }
