@@ -20,6 +20,7 @@ import { requireOpenPeriod, requireRecentDay } from '@/modules/finance/periods';
 import { bucketOf, type Aged } from '@/modules/purchasing/payables';
 import { settingNumber } from '@/modules/purchasing/service';
 import { companies, creditNotes, customerAllocations, customerPayments, invoiceLines, invoices, type Company } from './schema';
+import { MONEY_MAX_CENTS } from '@/lib/money-input';
 
 export class AccountsError extends Error {
   readonly status = 400;
@@ -35,6 +36,8 @@ function checkCredit(input: { paymentTermsDays: number; creditLimitCents: number
   if (!Number.isInteger(input.paymentTermsDays) || input.paymentTermsDays < 0 || input.paymentTermsDays > 365) fail('Enter the payment terms as whole days from 0 to 365.');
   if (!Number.isSafeInteger(input.creditLimitCents)) fail('Enter the credit limit like 500.00.');
   if (input.creditLimitCents < 0) fail('The credit limit can’t be negative. Enter 0 or leave it blank if they can’t buy on account.');
+  // One extra zero gave a $1 trillion limit (QA loop 2026-12-03, B5-3)
+  if (input.creditLimitCents > MONEY_MAX_CENTS) fail('The credit limit can be up to $1,000,000.00. Check the amount.');
 }
 
 export async function createCompany(actor: Actor, input: CompanyInput, ctx: { ip?: string | null } = {}) {
@@ -98,6 +101,16 @@ export async function balanceOf(tx: Tx, companyId: number) {
          - (select coalesce(sum(amount_cents - allocated_cents), 0) from credit_notes where company_id = ${companyId})
          - (select coalesce(sum(amount_cents - allocated_cents), 0) from customer_payments where company_id = ${companyId}) as balance`));
   return Number(r?.balance ?? 0);
+}
+
+/** What open on-account orders will still add to the balance: each open order on terms (not declined), less what
+ *  has already been invoiced for it. balanceOf counts invoices only, so without this an account could place any
+ *  number of orders on terms before the first invoice (QA loop 2026-12-03, W5-2). */
+export async function openOnAccountCents(tx: Tx, companyId: number) {
+  const [r] = rowsOf<{ open: string }>(await tx.execute(sql`
+    select coalesce(sum(greatest(o.total_cents - o.paid_cents - coalesce((select sum(i.total_cents) from invoices i where i.order_id = o.id and i.status <> 'void'), 0), 0)), 0) as open
+      from orders o where o.company_id = ${companyId} and o.payment_method = 'terms' and o.status = 'open' and o.approval <> 'rejected'`));
+  return Number(r?.open ?? 0);
 }
 
 /** Whether new invoices on terms are blocked, and why. */

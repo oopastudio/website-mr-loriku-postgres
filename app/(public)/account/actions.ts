@@ -42,7 +42,7 @@ export async function cancelOrderAction(f: FormData) {
 export async function requestReturnAction(f: FormData) {
   const s = await requireCustomer();
   const id = Number(str(f, 'orderId'));
-  const lines = [...f.keys()].filter((k) => k.startsWith('qty_')).map((k) => ({ orderLineId: Number(k.slice(4)), quantity: Number(str(f, k) || 0), reason: (str(f, `reason_${k.slice(4)}`) || 'change_of_mind') as ReturnReason })).filter((l) => l.quantity > 0);
+  const lines = [...f.keys()].filter((k) => k.startsWith('qty_')).map((k) => ({ orderLineId: Number(k.slice(4)), quantity: Number(str(f, k) || 0), reason: str(f, `reason_${k.slice(4)}`) as ReturnReason /* no default: createReturn asks for one (QA loop 2026-12-03, W5-10) */ })).filter((l) => l.quantity > 0);
   const refundTo = str(f, 'refundTo') === 'store_credit' ? 'store_credit' : 'original';
   await run(`/account/orders/${id}`, 'Return requested. We’ll email you about bringing the items in.', () => createReturn({ customer: s }, { orderId: id, lines, refundTo, note: str(f, 'note') }));
 }

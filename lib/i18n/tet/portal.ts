@@ -244,4 +244,11 @@ export const portal: Record<string, string> = {
   'Buying for a business?': 'Sosa ba negósiu ida?',
   'Companies, schools, government offices and resellers can apply for an account with business prices. Use a work email that is not already used for this account.': 'Kompañia, eskola, ofísiu governu no revendedór bele husu konta ho presu negósiu. Uza email serbisu nian ne’ebé seidauk uza ba konta ida-ne’e.',
   'Apply for a business account': 'Husu konta negósiu',
+  // QA loop 2026-12-03, iteration 5 (W5)
+  'Refunded': 'Osan fila ona',
+  'Refunded as store credit': 'Fila hanesan kréditu loja',
+  'We send the refund to your bank account by transfer, with {number} in the reference. If we don’t have your account details, we contact you.': 'Ami haruka osan fila ba ita-nia konta banku liuhosi transferénsia, ho {number} iha referénsia. Se ami la iha ita-nia detalle konta, ami kontaktu ita.',
+  'Waiting for our approval': 'Hein ami-nia aprovasaun',
+  'This order takes your account over its credit limit, or your account has overdue invoices, so we check it before we prepare it. We email you when it is approved. To speed it up, pay your open invoices or WhatsApp us.': 'Orden ida-ne’e halo ita-nia konta liu ninia limite kréditu, ka ita-nia konta iha fatura ne’ebé liu prazu, entaun ami haree uluk molok prepara. Ami haruka email bainhira aprova ona. Atu lalais liu, selu ita-nia fatura ne’ebé sei loke ka WhatsApp ami.',
+  'Choose a reason': 'Hili razaun ida',
 };

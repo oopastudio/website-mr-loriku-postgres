@@ -251,4 +251,8 @@ export const till: Record<string, string> = {
   'A transfer reference needs at least 4 letters or digits, as on the customer’s bank slip. Without one, leave it blank: the sale waits for the bank statement.': 'Referénsia transferénsia presiza letra ka númeru 4 ka liu, hanesan iha kliente nia talaun banku. Se la iha, husik mamuk: venda hein ekstratu banku.',
   'Void sale': 'Anula venda',
   'Refused, not recorded': 'Rejeita ona, la rejista',
+
+  // QA loop 2026-12-03, iteration 5 (B5)
+  'No wallet reference: this payment waits until it is checked, and the sale shows unpaid until then.': 'La iha referénsia karteira: pagamentu ne’e hein to’o verifika, no venda hatudu seidauk selu to’o momentu ne’ebá.',
+  'Without a reference the payment isn’t money in yet. Remove it and add it again with the reference, or close this and add the customer’s name or phone.': 'La ho referénsia, pagamentu seidauk osan tama. Hasai no aumenta fali ho referénsia, ka taka ida-ne’e no aumenta kliente nia naran ka telefone.',
 };

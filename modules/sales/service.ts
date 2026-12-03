@@ -451,7 +451,8 @@ async function recordSale(tx: Tx, ctx: TillContext, op: z.infer<typeof Sale>, ve
   if (total > 0 && !op.payments.length) throw new SaleError('Take a payment before completing the sale.');
   // A bank transfer with no reference waits for the statement (spec section 12, bank transfer matching)
   // ... and needs a real reference (QA loop 2026-12-03, TF3-2)
-  const awaiting = (p: (typeof op.payments)[number]) => p.method === 'bank_transfer' && !realReference(p.reference);
+  // ... and so does a mobile wallet payment: a blank one was recorded as paid with nothing to check it against (QA loop 2026-12-03, B5-5)
+  const awaiting = (p: (typeof op.payments)[number]) => (p.method === 'bank_transfer' || p.method === 'wallet') && !realReference(p.reference);
   const captured = op.payments.filter((p) => !awaiting(p)).reduce((n, p) => n + p.amountCents, 0);
   if (op.offline && op.payments.some((p) => p.method === 'wallet')) throw new SaleError('Mobile wallets can’t be taken offline.');
   for (const p of op.payments) if (p.method === 'cash' && p.tenderedCents != null && p.tenderedCents < p.amountCents) throw new SaleError('Cash handed over is less than the amount.');
@@ -461,6 +462,7 @@ async function recordSale(tx: Tx, ctx: TillContext, op: z.infer<typeof Sale>, ve
   // than spaces (QA loop 2026-12-03, TF2-6, TF2-11)
   const nameless = captured < total && !hasName(op.customer?.name) && !hasPhoneDigits(op.customer?.phone); // (QA loop 2026-12-03, TF3-7)
   if (nameless && !op.offline && !op.training) {
+    if (paid >= total && op.payments.some((p) => p.method === 'wallet' && awaiting(p))) throw new SaleError('A mobile wallet payment with no reference isn’t money in yet. Add the wallet reference, or the customer’s name or phone so it can be collected.'); // (B5-5)
     if (paid >= total) throw new SaleError('A bank transfer with no reference isn’t money in yet. Add the transfer reference, or the customer’s name or phone so it can be collected.');
     throw new SaleError('A part-paid sale needs the customer’s name or phone, so the balance can be collected. Add one, or take the full amount.');
   }

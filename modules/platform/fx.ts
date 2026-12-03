@@ -2,7 +2,7 @@
 // bank's rate). A rate is "1 unit of the currency = rate USD", dated; the rate for a day is the latest one
 // entered on or before it. Every enabled currency uses 2 minor units (USD, EUR, AUD).
 
-import { and, desc, eq, lt, lte } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, lt, lte } from 'drizzle-orm';
 import { withOrg, type Tx } from '@/lib/db/client';
 import { writeAudit } from '@/lib/audit';
 import { requirePermission, type Actor } from '@/lib/permissions';
@@ -58,8 +58,13 @@ export async function setRate(actor: Actor, input: { currency: string; rateDate:
     // A typo like 0.000063 for AUD (about 0.65) was saved, and bills that day convert with it. More than 10 times
     // up or down from the last rate before it needs a tick to confirm (QA loop 2026-12-03, B4-15)
     const [prev] = await tx.select().from(exchangeRates).where(and(eq(exchangeRates.currency, input.currency), lt(exchangeRates.rateDate, input.rateDate))).orderBy(desc(exchangeRates.rateDate)).limit(1);
-    const ratio = prev ? input.rate / Number(prev.rateToUsd) : 1;
-    if (prev && !input.confirmed && (ratio > 10 || ratio < 0.1)) throw new FxError(`That rate is more than 10 times ${ratio > 10 ? 'higher' : 'lower'} than the last one (${Number(prev.rateToUsd)} on ${prev.rateDate}). Check it, then tick “The rate is right” and save again.`);
+    // The earliest rate has none before it, so it is checked against the next one (QA loop 2026-12-03, B5-7)
+    const [next] = prev ? [] : await tx.select().from(exchangeRates).where(and(eq(exchangeRates.currency, input.currency), gt(exchangeRates.rateDate, input.rateDate))).orderBy(asc(exchangeRates.rateDate)).limit(1);
+    const near = prev ?? next;
+    const ratio = near ? input.rate / Number(near.rateToUsd) : 1;
+    if (near && !input.confirmed && (ratio > 10 || ratio < 0.1)) throw new FxError(prev
+      ? `That rate is more than 10 times ${ratio > 10 ? 'higher' : 'lower'} than the last one (${Number(prev.rateToUsd)} on ${prev.rateDate}). Check it, then tick “The rate is right” and save again.`
+      : `That rate is more than 10 times ${ratio > 10 ? 'higher' : 'lower'} than the next one (${Number(next.rateToUsd)} on ${next.rateDate}). Check it, then tick “The rate is right” and save again.`);
     const [before] = await tx.select().from(exchangeRates).where(and(eq(exchangeRates.currency, input.currency), eq(exchangeRates.rateDate, input.rateDate)));
     const rate = input.rate.toFixed(8);
     await tx.insert(exchangeRates).values({ organisationId: actor.organisationId, currency: input.currency, rateDate: input.rateDate, rateToUsd: rate, enteredBy: actor.staffId })

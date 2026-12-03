@@ -586,4 +586,7 @@ export const sales: Record<string, string> = {
   'Enter the proof as a link: a full one starting with https://, or a file on this site starting with a single /, so the customer can open it.': 'Hatama prova nu’udar ligasaun kompletu ne’ebé hahú ho https://, ka arkivu iha site ida-ne’e ne’ebé hahú ho / ida de’it, atu kliente bele loke.',
   'Replace “Logo on file from an earlier order” in Artwork with a link to that logo’s file, then send the proof.': 'Troka “Logo on file from an earlier order” iha Dezeñu ho ligasaun ba logo nia arkivu, depois haruka prova.',
   'This job has {n} logos but Artwork links to {linked} different files. Add a link to each logo’s file, one per line, then send the proof.': 'Serbisu ida-ne’e iha logo {n} maibé Dezeñu iha ligasaun ba arkivu diferente {linked} de’it. Tau ligasaun ba logo ida-idak nia arkivu, ida iha liña ida, depois haruka prova.',
+  // QA loop 2026-12-03, iteration 5 (W5)
+  'The account is on credit hold, or this order takes it over its credit limit, so the Owner or Accountant decides whether this order goes ahead. No stock is set aside until it is approved.': 'Konta ne’e kréditu suspende hela, ka orden ne’e halo konta liu ninia limite kréditu, entaun Na’in ka Kontabilista deside se orden ne’e kontinua. La rezerva stok to’o aprova.',
+  'Return completed. Now send {amount} back to the customer by bank transfer, with {number} in the reference.': 'Fila kompletu. Agora haruka {amount} fila ba kliente liuhosi transferénsia banku, ho {number} iha referénsia.',
 };

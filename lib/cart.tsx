@@ -92,6 +92,8 @@ type CartContextValue = {
   remove: (key: string) => void;
   setNote: (note: string) => void;
   clear: () => void;
+  /** Takes the lines of a placed order off the cart, leaving anything added since (W5-6). */
+  removeOrdered: (ordered: { key: string; quantity: number }[], sentNote?: string) => void;
   /** The lines and subtotal at shop prices, used when the business account has signed out since the last check. */
   shop: { lines: CartLine[]; subtotal: number };
 };
@@ -99,7 +101,7 @@ type CartContextValue = {
 const CartContext = createContext<CartContextValue | null>(null);
 const KEY = 'ml-cart-v1';
 
-type StoredCart = { lines: CartLine[]; note: string };
+export type StoredCart = { lines: CartLine[]; note: string };
 
 /** The cart as stored, or null when there is none (or it can't be read). */
 function stored(raw: string | null): StoredCart | null {
@@ -125,6 +127,19 @@ export function changeStored(storage: Pick<Storage, 'getItem' | 'setItem'> | nul
     storage?.setItem(KEY, JSON.stringify(next));
   } catch {}
   return next;
+}
+
+/** The cart once an order is placed: the ordered lines come off by key and quantity, so a line another tab added
+ *  (or more of the same item) while the order was being placed stays in the cart; the note goes if it was the
+ *  one sent (QA loop 2026-12-03, W5-6). */
+export function withoutOrdered(cart: StoredCart, ordered: { key: string; quantity: number }[], sentNote?: string): StoredCart {
+  const lines = cart.lines
+    .map((l) => {
+      const q = ordered.filter((o) => o.key === l.key).reduce((n, o) => n + o.quantity, 0);
+      return q ? { ...l, quantity: l.quantity - q } : l;
+    })
+    .filter((l) => l.quantity > 0);
+  return { lines, note: sentNote != null && cart.note === sentNote ? '' : cart.note };
 }
 
 export function CartProvider({ children }: { children: ReactNode }) {
@@ -240,8 +255,9 @@ export function CartProvider({ children }: { children: ReactNode }) {
       remove: (id) => update(id, 0),
       setNote: saveNote,
       clear: () => changeLines(() => []),
+      removeOrdered: (ordered, sentNote) => commit((c) => withoutOrdered(c, ordered, sentNote)),
     }),
-    [shown, lines, note, isOpen, add, update, saveNote, changeLines],
+    [shown, lines, note, isOpen, add, update, saveNote, changeLines, commit],
   );
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;

@@ -15,7 +15,8 @@ const int = (f: FormData, k: string) => Math.round(Number(str(f, k) || 0));
 /** "12.50" → 1250 (minor units); blank → null. */
 const centsOrNull = (f: FormData, k: string) => moneyCentsOrNull(str(f, k)); // (QA loop 2026-12-03, SO3-1) a decimal comma is read as one
 /** Throws the module's own error when an amount isn't a number, so it shows on the page. */
-const checked = <T extends number | null>(v: T): T => { if (v !== null && !Number.isFinite(v)) throw new SetupError('Enter amounts in dollars, like 12.50.'); return v; };
+/** Above $1,000,000.00 is NaN too: 99999999 crashed the page (QA loop 2026-12-03, B5-2). */
+const checked = <T extends number | null>(v: T): T => { if (v !== null && !Number.isFinite(v)) throw new SetupError('Enter amounts in dollars, like 12.50, up to $1,000,000.00.'); return v; };
 const days = (f: FormData, k: string) => f.getAll(k).map(Number).filter((d) => Number.isInteger(d));
 const back = (path: string, p: Record<string, string>) => `${path}${path.includes('?') ? '&' : '?'}${new URLSearchParams(p)}`;
 

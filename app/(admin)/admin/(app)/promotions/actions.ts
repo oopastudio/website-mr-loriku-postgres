@@ -11,7 +11,8 @@ import { MONEY_INPUT_ERROR, moneyCents, moneyCentsOrNull } from '@/lib/money-inp
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? '').trim();
 const int = (f: FormData, k: string) => Math.round(Number(str(f, k) || 0));
-const optInt = (f: FormData, k: string) => (str(f, k) === '' ? null : int(f, k));
+// A count is a whole number as typed: "2.5" was rounded to 3; anything else is NaN and the module refuses it (QA loop 2026-12-03, B5-11)
+const optInt = (f: FormData, k: string) => (str(f, k) === '' ? null : /^-?\d+$/.test(str(f, k)) ? Number(str(f, k)) : NaN);
 /** "12.50" → 1250 (cents). */
 const cents = (f: FormData, k: string) => moneyCents(str(f, k)); // (QA loop 2026-12-03, SO3-1) a decimal comma is read as one
 /** A whole percent: "15" only, so "12.5", "12,5" and "1e1" are refused, not rounded (QA loop 2026-12-03, B4-9). */

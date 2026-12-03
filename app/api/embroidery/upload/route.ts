@@ -9,10 +9,15 @@ export async function POST(req: Request) {
   // A body over the limit is refused before it is read, so it gets the size message rather than "No file
   // received." (QA loop 2026-12-03, W4-13); the form's own fields add a little, hence the 64 KB allowance
   const TOO_BIG = 'That file is over 15 MB. Choose a smaller one, or send it to us later.';
-  if (Number(req.headers.get('content-length')) > LOGO_MAX_BYTES + 64 * 1024) return NextResponse.json({ ok: false, error: TOO_BIG }, { status: 413 });
+  const LIMIT = LOGO_MAX_BYTES + 64 * 1024;
+  if (Number(req.headers.get('content-length')) > LIMIT) return NextResponse.json({ ok: false, error: TOO_BIG }, { status: 413 });
+  // A chunked body has no length: count the bytes while reading and stop at the limit, instead of reading
+  // the whole of it first (QA loop 2026-12-03, W5-15)
+  const body = await readUpTo(req, LIMIT);
+  if (body === 'too_big') return NextResponse.json({ ok: false, error: TOO_BIG }, { status: 413 });
   let file: File | null = null;
   try {
-    const value = (await req.formData()).get('logo');
+    const value = (await new Response(body, { headers: { 'content-type': req.headers.get('content-type') ?? '' } }).formData()).get('logo');
     file = value instanceof File ? value : null;
   } catch {
     file = null;
@@ -22,4 +27,26 @@ export async function POST(req: Request) {
   const url = await saveLogo(file);
   if (!url) return NextResponse.json({ ok: false, error: 'Upload a PNG, JPG or PDF. For other files, choose "I’ll send it later".' }, { status: 422 });
   return NextResponse.json({ ok: true, url });
+}
+
+/** The request body, read until `limit` bytes; 'too_big' (and the rest unread) past it (W5-15). */
+async function readUpTo(req: Request, limit: number): Promise<Uint8Array<ArrayBuffer> | 'too_big'> {
+  if (!req.body) return new Uint8Array();
+  const reader = req.body.getReader();
+  const parts: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > limit) {
+      await reader.cancel().catch(() => {});
+      return 'too_big';
+    }
+    parts.push(value);
+  }
+  const out = new Uint8Array(size);
+  let at = 0;
+  for (const p of parts) { out.set(p, at); at += p.byteLength; }
+  return out;
 }

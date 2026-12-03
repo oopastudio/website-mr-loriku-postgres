@@ -119,7 +119,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
       {x && open && o.approval === 'staff' && (
         <section className="adm-card" style={{ marginBottom: 24 }}>
           <h2 style={{ marginTop: 0 }}>{tr('Waiting for approval')}</h2>
-          <p className="adm-muted">{tr('The account is on credit hold, so the Owner or Accountant decides whether this order goes ahead. No stock is set aside until it is approved.')}</p>
+          <p className="adm-muted">{tr('The account is on credit hold, or this order takes it over its credit limit, so the Owner or Accountant decides whether this order goes ahead. No stock is set aside until it is approved.')}{/* (QA loop 2026-12-03, W5-2) */}</p>
           {can(s.actor, 'credit.release') ? (
             <form action={staffDecisionAction} className="adm-filters" style={{ marginBottom: 0 }}><button type="submit" disabled hidden aria-hidden="true" tabIndex={-1} />{/* Enter in the note does nothing (29 Nov round 2) */}
               <input type="hidden" name="orderId" value={o.id} />

@@ -133,8 +133,8 @@ export default async function JobPage({ params, searchParams }: { params: Promis
                 <input type="hidden" name="jobId" value={j.id} />
                 <label>{tr('Artwork')} <small>{tr('Link to the customer’s logo file.')}</small><textarea name="artwork" rows={Math.max(2, (j.artwork ?? '').split('\n').length)} defaultValue={j.artwork ?? ''} /></label>
                 <label>{tr('Proof')} <small>{tr('Link to the mock-up the customer will approve, starting with https:// or /.')}</small><input name="proof" required defaultValue="" pattern="https://\S+|/[^\/\\\s]\S*" placeholder="https://" />{/* https:// or a path on this site, never //host (QA loop 2026-12-03, O2-1) */}</label>
-                <label>{tr('Placement')} <input name="placement" defaultValue={j.placement ?? ''} placeholder={tr('Left chest')} /></label>
-                <label>{tr('Colours')} <input name="colours" defaultValue={j.colours ?? ''} /></label>
+                <label>{tr('Placement')} <input name="placement" maxLength={100} defaultValue={j.placement ?? ''} placeholder={tr('Left chest')} />{/* (QA loop 2026-12-03, W5-4) */}</label>
+                <label>{tr('Colours')} <input name="colours" maxLength={200} defaultValue={j.colours ?? ''} /></label>
                 <label>{tr('Stitch count')} <input name="stitchCount" type="number" min={0} defaultValue={j.stitchCount ?? ''} /></label>
                 <div><button className="adm-btn">{status === 'proof_sent' ? tr('Send a new proof') : tr('Send proof to customer')}</button></div>
               </form>

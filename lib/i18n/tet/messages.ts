@@ -483,4 +483,23 @@ export const messages: Record<string, string> = {
   'A product goes on sale only when every variant has a price. Save it as a draft, or add the prices.': 'Produtu ida tama ba venda de’it bainhira variante hotu iha presu. Rai nu’udar rascunho, ka aumenta presu.',
   'Add at least one variant (a SKU or a price is enough for a single one).': 'Aumenta pelumenus variante ida (SKU ka presu ida naton ba variante ida de’it).',
   'A product on sale needs a price on every variant. Archive it or set it to draft first.': 'Produtu ne’ebé iha venda presiza presu iha variante hotu. Arkiva ka muda ba rascunho uluk.',
+  // QA loop 2026-12-03, iteration 5 (W5)
+  'Placement can be up to 100 characters. Shorten it and send the proof again.': 'Fatin bele to’o karakter 100. Halo badak no haruka prova fali.',
+  'Colours can be up to 200 characters. Shorten them and send the proof again.': 'Kór bele to’o karakter 200. Halo badak no haruka prova fali.',
+
+  // QA loop 2026-12-03, iteration 5 (B5)
+  'Enter the amount like 12.50, up to $1,000,000.00.': 'Hatama montante hanesan 12.50, to’o $1,000,000.00.',
+  'Enter amounts in dollars, like 12.50, up to $1,000,000.00.': 'Hatama montante ho dólar, hanesan 12.50, to’o $1,000,000.00.',
+  '{item}: enter the price as an amount up to $1,000,000.00, like 12.50.': '{item}: hatama presu nu’udar montante to’o $1,000,000.00, hanesan 12.50.',
+  'A line can have up to 100,000. Check the quantity.': 'Liña ida bele iha to’o 100,000. Verifika kuantidade.',
+  'The quote comes to more than $10,000,000.00. Check the quantities and prices.': 'Orsamentu ne’e liu $10,000,000.00. Verifika kuantidade no presu sira.',
+  'Enter the quantity as a whole number from 1 to 100,000.': 'Hatama kuantidade nu’udar númeru tomak husi 1 to’o 100,000.',
+  'The credit limit can be up to $1,000,000.00. Check the amount.': 'Limite kréditu bele to’o $1,000,000.00. Verifika montante.',
+  'Enter how many to buy and how many are free as whole numbers from 1 to 100,000.': 'Hatama hira mak tenke sosa no hira mak grátis, nu’udar númeru tomak husi 1 to’o 100,000.',
+  'Enter the bundle size as a whole number from 2 to 100,000.': 'Hatama tamañu pakote nu’udar númeru tomak husi 2 to’o 100,000.',
+  'Enter the uses in total as a whole number from 1 to 100,000, or leave it blank for no limit.': 'Hatama uzu totál nu’udar númeru tomak husi 1 to’o 100,000, ka husik mamuk atu la iha limite.',
+  'Enter the uses per customer as a whole number from 1 to 100,000, or leave it blank for no limit.': 'Hatama uzu ba kliente ida-idak nu’udar númeru tomak husi 1 to’o 100,000, ka husik mamuk atu la iha limite.',
+  'A mobile wallet payment with no reference isn’t money in yet. Add the wallet reference, or the customer’s name or phone so it can be collected.': 'Pagamentu karteira móvel ne’ebé la iha referénsia seidauk osan tama. Aumenta referénsia karteira, ka kliente nia naran ka telefone atu bele kobra.',
+  'That rate is more than 10 times higher than the next one ({rate} on {date}). Check it, then tick “The rate is right” and save again.': 'Taxa ne’e aas liu dala 10 kompara ho ida tuir mai ({rate} iha {date}). Verifika, depois marka “Taxa ne’e loos” no rai fali.',
+  'That rate is more than 10 times lower than the next one ({rate} on {date}). Check it, then tick “The rate is right” and save again.': 'Taxa ne’e ki’ik liu dala 10 kompara ho ida tuir mai ({rate} iha {date}). Verifika, depois marka “Taxa ne’e loos” no rai fali.',
 };

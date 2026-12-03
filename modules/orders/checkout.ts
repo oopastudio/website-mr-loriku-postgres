@@ -15,7 +15,7 @@ import { allocate } from '@/lib/numbering';
 import { enqueue } from '@/lib/outbox';
 import { requirePermission, type Actor } from '@/lib/permissions';
 import { consumeApproval, notify, staffWithRoles } from '@/modules/approvals/service';
-import { holdState } from '@/modules/customers/service';
+import { balanceOf, holdState, openOnAccountCents } from '@/modules/customers/service';
 import { companies } from '@/modules/customers/schema';
 import { applyMovement } from '@/modules/inventory/service';
 import { lotLevels, lots } from '@/modules/inventory/schema';
@@ -194,6 +194,36 @@ export async function previewTotals(session: CustomerSession | null, input: { li
 
 // ---- Placing an order ----
 
+/**
+ * Each line's share of the promotions (pure; exported for tests). A promotion's discount goes on the lines it
+ * covers (its variantIds), in proportion to what is left of their value, the last covered line taking the
+ * rounding; service lines never take any. Whatever can't fit on the covered lines (stacked offers on the same
+ * items) goes on the other goods, so the lines still add up to the order (QA loop 2026-12-03, W5-1).
+ */
+export function spreadDiscounts(lines: { variantId: number; valueCents: number; service: boolean }[], applied: { discountCents: number; variantIds: number[] }[]) {
+  const off = lines.map(() => 0);
+  const room = (i: number) => lines[i].valueCents - off[i];
+  const goods = lines.map((l, i) => (l.service ? -1 : i)).filter((i) => i >= 0);
+  for (const a of applied) {
+    const covered = goods.filter((i) => a.variantIds.includes(lines[i].variantId));
+    const on = covered.length ? covered : goods;
+    const base = on.reduce((n, i) => n + room(i), 0);
+    let left = a.discountCents;
+    on.forEach((i, k) => {
+      const share = Math.min(room(i), k === on.length - 1 ? left : Math.min(left, Math.round((a.discountCents * room(i)) / Math.max(1, base))));
+      off[i] += share;
+      left -= share;
+    });
+    for (const i of [...on, ...goods]) {
+      if (left <= 0) break;
+      const share = Math.min(room(i), left);
+      off[i] += share;
+      left -= share;
+    }
+  }
+  return off;
+}
+
 /** Places a portal order (customer session or guest) or an order a staff member takes for a customer. Idempotent on clientId. */
 export async function placeOrder(session: CustomerSession | null, input: CheckoutInput, opts: { staff?: Actor; ip?: string | null } = {}) {
   const phone = normalisePhone(input.phone) ?? fail('Enter a phone number like 7723 4567.', 'phone');
@@ -256,12 +286,16 @@ export async function placeOrder(session: CustomerSession | null, input: Checkou
 
     // Payment method and approval
     let approval: Order['approval'] = 'none';
+    let overLimit = false;
     if (input.paymentMethod === 'terms') {
       if (!buyer.companyId) fail('Paying on account is for approved business accounts.', 'paymentMethod');
       const [c] = await tx.select().from(companies).where(eq(companies.id, buyer.companyId!));
       if (c.creditLimitCents <= 0) fail('Your account doesn’t have payment terms. Choose bank transfer.', 'paymentMethod');
       const hold = await holdState(tx, c);
       if (c.onHold || hold.held) approval = 'staff';
+      // Over the limit with what is invoiced, what open orders on account will add, and this order: it waits for
+      // the Owner or Accountant, like a held account (QA loop 2026-12-03, W5-2)
+      else if ((await balanceOf(tx, c.id)) + (await openOnAccountCents(tx, c.id)) + total > c.creditLimitCents) { approval = 'staff'; overLimit = true; }
     }
     const cu = session?.companyUser;
     if (cu?.addressIds?.length && input.addressId && !cu.addressIds.includes(input.addressId)) fail('You can order only for your own branch.', 'addressId');
@@ -275,17 +309,16 @@ export async function placeOrder(session: CustomerSession | null, input: Checkou
       fulfilment: input.fulfilment, pickupSlotId: input.fulfilment === 'pickup' ? input.pickupSlotId ?? null : null, pickupCode, deliveryZoneId: zoneId, deliveryAddress, deliveryFeeCents: feeCents,
       depositDueCents: deposit.cents, depositRuleId: deposit.ruleId, promotionCodes: promo.applied.filter((a) => a.code).map((a) => a.code!), language: input.language === 'en' ? 'en' : 'tet',
       subtotalCents: subtotal, discountCents: promo.discountCents, taxCents: tax, totalCents: total, note: input.note?.trim() || null, createdAt: new Date(),
+      ...(total === 0 ? { paymentStatus: 'paid' } : {}), // nothing to pay is paid (QA loop 2026-12-03, B5-6)
     }).$returningId();
     const [order] = await tx.select().from(orders).where(eq(orders.id, orderId));
 
-    // Lines, with the promotion discount spread over them in proportion to their value
-    let leftOff = promo.discountCents;
-    const goods = priced.reduce((n, p) => n + (isService(p.variantId) ? 0 : p.quantity * p.unitPriceCents), 0);
-    const lastGoods = priced.map((p) => isService(p.variantId)).lastIndexOf(false);
+    // Lines, with each promotion's discount spread over the lines it covers, in proportion to their value: a
+    // "buy 3 polos" offer sits on the polos, not on the shorts beside them (QA loop 2026-12-03, W5-1)
+    const offs = spreadDiscounts(priced.map((p) => ({ variantId: p.variantId, valueCents: p.quantity * p.unitPriceCents, service: isService(p.variantId) })), promo.applied);
     const lineIds = await tx.insert(orderLines).values(priced.map((p, i) => {
       const value = p.quantity * p.unitPriceCents;
-      const off = isService(p.variantId) ? 0 : i === lastGoods ? leftOff : Math.min(leftOff, Math.round((promo.discountCents * value) / Math.max(1, goods)));
-      leftOff -= off;
+      const off = offs[i];
       return {
         organisationId: orgId, orderId: order.id, position: i + 1, variantId: p.variantId, stockItemId: p.tracked ? p.stockItemId : null, title: p.title, sku: p.sku, quantity: p.quantity,
         unitPriceCents: p.unitPriceCents, listPriceCents: p.listPriceCents, discountCents: off, totalCents: value - off, costCents: p.avgCostCents,
@@ -310,8 +343,9 @@ export async function placeOrder(session: CustomerSession | null, input: Checkou
 
     if (embGroups.length) await createEmbroideryJobs(tx, { orgId, orderId: order.id, number, locationId, note: order.note }, embGroups, inserted.map((l) => l.id));
 
-    // Bank transfer: a payment waits for the bank statement (the deposit first, when one is due)
-    if (input.paymentMethod === 'bank_transfer') {
+    // Bank transfer: a payment waits for the bank statement (the deposit first, when one is due). A $0.00 order
+    // has nothing to wait for: a $0 transfer could never be matched (QA loop 2026-12-03, B5-6)
+    if (input.paymentMethod === 'bank_transfer' && total > 0) {
       await tx.insert(payments).values({ organisationId: orgId, orderId: order.id, method: 'bank_transfer', kind: deposit.cents ? 'deposit' : 'payment', amountCents: deposit.cents || total, status: 'awaiting', reference: number, staffId: opts.staff?.staffId ?? null, createdAt: new Date() });
     }
     if (promo.applied.length) await redeemPromotions(tx, orgId, order.id, promo.applied, { accountId: session?.account.id, phone });
@@ -319,7 +353,7 @@ export async function placeOrder(session: CustomerSession | null, input: Checkou
 
     await enqueue(tx, orgId, 'email.send', { to: order.customerEmail, template: 'order_received', params: { number, total: (total / 100).toFixed(2), method: input.paymentMethod, deposit: (deposit.cents / 100).toFixed(2) } });
     await notify(tx, orgId, await staffWithRoles(tx, approval === 'staff' ? ['owner', 'accountant'] : ['manager', 'sales_staff'], locationId), {
-      type: approval === 'staff' ? 'order.credit_hold' : 'order.new', title: approval === 'staff' ? `${number} waits: the account is on credit hold` : `New ${opts.staff ? 'staff' : 'website'} order ${number}`,
+      type: approval === 'staff' ? 'order.credit_hold' : 'order.new', title: approval === 'staff' ? (overLimit ? `${number} waits: it takes the account over its credit limit` /* (W5-2) */ : `${number} waits: the account is on credit hold`) : `New ${opts.staff ? 'staff' : 'website'} order ${number}`,
       body: `${input.name.trim()} · $${(total / 100).toFixed(2)}`, href: `/admin/orders/${order.id}`, refType: 'order', refId: order.id,
     });
     await writeAudit(tx, { organisationId: orgId, action: 'order.place', actorStaffId: opts.staff?.staffId ?? null, locationId, entityType: 'order', entityId: order.id, after: { number, total, approval, method: input.paymentMethod, account: session?.account.code }, ip: opts.ip });

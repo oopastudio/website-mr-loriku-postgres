@@ -10,6 +10,9 @@ import { idempotent } from '@/lib/idempotency';
 import { affectedRows, currentOrgId, withOrg, type Tx } from '@/lib/db/client';
 import { allocate } from '@/lib/numbering';
 import { enqueue } from '@/lib/outbox';
+import { MONEY_MAX_CENTS, QUANTITY_MAX } from '@/lib/money-input';
+
+const QUOTE_MAX_CENTS = 10 * MONEY_MAX_CENTS; // $10,000,000.00 (QA loop 2026-12-03, B5-2)
 import { randomToken, sha256 } from '@/lib/crypto';
 import { decide, requirePermission, type Actor } from '@/lib/permissions';
 import { approvalRequests } from '@/modules/approvals/schema';
@@ -50,9 +53,10 @@ function check(input: QuoteInput) {
   // Say what is wrong: a line with no quantity, a negative or unreadable price (QA loop 2026-12-03, O2-14)
   if (!lines.length) fail(input.lines.some((l) => l.title.trim() && l.variantId == null) ? 'Set a quantity for each line you want on the quote.' : 'Add at least one line.');
   if (lines.some((l) => !Number.isInteger(l.quantity))) fail('Quantities are whole numbers.');
+  if (lines.some((l) => l.quantity > QUANTITY_MAX)) fail('A line can have up to 100,000. Check the quantity.'); // (QA loop 2026-12-03, B5-2)
   // The message names the line (QA loop 2026-12-03, SO3-21)
   const unreadable = lines.find((l) => !Number.isInteger(l.unitPriceCents));
-  if (unreadable) fail(`${unreadable.title.trim()}: enter the price as an amount, like 12.50.`);
+  if (unreadable) fail(`${unreadable.title.trim()}: enter the price as an amount up to $1,000,000.00, like 12.50.`); // (QA loop 2026-12-03, B5-2)
   const negative = lines.find((l) => l.unitPriceCents < 0);
   if (negative) fail(`${negative.title.trim()}: a price can’t be negative. Enter 0 for a free line.`);
   if (!input.companyId && !input.customerName?.trim()) fail('Choose an account or enter the customer’s name.');
@@ -119,6 +123,8 @@ async function writeVersion(tx: Tx, by: Author, number: string, version: number,
     }
   }
   const subtotal = lines.reduce((n, l) => n + l.quantity * l.unitPriceCents, 0);
+  // The totals are stored in int columns; a bigger quote crashed the page (QA loop 2026-12-03, B5-2)
+  if (subtotal > QUOTE_MAX_CENTS) fail('The quote comes to more than $10,000,000.00. Check the quantities and prices.');
   const discount = Math.round(input.discountCents ?? 0);
   if (discount < 0) fail('The discount can’t be negative. Leave it blank for no discount.'); // (QA loop 2026-12-03, SO3-21)
   if (discount > subtotal) fail(`The discount can’t be more than the quote’s subtotal of $${(subtotal / 100).toFixed(2)}. Enter a smaller discount.`);

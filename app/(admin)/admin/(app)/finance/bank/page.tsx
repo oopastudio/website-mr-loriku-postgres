@@ -19,7 +19,8 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 const money = (c: number) => `${c < 0 ? '−' : ''}$${(Math.abs(c) / 100).toLocaleString('en-AU', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const SHOWN = 200;
-const awaitingTransfer = and(eq(payments.status, 'awaiting'), eq(payments.method, 'bank_transfer'));
+// A wallet payment with no reference waits too, so it can be marked received here (QA loop 2026-12-03, B5-5)
+const awaitingTransfer = and(eq(payments.status, 'awaiting'), inArray(payments.method, ['bank_transfer', 'wallet']));
 
 export default async function BankPage({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string; confirm?: string; ref?: string }> }) {
   const s = await requireStaff();

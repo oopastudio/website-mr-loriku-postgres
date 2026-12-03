@@ -8,7 +8,7 @@ import { withOrg } from '@/lib/db/client';
 import { can, decide } from '@/lib/permissions';
 import { staff } from '@/modules/identity/schema';
 import { suppliers } from '@/modules/purchasing/schema';
-import { canSeeCost, EXTRA_TYPES, poWithLines, REJECT_REASONS } from '@/modules/purchasing/service';
+import { canSeeCost, EXTRA_TYPES, overApprovalLimit, poWithLines, REJECT_REASONS } from '@/modules/purchasing/service';
 import { addExtraCostAction, cancelPoAction, closePoAction, decidePoAction, markOrderedAction, receivePoAction, setPoLineAction, submitPoAction } from '../../actions';
 import { Flash } from '../../../Flash';
 import { NotAllowed } from '../../../NotAllowed';
@@ -37,10 +37,10 @@ export default async function PoPage({ params, searchParams }: { params: Promise
     if (!d) return null;
     const [sup] = await tx.select().from(suppliers).where(eq(suppliers.id, d.po.supplierId));
     const people = await tx.select({ id: staff.id, name: staff.name }).from(staff).where(inArray(staff.id, [d.po.createdBy, d.po.decidedBy ?? d.po.createdBy]));
-    return { ...d, sup, people: new Map(people.map((p) => [p.id, p.name])), names: await itemNames(tx, d.lines.map((l) => l.stockItemId)) };
+    return { ...d, sup, people: new Map(people.map((p) => [p.id, p.name])), names: await itemNames(tx, d.lines.map((l) => l.stockItemId)), overLimit: await overApprovalLimit(tx, s.actor, d.po) };
   }, orgId);
   if (!data) notFound();
-  const { po, lines, extras, receipts, receiptLines, sup, people, names } = data;
+  const { po, lines, extras, receipts, receiptLines, sup, people, names, overLimit } = data;
   const draft = po.status === 'draft';
   const [locations, currencies, found] = await Promise.all([listLocations(orgId), listCurrencies(orgId), draft ? findItems(orgId, sp.find) : Promise.resolve([])]);
   const dest = locations.find((l) => l.id === po.destinationId);
@@ -290,7 +290,10 @@ export default async function PoPage({ params, searchParams }: { params: Promise
         {draft && canDraft && lines.length > 0 && <form action={submitPoAction}><input type="hidden" name="poId" value={id} /><button className="adm-btn">{tr('Send for approval')}</button></form>}
         {canApprove && (
           <>
-            <form action={decidePoAction}><input type="hidden" name="poId" value={id} /><input type="hidden" name="decision" value="approve" /><button className="adm-btn">{tr('Approve')}</button></form>
+            {/* Above the Manager's limit, say so instead of an Approve button that is refused (QA loop 2026-12-03, B5-10) */}
+            {overLimit
+              ? <p className="adm-muted">{tr('This order is about {usd}, above your approval limit of {limit}. The Owner approves it.', { usd: money(overLimit.usd), limit: money(overLimit.limit) })}</p>
+              : <form action={decidePoAction}><input type="hidden" name="poId" value={id} /><input type="hidden" name="decision" value="approve" /><button className="adm-btn">{tr('Approve')}</button></form>}
             <form action={decidePoAction} className="adm-row">
               <input type="hidden" name="poId" value={id} /><input type="hidden" name="decision" value="reject" />
               <input name="note" placeholder={tr('What needs changing')} aria-label={tr('Why it is sent back')} style={{ width: 240 }} />

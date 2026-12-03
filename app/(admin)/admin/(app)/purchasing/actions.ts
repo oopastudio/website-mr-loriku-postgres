@@ -274,7 +274,9 @@ export async function reorderAction(f: FormData) {
 
 /** Whole days only: "30.5" became 31 and "1e2" 100; anything else is NaN and the module says what to enter (QA loop 2026-12-03, B4-10). */
 const days = (f: FormData, k: string) => (str(f, k) === '' ? 0 : /^\d{1,6}$/.test(str(f, k)) ? Number(str(f, k)) : NaN);
-const companyInput = (f: FormData) => ({ name: str(f, 'name'), type: (str(f, 'type') === 'reseller' ? 'reseller' : 'business') as 'business' | 'reseller', phone: str(f, 'phone'), email: str(f, 'email'), address: str(f, 'address'), taxNumber: str(f, 'taxNumber'), paymentTermsDays: days(f, 'termsDays'), creditLimitCents: str(f, 'creditLimit') ? readable(cents(f, 'creditLimit')) : 0 });
+/** Blank terms are 0 days only with no credit limit: a cleared box with a limit made every invoice due on the day (QA loop 2026-12-03, B5-8). */
+const terms = (f: FormData) => (str(f, 'termsDays') === '' && str(f, 'creditLimit') !== '' && cents(f, 'creditLimit') !== 0 ? NaN : days(f, 'termsDays'));
+const companyInput = (f: FormData) => ({ name: str(f, 'name'), type: (str(f, 'type') === 'reseller' ? 'reseller' : 'business') as 'business' | 'reseller', phone: str(f, 'phone'), email: str(f, 'email'), address: str(f, 'address'), taxNumber: str(f, 'taxNumber'), paymentTermsDays: terms(f), creditLimitCents: str(f, 'creditLimit') ? readable(cents(f, 'creditLimit')) : 0 });
 
 export async function createCompanyAction(f: FormData) {
   const { actor } = await requireStaff();
@@ -292,7 +294,7 @@ export async function updateCompanyAction(f: FormData) {
 export async function setCompanyCreditAction(f: FormData) {
   const { actor } = await requireStaff();
   const id = int(f, 'id');
-  await run(`/admin/accounts/${id}`, 'Saved.', async () => setCompanyCredit(actor, id, { paymentTermsDays: days(f, 'termsDays'), creditLimitCents: str(f, 'creditLimit') ? readable(cents(f, 'creditLimit')) : 0 }, { ip: await clientIp() }));
+  await run(`/admin/accounts/${id}`, 'Saved.', async () => setCompanyCredit(actor, id, { paymentTermsDays: terms(f), creditLimitCents: str(f, 'creditLimit') ? readable(cents(f, 'creditLimit')) : 0 }, { ip: await clientIp() }));
 }
 
 export async function createInvoiceAction(f: FormData) {

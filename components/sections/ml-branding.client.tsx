@@ -165,14 +165,16 @@ export function MlBranding({
   const properties = (): BrandingProperties | null => {
     if (validate()) return null;
     const p: BrandingProperties = { Branding: method };
+    // A sticker is labelled as one, not "Embroidery 1" (QA loop 2026-12-03, W5-8)
+    const word = method === 'Embroidery' ? 'Embroidery' : 'Sticker';
     items.forEach((i, idx) => {
       const n = idx + 1;
-      p[`Embroidery ${n}`] = describe(i);
+      p[`${word} ${n}`] = describe(i);
       if (i.logoSizeObj) p[`_Decoration ${n} logo variant`] = String(i.logoSizeObj.id);
       if (i.textSizeObj) p[`_Decoration ${n} text variant`] = String(i.textSizeObj.id);
       const fee = setupFor(i);
       if (fee) p[`_Decoration ${n} setup variant`] = String(fee.id);
-      if (i.logo && i.src === 'upload' && i.file) p[`Embroidery ${n} file`] = i.file.name; // TODO(backend): upload the file
+      if (i.logo && i.src === 'upload' && i.file) p[`${word} ${n} file`] = i.file.name; // TODO(backend): upload the file
     });
     if (notes.trim()) p['Branding notes'] = notes.trim();
     const price = priceText();

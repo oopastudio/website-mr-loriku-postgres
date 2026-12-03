@@ -278,6 +278,17 @@ async function estimateUsd(tx: Tx, po: PurchaseOrder, day: string) {
   return { rate, usd };
 }
 
+/** A submitted order above this person's approval limit: its USD estimate and the limit, else null. The PO page
+ *  shows this instead of an Approve button that could only be refused (QA loop 2026-12-03, B5-10). */
+export async function overApprovalLimit(tx: Tx, actor: Actor, po: PurchaseOrder) {
+  const d = decide(actor, 'po.approve');
+  if (d.outcome !== 'limited' || po.status !== 'submitted') return null;
+  const key = String((d.rule as { maxUsdCentsSetting?: string }).maxUsdCentsSetting ?? 'po_manager_approval_limit_cents');
+  const limit = await settingNumber(tx, key, 50000);
+  const usd = await estimateUsd(tx, po, diliDay()).then((e) => e.usd, () => null); // no rate yet: Approve says so
+  return usd != null && usd > limit ? { usd, limit } : null;
+}
+
 /** Draft → submitted. The Owner, and Managers when it is within their limit, are told. */
 export async function submitPo(actor: Actor, poId: number, ctx: { ip?: string | null } = {}) {
   requirePermission(actor, 'po.draft');

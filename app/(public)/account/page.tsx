@@ -1,7 +1,7 @@
 import { LangSwitch } from '@/components/portal/LangSwitch';
 import { requireCustomer } from '@/lib/auth/customer';
 import { portalLang, portalTr, sessionLang } from '@/lib/i18n/portal';
-import { companyAddressList, customerOrders, ORDER_STATE } from '@/modules/orders/storefront';
+import { companyAddressList, customerOrders, ORDER_STATE, ordersWaitingStock } from '@/modules/orders/storefront';
 import { deleteAccountAction, signOutAction } from './actions';
 
 export const metadata = { title: 'Your account', robots: { index: false } };
@@ -17,6 +17,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
   // In the company's or account's language (29 Nov round 2, R2-L7)
   const tr = portalTr(await portalLang(sessionLang(s)));
   const [list, addresses] = await Promise.all([customerOrders(s), s.company ? companyAddressList(s.company.id) : Promise.resolve([])]);
+  const backordered = await ordersWaitingStock(list.filter((o) => o.status === 'open').map((o) => o.id)); // (QA loop 2026-12-03, W5-11)
 
   return (
     <div className="ml-portal" lang={tr.lang}>
@@ -41,7 +42,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
                   <thead><tr><th>{tr('Order')}</th><th>{tr('Date')}</th><th>{tr('Status')}</th><th className="num">{tr('Total')}</th></tr></thead>
                   <tbody>
                     {list.map((o) => {
-                      const state = ORDER_STATE(o);
+                      const state = ORDER_STATE(o, backordered.has(o.id));
                       return (
                         <tr key={o.id}>
                           <td><a href={`/account/orders/${o.id}`}>{o.number}</a>{o.clientPo && <><br /><small>{tr('PO {po}', { po: o.clientPo })}</small></>}</td>

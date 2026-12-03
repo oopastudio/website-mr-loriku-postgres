@@ -74,7 +74,8 @@ const hasCustomerOf = (c: Cart) => hasName(c.customerName) || hasPhoneDigits(c.c
 // A transfer reference needs at least four letters or digits (QA loop 2026-12-03, TF3-2)
 const realRef = (r?: string) => ((r ?? '').match(/[\p{L}\p{N}]/gu)?.length ?? 0) >= 4;
 // A transfer with no reference isn't money in yet (QA loop 2026-12-03, TF2-1, TF2-6)
-const awaitingPay = (p: Pay) => p.method === 'bank_transfer' && !realRef(p.reference);
+// A mobile wallet payment with no real reference waits too, as on the server (QA loop 2026-12-03, B5-5)
+const awaitingPay = (p: Pay) => (p.method === 'bank_transfer' || p.method === 'wallet') && !realRef(p.reference);
 const receivedOf = (pays: Pay[]) => pays.filter((p) => !awaitingPay(p)).reduce((n, p) => n + p.amountCents, 0);
 const newCart = (): Cart => ({ id: uuid(), lines: [], cartDiscountCents: 0, customerName: '', customerPhone: '', approvals: {} });
 const DISCOUNT_REASONS = ['Loyal customer', 'Bulk purchase', 'Damaged packaging', 'Price match', 'Staff purchase', 'Other'];
@@ -894,8 +895,10 @@ function PayModal({ total, tenders, online, hasCustomer, onClose, onPaid }: { to
           <div className="till-sum total"><span>{tr('Still due')}</span><span>{money(due)}</span></div>
           {change > 0 && <div className="till-sum change"><span>{tr('Change due')}</span><span>{money(change)}</span></div>}
           {/* A transfer with no reference isn't money in yet: the sale stays unpaid until the statement shows it (QA loop 2026-12-03, L1 T-18) */}
-          {pays.some(awaitingPay) && <p className="till-note">{tr('No transfer reference: this payment waits for the bank statement, and the sale shows unpaid until then.')}</p>}
-          {unpaidTransfer && <p className="till-note bad">{tr('Without a reference the transfer isn’t money in yet. Remove it and add it again with the reference, or close this and add the customer’s name or phone.')}</p>}
+          {pays.some((p) => p.method === 'bank_transfer' && awaitingPay(p)) && <p className="till-note">{tr('No transfer reference: this payment waits for the bank statement, and the sale shows unpaid until then.')}</p>}
+          {/* The same for a mobile wallet with no reference (QA loop 2026-12-03, B5-5) */}
+          {pays.some((p) => p.method === 'wallet' && awaitingPay(p)) && <p className="till-note">{tr('No wallet reference: this payment waits until it is checked, and the sale shows unpaid until then.')}</p>}
+          {unpaidTransfer && <p className="till-note bad">{tr('Without a reference the payment isn’t money in yet. Remove it and add it again with the reference, or close this and add the customer’s name or phone.')}</p>}
           <button className="till-btn primary big" disabled={due > 0 || unpaidTransfer} onClick={() => onPaid(pays)}>{tr('Complete sale')}</button>
           {/* Goods leave with a balance only against a name or phone (QA loop 2026-12-03, L1 T-8) */}
           <button className="till-btn" disabled={!pays.length || due === 0 || !hasCustomer} onClick={() => onPaid(pays)}>{tr('Part paid: complete and collect later')}</button>

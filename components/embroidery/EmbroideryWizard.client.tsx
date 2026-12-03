@@ -539,6 +539,10 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
                     );
                   })}
                 </div>
+                {/* The customer's chosen spot now has a logo, so the text moved: say where (QA loop 2026-12-03, W5-7) */}
+                {textPos && textAt && textPos !== textAt && ownerOf(textPos) >= 0 && (
+                  <p className="ml-acct__hint" role="status">{logoName(ownerOf(textPos))} is now on {textPos}, so the {textMode === 'each' ? 'names' : 'text'} moved to {textAt}. Choose another spot above if you prefer.</p>
+                )}
                 <p className="ml-emb__label">Text size</p>
                 <div className="ml-emb__sizeopts">
                   {prices.text.map((s) => (

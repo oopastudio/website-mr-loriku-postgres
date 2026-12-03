@@ -74,6 +74,9 @@ export async function sendProof(actor: Actor, jobId: number, input: { artwork?: 
   // The customer approves what the link shows, so it has to be a link; and not while a logo is still to come (QA loop 2026-12-03, L1 O-3)
   // Says what a link on this site looks like, so "//host" being refused makes sense (QA loop 2026-12-03, SO3-10)
   if (!isLink(input.proof)) fail('Enter the proof as a link: a full one starting with https://, or a file on this site starting with a single /, so the customer can open it.');
+  // The columns hold 100 and 200 characters: say so instead of a server error (QA loop 2026-12-03, W5-4)
+  if ((input.placement?.trim().length ?? 0) > 100) fail('Placement can be up to 100 characters. Shorten it and send the proof again.');
+  if ((input.colours?.trim().length ?? 0) > 200) fail('Colours can be up to 200 characters. Shorten them and send the proof again.');
   return withOrg(async (tx) => {
     const [j] = await tx.select().from(customisationJobs).where(eq(customisationJobs.id, jobId)).for('update');
     // An approved job that isn't scheduled yet can still get a proof, e.g. when the customer adds a logo (29 Nov test, R2-M10)

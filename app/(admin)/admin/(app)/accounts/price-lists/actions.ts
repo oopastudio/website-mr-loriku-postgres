@@ -4,7 +4,7 @@ import { redirect } from 'next/navigation';
 import { requireStaff } from '@/lib/auth/staff';
 import { PermissionDenied } from '@/lib/permissions';
 import { savePriceList, setCompanyPriceList, setPriceListItem, SetupError } from '@/modules/orders/setup';
-import { MONEY_INPUT_ERROR, moneyCentsOrNull } from '@/lib/money-input';
+import { MONEY_INPUT_ERROR, moneyCentsOrNull, QUANTITY_MAX } from '@/lib/money-input';
 
 // Price lists: the list itself, its prices and which companies buy from it. The module checks
 // pricelist.manage and writes the audit row; errors come back as ?error= on the page.
@@ -54,7 +54,10 @@ export async function setPriceListItemAction(f: FormData) {
     // "Add price" with only spaces said "Price removed." (QA loop 2026-12-03, B4-18)
     if (price == null && str(f, 'adding') === '1') throw new SetupError('Enter the price like 12.50.');
     if (price != null && Number.isNaN(price)) throw new SetupError(MONEY_INPUT_ERROR); // (QA loop 2026-12-03, SO3-1)
-    return setPriceListItem(actor, id, { variantId: int(f, 'variantId'), minQty: int(f, 'minQty') || 1, priceCents: price });
+    // A quantity is a whole number up to 100,000 (QA loop 2026-12-03, B5-2)
+    const minQty = str(f, 'minQty') === '' ? 1 : /^\d+$/.test(str(f, 'minQty')) ? Number(str(f, 'minQty')) : NaN;
+    if (!(Number.isInteger(minQty) && minQty >= 1 && minQty <= QUANTITY_MAX)) throw new SetupError('Enter the quantity as a whole number from 1 to 100,000.');
+    return setPriceListItem(actor, id, { variantId: int(f, 'variantId'), minQty, priceCents: price });
   }, () => list(id));
 }
 

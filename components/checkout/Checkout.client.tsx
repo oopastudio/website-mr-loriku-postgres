@@ -34,7 +34,7 @@ const namesOf = (p?: Record<string, string>) => (p?.Names ?? p?.names ?? '').spl
 /** `lang`: the customer's language (29 Nov round 2, R2-L7). */
 export function Checkout({ options, customer, lang = 'en' }: { options: Options; customer: Customer; lang?: Lang }) {
   const tr = useMemo(() => makeTrFrom(lang, portal), [lang]);
-  const { lines, subtotal, note, clear } = useCart();
+  const { lines, subtotal, note, removeOrdered } = useCart();
   const [fulfilment, setFulfilment] = useState<'pickup' | 'delivery'>('pickup');
   const [area, setArea] = useState('');
   const [method, setMethod] = useState<'bank_transfer' | 'pay_at_pickup' | 'terms'>(options.terms ? 'terms' : 'bank_transfer');
@@ -109,6 +109,8 @@ export function Checkout({ options, customer, lang = 'en' }: { options: Options;
     if (errs.form) return window.scrollTo({ top: 0, behavior: 'smooth' });
     if (Object.keys(errs).length) return document.querySelector<HTMLElement>(`[name="${Object.keys(errs)[0]}"]`)?.focus();
     setBusy(true);
+    // What this order sends, so only these lines come off the cart afterwards (QA loop 2026-12-03, W5-6)
+    const sent = lines.map((l) => ({ key: l.key, quantity: l.quantity }));
     try {
       const r = await placeOrderAction({
         clientId, fulfilment, paymentMethod: method, name: v('name'), phone: v('phone'), email: v('email') || null,
@@ -118,7 +120,7 @@ export function Checkout({ options, customer, lang = 'en' }: { options: Options;
       });
       if (r.ok) {
         try { localStorage.removeItem(CHECKOUT_ID); } catch {}
-        clear();
+        removeOrdered(sent, note); // not clear(): another tab may have added something meanwhile (W5-6)
         window.location.assign(r.href);
         return;
       }

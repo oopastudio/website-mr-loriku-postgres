@@ -112,7 +112,13 @@ export async function completeReturnAction(f: FormData) {
   // "Only an open return can be completed." (QA loop 2026-12-03, L1 T-21)
   const find = str(f, 'find');
   const path = find ? `${ret(id)}?${new URLSearchParams({ find })}` : ret(id);
-  await run(path, (r) => { const x = r as { refund: number; exchangeOrderId: number | null; already?: boolean }; return x.already ? 'This return is already completed.' : `Return completed.${x.exchangeOrderId ? ' Exchange order made.' : ''}${x.refund > 0 ? ` ${dollars(x.refund)} refunded.` : ''}`; }, async () => {
+  await run(path, (r) => {
+    const x = r as { refund: number; exchangeOrderId: number | null; refundMethod?: string | null; number?: string; already?: boolean };
+    if (x.already) return 'This return is already completed.';
+    // A bank transfer refund still has to be sent: say so, and which reference to use (QA loop 2026-12-03, W5-5)
+    if (x.refund > 0 && x.refundMethod === 'bank_transfer') return `Return completed. Now send ${dollars(x.refund)} back to the customer by bank transfer, with ${x.number} in the reference.`;
+    return `Return completed.${x.exchangeOrderId ? ' Exchange order made.' : ''}${x.refund > 0 ? ` ${dollars(x.refund)} refunded.` : ''}`;
+  }, async () => {
     if (input.exchangePayment && Number.isNaN(input.exchangePayment.amountCents)) throw new ReturnError(MONEY_INPUT_ERROR); // (QA loop 2026-12-03, SO3-1)
     try {
       return await completeReturn(actor, id, input);

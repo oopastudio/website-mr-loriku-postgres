@@ -586,4 +586,10 @@ export const finance: Record<string, string> = {
   // QA loop 2026-12-03, iteration 4 (B4-11, B4-15)
   'Terms and credit limit': 'Prazu no limite kréditu',
   'The rate is right': 'Taxa ne’e loos',
+
+  // QA loop 2026-12-03, iteration 5 (B5)
+  'Close {month}?': 'Taka {month}?',
+  'Only the Owner can reopen a closed month.': 'Só Na’in mak bele loke fali fulan ne’ebé taka ona.',
+  'These till sessions opened in or before this month are still open. Close them at the till first, or close the month anyway.': 'Sesaun osan kaixa sira-ne’e, ne’ebé loke iha fulan ne’e ka molok, sei loke hela. Taka uluk sira iha kaixa, ka taka fulan nafatin.',
+  'No till sessions from this month are still open.': 'La iha sesaun osan kaixa husi fulan ne’e ne’ebé sei loke.',
 };

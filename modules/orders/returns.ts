@@ -188,7 +188,7 @@ export async function completeReturn(actor: Actor, returnId: number, input: Comp
     // Off account, a refund pays back only what was paid for these goods, worked out now rather than when the
     // return opened: a customer who paid after a refused delivery gets that money back. What was paid beyond the
     // value of the goods kept is what can come back (29 Nov test, H6 and R2-M1).
-    let refund = r.refundCents, exchangeOrderId: number | null = null;
+    let refund = r.refundCents, exchangeOrderId: number | null = null, refundMethod: string | null = null;
     if (!onTerms) {
       const lines = await tx.select().from(orderLines).where(eq(orderLines.orderId, o.id));
       const valueOf = (l: typeof lines[number], q: number) => Math.round((l.totalCents * q) / l.quantity);
@@ -217,6 +217,10 @@ export async function completeReturn(actor: Actor, returnId: number, input: Comp
       await tx.insert(payments).values({ organisationId: actor.organisationId, orderId: o.id, method, tender: orig?.tender ?? null, kind: 'refund', amountCents: -refund, reference: r.number, status: 'captured', cashSessionId, staffId: actor.staffId, createdAt: new Date() });
       const paid = o.paidCents - refund;
       await tx.update(orders).set({ paidCents: paid, paymentStatus: paid <= 0 ? 'refunded' : 'partially_refunded' }).where(eq(orders.id, o.id));
+      refundMethod = method;
+      // A bank transfer refund isn't money out of a drawer: someone has to send it. The Owner and Accountant are
+      // told, as for a paid order that is cancelled (QA loop 2026-12-03, W5-5)
+      if (method === 'bank_transfer') await notify(tx, actor.organisationId, await staffWithRoles(tx, ['owner', 'accountant']), { type: 'return.refund_due', title: `${r.number}: send ${dollars(refund)} back to ${o.customerName ?? 'the customer'} by bank transfer`, body: `Order ${o.number}. Put ${r.number} in the transfer reference.`, href: `/admin/customer-returns/${r.id}`, refType: 'return', refId: r.id });
     }
     // A bank transfer still awaited follows what is owed after the return, so the order page and the bank match
     // ask for $59.70, not the original $79.60 (QA loop 2026-12-03, O2-4). Worked out as the order page does.
@@ -236,7 +240,7 @@ export async function completeReturn(actor: Actor, returnId: number, input: Comp
     await tx.update(returns).set({ status: 'closed', closedAt: new Date(), decidedBy: actor.staffId, exchangeOrderId, refundCents: refundPaid }).where(eq(returns.id, r.id));
     if (o.customerEmail && (refund > 0 || exchangeOrderId)) await enqueue(tx, actor.organisationId, 'email.send', { to: o.customerEmail, template: 'return_completed', params: { number: r.number, refund: (refund / 100).toFixed(2), to: r.refundTo } });
     await writeAudit(tx, { organisationId: actor.organisationId, action: 'return.complete', actorStaffId: actor.staffId, entityType: 'return', entityId: r.id, after: { dispositions: input.dispositions, refund, exchangeOrderId } });
-    return { refund, exchangeOrderId };
+    return { refund, exchangeOrderId, refundMethod, number: r.number };
   }, actor.organisationId);
 }
 

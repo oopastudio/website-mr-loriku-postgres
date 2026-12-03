@@ -635,4 +635,7 @@ export const purchasing: Record<string, string> = {
   'That payment is more than 10,000,000. Check the amounts.': 'Pagamentu ne’e liu 10,000,000. Haree fali montante sira.',
   // QA loop 2026-12-03, L1 (leftovers)
   'Choose a supplier on the Bills page': 'Hili fornesedór iha pájina Fatura sira',
+
+  // QA loop 2026-12-03, iteration 5 (B5)
+  'This order is about {usd}, above your approval limit of {limit}. The Owner approves it.': 'Orden ida-ne’e maizumenus {usd}, liu ita-nia limite aprovasaun {limit}. Na’in mak aprova.',
 };

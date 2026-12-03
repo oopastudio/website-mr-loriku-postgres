@@ -49,7 +49,9 @@ describe('money typed in the back office (SO3-1)', () => {
     expect(moneyCents('1,250')).toBe(125000);
     expect(moneyCents('1,250.00')).toBe(125000);
     expect(moneyCents('12,500')).toBe(1250000);
-    expect(moneyCents('1,234,567.89')).toBe(123456789);
+    expect(moneyCents('123,456.78')).toBe(12345678);
+    expect(moneyCents('1,000,000.00')).toBe(100000000);
+    expect(moneyCents('1,234,567.89')).toBeNaN(); // above the $1,000,000.00 cap (QA loop 2026-12-03, B5-2)
   });
 
   it('reads plain amounts, dollar signs, spaces and a minus', () => {

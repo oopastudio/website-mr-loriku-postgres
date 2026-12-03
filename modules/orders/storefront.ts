@@ -1,7 +1,7 @@
 // Read-side helpers for the storefront and portal pages: what checkout can offer, an order as the
 // customer sees it and a customer's orders.
 
-import { and, asc, desc, eq, gt, lt, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray, lt, sql } from 'drizzle-orm';
 import { withOrg, type Tx } from '@/lib/db/client';
 import { companies } from '@/modules/customers/schema';
 import { SETTINGS } from '@/lib/settings/defaults';
@@ -96,7 +96,8 @@ export async function companyAddressList(companyId: number) {
   return withOrg((tx) => tx.select().from(companyAddresses).where(and(eq(companyAddresses.companyId, companyId), eq(companyAddresses.active, true))).orderBy(asc(companyAddresses.label)));
 }
 
-export const ORDER_STATE = (o: { status: string; approval: string; fulfilmentStatus: string; paymentStatus: string; paymentMethod: string | null; depositDueCents: number; paidCents: number; totalCents: number }) => {
+/** `waitingStock`: everything on the order is still on back order (the list and the order page agree, QA loop 2026-12-03, W5-11). */
+export const ORDER_STATE = (o: { status: string; approval: string; fulfilmentStatus: string; paymentStatus: string; paymentMethod: string | null; depositDueCents: number; paidCents: number; totalCents: number }, waitingStock = false) => {
   if (o.status === 'cancelled') return 'Cancelled';
   if (o.status === 'completed') return 'Completed';
   if (o.approval === 'buyer') return 'Waiting for your company’s approval';
@@ -105,6 +106,15 @@ export const ORDER_STATE = (o: { status: string; approval: string; fulfilmentSta
   if (o.fulfilmentStatus === 'partially_fulfilled') return 'Partly sent';
   if (o.fulfilmentStatus === 'fulfilled') return 'On its way';
   if (o.paymentMethod === 'bank_transfer' && o.paidCents < (o.depositDueCents || o.totalCents)) return o.depositDueCents ? 'Waiting for your deposit' : 'Waiting for your transfer';
-  return 'Being prepared';
+  return waitingStock ? 'Waiting for stock' : 'Being prepared';
 };
+
+/** The orders (of these) whose every line is still on back order (QA loop 2026-12-03, W5-11). */
+export async function ordersWaitingStock(orderIds: number[]) {
+  if (!orderIds.length) return new Set<number>();
+  const rows = await withOrg((tx) => tx.select({ orderId: orderLines.orderId, quantity: orderLines.quantity, backordered: orderLines.backordered }).from(orderLines).where(inArray(orderLines.orderId, orderIds)));
+  const all = new Map<number, boolean>();
+  for (const r of rows) all.set(r.orderId, (all.get(r.orderId) ?? true) && r.backordered >= r.quantity);
+  return new Set([...all].filter(([, w]) => w).map(([id]) => id));
+}
 

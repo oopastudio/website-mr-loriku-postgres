@@ -79,4 +79,8 @@ export const notifications: Record<string, string> = {
   '{number} is late: it was due {date}': '{number} tarde: prazu iha {date}',
   '{number}: performance guarantee expires {date}': '{number}: garantia ezekusaun liu prazu {date}',
   '{number}: {milestone} due {date}': '{number}: {milestone} prazu {date}',
+  // QA loop 2026-12-03, iteration 5 (W5)
+  '{number} waits: it takes the account over its credit limit': '{number} hein: ne’e halo konta liu ninia limite kréditu',
+  '{number}: send {amount} back to {name} by bank transfer': '{number}: haruka {amount} fila ba {name} liuhosi transferénsia banku',
+  'Order {order}. Put {number} in the transfer reference.': 'Orden {order}. Tau {number} iha referénsia transferénsia.',
 };

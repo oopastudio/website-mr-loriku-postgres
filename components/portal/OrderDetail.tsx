@@ -20,8 +20,13 @@ export function OrderDetail({ v, children, tr = makeTrFrom('en', {}) }: { v: Vie
   const o = v.order;
   // Everything still on back order: say so instead of "Being prepared" (QA loop 2026-12-03, L1 S-3)
   const waitingStock = v.lines.length > 0 && v.lines.every((l) => l.backordered >= l.quantity);
-  const state = ORDER_STATE(o) === 'Being prepared' && waitingStock ? 'Waiting for stock' : ORDER_STATE(o);
+  const state = ORDER_STATE(o, waitingStock); // the account list says the same (QA loop 2026-12-03, W5-11)
   const owed = o.totalCents - o.paidCents;
+  // What went back: refund payments (paid is already net of them, so "Paid" shows what came in) and store credit
+  // (QA loop 2026-12-03, W5-9). A bank transfer refund still has to be sent (W5-5).
+  const refundPay = (number: string) => v.payments.find((p) => p.kind === 'refund' && p.status === 'captured' && p.reference === number);
+  const refundedCents = v.payments.filter((p) => p.kind === 'refund' && p.status === 'captured').reduce((n, p) => n - p.amountCents, 0);
+  const creditCents = v.returns.filter((r) => r.status === 'closed' && r.refundTo === 'store_credit').reduce((n, r) => n + r.refundCents, 0);
   const waitingTransfer = o.status === 'open' && o.paymentMethod === 'bank_transfer' && o.paidCents < (o.depositDueCents || o.totalCents);
   return (
     <div className="ml-portal" lang={tr.lang}>
@@ -34,6 +39,13 @@ export function OrderDetail({ v, children, tr = makeTrFrom('en', {}) }: { v: Vie
       </div>
       <div className="ml-portal__grid">
         <div className="ml-portal__col">
+          {o.status === 'open' && o.approval === 'staff' && (
+            <section className="ml-portal__card ml-portal__card--tint" aria-labelledby="approve-h">
+              {/* An order on account over the credit limit, or on a held account, waits for us (QA loop 2026-12-03, W5-2) */}
+              <h2 id="approve-h">{tr('Waiting for our approval')}</h2>
+              <p>{tr('This order takes your account over its credit limit, or your account has overdue invoices, so we check it before we prepare it. We email you when it is approved. To speed it up, pay your open invoices or WhatsApp us.')}</p>
+            </section>
+          )}
           {waitingTransfer && (
             <section className="ml-portal__card ml-portal__card--tint" aria-labelledby="pay-h">
               <h2 id="pay-h">{tr('Pay by bank transfer')}</h2>
@@ -68,7 +80,9 @@ export function OrderDetail({ v, children, tr = makeTrFrom('en', {}) }: { v: Vie
                   {o.deliveryFeeCents > 0 && <tr><td colSpan={2}>{tr('Delivery')}</td><td className="num">{money(o.deliveryFeeCents)}</td></tr>}
                   {o.taxCents > 0 && <tr><td colSpan={2}>{tr('Tax')}</td><td className="num">{money(o.taxCents)}</td></tr>}
                   <tr><td colSpan={2}><b>{tr('Total')}</b></td><td className="num"><b>{money(o.totalCents)}</b></td></tr>
-                  {o.paidCents !== 0 && <tr><td colSpan={2}>{tr('Paid')}</td><td className="num">{money(o.paidCents)}</td></tr>}
+                  {o.paidCents + refundedCents !== 0 && <tr><td colSpan={2}>{tr('Paid')}</td><td className="num">{money(o.paidCents + refundedCents)}</td></tr>}
+                  {refundedCents > 0 && <tr><td colSpan={2}>{tr('Refunded')}</td><td className="num">{money(-refundedCents)}</td></tr>}
+                  {creditCents > 0 && <tr><td colSpan={2}>{tr('Refunded as store credit')}</td><td className="num">{money(-creditCents)}</td></tr>}
                 </tbody>
               </table>
             </div>
@@ -92,7 +106,7 @@ export function OrderDetail({ v, children, tr = makeTrFrom('en', {}) }: { v: Vie
           {v.returns.length > 0 && (
             <section className="ml-portal__card" aria-labelledby="ret-h">
               <h2 id="ret-h">{tr('Returns')}</h2>
-              {v.returns.map((r) => <p key={r.id}>{r.number}: {tr(RET[r.status as keyof typeof RET] ?? r.status)}{r.status === 'closed' && r.refundCents ? ` · ${money(r.refundCents)}` : ''}</p>)}
+              {v.returns.map((r) => <p key={r.id}>{r.number}: {tr(RET[r.status as keyof typeof RET] ?? r.status)}{r.status === 'closed' && r.refundCents ? ` · ${money(r.refundCents)}` : ''}{r.status === 'closed' && refundPay(r.number)?.method === 'bank_transfer' && <><br /><small>{tr('We send the refund to your bank account by transfer, with {number} in the reference. If we don’t have your account details, we contact you.', { number: r.number })}</small></>}</p>)}
             </section>
           )}
         </div>

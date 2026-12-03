@@ -40,7 +40,7 @@ export default async function AccountOrderPage({ params, searchParams }: { param
                 {returnable.map((l) => (
                   <div key={l.id} className="ml-co__row">
                     <label className="ml-co__field">{l.title}<select name={`qty_${l.id}`} defaultValue="0">{Array.from({ length: l.fulfilled - l.returned + 1 }, (_, n) => <option key={n} value={n}>{n === 0 ? tr('Keep') : tr('Return {n}', { n })}</option>)}</select></label>
-                    <label className="ml-co__field">{tr('Reason')}<select name={`reason_${l.id}`} defaultValue="wrong_size">{Object.entries(RETURN_REASONS).map(([k, t]) => <option key={k} value={k}>{tr(t)}</option>)}</select></label>
+                    <label className="ml-co__field">{tr('Reason')}<select name={`reason_${l.id}`} defaultValue=""><option value="" disabled>{tr('Choose a reason')}</option>{Object.entries(RETURN_REASONS).map(([k, t]) => <option key={k} value={k}>{tr(t)}</option>)}</select>{/* no reason chosen for the customer (QA loop 2026-12-03, W5-10) */}</label>
                   </div>
                 ))}
                 <label className="ml-co__field">{tr('Refund to')}<select name="refundTo" defaultValue="original"><option value="original">{tr('How I paid')}</option><option value="store_credit">{tr('Store credit')}</option></select></label>

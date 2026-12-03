@@ -1,7 +1,7 @@
 import { eq, inArray } from 'drizzle-orm';
 import { isLogoPath } from '@/app/api/embroidery/_logos';
-import { embroideryPrices, serviceVariants } from '@/lib/embroidery';
-import { MAX_ITEMS, MAX_LOGOS, MAX_POSITIONS, NAME_MAX, NOTE_MAX, TEXT_MAX, type EmbJob, type EmbLogo, type EmbName, type LogoSource } from '@/lib/embroidery-shared';
+import { embroideryPrices, serviceVariants, storePositions } from '@/lib/embroidery';
+import { MAX_ITEMS, MAX_LOGOS, MAX_POSITIONS, NAME_MAX, NOTE_MAX, OWN_TYPES, TEXT_MAX, type EmbJob, type EmbLogo, type EmbName, type LogoSource } from '@/lib/embroidery-shared';
 import type { Tx } from '@/lib/db/client';
 import { allocate } from '@/lib/numbering';
 import { notify, staffWithRoles } from '@/modules/approvals/service';
@@ -56,6 +56,21 @@ function parseJob(raw: string | null | undefined): EmbJob {
   };
 }
 
+/** The spots these items can be embroidered on: the store's positions, or for own items those of their garment
+ *  type (named in the items label), or any own-item spot when the type can't be told (QA loop 2026-12-03, W5-3). */
+export function offeredPositions(job: Pick<EmbJob, 'own' | 'items'>): string[] {
+  if (!job.own) return storePositions();
+  const items = job.items.toLowerCase();
+  // The wizard writes "Shirt, polo or T-shirt × 4, your own" or "Club polos (shirt, polo or t-shirt) × 4, your own"
+  const type = OWN_TYPES.find((t) => items.includes(`(${t.label.toLowerCase()}) ×`)) ?? OWN_TYPES.find((t) => items.startsWith(`${t.label.toLowerCase()} ×`));
+  return type ? type.positions : [...new Set(OWN_TYPES.flatMap((t) => t.positions))];
+}
+
+/** A position as the wizard writes it, matched without regard to case or spacing; null when these items don't
+ *  offer it, so an edited cart can't put the text on "right chest" next to a logo on "Right chest", on a blank
+ *  spot, or on a spot the garment doesn't have (QA loop 2026-12-03, W5-3). */
+export const offeredPosition = (offered: string[], p: string) => offered.find((o) => o.toLowerCase() === p.replace(/\s+/g, ' ').trim().toLowerCase()) ?? null;
+
 /** Groups the checkout lines by embroidery group and checks each against the priced quantities. */
 export function embroideryGroups(lines: { variantId: number; quantity: number; embroidery?: EmbroideryRef | null }[]): EmbGroup[] {
   const by = new Map<string, { job?: string | null; idx: number[] }>();
@@ -72,6 +87,9 @@ export function embroideryGroups(lines: { variantId: number; quantity: number; e
   const out: EmbGroup[] = [];
   for (const [group, e] of by) {
     const job = parseJob(e.job);
+    // Every logo and text position is one these items offer, written the way the wizard writes it (W5-3)
+    const offered = offeredPositions(job);
+    job.logos = job.logos.map((l) => ({ ...l, positions: l.positions.map((p) => offeredPosition(offered, p) ?? fail(CHANGED)) }));
     const own = e.idx.filter((i) => !sv.logo.has(lines[i].variantId) && !sv.setup.has(lines[i].variantId) && !sv.text.has(lines[i].variantId));
     const qtyOf = (set: Set<number>, id?: number | null) => e.idx.filter((i) => set.has(lines[i].variantId) && (id == null || lines[i].variantId === id)).reduce((n, i) => n + lines[i].quantity, 0);
     const garments = own.reduce((n, i) => n + lines[i].quantity, 0);
@@ -112,6 +130,7 @@ export function embroideryGroups(lines: { variantId: number; quantity: number; e
     for (const [id, n] of setupQty) if (qtyOf(sv.setup, id) !== n) fail(CHANGED);
     if (qtyOf(sv.setup) !== sum(setupQty)) fail(CHANGED);
     // Text: one per item (same text), or one per named item, on a spot no logo uses (QA loop 2026-12-03, W4-2)
+    if (texts) job.textPosition = offeredPosition(offered, job.textPosition) ?? fail(CHANGED); // blank or not offered (W5-3)
     if (texts && used.has(job.textPosition)) fail(TEXT_ON_LOGO);
     if (texts) {
       if (!job.textSize || !sv.text.has(job.textSize) || qtyOf(sv.text, job.textSize) !== texts || qtyOf(sv.text) !== texts) fail(CHANGED);

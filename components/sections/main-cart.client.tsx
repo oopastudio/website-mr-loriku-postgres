@@ -154,7 +154,10 @@ function CartRow({ line, index, ratio }: { line: Line; index: number; ratio: num
   const variantParts = line.variantTitle ? line.variantTitle.split(' / ') : [];
   // Embroidery from the old Customize studio is never charged: no price shown, and a way out (QA loop 2026-12-03, W4-1)
   const studio = studioEmbroidery(line);
-  const props = Object.entries(line.properties ?? {}).filter(([k, v]) => v && !k.startsWith('_') && !(studio && k === 'Branding price'));
+  // Sticker lines saved before the label was fixed still read "Embroidery 1": show them as stickers (QA loop 2026-12-03, W5-8)
+  const sticker = !!line.properties?.Branding && line.properties.Branding !== 'Embroidery';
+  const props = Object.entries(line.properties ?? {}).filter(([k, v]) => v && !k.startsWith('_') && !(studio && k === 'Branding price'))
+    .map(([k, v]) => [sticker ? k.replace(/^Embroidery (\d+)/, 'Sticker $1') : k, v] as [string, string]);
   const onSale = line.compareAtPrice !== null && line.compareAtPrice > line.price;
   const total = money(line.price * line.quantity);
 

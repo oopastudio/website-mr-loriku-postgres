@@ -8,7 +8,7 @@
 // paid, the USD that actually left the bank may differ: that difference is an exchange gain or loss on the
 // allocation, never pushed back into stock cost (spec section 7).
 
-import { and, asc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNotNull, or, sql } from 'drizzle-orm';
 import { rowsOf, withOrg, type Tx } from '@/lib/db/client';
 import { writeAudit } from '@/lib/audit';
 import { idempotent } from '@/lib/idempotency';
@@ -20,7 +20,7 @@ import { ledgerEntries, lots, stockItems } from '@/modules/inventory/schema';
 import { applyMovement } from '@/modules/inventory/service';
 import { addDays, diliDay, rateOn, requireEnabled, toUsd } from '@/modules/platform/fx';
 import { requireOpenPeriod, requireRecentDay } from '@/modules/finance/periods';
-import { poLines, purchaseOrders, receipts, returnsToSupplier, rtsLines, supplierAllocations, supplierBillLines, supplierBills, supplierPayments, suppliers, type SupplierBill } from './schema';
+import { poLines, purchaseOrders, receiptLines, receipts, returnsToSupplier, rtsLines, supplierAllocations, supplierBillLines, supplierBills, supplierPayments, suppliers, type SupplierBill } from './schema';
 import { PurchasingError, settingNumber } from './service';
 
 const fail = (m: string): never => { throw new PurchasingError(m); };
@@ -385,7 +385,17 @@ export async function creditRts(actor: Actor, id: number, input: { supplierRef: 
     const [sup] = await tx.select({ currency: suppliers.defaultCurrency }).from(suppliers).where(eq(suppliers.id, r.supplierId));
     const expected = po?.currency ?? sup?.currency;
     if (expected && currency !== expected) fail(`This supplier bills in ${expected}; enter the credit in ${expected}.`);
-    const [{ value }] = await tx.select({ value: sql<number>`coalesce(sum(${rtsLines.quantity} * ${rtsLines.unitCostUsdCents}), 0)`.mapWith(Number) }).from(rtsLines).where(eq(rtsLines.rtsId, r.id));
+    // What the returned units really cost: the landed cost they were received at (their lot's receipt, else the
+    // return's PO), else the higher of the average and the last cost. The blended average alone refused a credit
+    // at the real purchase price (QA loop 2026-12-03, B5-4)
+    let value = 0;
+    for (const l of await tx.select().from(rtsLines).where(eq(rtsLines.rtsId, r.id))) {
+      const [got] = await tx.select({ unit: receiptLines.landedUnitUsdCents }).from(receiptLines).innerJoin(receipts, eq(receipts.id, receiptLines.receiptId))
+        .where(and(eq(receiptLines.stockItemId, l.stockItemId), isNotNull(receiptLines.landedUnitUsdCents), r.poId ? or(eq(receiptLines.lotId, l.lotId), eq(receipts.poId, r.poId)) : eq(receiptLines.lotId, l.lotId)))
+        .orderBy(desc(sql`${receiptLines.lotId} <=> ${l.lotId}`), desc(receiptLines.id)).limit(1);
+      const [si] = got?.unit != null ? [] : await tx.select({ avg: stockItems.avgCostCents, last: stockItems.lastCostCents }).from(stockItems).where(eq(stockItems.id, l.stockItemId));
+      value += l.quantity * (got?.unit ?? Math.max(l.unitCostUsdCents ?? 0, si?.avg ?? 0, si?.last ?? 0));
+    }
     const usd = toUsd(input.amount, await rateOn(tx, currency, input.billDate));
     if (Number(value) > 0 && usd > Math.round(Number(value) * 1.25)) fail(`The credit is about $${(usd / 100).toFixed(2)}, well above the $${(Number(value) / 100).toFixed(2)} the returned goods cost. Check the amount and currency.`);
     const credit = await createSupplierCredit(tx, actor, { supplierId: r.supplierId, supplierRef: input.supplierRef, billDate: input.billDate, currency, amount: input.amount, rtsId: r.id, poId: r.poId });
