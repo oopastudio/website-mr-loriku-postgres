@@ -71,12 +71,14 @@ export const looksLikePng = (f: { name: string; type: string }) => /\.png$/i.tes
 // (Han, 3 Dec 2026: the preview shows the logo at its real size, "based on the website".) How wide each size
 // stitches, in cm. The website's Embroidery - Logo / Position products say a chest embroidery is "approximately
 // 80-90mm wide", and the Name / Plain Text option is "80-90mm": so the small logo and a name are 8.5 cm. The site
-// states no size for a large logo or a company name; those stay working figures (20 cm, 15 cm).
-const SIZE_CM: [RegExp, number][] = [[/small/i, 8.5], [/large|big/i, 20], [/company/i, 15], [/name|text/i, 8.5]];
+// states no size for a large logo; that stays a working figure (20 cm). Text is sized by its spot (spotAreaCm).
+const SIZE_CM: [RegExp, number][] = [[/small/i, 8.5], [/large|big/i, 20], [/name|text/i, 8.5]];
 export const sizeCm = (label: string): number | null => SIZE_CM.find(([re]) => re.test(label))?.[1] ?? null;
-/** Letter height of embroidered text, in cm (Han, 3 Dec 2026: text shown real on the preview): a name about
- *  1.2 cm tall, a company name about 1.8 cm. Working figures, like the widths above. */
-export const textLetterCm = (label: string) => (/company/i.test(label) ? 1.8 : 1.2);
+/** (Han, 3 Dec 2026: names and company names aren't sized differently.) Embroidered text has one letter height,
+ *  about 1.2 cm (a working figure), and is kept inside its spot's area: longer text gets smaller letters. */
+export const TEXT_LETTER_CM = 1.2;
+/** The width of a spot's area, in cm: the dashed box on the preview, and the most text or logo it holds. */
+export const spotAreaCm = (position: string, type: string | null) => placementCm(100, position, type) * 0.85;
 /** "Small logo" → "Small", "Large, detailed logo" → "Large, detailed". */
 export const sizeWords = (label: string) => label.replace(/\s*logo$/i, '');
 

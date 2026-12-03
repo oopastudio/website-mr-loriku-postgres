@@ -2,7 +2,7 @@ import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { GARMENT_WIDTH_CM, placementCm, isPng, looksLikePng, sizeCm, sizeFraction, sizeWords } from '@/lib/embroidery-shared';
+import { GARMENT_WIDTH_CM, placementCm, spotAreaCm, isPng, looksLikePng, sizeCm, sizeFraction, sizeWords } from '@/lib/embroidery-shared';
 
 // Han, 3 Dec 2026: logos are PNG only (checked by the file's bytes), and the preview shows each logo at its real
 // size as a share of the garment's width.
@@ -62,7 +62,7 @@ describe('logo size on the preview', () => {
     expect(sizeCm('Large logo')).toBe(20);
     expect(sizeCm('Large, detailed logo')).toBe(20);
     expect(sizeCm('Name or short text')).toBe(8.5); // the website's "80-90mm" option
-    expect(sizeCm('Company name')).toBe(15);
+    expect(sizeCm('Company name')).toBe(8.5); // names and company names aren't sized differently (Han, 3 Dec 2026)
     expect(sizeWords('Large, detailed logo')).toBe('Large, detailed');
   });
 
@@ -87,5 +87,14 @@ describe('placementCm', () => {
     expect(placementCm(20, 'Left arm', null)).toBe(8);
     expect(placementCm(20, 'Back of neck', 'shirt')).toBe(8);
     expect(placementCm(20, 'Front', 'cap')).toBe(12);
+  });
+});
+
+// (Han, 3 Dec 2026) Text of any kind stays inside its spot's area
+describe('spotAreaCm', () => {
+  it('is the spot limit, a little inside it', () => {
+    expect(spotAreaCm('Left chest', 'shirt')).toBeCloseTo(8.5);
+    expect(spotAreaCm('Back', 'shirt')).toBeCloseTo(23.8);
+    expect(spotAreaCm('Front', 'cap')).toBeCloseTo(10.2);
   });
 });

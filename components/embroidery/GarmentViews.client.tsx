@@ -6,7 +6,7 @@
 // the logo there; the chips under the views are the keyboard and screen-reader way to do the same.
 
 import { useEffect, useRef, useState } from 'react';
-import { placementCm, sizeFraction } from '@/lib/embroidery-shared';
+import { sizeFraction, spotAreaCm } from '@/lib/embroidery-shared';
 
 export type View = 'front' | 'back' | 'left' | 'right';
 type Shape = 'top' | 'cap';
@@ -193,7 +193,7 @@ export function GarmentViews({ shape, garmentType = null, positions, logo, textA
                   }
                   // (Han, 3 Dec 2026: the outline was oversized.) The dashed box is the area a logo is stitched in at
                   // that spot, at real scale; a larger clear area around it keeps it easy to tap.
-                  const w = Math.max(10, sizeFraction(placementCm(100, p, garmentType), garmentType) * ACROSS[shape] * 0.85);
+                  const w = Math.max(10, sizeFraction(spotAreaCm(p, garmentType), garmentType) * ACROSS[shape]);
                   const bh = w * 0.62;
                   return (
                     <g key={p} className={`ml-emb__spot${on ? ' is-on' : ''}${text ? ' is-text' : ''}`} onClick={big ? undefined : () => onToggle(p)}>

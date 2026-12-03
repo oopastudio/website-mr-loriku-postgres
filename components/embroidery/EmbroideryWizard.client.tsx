@@ -8,7 +8,7 @@ import { LeaveConfirm, useLeaveGuard } from './LeaveConfirm.client';
 import type { EmbProduct, EmbProductHit } from '@/app/api/embroidery/products/route';
 import {
   EMB_GROUP, EMB_JOB, MAX_ITEMS, MAX_LOGOS, MAX_POSITIONS, NAME_MAX, OWN_TYPES, PNG_ONLY, TEXT_MAX, looksLikePng, money,
-  sizeCm, sizeFraction, sizeWords, placementCm, textLetterCm,
+  sizeCm, sizeFraction, sizeWords, placementCm, spotAreaCm, TEXT_LETTER_CM,
   type EmbJob, type EmbPrices, type LogoSource,
 } from '@/lib/embroidery-shared';
 
@@ -162,8 +162,8 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
   const cmOf = (label?: string) => (label ? sizeCm(label) : null);
   const marks: Record<string, number> = {};
   for (const { l, size } of logoLines) { const cm = cmOf(size?.label); if (cm) for (const p of l.positions) marks[p] = sizeFraction(placementCm(cm, p, garmentType), garmentType); }
-  const textCm = cmOf(textS?.label);
-  if (textMode !== 'none' && textAt && textCm) marks[textAt] = sizeFraction(placementCm(textCm, textAt, garmentType), garmentType);
+  // Text, name or company name alike, stays inside its spot's area (Han, 3 Dec 2026)
+  if (textMode !== 'none' && textAt) marks[textAt] = sizeFraction(spotAreaCm(textAt, garmentType), garmentType);
   const zoomAt = zoom && shape && allPositions.includes(zoom.pos) && spotView(shape, zoom.pos) ? zoom.pos : null;
   const zoomInfo = (() => {
     if (!zoomAt) return '';
@@ -171,6 +171,7 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
     const isText = o < 0 && textMode !== 'none' && textAt === zoomAt;
     const what = o >= 0 ? prices.logo.find((x) => x.id === logos[o].size) : isText ? textS : null;
     if (!what) return 'Nothing here yet';
+    if (isText) return `${sizeWords(what.label)}, fits within ${Math.round(spotAreaCm(zoomAt, garmentType) * 10) / 10} cm`;
     const full = cmOf(what.label);
     const cm = full ? placementCm(full, zoomAt, garmentType) : null;
     // say so when the spot is smaller than the size chosen (Han, 3 Dec 2026)
@@ -461,7 +462,7 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
                 labels={many ? Object.fromEntries(logos.flatMap((l, k) => l.positions.map((p) => [p, String(k + 1)]))) : undefined}
                 images={Object.fromEntries(logos.flatMap((l) => (l.preview ? l.positions.map((p) => [p, l.preview!]) : [])))}
                 zoomAt={zoomAt} marks={marks} textSample={textMode === 'same' ? text.trim() : textMode === 'each' ? shownName?.name : ''}
-                textFont={textS ? sizeFraction(textLetterCm(textS.label), garmentType) : undefined} textPlaceholder={textMode === 'each' ? 'Name' : 'Your text'} onZoomOut={() => setZoom(null)} />
+                textFont={sizeFraction(TEXT_LETTER_CM, garmentType)} textPlaceholder={textMode === 'each' ? 'Name' : 'Your text'} onZoomOut={() => setZoom(null)} />
               {/* (Han, 3 Dec 2026) The legend, then how to use it, or what the zoomed view shows and how to go back */}
               <div className="ml-emb__legend">
                 <ul className="ml-emb__keys" aria-label="Key">
