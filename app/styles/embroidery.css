@@ -185,3 +185,34 @@
 .ml-addon__detail { color: #666; }
 .ml-co__addon { padding-left: 16px; font-size: 0.875rem; }
 .ml-co__addon .ml-addon__tag { margin-right: 4px; }
+
+/* (Han, 3 Dec 2026) Zoom on the chosen position, with the logo or text at its real size */
+.ml-emb__zoom { transform-box: view-box; transform-origin: 0 0; transition: transform .45s cubic-bezier(.2, .7, .2, 1); }
+.ml-emb__views.is-zoomed { grid-template-columns: 1fr; }
+.ml-emb__view[hidden] { display: none; }
+.ml-emb__view.is-zoomed { cursor: zoom-out; }
+.ml-emb__view.is-zoomed svg { max-height: 400px; }
+.ml-emb__view .ml-emb__spot rect { vector-effect: non-scaling-stroke; }
+.ml-emb__mark rect { fill: #e8501f; fill-opacity: .85; }
+.ml-emb__mark text { fill: #111; font-weight: 700; }
+@media (prefers-reduced-motion: reduce) { .ml-emb__zoom { transition: none; } }
+
+/* (Han, 3 Dec 2026) Legend and how-to under the garment views */
+.ml-emb__legend { display: flex; flex-direction: column; gap: 4px; }
+.ml-emb__keys { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 0; padding: 0; list-style: none; color: #111; font-size: 0.875rem; font-weight: 600; }
+.ml-emb__keys li { display: inline-flex; align-items: center; gap: 8px; min-height: 24px; }
+.ml-emb__keys .ml-emb__key { margin: 0; vertical-align: 0; }
+.ml-emb__how { display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; margin: 0; color: #444; font-size: 0.875rem; line-height: 1.45; }
+.ml-emb__how strong { color: #111; }
+.ml-emb__how .ml-emb__link { padding: 0; font-size: 0.875rem; }
+
+/* (Han, 3 Dec 2026) Drop-off note: a note, not a warning, so neutral */
+.ml-emb__note { margin: 0; padding: 12px 16px; border: 1px solid #e6e6e6; border-radius: 8px; background: #f7f7f7; color: #333; font-size: 0.875rem; line-height: 1.45; }
+
+/* (Han, 3 Dec 2026) A choice with its reason on its own line under it */
+.ml-emb__choices .ml-acct__check:has(.ml-emb__why) { align-items: flex-start; padding-block: 8px; }
+.ml-emb__choices .ml-acct__check:has(.ml-emb__why) input { margin-top: 1px; }
+.ml-emb__choice-text { display: flex; flex-direction: column; gap: 2px; }
+.ml-emb__choice-text .ml-emb__why { margin: 0; color: #666; }
+.ml-emb__why a { display: inline-flex; align-items: center; min-height: 44px; margin-block: -12px; color: #111; font-weight: 600; }
+.ml-emb__view.is-zoomed svg path { vector-effect: non-scaling-stroke; }

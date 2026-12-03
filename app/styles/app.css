@@ -271,3 +271,23 @@ body:is([data-page='product'], [data-page='account']) .ml-foot__news { display: 
 .ml-stock::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #2e7d32; flex: none; }
 .ml-stock--low::before { background: #e8a317; }
 .ml-stock--back_order::before { background: #8a8a8a; }
+
+/* Custom select (components/ui/Select.client.tsx) (Han, 3 Dec 2026: no grey system menu). The trigger matches the
+   48px inputs; panel radius 12px with 4px padding, so options are 12 − 4 = 8px round. */
+.ml-select { position: relative; width: 100%; }
+.ml-select__trigger { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 48px; padding: 12px 16px; border: 1px solid #c9c9c9; border-radius: 8px; background: #fff; color: #111; font: inherit; font-size: 1rem; line-height: 1.25; text-align: left; cursor: pointer; }
+.ml-select__trigger:hover { border-color: #111; }
+.ml-select__trigger:focus-visible, .ml-select.is-open .ml-select__trigger { outline: none; border-color: #111; box-shadow: 0 0 0 1px #111; }
+.ml-select__value { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ml-select__chevron { flex: none; transition: transform .2s ease; }
+.ml-select.is-open .ml-select__chevron { transform: rotate(180deg); }
+.ml-select__panel { position: absolute; z-index: 30; top: calc(100% + 4px); left: 0; min-width: 100%; max-height: 320px; overflow-y: auto; margin: 0; padding: 4px; border: 1px solid #e6e6e6; border-radius: 12px; background: #fff; box-shadow: 0 8px 24px rgb(0 0 0 / 0.08); list-style: none; }
+.ml-select.is-up .ml-select__panel { top: auto; bottom: calc(100% + 4px); }
+.ml-select__panel[hidden] { display: none; }
+/* Option text starts 16px in, like the trigger's: 4px panel padding + 12px option padding */
+.ml-select__option { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; padding: 8px 12px; border-radius: 8px; color: #111; font-size: 1rem; cursor: pointer; }
+.ml-select__option.is-active { background: #f2f2f2; }
+.ml-select__option[aria-selected="true"] { font-weight: 600; }
+.ml-select__check { flex: none; color: #111; }
+@media (max-width: 767px) { .ml-select__option { min-height: 44px; } }
+@media (prefers-reduced-motion: reduce) { .ml-select__chevron { transition: none; } }

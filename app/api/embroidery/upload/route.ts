@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { tooMany } from '../../quote/_store';
 import { LOGO_MAX_BYTES, saveLogo } from '../_logos';
+import { PNG_ONLY, isPng } from '@/lib/embroidery-shared';
 
 // Logo upload for the embroidery order flow: a multipart POST (field "logo") that stores the file and returns
 // its path, which travels with the cart lines and becomes the job's artwork at checkout.
@@ -24,8 +25,11 @@ export async function POST(req: Request) {
   }
   if (!file) return NextResponse.json({ ok: false, error: 'No file received.' }, { status: 422 });
   if (file.size > LOGO_MAX_BYTES) return NextResponse.json({ ok: false, error: TOO_BIG }, { status: 422 });
+  // (Han, 3 Dec 2026: PNG only.) The file's first bytes, not its name or the browser's type; this route only
+  // takes embroidery logos (quote photos and the studio have their own)
+  if (!isPng(new Uint8Array(await file.slice(0, 8).arrayBuffer()))) return NextResponse.json({ ok: false, error: PNG_ONLY }, { status: 422 });
   const url = await saveLogo(file);
-  if (!url) return NextResponse.json({ ok: false, error: 'Upload a PNG, JPG or PDF. For other files, choose "I’ll send it later".' }, { status: 422 });
+  if (!url) return NextResponse.json({ ok: false, error: PNG_ONLY }, { status: 422 });
   return NextResponse.json({ ok: true, url });
 }
 

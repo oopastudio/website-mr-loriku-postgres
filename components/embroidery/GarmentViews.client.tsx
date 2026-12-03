@@ -5,6 +5,8 @@
 // are the wearer's: on the front view the wearer's left chest is on the viewer's right. Tapping a spot toggles
 // the logo there; the chips under the views are the keyboard and screen-reader way to do the same.
 
+import { useEffect, useRef, useState } from 'react';
+
 export type View = 'front' | 'back' | 'left' | 'right';
 type Shape = 'top' | 'cap';
 const VIEWS: { id: View; label: string }[] = [
@@ -102,7 +104,42 @@ export function Outline({ shape, view }: { shape: Shape; view: View }) {
   );
 }
 
-export function GarmentViews({ shape, positions, logo, textAt, onToggle, labels, images }: {
+// (Han, 3 Dec 2026: the logo size should show on the preview.) When a position is chosen or focused, its view
+// zooms in on it (CSS scale with the origin at the spot) and the marks there are drawn at their real size: a share
+// of the garment's width (sizeFraction) times the drawing's width across the chest, in drawing units.
+const ACROSS: Record<Shape, number> = { top: 84, cap: 120 }; // top: chest x 58–142; cap: front panel x 40–160
+const ZOOM: Record<Shape, number> = { top: 2.4, cap: 1.8 };
+const ZOOM_WIDE = 1.6; // a top's back: a large logo there needs more of the garment around it
+
+/** Scale `k` about the spot (transform-origin at the spot), and bring the spot to the middle of the view so the
+ *  area around it shows. Written out as one translate–scale–translate so that moving from one spot to another
+ *  pans smoothly instead of jumping; at k = 1 it's no change at all. */
+const zoomTransform = (at: { x: number; y: number } | undefined, k: number) => {
+  if (!at) return 'none';
+  const to = k === 1 ? at : { x: 100, y: 110 }; // the middle of the 200 × 220 drawing
+  return `translate(${to.x}px, ${to.y}px) scale(${k}) translate(${-at.x}px, ${-at.y}px)`;
+};
+
+/** The view a position is drawn on, or null when the garment has no spot for it. */
+export const spotView = (shape: Shape, p: string): View | null => SPOTS[shape][p]?.view ?? null;
+
+/** Width ÷ height of each image, once loaded, so a logo is drawn whole at its real proportions. */
+function useAspects(urls: string[]) {
+  const [aspects, setAspects] = useState<Record<string, number>>({});
+  const key = [...new Set(urls)].sort().join('\n');
+  useEffect(() => {
+    for (const u of key ? key.split('\n') : []) {
+      if (aspects[u]) continue;
+      const im = new Image();
+      im.onload = () => im.naturalWidth && im.naturalHeight && setAspects((a) => ({ ...a, [u]: im.naturalWidth / im.naturalHeight }));
+      im.src = u;
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  return aspects;
+}
+
+export function GarmentViews({ shape, positions, logo, textAt, onToggle, labels, images, zoomAt, marks, textSample, onZoomOut }: {
   shape: Shape;
   positions: string[]; // the positions the garment offers
   logo: string[]; // where the logo goes
@@ -110,29 +147,53 @@ export function GarmentViews({ shape, positions, logo, textAt, onToggle, labels,
   onToggle: (p: string) => void;
   labels?: Record<string, string>; // position -> which logo ("1", "2") when there are several
   images?: Record<string, string>; // position -> preview of the logo placed there
+  zoomAt?: string | null; // the position zoomed in on (Han, 3 Dec 2026)
+  marks?: Record<string, number>; // position -> the logo's or text's width as a share of the garment's width
+  textSample?: string; // what the text says, for the real-size text
+  onZoomOut?: () => void;
 }) {
   const spots = SPOTS[shape];
+  const aspects = useAspects(Object.values(images ?? {}));
+  const zoomed = zoomAt ? spots[zoomAt] ?? null : null;
+  // Each view keeps the last spot it zoomed on, so zooming back out shrinks towards that same spot
+  const last = useRef<Partial<Record<View, { x: number; y: number }>>>({});
+  if (zoomed) last.current[zoomed.view] = zoomed;
   return (
-    <div className="ml-emb__views">
+    <div className={`ml-emb__views${zoomed ? ' is-zoomed' : ''}`}>
       {VIEWS.filter((v) => v.id === 'front' || positions.some((p) => spots[p]?.view === v.id)).map((v) => {
         const here = positions.filter((p) => spots[p]?.view === v.id);
+        const big = zoomed?.view === v.id;
         return (
-          <figure key={v.id} className="ml-emb__view">
+          <figure key={v.id} className={`ml-emb__view${big ? ' is-zoomed' : ''}`} hidden={!!zoomed && !big} onClick={big ? onZoomOut : undefined}>
             <svg viewBox="0 0 200 220" aria-hidden="true">
-              <Outline shape={shape} view={v.id} />
-              {here.map((p) => {
-                const s = spots[p];
-                const on = logo.includes(p);
-                const text = textAt === p;
-                return (
-                  <g key={p} className={`ml-emb__spot${on ? ' is-on' : ''}${text ? ' is-text' : ''}`} onClick={() => onToggle(p)}>
-                    <rect x={s.x - 17} y={s.y - 12} width={34} height={24} rx={6} />
-                    {on && images?.[p] && <image href={images[p]} x={s.x - 14} y={s.y - 9} width={28} height={18} preserveAspectRatio="xMidYMid meet" />}
-                    {on && labels?.[p] && <text className="ml-emb__spot-n" x={s.x + 17} y={s.y - 12} textAnchor="middle">{labels[p]}</text>}
-                    {text && <text x={s.x} y={s.y + (on ? 24 : 4)} textAnchor="middle">Aa</text>}
-                  </g>
-                );
-              })}
+              <g className="ml-emb__zoom" style={{ transform: zoomTransform(last.current[v.id], big ? (shape === 'top' && zoomAt === 'Back' ? ZOOM_WIDE : ZOOM[shape]) : 1) }}>
+                <Outline shape={shape} view={v.id} />
+                {here.map((p) => {
+                  const s = spots[p];
+                  const on = logo.includes(p);
+                  const text = textAt === p;
+                  const real = big && marks?.[p] ? marks[p] * ACROSS[shape] : 0; // real-size width, in drawing units
+                  if (real) {
+                    const img = on ? images?.[p] : undefined;
+                    const h = img ? real / (aspects[img] ?? 1) : on ? real * 0.6 : real * 0.22;
+                    return (
+                      <g key={p} className={`ml-emb__mark${on ? ' is-on' : ''}${text ? ' is-text' : ''}`}>
+                        {img ? <image href={img} x={s.x - real / 2} y={s.y - h / 2} width={real} height={h} preserveAspectRatio="xMidYMid meet" />
+                          : on ? <rect x={s.x - real / 2} y={s.y - h / 2} width={real} height={h} rx={1} />
+                          : <text x={s.x} y={s.y + h * 0.35} fontSize={h} textAnchor="middle" textLength={real} lengthAdjust="spacingAndGlyphs">{textSample || 'Aa'}</text>}
+                      </g>
+                    );
+                  }
+                  return (
+                    <g key={p} className={`ml-emb__spot${on ? ' is-on' : ''}${text ? ' is-text' : ''}`} onClick={big ? undefined : () => onToggle(p)}>
+                      <rect x={s.x - 17} y={s.y - 12} width={34} height={24} rx={6} />
+                      {on && images?.[p] && <image href={images[p]} x={s.x - 14} y={s.y - 9} width={28} height={18} preserveAspectRatio="xMidYMid meet" />}
+                      {on && labels?.[p] && <text className="ml-emb__spot-n" x={s.x + 17} y={s.y - 12} textAnchor="middle">{labels[p]}</text>}
+                      {text && <text x={s.x} y={s.y + (on ? 24 : 4)} textAnchor="middle">Aa</text>}
+                    </g>
+                  );
+                })}
+              </g>
             </svg>
             <figcaption>{v.label}</figcaption>
           </figure>

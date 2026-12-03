@@ -2,11 +2,13 @@
 
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { useCart } from '@/lib/cart';
-import { GarmentViews, garmentShape } from './GarmentViews.client';
+import { GarmentViews, garmentShape, spotView } from './GarmentViews.client';
+import { Select } from '@/components/ui/Select.client';
 import { LeaveConfirm, useLeaveGuard } from './LeaveConfirm.client';
 import type { EmbProduct, EmbProductHit } from '@/app/api/embroidery/products/route';
 import {
-  EMB_GROUP, EMB_JOB, MAX_ITEMS, MAX_LOGOS, MAX_POSITIONS, NAME_MAX, NOTE_MAX, OWN_TYPES, TEXT_MAX, money,
+  EMB_GROUP, EMB_JOB, MAX_ITEMS, MAX_LOGOS, MAX_POSITIONS, NAME_MAX, NOTE_MAX, OWN_TYPES, PNG_ONLY, TEXT_MAX, looksLikePng, money,
+  sizeCm, sizeFraction, sizeWords,
   type EmbJob, type EmbPrices, type LogoSource,
 } from '@/lib/embroidery-shared';
 
@@ -57,6 +59,8 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
   const [textPos, setTextPos] = useState('');
   const [textSize, setTextSize] = useState<number | null>(prices.text[0]?.id ?? null);
   const [note, setNote] = useState('');
+  // (Han, 3 Dec 2026) The position the preview is zoomed in on
+  const [zoom, setZoom] = useState<{ pos: string } | null>(null);
 
   // Ask before leaving once the customer has entered something, until it's in the cart
   const progress = !added && (step > 1 || Object.values(qty).some((n) => n > 0) || ownDesc.trim() !== '' || (kind === 'own' && ownCount !== 1));
@@ -151,6 +155,24 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
   const total = garments + logoLines.reduce((n, x) => n + (x.size ? x.size.price * x.qty : 0) + (x.setup?.price ?? 0), 0) + (textOn && textS ? textS.price * textQty : 0);
 
   const shape = garmentShape(kind === 'own' ? ownType : null);
+  // (Han, 3 Dec 2026) Real sizes on the preview: each mark's width as a share of the garment's width
+  const garmentType = kind === 'own' ? ownType : 'shirt';
+  const cmOf = (label?: string) => (label ? sizeCm(label) : null);
+  const marks: Record<string, number> = {};
+  for (const { l, size } of logoLines) { const cm = cmOf(size?.label); if (cm) for (const p of l.positions) marks[p] = sizeFraction(cm, garmentType); }
+  const textCm = cmOf(textS?.label);
+  if (textMode !== 'none' && textAt && textCm) marks[textAt] = sizeFraction(textCm, garmentType);
+  const zoomAt = zoom && shape && allPositions.includes(zoom.pos) && spotView(shape, zoom.pos) ? zoom.pos : null;
+  const zoomInfo = (() => {
+    if (!zoomAt) return '';
+    const o = ownerOf(zoomAt);
+    const isText = o < 0 && textMode !== 'none' && textAt === zoomAt;
+    const what = o >= 0 ? prices.logo.find((x) => x.id === logos[o].size) : isText ? textS : null;
+    if (!what) return 'Nothing here yet';
+    const cm = cmOf(what.label);
+    return `${o >= 0 && many ? `${logoName(o)} · ` : ''}${sizeWords(what.label)}${cm ? `, ${cm} cm wide` : ''}`;
+  })();
+  const zoomTo = (pos: string) => setZoom({ pos });
   // A position belongs to one logo: tapping it adds it to the logo being edited (moving it from another logo),
   // or removes it when it's already there
   const togglePos = (p: string, k = active) =>
@@ -227,6 +249,8 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
 
   const upload = async (id: number, f: File | undefined) => {
     if (!f) return;
+    // (Han, 3 Dec 2026) PNG only: say so before sending anything else
+    if (!looksLikePng(f)) return setError(PNG_ONLY);
     // Too big: say so before sending it (QA loop 2026-12-03, W4-13)
     if (f.size > LOGO_MAX_MB * 1024 * 1024) return setError(`That file is over ${LOGO_MAX_MB} MB. Choose a smaller one, or send it to us later.`);
     setError('');
@@ -237,8 +261,8 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
       const r = await fetch('/api/embroidery/upload', { method: 'POST', body });
       const d = (await r.json()) as { ok: boolean; url?: string; error?: string };
       if (!d.ok || !d.url) throw new Error(d.error ?? 'The upload didn’t work. Try again.');
-      // Preview from the customer's own file (the uploaded copy is staff-only); PDFs and HEIC show the file name
-      patchLogo(id, { file: { path: d.url, name: f.name }, preview: /^image\/(png|jpeg|webp|gif)$/.test(f.type) ? URL.createObjectURL(f) : null });
+      // Preview from the customer's own file (the uploaded copy is staff-only)
+      patchLogo(id, { file: { path: d.url, name: f.name }, preview: URL.createObjectURL(f) });
     } catch (e) {
       patchLogo(id, { file: null, preview: null });
       setError(e instanceof Error ? e.message : 'The upload didn’t work. Try again.');
@@ -368,9 +392,8 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
                     {colours.length > 1 && (
                       <div className="ml-acct__field">
                         <label htmlFor={`emb-c-${p.handle}`}>{p.options[ci]}</label>
-                        <select id={`emb-c-${p.handle}`} className="ml-emb__select" value={colour[p.handle] ?? ''} onChange={(e) => setColour((c) => ({ ...c, [p.handle]: e.target.value }))}>
-                          {colours.map((c) => <option key={c}>{c}</option>)}
-                        </select>
+                        {/* (Han, 3 Dec 2026) the site's own dropdown, not the system menu */}
+                        <Select id={`emb-c-${p.handle}`} value={colour[p.handle] ?? ''} options={colours.map((c) => ({ value: c, label: c }))} onChange={(v) => setColour((c) => ({ ...c, [p.handle]: v }))} />
                       </div>
                     )}
                     <div className="ml-emb__sizes">
@@ -398,9 +421,8 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
               <div className="ml-acct__row">
                 <div className="ml-acct__field">
                   <label htmlFor="emb-type">Type of item</label>
-                  <select id="emb-type" className="ml-emb__select" value={ownType} onChange={(e) => setOwnType(e.target.value)}>
-                    {OWN_TYPES.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
-                  </select>
+                  {/* (Han, 3 Dec 2026) the site's own dropdown, not the system menu */}
+                  <Select id="emb-type" value={ownType} options={OWN_TYPES.map((t) => ({ value: t.id, label: t.label }))} onChange={setOwnType} />
                 </div>
                 <div className="ml-acct__field">
                   <label htmlFor="emb-count">How many</label>
@@ -411,7 +433,7 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
                 <label htmlFor="emb-desc">Colour and description <span className="ml-acct__opt">(optional)</span></label>
                 <div className="ml-acct__control"><input id="emb-desc" maxLength={80} value={ownDesc} onChange={(e) => setOwnDesc(e.target.value)} placeholder="Navy cotton polos" /></div>
               </div>
-              <p className="ml-acct__notice">Drop off only: bring the items to our shop in Dili after you order. We start when they arrive and the proof is approved.</p>
+              <p className="ml-emb__note">Drop off only: bring the items to our shop in Dili after you order. We start when they arrive and the proof is approved.</p>
             </div>
           )}
 
@@ -430,10 +452,22 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
             <div className="ml-emb__preview">
               <GarmentViews shape={shape} positions={allPositions} logo={positions} textAt={textOn || textMode !== 'none' ? textAt : null} onToggle={(p) => logoOn && togglePos(p)}
                 labels={many ? Object.fromEntries(logos.flatMap((l, k) => l.positions.map((p) => [p, String(k + 1)]))) : undefined}
-                images={Object.fromEntries(logos.flatMap((l) => (l.preview ? l.positions.map((p) => [p, l.preview!]) : [])))} />
-              <p className="ml-acct__hint">
-                <span className="ml-emb__key is-on" /> Logo <span className="ml-emb__key is-text">Aa</span> Text or names. Tap a spot to add or remove {many ? 'the logo you’re editing' : 'the logo'} there{allPositions.some((p) => /arm/i.test(p)) ? '; the arms are on the side views' : ''}.{/* (QA loop 2026-12-03, W4-23) */}
-              </p>
+                images={Object.fromEntries(logos.flatMap((l) => (l.preview ? l.positions.map((p) => [p, l.preview!]) : [])))}
+                zoomAt={zoomAt} marks={marks} textSample={textMode === 'same' ? text.trim() : textMode === 'each' ? filled[0]?.name : ''} onZoomOut={() => setZoom(null)} />
+              {/* (Han, 3 Dec 2026) The legend, then how to use it, or what the zoomed view shows and how to go back */}
+              <div className="ml-emb__legend">
+                <ul className="ml-emb__keys" aria-label="Key">
+                  <li><span className="ml-emb__key is-on" aria-hidden="true" />Logo</li>
+                  <li><span className="ml-emb__key is-text" aria-hidden="true">Aa</span>Text or names</li>
+                </ul>
+                <p className="ml-emb__how" role="status">
+                  {zoomAt ? (
+                    <><span><strong>{zoomAt}</strong> · {zoomInfo}</span><button type="button" className="ml-emb__link" onClick={() => setZoom(null)}>Show all views</button></>
+                  ) : (
+                    <span>{logoOn ? `Tap a spot on the garment, or choose a position in the list, to add ${many ? 'the logo you’re editing' : 'your logo'} there.` : 'Choose where the text goes from the list.'}{allPositions.some((p) => /arm/i.test(p)) ? ' Arms are on the side views.' : ''}</span>
+                  )}
+                </p>
+              </div>
             </div>
           )}
 
@@ -453,7 +487,8 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
                       return (
                         <label key={v} className={`ml-acct__check${off ? ' is-disabled' : ''}`}>
                           <input type="radio" name={`emb-logo-${l.id}`} checked={l.source === v} disabled={off} aria-describedby={off && onFileWhy ? `emb-onfile-${l.id}` : undefined} onChange={() => patchLogo(l.id, { source: v })} />
-                          <span>{t}{off && onFileWhy && <small id={`emb-onfile-${l.id}`} className="ml-emb__why">{onFileWhy}{!onFile?.signedIn && <> · <a href="/account/login?next=/embroidery">Sign in</a></>}</small>}</span>
+                          {/* (Han, 3 Dec 2026) the reason on its own line under the choice */}
+                          <span className="ml-emb__choice-text"><span>{t}</span>{off && onFileWhy && <small id={`emb-onfile-${l.id}`} className="ml-emb__why">{onFileWhy}{!onFile?.signedIn && <> · <a href="/account/login?next=/embroidery">Sign in</a></>}</small>}</span>
                         </label>
                       );
                     })}
@@ -465,10 +500,10 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
                       </div>
                       <div className="ml-emb__upload-side">
                         <label className="ml-acct__submit ml-acct__submit--outline ml-emb__file-btn">
-                          <input type="file" className="ml-emb__file-input" accept="image/png,image/jpeg,image/webp,image/gif,image/heic,application/pdf" onChange={(e) => { void upload(l.id, e.target.files?.[0]); e.target.value = ''; }} />
+                          <input type="file" className="ml-emb__file-input" accept="image/png,.png" onChange={(e) => { void upload(l.id, e.target.files?.[0]); e.target.value = ''; }} />
                           {uploading === l.id ? 'Uploading…' : l.file ? 'Choose another file' : 'Choose a file'}
                         </label>
-                        <p className="ml-acct__hint">{l.file ? l.file.name : 'PNG, JPG or PDF, up to 15 MB. A clear, high-quality file gives the best stitching.'}</p>
+                        <p className="ml-acct__hint">{l.file ? l.file.name : 'PNG only, up to 15 MB. A PNG with a transparent background works best.'}</p>
                       </div>
                     </div>
                   )}
@@ -480,7 +515,7 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
                       const o = others(p);
                       return (
                         <button key={p} type="button" aria-pressed={on} className="ml-emb__chip" disabled={!on && l.positions.length >= MAX_POSITIONS}
-                          title={o >= 0 ? `Used by ${logoName(o)}; choosing it here moves it` : undefined} onClick={() => togglePos(p, k)}>
+                          title={o >= 0 ? `Used by ${logoName(o)}; choosing it here moves it` : undefined} onClick={() => { togglePos(p, k); zoomTo(p); }} onFocus={() => zoomTo(p)}>
                           {p}{o >= 0 && <small> · {logoName(o)}</small>}
                         </button>
                       );
@@ -490,7 +525,8 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
                   <div className="ml-emb__sizeopts">
                     {prices.logo.map((sz) => (
                       <label key={sz.id} className="ml-emb__sizeopt">
-                        <input type="radio" name={`emb-size-${l.id}`} checked={l.size === sz.id} onChange={() => patchLogo(l.id, { size: sz.id })} />
+                        <input type="radio" name={`emb-size-${l.id}`} checked={l.size === sz.id} onChange={() => patchLogo(l.id, { size: sz.id })}
+                          onFocus={() => { const at = zoom && l.positions.includes(zoom.pos) ? zoom.pos : l.positions[0]; if (at) zoomTo(at); }} />
                         <span><strong>{sz.label}</strong>{money(sz.price)} per position{l.source !== 'on-file' && prices.setup[sz.id] ? `, plus ${money(prices.setup[sz.id].price)} one-off setup` : ''}</span>
                       </label>
                     ))}
@@ -551,7 +587,7 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
                   {allPositions.map((p) => {
                     const o = ownerOf(p); // a spot with a logo can't take the text too (QA loop 2026-12-03, W4-2)
                     return (
-                      <button key={p} type="button" aria-pressed={textAt === p} className="ml-emb__chip" disabled={o >= 0} title={o >= 0 ? `${logoName(o)} is here` : undefined} onClick={() => setTextPos(p)}>
+                      <button key={p} type="button" aria-pressed={textAt === p} className="ml-emb__chip" disabled={o >= 0} title={o >= 0 ? `${logoName(o)} is here` : undefined} onClick={() => { setTextPos(p); zoomTo(p); }} onFocus={() => zoomTo(p)}>
                         {p}{o >= 0 && <small> · {logoName(o)}</small>}
                       </button>
                     );
@@ -565,7 +601,7 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
                 <div className="ml-emb__sizeopts">
                   {prices.text.map((s) => (
                     <label key={s.id} className="ml-emb__sizeopt">
-                      <input type="radio" name="emb-tsize" checked={textSize === s.id} onChange={() => setTextSize(s.id)} />
+                      <input type="radio" name="emb-tsize" checked={textSize === s.id} onChange={() => setTextSize(s.id)} onFocus={() => textAt && zoomTo(textAt)} />
                       <span><strong>{s.label}</strong>{money(s.price)} per item</span>
                     </label>
                   ))}

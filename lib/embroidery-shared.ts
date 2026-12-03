@@ -59,3 +59,29 @@ export const MAX_LOGOS = 4;
 export const MAX_ITEMS = 500;
 
 export const money = (cents: number) => `$${(cents / 100).toFixed(2)}`;
+
+// (Han, 3 Dec 2026: logos are uploaded as PNG only.) The first eight bytes of every real PNG file; the browser's
+// type and the file name can be anything, so the server checks these.
+export const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a] as const;
+export const isPng = (b: Uint8Array) => b.length >= 8 && PNG_SIGNATURE.every((x, i) => b[i] === x);
+export const PNG_ONLY = 'Upload your logo as a PNG file. A PNG with a transparent background works best.';
+/** The browser-side check before uploading: the type or, when the browser gives none, the extension. */
+export const looksLikePng = (f: { name: string; type: string }) => /\.png$/i.test(f.name) && (f.type === '' || f.type === 'image/png');
+
+// (Han, 3 Dec 2026: the preview shows the logo at its real size.) How wide each size stitches, in cm. The shop
+// products don't state it, so these are working figures: small 7 cm (Han's example), large 20 cm; text follows
+// the product's "80–90 mm" for a name. Check them with the embroidery team before launch.
+const SIZE_CM: [RegExp, number][] = [[/small/i, 7], [/large|big/i, 20], [/company/i, 15], [/name|text/i, 9]];
+export const sizeCm = (label: string): number | null => SIZE_CM.find(([re]) => re.test(label))?.[1] ?? null;
+/** "Small logo" → "Small", "Large, detailed logo" → "Large, detailed". */
+export const sizeWords = (label: string) => label.replace(/\s*logo$/i, '');
+
+/** Garment width across the chest (or the cap's front panel, the bag's face), in cm, by item type. Store items
+ *  are shirts and polos. Fixed references for the preview only. */
+export const GARMENT_WIDTH_CM: Record<string, number> = { shirt: 50, jacket: 56, vest: 56, apron: 60, cap: 20, bag: 40, other: 50 };
+/** The share of the garment's width a mark `cm` wide takes, 0–1 (Han, 3 Dec 2026). */
+export function sizeFraction(cm: number, type: string | null): number {
+  const across = GARMENT_WIDTH_CM[type ?? 'shirt'] ?? GARMENT_WIDTH_CM.shirt;
+  if (!(cm > 0)) return 0;
+  return Math.min(1, cm / across);
+}

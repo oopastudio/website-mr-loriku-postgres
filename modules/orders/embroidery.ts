@@ -33,7 +33,8 @@ const positionsOf = (v: unknown) => (Array.isArray(v) ? v.map((p) => str(p, 30))
 
 function parseLogo(l: Record<string, unknown>): EmbLogo {
   const source = SOURCES.includes(l?.source as LogoSource) ? (l.source as LogoSource) : fail(CHANGED);
-  const file = typeof l.file === 'string' && isLogoPath(l.file) ? l.file : null;
+  // (Han, 3 Dec 2026: PNG only) the upload route names the file from its bytes, so .png means a real PNG
+  const file = typeof l.file === 'string' && isLogoPath(l.file) && l.file.endsWith('.png') ? l.file : null;
   return { source, file: source === 'upload' ? file : null, size: int(l.size), positions: positionsOf(l.positions) };
 }
 
