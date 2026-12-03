@@ -273,3 +273,64 @@ body.ml-focus .ml-focusbar { display: block; position: sticky; top: 0; z-index: 
 /* (Han, 3 Dec 2026) why a new logo or text can't be added yet */
 .ml-emb__add-note:empty { display: none; }
 .ml-emb__add-note { margin: 8px 0 0; font-size: 14px; color: #111; font-weight: 600; }
+
+/* (Han, 3 Dec 2026: friendlier embroidery flow) ------------------------------------------------------------------ */
+/* A card that isn't being edited folds to one line: thumbnail, name, what and where, Edit */
+.ml-emb__fold { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 12px 16px; border: 1px solid #e6e6e6; border-radius: 12px; }
+.ml-emb__fold-thumb { display: grid; place-items: center; width: 48px; height: 48px; padding: 4px; border: 1px solid #e6e6e6; border-radius: 8px; background: #fafafa; overflow: hidden; color: #555; font-size: 0.75rem; font-weight: 700; }
+.ml-emb__fold-thumb img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.ml-emb__fold-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ml-emb__fold-text strong { font-size: 1rem; }
+.ml-emb__fold-text small { color: #555; font-size: 0.8125rem; overflow-wrap: anywhere; }
+.ml-emb__fold.is-missing .ml-emb__fold-text small { color: #111; }
+.ml-emb__fold-edit { width: auto; min-height: 44px; margin: 0; padding: 0 20px; }
+/* The card or line at fault after Continue or Review price */
+.ml-emb__logo.is-error, .ml-emb__fold.is-error { border-color: #b42318; box-shadow: 0 0 0 1px #b42318; }
+.ml-emb__logo:focus { outline: none; }
+.ml-emb__logo:focus-visible { outline: 2px solid #111; outline-offset: 2px; }
+/* "Use the same logo as Logo 1 instead" / "Use a different logo instead" */
+.ml-emb__switch { align-self: flex-start; text-align: left; }
+/* "Same logo again / A different logo" */
+.ml-emb__ask { display: flex; flex-direction: column; gap: 8px; }
+.ml-emb__ask .ml-emb__label { margin: 0; }
+.ml-emb__ask small { margin-left: 4px; font-weight: 400; }
+/* The total so far under the preview: desktop only, phones have it in the bottom bar */
+.ml-emb__sum { display: none; margin: 4px 0 0; font-size: 0.9375rem; }
+.ml-emb__sum strong { margin-left: 4px; font-variant-numeric: tabular-nums; }
+@media (min-width: 990px) { .ml-emb__sum { display: block; } }
+
+/* Phones and tablets: a compact preview stays at the top of the design step, under the black bar, with a fixed
+   height so zooming in on a spot doesn't move the page */
+@media (max-width: 989px) {
+  .ml-emb__panel--design > .ml-emb__preview { position: sticky; top: 64px; z-index: 5; margin-inline: -32px; padding: 8px 32px; border-bottom: 1px solid #e6e6e6; background: #fff; }
+  .ml-emb__panel--design .ml-emb__views { grid-template-columns: repeat(4, minmax(0, 1fr)); height: 156px; }
+  .ml-emb__panel--design .ml-emb__views.is-zoomed { grid-template-columns: minmax(0, 1fr); }
+  .ml-emb__panel--design .ml-emb__view:not([hidden]) { display: flex; flex-direction: column; justify-content: center; min-height: 0; }
+  .ml-emb__panel--design .ml-emb__view svg, .ml-emb__panel--design .ml-emb__view.is-zoomed svg { height: 124px; max-height: 124px; }
+  .ml-emb__panel--design .ml-emb__view figcaption { font-size: 0.75rem; }
+  .ml-emb__panel--design .ml-emb__keys { display: none; }
+  /* room for two lines, or a line and "Show all views", so the hint changing doesn't move the page */
+  .ml-emb__panel--design .ml-emb__how { min-height: 62px; align-content: center; font-size: 0.8125rem; }
+  .ml-emb__panel--design .ml-emb__names-nav { margin: 0; }
+  /* While typing, the preview scrolls away so the on-screen keyboard leaves room for the field */
+  .ml-emb__panel--design:has(.ml-emb__group :is(input:not([type]), input[type=text], textarea):focus) > .ml-emb__preview { position: static; }
+  /* Scrolling to a field keeps it clear of the preview */
+  html:has(.ml-emb__panel--design) { scroll-padding-top: 300px; }
+}
+@media (max-width: 749px) {
+  .ml-emb__panel--design > .ml-emb__preview { margin-inline: -16px; padding-inline: 16px; }
+}
+@media (max-width: 599px) {
+  .ml-emb__panel--design > .ml-emb__preview { top: 56px; }
+}
+
+/* Phones: the step's buttons and total stay at the bottom of the screen while the step is in view */
+.ml-emb__bar { display: flex; flex-direction: column; gap: 16px; }
+.ml-emb__bar .ml-acct__alert { margin: 0; }
+@media (max-width: 749px) {
+  .ml-emb__bar { position: sticky; bottom: 0; z-index: 6; gap: 8px; margin: 0 -16px -24px; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid #e6e6e6; border-radius: 0 0 12px 12px; background: #fff; }
+  .ml-emb__bar .ml-acct__alert { padding-block: 8px; font-size: 0.875rem; }
+  .ml-emb__nav { flex-wrap: nowrap; }
+  .ml-emb__nav .ml-acct__submit--outline { flex: none; padding: 0 20px; }
+  html:has(.ml-emb__bar) { scroll-padding-bottom: 88px; }
+}

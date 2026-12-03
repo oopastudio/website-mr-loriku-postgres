@@ -1,6 +1,6 @@
 'use client';
 
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useCart } from '@/lib/cart';
 import { GarmentViews, garmentHex, garmentShape, spotView } from './GarmentViews.client';
 import { Select } from '@/components/ui/Select.client';
@@ -27,6 +27,10 @@ type LogoDraft = { id: number; source: LogoSource | 'same'; same: number | null;
 type TextDraft = { id: number; mode: 'same' | 'each'; text: string; names: Record<string, string>; paste: string; size: number | null; position: string | null };
 type Card = { kind: 'logo' | 'text'; id: number };
 type Step = 1 | 2 | 3;
+// (Han, 3 Dec 2026: friendlier embroidery flow) a step's first problem: the message, the field to focus, its card
+type Problem = { msg: string; focus: string; card?: Card };
+// Smooth scrolling only when the customer hasn't asked for less motion
+const scrollMode = (): ScrollBehavior => (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth');
 
 const LOGO_MAX_MB = 15; // app/api/embroidery/_logos.ts LOGO_MAX_BYTES
 const colourIndex = (p: EmbProduct) => p.options.findIndex((o) => /colou?r/i.test(o));
@@ -38,6 +42,9 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
   const [step, setStep] = useState<Step>(1);
   const [kind, setKind] = useState<Kind | null>(start.product ? 'store' : null);
   const [error, setError] = useState('');
+  // (Han, 3 Dec 2026: friendlier embroidery flow) a problem found by Continue or Review price, kept apart from other
+  // messages so it can go away by itself once fixed
+  const [problem, setProblem] = useState<Problem | null>(null);
   const [added, setAdded] = useState(false);
 
   // Step 1: store items
@@ -286,16 +293,16 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
   // on "Add another logo" doesn't stack up empty cards: the empty one is shown instead, with what it needs.
   const [addNote, setAddNote] = useState('');
   useEffect(() => setAddNote(''), [logos, texts]);
-  const unfinished = (): { note: string; focus: string } | null => {
+  const unfinished = (): { note: string; focus: string; card: Card } | null => {
     for (const [k, l] of logos.entries()) {
       const name = many ? logoName(k) : 'the logo';
-      if (l.source === 'upload' && !l.file) return { note: uploading === l.id ? `Wait for ${name} to finish uploading.` : `Choose the file for ${name} first.`, focus: `#emb-logo-${l.id} .ml-emb__file-input` };
-      if (l.source === 'same' && !origOf(l)) return { note: `Choose which logo ${name} is first.`, focus: `#emb-logo-${l.id} input[type=radio]:not(:disabled)` };
+      if (l.source === 'upload' && !l.file) return { note: uploading === l.id ? `Wait for ${name} to finish uploading.` : `Choose the file for ${name} first.`, focus: `#emb-logo-${l.id} .ml-emb__file-input`, card: { kind: 'logo', id: l.id } };
+      if (l.source === 'same' && !origOf(l)) return { note: `Choose which logo ${name} is first.`, focus: `#emb-logo-${l.id} input[type=radio]:not(:disabled)`, card: { kind: 'logo', id: l.id } };
     }
     for (const [k, t] of texts.entries()) {
       const name = manyTexts ? textName(k) : 'the text';
-      if (t.mode === 'same' && !t.text.trim()) return { note: `Type ${manyTexts ? `the text for ${name}` : 'the text to embroider'} first.`, focus: `#emb-text-${t.id}` };
-      if (t.mode === 'each' && !filledOf(t).length) return { note: `Type at least one name${manyTexts ? ` for ${name}` : ''} first.`, focus: `#emb-names-${t.id} .ml-emb__namegrid input` };
+      if (t.mode === 'same' && !t.text.trim()) return { note: `Type ${manyTexts ? `the text for ${name}` : 'the text to embroider'} first.`, focus: `#emb-text-${t.id}`, card: { kind: 'text', id: t.id } };
+      if (t.mode === 'each' && !filledOf(t).length) return { note: `Type at least one name${manyTexts ? ` for ${name}` : ''} first.`, focus: `#emb-names-${t.id} .ml-emb__namegrid input`, card: { kind: 'text', id: t.id } };
     }
     return null;
   };
@@ -303,9 +310,7 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
     const u = unfinished();
     if (!u) return false;
     setAddNote(u.note);
-    const el = document.querySelector<HTMLElement>(u.focus);
-    el?.closest('.ml-emb__logo, .ml-acct__field, .ml-emb__names')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    el?.focus({ preventScroll: true });
+    reveal(u.focus, u.card); // (Han, 3 Dec 2026: friendlier embroidery flow) opens the card if it was folded
     return true;
   };
   // Another logo: a new one while fewer than MAX_LOGOS different logos, else only the same as one already added;
@@ -313,15 +318,26 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
   const newLogoOk = distinct.length < MAX_LOGOS;
   const canAddLogo = room > 0 && (newLogoOk || reusable(logos.length).length > 0);
   const canAddText = room > 0;
-  const addLogo = () => {
+  // (Han, 3 Dec 2026: friendlier embroidery flow) With a logo already there, "Add another logo" first asks: the same
+  // logo again (no setup fee) or a different one. `as` is the logo to reuse, or 'new'.
+  const [askLogo, setAskLogo] = useState(false);
+  const addLogo = (as?: number | 'new') => {
     if (!canAddLogo || blocked()) return;
+    const options = reusable(logos.length);
+    if (as === undefined && logos.length > 0 && newLogoOk && options.length > 0) {
+      setAskLogo(true);
+      setTimeout(() => document.querySelector<HTMLElement>('.ml-emb__ask button')?.focus(), 30);
+      return;
+    }
+    setAskLogo(false);
     const id = logoSeq.current++;
-    const reuse = newLogoOk ? null : reusable(logos.length)[0];
+    const reuse = typeof as === 'number' ? options.find((o) => o.id === as) ?? null : as === 'new' || newLogoOk ? null : options[0];
     setLogos((ls) => [...ls, { id, source: reuse ? 'same' : 'upload', same: reuse?.id ?? null, file: null, preview: null, size: prices.logo[0]?.id ?? null, position: null }]);
     setActive({ kind: 'logo', id });
   };
   const addText = () => {
     if (!canAddText || blocked()) return;
+    setAskLogo(false);
     const id = textSeq.current++;
     setTexts((ts) => [...ts, { id, mode: 'same', text: '', names: {}, paste: '', size: prices.text[0]?.id ?? null, position: null }]);
     setActive({ kind: 'text', id });
@@ -341,6 +357,29 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
   // A logo turned into "the same as" another: the cards that reused it now reuse that one
   const setSource = (l: LogoDraft, source: LogoDraft['source'], sameAs: number | null = null) =>
     setLogos((ls) => ls.map((x) => (x.id === l.id ? { ...x, source, same: sameAs } : source === 'same' && x.source === 'same' && x.same === l.id ? { ...x, same: sameAs } : x)));
+
+  // (Han, 3 Dec 2026: friendlier embroidery flow) what a card still needs, for its folded line ('' when finished)
+  const logoMissing = (l: LogoDraft) =>
+    l.source === 'upload' && !l.file ? 'Needs the file' : l.source === 'same' && !origOf(l) ? 'Choose which logo' : !sizeOf(l) ? 'Needs a size' : !l.position ? 'Needs a spot' : '';
+  const textMissing = (t: TextDraft) =>
+    (t.mode === 'same' ? !t.text.trim() : !filledOf(t).length) ? (t.mode === 'same' ? 'Needs the text' : 'Needs names') : !prices.text.some((x) => x.id === t.size) ? 'Needs a size' : !t.position ? 'Needs a spot' : '';
+  // Open a folded card and move focus into it
+  const openCard = (c: Card, id: string) => {
+    edit(c);
+    setTimeout(() => {
+      const el = document.getElementById(id);
+      el?.scrollIntoView({ behavior: scrollMode(), block: 'nearest' });
+      el?.focus({ preventScroll: true });
+    }, 30);
+  };
+  // A folded card: thumbnail, name, what and where, and Edit
+  const foldLine = (c: Card, id: string, name: string, thumb: ReactNode, detail: string, missing: string) => (
+    <div key={`${c.kind}${c.id}`} id={id} className={`ml-emb__fold${missing ? ' is-missing' : ''}${same(problem?.card ?? null, c) ? ' is-error' : ''}`}>
+      <span className="ml-emb__fold-thumb">{thumb}</span>
+      <span className="ml-emb__fold-text"><strong>{name}</strong><small>{[detail, missing].filter(Boolean).join(' · ')}</small></span>
+      <button type="button" className="ml-acct__submit ml-acct__submit--outline ml-emb__fold-edit" onClick={() => openCard(c, id)} aria-label={`Edit ${name}`}>Edit</button>
+    </div>
+  );
 
   const fillFromPaste = (t: TextDraft) => {
     const list = t.paste.split(/[\n,;]/).map((n) => n.trim()).filter(Boolean);
@@ -372,37 +411,74 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
 
   const go = (s: Step) => {
     setError('');
+    setProblem(null);
     setStep(s);
-    top.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    top.current?.scrollIntoView({ behavior: scrollMode(), block: 'start' });
+  };
+  // (Han, 3 Dec 2026: friendlier embroidery flow) Take the customer to the field at fault: open its card, scroll the
+  // field to the middle of the screen, focus it; the card is marked until the problem is fixed
+  const reveal = (focus: string, card?: Card) => {
+    if (card) setActive(card);
+    setTimeout(() => {
+      const el = document.querySelector<HTMLElement>(focus);
+      if (!el) return;
+      const at = el.classList.contains('ml-emb__file-input') ? el.parentElement ?? el : el;
+      at.scrollIntoView({ behavior: scrollMode(), block: 'center' });
+      el.focus({ preventScroll: true });
+    }, 30);
+  };
+  const show = (p: Problem) => {
+    setError('');
+    setProblem(p);
+    reveal(p.focus, p.card);
   };
 
+  // (Han, 3 Dec 2026: friendlier embroidery flow) Each step's check returns the first problem, the field to focus and
+  // the card it's in, so "Continue" and "Review price" can take the customer to it, and the message can go away as
+  // soon as that problem is fixed.
+  const check1 = (): Problem | null => {
+    if (!kind) return { msg: 'Choose where the items come from.', focus: '.ml-emb__kind' };
+    if (count < 1) return kind === 'store'
+      ? { msg: 'Add at least one item and choose how many.', focus: chosen.length ? '.ml-emb__sizes input:not(:disabled)' : '#emb-q' }
+      : { msg: 'Enter how many items you’ll bring.', focus: '#emb-count' };
+    if (count > MAX_ITEMS) return { msg: `For more than ${MAX_ITEMS} items, ask us for a quote.`, focus: kind === 'own' ? '#emb-count' : '.ml-emb__sizes input:not(:disabled)' };
+    return null;
+  };
+  const check2 = (): Problem | null => {
+    if (!logoOn && !texts.length) return { msg: 'Add a logo, text, or both.', focus: '.ml-emb__adds button' };
+    const noSpot = (what: string) => (free.length ? `choose where ${what} goes.` : `every spot is taken. Remove a logo or text to make room for ${what}.`);
+    for (const [k, l] of logos.entries()) {
+      // Sentence case with or without the logo name in front (QA loop 2026-12-03, L1 S-17)
+      const card: Card = { kind: 'logo', id: l.id };
+      const at = `#emb-logo-${l.id}`;
+      const say = (m: string, focus: string): Problem => ({ msg: many ? `${logoName(k)}: ${m}` : m.charAt(0).toUpperCase() + m.slice(1), focus, card });
+      if (l.source === 'same' && !origOf(l)) return say('choose which logo this is, or upload one.', `${at} input[type=radio]:not(:disabled)`);
+      if (l.source === 'upload' && !l.file) return uploading === l.id ? { msg: 'Wait for the logo to finish uploading.', focus: `${at} .ml-emb__file-input`, card } : say('upload the logo, or choose another option.', `${at} .ml-emb__file-input`);
+      if (!sizeOf(l)) return say('choose the logo size.', `${at} .ml-emb__sizeopt input`);
+      if (!l.position) return say(noSpot('the logo'), free.length ? `${at} .ml-emb__chip:not(:disabled)` : at);
+    }
+    for (const x of textLines) {
+      const card: Card = { kind: 'text', id: x.t.id };
+      const at = `#emb-textcard-${x.t.id}`;
+      const say = (m: string, focus: string): Problem => ({ msg: manyTexts ? `${textName(x.k)}: ${m}` : m.charAt(0).toUpperCase() + m.slice(1), focus, card });
+      if (x.t.mode === 'same' && !x.t.text.trim()) return say('enter the text, or remove the text.', `#emb-text-${x.t.id}`);
+      if (x.t.mode === 'each' && !x.filled.length) return say('enter at least one name, or remove the text.', `#emb-names-${x.t.id} .ml-emb__namegrid input`);
+      if (!x.size) return say('choose the text size.', `${at} .ml-emb__sizeopt input`);
+      if (!x.t.position) return say(noSpot(x.t.mode === 'each' ? 'the names' : 'the text'), free.length ? `${at} .ml-emb__chip:not(:disabled)` : at); // (QA loop 2026-12-03, W4-2)
+    }
+    return null;
+  };
   const next1 = () => {
-    if (!kind) return setError('Choose where the items come from.');
-    if (count < 1) return setError(kind === 'store' ? 'Add at least one item and choose how many.' : 'Enter how many items you’ll bring.');
-    if (count > MAX_ITEMS) return setError(`For more than ${MAX_ITEMS} items, ask us for a quote.`);
+    const p = check1();
+    if (p) return show(p);
     // A spot this garment doesn't have is cleared, so the card asks for another
     setLogos((ls) => ls.map((l) => (l.position && !allPositions.includes(l.position) ? { ...l, position: null } : l)));
     setTexts((ts) => ts.map((t) => (t.position && !allPositions.includes(t.position) ? { ...t, position: null } : t)));
     go(2);
   };
   const next2 = () => {
-    if (!logoOn && !texts.length) return setError('Add a logo, text, or both.');
-    const noSpot = (what: string) => (free.length ? `choose where ${what} goes.` : `every spot is taken. Remove a logo or text to make room for ${what}.`);
-    for (const [k, l] of logos.entries()) {
-      // Sentence case with or without the logo name in front (QA loop 2026-12-03, L1 S-17)
-      const say = (m: string) => setError(many ? `${logoName(k)}: ${m}` : m.charAt(0).toUpperCase() + m.slice(1));
-      if (l.source === 'same' && !origOf(l)) return say('choose which logo this is, or upload one.');
-      if (l.source === 'upload' && !l.file) return uploading === l.id ? setError('Wait for the logo to finish uploading.') : say('upload the logo, or choose another option.');
-      if (!sizeOf(l)) return say('choose the logo size.');
-      if (!l.position) return say(noSpot('the logo'));
-    }
-    for (const x of textLines) {
-      const say = (m: string) => setError(manyTexts ? `${textName(x.k)}: ${m}` : m.charAt(0).toUpperCase() + m.slice(1));
-      if (x.t.mode === 'same' && !x.t.text.trim()) return say('enter the text, or remove the text.');
-      if (x.t.mode === 'each' && !x.filled.length) return say('enter at least one name, or remove the text.');
-      if (!x.size) return say('choose the text size.');
-      if (!x.t.position) return say(noSpot(x.t.mode === 'each' ? 'the names' : 'the text')); // (QA loop 2026-12-03, W4-2)
-    }
+    const p = check2();
+    if (p) return show(p);
     go(3);
   };
 
@@ -482,6 +558,14 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
     setAdded(true);
     cart.open();
   };
+
+  // (Han, 3 Dec 2026: friendlier embroidery flow) Re-check as the customer fixes things: once the problem shown is
+  // no longer the first one, it goes
+  const live = step === 1 ? check1() : step === 2 ? check2() : null;
+  useEffect(() => {
+    if (problem && live?.msg !== problem.msg) setProblem(null);
+  }, [live?.msg, problem]);
+  const alertMsg = problem?.msg || error;
 
   if (added) {
     return (
@@ -613,10 +697,14 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
             </div>
           )}
 
-          {error && <p className="ml-acct__alert" role="alert">{error}</p>}
-          <div className="ml-emb__nav">
-            <span className="ml-emb__count">{count > 0 && `${count} item${count > 1 ? 's' : ''}`}</span>
-            <button type="button" className="ml-acct__submit" onClick={next1}>Continue to design</button>
+          {/* (Han, 3 Dec 2026: friendlier embroidery flow) the message sits with the buttons, kept on screen on phones */}
+          <div className="ml-emb__bar">
+            {alertMsg && <p className="ml-acct__alert" role="alert">{alertMsg}</p>}
+            <div className="ml-emb__nav">
+              {/* (Han, 3 Dec 2026: friendlier embroidery flow) the running total sits by the main button */}
+              <span className="ml-emb__count" aria-live="polite">{count > 0 && `${count} item${count > 1 ? 's' : ''}${garments > 0 ? ` · ${money(garments)}` : ''}`}</span>
+              <button type="button" className="ml-acct__submit" onClick={next1}>Continue to design</button>
+            </div>
           </div>
         </section>
       )}
@@ -640,9 +728,12 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
                   {zoomAt ? (
                     <><span><strong>{zoomAt}</strong> · {zoomInfo}</span><button type="button" className="ml-emb__link" onClick={() => setZoom(null)}>Show all views</button></>
                   ) : (
-                    <span>{current ? `Tap a spot on the garment, or choose one in the list, to place ${cards.length > 1 ? cardName(current) : current.kind === 'logo' ? 'your logo' : 'your text'} there.` : 'Add a logo or text to place it on the garment.'}{allPositions.some((p) => /arm/i.test(p)) ? ' Arms are on the side views.' : ''}</span>
+                    // (Han, 3 Dec 2026: friendlier embroidery flow) shorter: what to do now, in one line
+                    <span>{current ? `Tap a spot to place ${cards.length > 1 ? (cardName(current) === 'Text' ? 'the text' : cardName(current)) : current.kind === 'logo' ? 'your logo' : 'your text'}.` : 'Add a logo or text below.'}{current && allPositions.some((p) => /arm/i.test(p)) ? ' Arms are on the side views.' : ''}</span>
                   )}
                 </p>
+                {/* (Han, 3 Dec 2026: friendlier embroidery flow) the total so far, under the preview on desktop */}
+                {total > 0 && <p className="ml-emb__sum">Total so far <strong>{money(total)}</strong></p>}
                 {/* (Han, 3 Dec 2026) With a name per item, flip through the names on the preview */}
                 {eachCard && filled.length > 1 && shownName && (
                   <p className="ml-emb__names-nav">
@@ -664,35 +755,48 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
               const oName = o && o !== l ? logoName(logoIdx(o.id)) : '';
               const reuse = reusable(k);
               const size = sizeOf(l);
-              // (Han, 3 Dec 2026: one spot per logo or text) at MAX_LOGOS different logos, this card can only reuse one
-              const full = l.source === 'same' && !newLogoOk;
+              // (Han, 3 Dec 2026: friendlier embroidery flow) a card that isn't being edited folds to one line
+              if (!same(current, me)) {
+                const miss = logoMissing(l);
+                const thumb = o?.preview ? <img src={o.preview} alt="" /> : <span>{l.source === 'email' ? 'Later' : l.source === 'on-file' || o?.source === 'on-file' ? 'On file' : 'PNG'}</span>;
+                const what = l.source === 'same' ? `Same as ${oName}` : l.source === 'email' ? 'File sent later' : l.source === 'on-file' ? 'From an earlier order' : '';
+                return foldLine(me, `emb-logo-${l.id}`, logoName(k), thumb, [what, l.position, size && sizeWords(size.label)].filter(Boolean).join(' · '), miss);
+              }
+              const isSame = l.source === 'same';
               return (
-                <div key={l.id} id={`emb-logo-${l.id}`} className={`ml-emb__logo${cards.length > 1 && same(current, me) ? ' is-active' : ''}`} onFocusCapture={() => edit(me)} onPointerDown={() => edit(me)}>
+                <div key={l.id} id={`emb-logo-${l.id}`} tabIndex={-1} className={`ml-emb__logo${cards.length > 1 ? ' is-active' : ''}${same(problem?.card ?? null, me) ? ' is-error' : ''}`} onFocusCapture={() => edit(me)} onPointerDown={() => edit(me)}>
                   <div className="ml-emb__logo-head">
                     <strong>{logoName(k)}{oName && <span className="ml-emb__same"> · same as {oName}</span>}</strong>
                     <button type="button" className="ml-emb__link" onClick={() => removeLogo(k)}>Remove</button>
                   </div>
-                  <div className="ml-emb__choices">
+                  {/* (Han, 3 Dec 2026: friendlier embroidery flow) a new logo shows where the file comes from; a reused one
+                      shows which logo it is, with a link to switch */}
+                  {!isSame && <div className="ml-emb__choices">
                     {([['upload', 'Upload the logo'], ['on-file', 'You have it from an earlier order'], ['email', 'I’ll send it later']] as const).map(([v, t]) => {
                       const onFileOff = v === 'on-file' && !onFile?.eligible; // (Han, 3 Dec 2026)
-                      const off = onFileOff || full;
-                      const why = full ? `You have ${MAX_LOGOS} different logos. Use one of them again here.` : onFileOff ? onFileWhy : '';
+                      const off = onFileOff;
+                      const why = onFileOff ? onFileWhy : '';
                       return (
                         <label key={v} className={`ml-acct__check${off ? ' is-disabled' : ''}`}>
                           <input type="radio" name={`emb-logo-${l.id}`} checked={l.source === v} disabled={off} aria-describedby={off && why ? `emb-why-${l.id}-${v}` : undefined} onChange={() => setSource(l, v)} />
                           {/* (Han, 3 Dec 2026) the reason on its own line under the choice */}
-                          <span className="ml-emb__choice-text"><span>{t}</span>{off && why && <small id={`emb-why-${l.id}-${v}`} className="ml-emb__why">{why}{onFileOff && !full && !onFile?.signedIn && <> · <a href="/account/login?next=/embroidery">Sign in</a></>}</small>}</span>
+                          <span className="ml-emb__choice-text"><span>{t}</span>{off && why && <small id={`emb-why-${l.id}-${v}`} className="ml-emb__why">{why}{onFileOff && !onFile?.signedIn && <> · <a href="/account/login?next=/embroidery">Sign in</a></>}</small>}</span>
                         </label>
                       );
                     })}
-                    {/* (Han, 3 Dec 2026: one spot per logo or text) one logo in two places: reuse an earlier one, no second setup fee */}
+                  </div>}
+                  {!isSame && reuse.length > 0 && (
+                    <button type="button" className="ml-emb__link ml-emb__switch" onClick={() => setSource(l, 'same', reuse[0].id)}>Use the same logo as {logoName(logoIdx(reuse[0].id))} instead (no setup fee)</button>
+                  )}
+                  {/* (Han, 3 Dec 2026: one spot per logo or text) one logo in two places: reuse an earlier one, no second setup fee */}
+                  {isSame && (reuse.length > 1 || !o) && <div className="ml-emb__choices">
                     {reuse.map((r) => (
                       <label key={`same-${r.id}`} className="ml-acct__check">
                         <input type="radio" name={`emb-logo-${l.id}`} checked={l.source === 'same' && l.same === r.id} onChange={() => setSource(l, 'same', r.id)} />
                         <span className="ml-emb__choice-text"><span>The same logo as {logoName(logoIdx(r.id))}</span></span>
                       </label>
                     ))}
-                  </div>
+                  </div>}
                   {l.source === 'upload' && (
                     <div className="ml-emb__upload">
                       <div className="ml-emb__logo-preview" aria-hidden={!l.file}>
@@ -718,6 +822,7 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
                     </div>
                   )}
                   {l.source === 'same' && !o && <p className="ml-acct__hint">Choose which logo goes here.</p>}
+                  {isSame && newLogoOk && <button type="button" className="ml-emb__link ml-emb__switch" onClick={() => setSource(l, 'upload')}>Use a different logo instead</button>}
                   {l.source === 'email' && <p className="ml-acct__hint">Send the file to us on WhatsApp or by email after you order, with your order number.</p>}
                   <p className="ml-emb__label">Where should this logo go?</p>
                   <div className="ml-emb__chips" role="group" aria-label={`Where ${logoName(k)} goes`}>
@@ -755,8 +860,13 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
               const me: Card = { kind: 'text', id: t.id };
               const s = prices.text.find((x) => x.id === t.size) ?? null;
               const what = t.mode === 'each' ? 'names' : 'text';
+              // (Han, 3 Dec 2026: friendlier embroidery flow) a card that isn't being edited folds to one line
+              if (!same(current, me)) {
+                const says = t.mode === 'each' ? `${filledOf(t).length} name${filledOf(t).length === 1 ? '' : 's'}` : t.text.trim() ? `“${t.text.trim()}”` : '';
+                return foldLine(me, `emb-textcard-${t.id}`, textName(k), <span aria-hidden="true">Aa</span>, [says, t.position, s && sizeWords(s.label)].filter(Boolean).join(' · '), textMissing(t));
+              }
               return (
-                <div key={t.id} id={`emb-textcard-${t.id}`} className={`ml-emb__logo ml-emb__textcard${cards.length > 1 && same(current, me) ? ' is-active' : ''}`} onFocusCapture={() => edit(me)} onPointerDown={() => edit(me)}>
+                <div key={t.id} id={`emb-textcard-${t.id}`} tabIndex={-1} className={`ml-emb__logo ml-emb__textcard${cards.length > 1 ? ' is-active' : ''}${same(problem?.card ?? null, me) ? ' is-error' : ''}`} onFocusCapture={() => edit(me)} onPointerDown={() => edit(me)}>
                   <div className="ml-emb__logo-head">
                     <strong>{textName(k)}</strong>
                     <button type="button" className="ml-emb__link" onClick={() => removeText(k)}>Remove</button>
@@ -832,26 +942,43 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
               );
             })}
             {/* (Han, 3 Dec 2026: one spot per logo or text) Add buttons: each adds one card for one more spot, while spots are free */}
-            <div className="ml-emb__adds">
-              {canAddLogo && (
-                <button type="button" className="ml-acct__submit ml-acct__submit--outline ml-emb__add-logo" onClick={addLogo}>
-                  {logoOn ? 'Add another logo' : 'Add a logo'}
-                </button>
-              )}
-              {canAddText && (
-                <button type="button" className="ml-acct__submit ml-acct__submit--outline ml-emb__add-logo" onClick={addText}>{texts.length ? 'Add more text' : 'Add text'}</button>
-              )}
-            </div>
+            {/* (Han, 3 Dec 2026: friendlier embroidery flow) "Add another logo" asks first: the same logo or a different one */}
+            {askLogo && canAddLogo && reusable(logos.length).length > 0 ? (
+              <div className="ml-emb__ask" role="group" aria-labelledby="emb-ask">
+                <p id="emb-ask" className="ml-emb__label">Which logo goes on the next spot?</p>
+                <div className="ml-emb__adds">
+                  {reusable(logos.length).map((r, i, all) => (
+                    <button key={r.id} type="button" className="ml-acct__submit ml-acct__submit--outline ml-emb__add-logo" onClick={() => addLogo(r.id)}>
+                      {all.length > 1 ? `Same as ${logoName(logoIdx(r.id))}` : 'Same logo again'} <small>(no setup fee)</small>
+                    </button>
+                  ))}
+                  <button type="button" className="ml-acct__submit ml-acct__submit--outline ml-emb__add-logo" onClick={() => addLogo('new')}>A different logo</button>
+                  <button type="button" className="ml-emb__link" onClick={() => setAskLogo(false)}>Cancel</button>
+                </div>
+              </div>
+            ) : (
+              <div className="ml-emb__adds">
+                {canAddLogo && (
+                  <button type="button" className="ml-acct__submit ml-acct__submit--outline ml-emb__add-logo" onClick={() => addLogo()}>
+                    {logoOn ? 'Add another logo' : 'Add a logo'}
+                  </button>
+                )}
+                {canAddText && (
+                  <button type="button" className="ml-acct__submit ml-acct__submit--outline ml-emb__add-logo" onClick={addText}>{texts.length ? 'Add more text' : 'Add text'}</button>
+                )}
+              </div>
+            )}
             <p className="ml-emb__add-note" role="status">{addNote}</p>
-            {logoOn && canAddLogo && <p className="ml-acct__hint">To put the same logo on another spot, add another logo and choose “The same logo as {logoName(0)}”: no second setup fee. A different logo has its own setup fee.</p>}
             {(logoOn || texts.length > 0) && room <= 0 && <p className="ml-acct__hint">Every spot on this item has a logo or text. Remove one to use its spot for something else.</p>}
           </fieldset>
 
           {/* (Han, 3 Dec 2026: the "Anything else?" note is removed; the proof step covers details) */}
-          {error && <p className="ml-acct__alert" role="alert">{error}</p>}
-          <div className="ml-emb__nav">
-            <button type="button" className="ml-acct__submit ml-acct__submit--outline" onClick={() => go(1)}>Back</button>
-            <button type="button" className="ml-acct__submit" onClick={next2} disabled={uploading != null}>Review price</button>
+          <div className="ml-emb__bar">
+            {alertMsg && <p className="ml-acct__alert" role="alert">{alertMsg}</p>}
+            <div className="ml-emb__nav">
+              <button type="button" className="ml-acct__submit ml-acct__submit--outline" onClick={() => go(1)}>Back</button>
+              <button type="button" className="ml-acct__submit" onClick={next2} disabled={uploading != null}>Review price{total > 0 ? ` · ${money(total)}` : ''}</button>
+            </div>
           </div>
         </section>
       )}
@@ -885,10 +1012,12 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
             {distinct.some((l) => l.source === 'on-file') && <li>We’ll use {distinct.length > 1 ? 'the logos' : 'the logo'} from your earlier order. If we can’t find {distinct.length > 1 ? 'one' : 'it'}, we’ll ask you for it (setup fee may apply).</li>}
             {kind === 'own' && <li>Bring your {ownCount} item{ownCount > 1 ? 's' : ''} to our shop in Dili. We start when they arrive.</li>}
           </ul>
-          {error && <p className="ml-acct__alert" role="alert">{error}</p>}
-          <div className="ml-emb__nav">
-            <button type="button" className="ml-acct__submit ml-acct__submit--outline" onClick={() => go(2)}>Back</button>
-            <button type="button" className="ml-acct__submit" onClick={addToCart}>Add to cart · {money(total)}</button>
+          <div className="ml-emb__bar">
+            {alertMsg && <p className="ml-acct__alert" role="alert">{alertMsg}</p>}
+            <div className="ml-emb__nav">
+              <button type="button" className="ml-acct__submit ml-acct__submit--outline" onClick={() => go(2)}>Back</button>
+              <button type="button" className="ml-acct__submit" onClick={addToCart}>Add to cart · {money(total)}</button>
+            </div>
           </div>
         </section>
       )}
