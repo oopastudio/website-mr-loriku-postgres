@@ -262,6 +262,21 @@ body:is([data-page='product'], [data-page='account']) .ml-foot__news { display: 
   /* the hook's tip drops behind the photo: hide the left part of the cane below that edge */
   clip-path: polygon(0 0, 100% 0, 100% 100%, 35.5% 100%, 35.5% 8.7%, 0 8.7%);
 }
+/* Collection pages (Han, 4 Dec 2026): the home page's pine branch, flipped, reaching in from the left edge of the
+   screen halfway down the product list. It stays in the empty margin left of the filters (its tip stops 16px before
+   them), so nothing moves and nothing is covered; screens with too little margin don't show it. The margin is
+   max(48px, (width - 1664px) / 2), from the page width. */
+@media (min-width: 1840px) {
+  .ml-xmas[data-page='collection'] #shopify-section-main { position: relative; overflow-x: clip; }
+  .ml-xmas[data-page='collection'] #shopify-section-main::before {
+    content: ''; position: absolute; top: 45%; z-index: 3; pointer-events: none;
+    width: 260px; aspect-ratio: 640 / 375;
+    left: min(0px, calc(max(48px, (100% - 1664px) / 2) - 276px));
+    background: url('/decor/pine-right.webp') no-repeat 0 0 / contain;
+    transform: scaleX(-1);
+    filter: drop-shadow(0 6px 6px rgb(0 0 0 / 0.18));
+  }
+}
 
 /* Tables pasted into product descriptions scroll inside themselves on phones instead of widening the page (QA loop 2026-12-03, L1 S-1) */
 .rte table { display: block; max-width: 100%; overflow-x: auto; }
