@@ -302,14 +302,20 @@ body:is([data-page='product'], [data-page='account']) .ml-foot__news { display: 
 @media (max-width: 749px) {
   .ml-xmas[data-page='collection'] #shopify-section-ml_banner::after { right: 32px; width: 124px; }
 }
-/* Desktop: no baubles, they sat on the grid buttons (Han, 4 Dec 2026); tablets and phones keep them */
+/* Desktop: the left red bauble sat on the grid buttons, so desktop hangs only the gold one and the small red one
+   (Han, 4 Dec 2026). Same image with the left bauble cut out and cropped from the left, so the right edge stays put. */
 @media (min-width: 1200px) {
-  .ml-xmas[data-page='collection'] #shopify-section-ml_banner::after { content: none; }
+  .ml-xmas[data-page='collection'] #shopify-section-ml_banner::after {
+    right: calc(max(48px, (100% - 1664px) / 2) - 184px); width: 180px; aspect-ratio: 450 / 789;
+    background-image: url('/decor/baubles-hang-two.webp');
+  }
 }
 
 /* Collection filters scroll with the page instead of staying pinned: the filter column and the bar above the products (Han, 4 Dec 2026) */
 body .facets-block-wrapper.facets-block-wrapper--vertical { position: static !important; top: auto !important; max-height: none !important; overflow: visible !important; }
 body .facets.facets--horizontal.facets-controls-wrapper { position: static !important; top: auto !important; }
+/* its white background was only there for when it was pinned; on collection pages it hid the baubles */
+.ml-xmas[data-page='collection'] .facets.facets--horizontal.facets-controls-wrapper { background: transparent; }
 
 /* Tables pasted into product descriptions scroll inside themselves on phones instead of widening the page (QA loop 2026-12-03, L1 S-1) */
 .rte table { display: block; max-width: 100%; overflow-x: auto; }
