@@ -277,6 +277,28 @@ body:is([data-page='product'], [data-page='account']) .ml-foot__news { display: 
     filter: drop-shadow(0 6px 6px rgb(0 0 0 / 0.18));
   }
 }
+/* Collection pages (Han, 4 Dec 2026): three glass baubles hang on ribbons from the bottom edge of the banner, at the
+   right, behind the page: cards, products and text pass in front of them. The main column becomes its own stacking
+   layer (isolation) so the baubles sit between its white background and its content; overflow-x clips the part
+   that hangs off the right edge of the screen. Image: public/decor/baubles-hang.webp (600x789, ribbons cut at the top). */
+.ml-xmas[data-page='collection'] #MainContent { isolation: isolate; overflow-x: clip; }
+.ml-xmas[data-page='collection'] #shopify-section-ml_banner { position: relative; }
+/* the product list's white section background would hide them; the main column behind it is white too */
+.ml-xmas[data-page='collection'] #shopify-section-main > .section-background,
+.ml-xmas[data-page='collection'] #shopify-section-main .main-collection-grid { background: transparent; }
+.ml-xmas[data-page='collection'] #shopify-section-ml_banner::after {
+  content: ''; position: absolute; top: 100%; z-index: -1; pointer-events: none;
+  /* the red bauble sits just past the product grid's right edge (the page margin is max(48px, (width - 1664px) / 2)) */
+  right: calc(max(48px, (100% - 1664px) / 2) - 198px); width: 240px; aspect-ratio: 600 / 789;
+  background: url('/decor/baubles-hang.webp') no-repeat 0 0 / contain;
+  filter: drop-shadow(0 8px 8px rgb(0 0 0 / 0.16));
+}
+@media (max-width: 1199px) {
+  .ml-xmas[data-page='collection'] #shopify-section-ml_banner::after { right: -40px; width: 180px; }
+}
+@media (max-width: 749px) {
+  .ml-xmas[data-page='collection'] #shopify-section-ml_banner::after { right: 32px; width: 124px; }
+}
 
 /* Tables pasted into product descriptions scroll inside themselves on phones instead of widening the page (QA loop 2026-12-03, L1 S-1) */
 .rte table { display: block; max-width: 100%; overflow-x: auto; }
