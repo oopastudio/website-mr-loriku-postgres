@@ -277,6 +277,19 @@ body:is([data-page='product'], [data-page='account']) .ml-foot__news { display: 
     filter: drop-shadow(0 6px 6px rgb(0 0 0 / 0.18));
   }
 }
+/* Narrower screens (Han, 4 Dec 2026): a smaller branch from the left edge, its tip reaching 40px over the filter
+   column. Clicks pass through it. */
+@media (min-width: 750px) and (max-width: 1839px) {
+  .ml-xmas[data-page='collection'] #shopify-section-main { position: relative; overflow-x: clip; }
+  .ml-xmas[data-page='collection'] #shopify-section-main::before {
+    content: ''; position: absolute; top: 45%; z-index: 3; pointer-events: none;
+    width: 180px; aspect-ratio: 640 / 375;
+    left: calc(max(48px, (100% - 1664px) / 2) + 40px - 180px);
+    background: url('/decor/pine-right.webp') no-repeat 0 0 / contain;
+    transform: scaleX(-1);
+    filter: drop-shadow(0 6px 6px rgb(0 0 0 / 0.18));
+  }
+}
 /* Collection pages (Han, 4 Dec 2026): three glass baubles hang on ribbons from the bottom edge of the banner, at the
    right, behind the page: cards, products and text pass in front of them. The main column becomes its own stacking
    layer (isolation) so the baubles sit between its white background and its content; overflow-x clips the part
