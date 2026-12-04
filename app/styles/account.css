@@ -275,3 +275,11 @@ button.ml-acct__forgot { padding: 0; border: 0; background: none; font: inherit;
   .ml-portal__table .ml-portal__state { white-space: normal; }
   .ml-portal__table { font-size: 0.875rem; }
 }
+/* Your logos (Han, 4 Dec 2026) */
+.ml-portal__logos { list-style: none; margin: 0 0 16px; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(144px, 1fr)); gap: 16px; }
+.ml-portal__logos li { display: flex; flex-direction: column; gap: 8px; }
+.ml-portal__logo-pic { display: grid; place-items: center; aspect-ratio: 1; border: 1px solid #e6e6e6; border-radius: 8px; background: #fafafa; padding: 12px; text-decoration: none; }
+.ml-portal__logo-pic img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.ml-portal__logo-pic span { font-size: 0.875rem; font-weight: 600; color: #555; }
+.ml-portal__logo-pic:hover { border-color: #111; }
+.ml-portal__logo-meta { white-space: nowrap; font-size: 0.875rem; color: #555; line-height: 1.4; }

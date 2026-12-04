@@ -1,5 +1,5 @@
-import { and, eq, inArray, ne } from 'drizzle-orm';
-import { isLogoPath } from '@/app/api/embroidery/_logos';
+import { and, desc, eq, inArray, ne } from 'drizzle-orm';
+import { isLogoPath, LOGO_PATH } from '@/app/api/embroidery/_logos';
 import { embroideryPrices, serviceVariants, storePositions } from '@/lib/embroidery';
 import { LEGACY_OWN_TYPES, MAX_ITEMS, MAX_LOGOS, MAX_POSITIONS, MAX_TEXTS, NAME_MAX, NOTE_MAX, OWN_TYPES, TEXT_MAX, type EmbJob, type EmbLogo, type EmbName, type EmbText, type LogoSource } from '@/lib/embroidery-shared';
 import type { Tx } from '@/lib/db/client';
@@ -288,4 +288,35 @@ export async function createEmbroideryJobs(tx: Tx, o: { orgId: number; orderId: 
   if (extra.length) {
     await tx.update(orders).set({ note: [o.note, ...extra].filter(Boolean).join('\n').slice(0, 2000) }).where(eq(orders.id, o.orderId));
   }
+}
+
+// (Han, 4 Dec 2026: the account lists its logos) The logo files in a job's artwork: one line per logo, written by
+// createEmbroideryJobs as "/admin/customisation/logo/<file>" or, with several logos, "Logo 2 (Left chest): <path>".
+export function logosInArtwork(artwork: string | null | undefined): { file: string; spots: string | null }[] {
+  return (artwork ?? '').split('\n').flatMap((line) => {
+    const m = /^(?:Logo \d+ \(([^)]*)\): )?(\S+)$/.exec(line.trim());
+    return m && isLogoPath(m[2]) ? [{ file: m[2].slice(LOGO_PATH.length), spots: m[1] ?? null }] : [];
+  });
+}
+
+export type CustomerLogo = { file: string; spots: string | null; orderId: number; orderNumber: string; orderedAt: Date };
+
+/** Every logo the customer (or their company) has uploaded with an embroidery order, newest first, each file once. */
+export async function customerLogos(tx: Tx, owner: { accountId: number; companyId: number | null }): Promise<CustomerLogo[]> {
+  const rows = await tx.select({ artwork: customisationJobs.artwork, placement: customisationJobs.placement, orderId: orders.id, orderNumber: orders.number, orderedAt: orders.createdAt })
+    .from(customisationJobs).innerJoin(orders, eq(orders.id, customisationJobs.orderId))
+    .where(and(owner.companyId ? eq(orders.companyId, owner.companyId) : eq(orders.accountId, owner.accountId), eq(customisationJobs.service, 'embroidery'), ne(customisationJobs.status, 'cancelled')))
+    .orderBy(desc(orders.createdAt)).limit(200);
+  const seen = new Set<string>();
+  const out: CustomerLogo[] = [];
+  for (const r of rows) {
+    for (const l of logosInArtwork(r.artwork)) {
+      if (seen.has(l.file)) continue;
+      seen.add(l.file);
+      // One logo: its spots are in the job's placement ("Logo: Left chest · Text (Back)")
+      const spots = l.spots ?? (/^Logos?: ([^·]+)/.exec(r.placement ?? '')?.[1].trim() || null);
+      out.push({ file: l.file, spots, orderId: r.orderId, orderNumber: r.orderNumber, orderedAt: r.orderedAt });
+    }
+  }
+  return out;
 }
