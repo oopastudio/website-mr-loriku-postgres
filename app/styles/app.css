@@ -302,9 +302,9 @@ body:is([data-page='product'], [data-page='account']) .ml-foot__news { display: 
 @media (max-width: 749px) {
   .ml-xmas[data-page='collection'] #shopify-section-ml_banner::after { right: 32px; width: 124px; }
 }
-/* Desktop: the left red bauble sat on the grid buttons, so desktop hangs only the gold one and the small red one
+/* From 750px (tablet and desktop): the left red bauble sat on Sort and the grid buttons, so hang only the gold one and the small red one
    (Han, 4 Dec 2026). Same image with the left bauble cut out and cropped from the left, so the right edge stays put. */
-@media (min-width: 1200px) {
+@media (min-width: 750px) {
   .ml-xmas[data-page='collection'] #shopify-section-ml_banner::after {
     right: calc(max(48px, (100% - 1664px) / 2) - 184px); width: 180px; aspect-ratio: 450 / 789;
     background-image: url('/decor/baubles-hang-two.webp');
