@@ -5,9 +5,10 @@ import { buyerOf } from '@/modules/orders/checkout';
 import { customerQuotes } from '@/modules/orders/quotes';
 import { companyAddressList, customerOrders, ORDER_STATE, ordersWaitingStock } from '@/modules/orders/storefront';
 import { CHANGE_FIELDS } from '@/modules/portal/change-requests';
-import { customerLogos } from '@/modules/orders/embroidery';
+import { ownerOf, savedLogos } from '@/modules/portal/logos';
+import { LogoUpload } from '@/components/portal/LogoUpload.client';
 import { withOrg } from '@/lib/db/client';
-import { changeRequestAction, deleteAccountAction, openQuoteAction, signOutAction } from './actions';
+import { addLogoAction, changeRequestAction, deleteAccountAction, openQuoteAction, removeLogoAction, signOutAction } from './actions';
 
 export const metadata = { title: 'Your account', robots: { index: false } };
 export const dynamic = 'force-dynamic';
@@ -25,7 +26,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
   const tr = portalTr(await portalLang(sessionLang(s)));
   const [list, addresses, quotes, logos] = await Promise.all([customerOrders(s), s.company ? companyAddressList(s.company.id) : Promise.resolve([]),
     customerQuotes({ accountId: a.id, email: a.email, companyId: s.companyUser && s.company ? s.company.id : null }),
-    withOrg((tx) => customerLogos(tx, { accountId: a.id, companyId: s.companyUser && s.company ? s.company.id : null }))]); // (Han, 3 Dec 2026)
+    withOrg((tx) => savedLogos(tx, ownerOf(s)))]); // (Han, 3 Dec 2026)
   const buyer = buyerOf(s);
   const business = buyer.accountType === 'business' || buyer.accountType === 'reseller';
   const backordered = await ordersWaitingStock(list.filter((o) => o.status === 'open').map((o) => o.id)); // (QA loop 2026-12-03, W5-11)
@@ -96,29 +97,32 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
             <p className="ml-co__muted">{tr('Opening a quote here makes a new link; the link in the quote email stops working.')}</p>
           </section>
 
-          {/* Logos from earlier embroidery orders (Han, 4 Dec 2026) */}
+          {/* (Han, 4 Dec 2026) Logos saved on the account: uploaded here, saved from an order, or added by staff.
+              A logo staff have set up (digitised) pays no setup fee when it is used again. */}
           <section className="ml-portal__card" aria-labelledby="logos-h">
             <h2 id="logos-h">{tr('Your logos')}</h2>
-            {logos.length ? (
-              <>
-                <ul className="ml-portal__logos">
-                  {logos.map((l) => {
-                    const pdf = l.file.endsWith('.pdf') || l.file.endsWith('.heic');
-                    return (
-                      <li key={l.file}>
-                        <a href={`/account/logo/${l.file}`} target="_blank" rel="noopener" className="ml-portal__logo-pic" aria-label={tr('Open the logo from order {number}', { number: l.orderNumber })}>
-                          {pdf ? <span>{l.file.endsWith('.pdf') ? 'PDF' : 'HEIC'}</span> : <img src={`/account/logo/${l.file}`} alt="" loading="lazy" />}
-                        </a>
-                        <span className="ml-portal__logo-meta">{l.spots && <>{l.spots}<br /></>}<a href={`/account/orders/${l.orderId}`}>{l.orderNumber}</a><br />{day(l.orderedAt)}</span>
-                      </li>
-                    );
-                  })}
-                </ul>
-                <p className="ml-co__muted">{tr('To stitch one again, choose “You have it from an earlier order” on the embroidery page. There is no setup fee.')} <a href="/embroidery">{tr('Order embroidery')}</a></p>
-              </>
-            ) : (
-              <p>{tr('Logos you send with an embroidery order show here, so you can order them again without a setup fee.')} <a href="/embroidery">{tr('Order embroidery')}</a></p>
+            <p className="ml-co__muted">{tr('Save your logos here and pick one when you order embroidery. Once we have set a logo up, it has no setup fee.')}</p>
+            {logos.length > 0 && (
+              <ul className="ml-portal__logos">
+                {logos.map((l) => (
+                  <li key={l.id}>
+                    <a href={`/account/logo/${l.file}`} target="_blank" rel="noopener" className="ml-portal__logo-pic" aria-label={tr('Open {name}', { name: l.name })}>
+                      <img src={`/account/logo/${l.file}`} alt="" loading="lazy" />
+                    </a>
+                    <span className="ml-portal__logo-meta">
+                      <b>{l.name}</b><br />
+                      <span className={`ml-portal__logo-state${l.setUp ? ' is-ready' : ''}`}>{l.setUp ? tr('Set up, no setup fee') : tr('Setup fee on its next order')}</span>
+                    </span>
+                    <form action={removeLogoAction}><input type="hidden" name="id" value={l.id} /><button className="ml-portal__logo-remove">{tr('Remove')}</button></form>
+                  </li>
+                ))}
+              </ul>
             )}
+            <details key={sp.ok ?? ''} className="ml-portal__logo-add" open={!logos.length}>
+              <summary className="ml-portal__btn">{tr('Add a logo')}</summary>
+              <LogoUpload action={addLogoAction} submit={tr('Save the logo')} />
+            </details>
+            {logos.length > 0 && <p><a href="/embroidery">{tr('Order embroidery')}</a></p>}
           </section>
         </div>
 

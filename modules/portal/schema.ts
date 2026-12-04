@@ -194,3 +194,25 @@ export const specialPrices = mysqlTable(
   },
   (t) => [index('special_prices_target_idx').on(t.organisationId, t.productId, t.status), index('special_prices_company_idx').on(t.companyId)],
 );
+
+// (Han, 4 Dec 2026) Logos saved on a customer's account (their company's, for company users): uploaded by the
+// customer, saved from an order, or added by staff for logos already digitised. `setUpAt` is set by staff once the
+// logo is digitised; from then on orders using it pay no setup fee. Removed logos keep their row (removedAt).
+export const customerLogos = mysqlTable(
+  'customer_logos',
+  {
+    id: bigint('id', { mode: 'number' }).autoincrement().primaryKey(),
+    organisationId: orgId(),
+    accountId: bigint('account_id', { mode: 'number' }), // a personal account's logo
+    companyId: bigint('company_id', { mode: 'number' }), // a company's logo, shared by its users
+    name: varchar('name', { length: 80 }).notNull(),
+    file: varchar('file', { length: 80 }).notNull(), // <uuid>.png in the embroidery logo store
+    addedBy: varchar('added_by', { length: 10 }).notNull(), // customer | order | staff
+    staffId: bigint('staff_id', { mode: 'number' }), // who added it, for staff
+    setUpAt: ts('set_up_at'),
+    setUpBy: bigint('set_up_by', { mode: 'number' }),
+    createdAt: ts('created_at').notNull().default(sql`CURRENT_TIMESTAMP(3)`),
+    removedAt: ts('removed_at'),
+  },
+  (t) => [index('customer_logos_account_idx').on(t.organisationId, t.accountId), index('customer_logos_company_idx').on(t.organisationId, t.companyId)],
+);

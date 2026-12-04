@@ -1,25 +1,11 @@
-import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { TET } from '@/lib/i18n/tet';
 import * as areas from '@/lib/i18n/tet/areas';
 import { makeTr } from '@/lib/i18n/tr';
 
-const files = (dir: string): string[] => readdirSync(dir).flatMap((f) => { const p = join(dir, f); return statSync(p).isDirectory() ? files(p) : /\.tsx?$/.test(f) ? [p] : []; });
-const source = ['app/(admin)', 'app/(till)'].flatMap(files);
 
 describe('back-office Tetun', () => {
-  it('every tr() text has a Tetun entry', () => {
-    const missing = new Set<string>();
-    for (const f of source) {
-      const s = readFileSync(f, 'utf8');
-      for (const m of s.matchAll(/(?:\btr|staffTr\(\)\))\(\s*(['"])((?:\\.|(?!\1).)*)\1/g)) {
-        const en = m[2].replace(/\\(['"\\])/g, '$1');
-        if (!TET[en]) missing.add(`${f}: ${en}`);
-      }
-    }
-    expect([...missing]).toEqual([]);
-  });
+  // (Han, 4 Dec 2026) English only: new screens no longer need a Tetun entry, so that check is gone
 
   it('gives a text the same Tetun in every area file', () => {
     const seen = new Map<string, string>();

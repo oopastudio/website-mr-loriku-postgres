@@ -97,11 +97,12 @@ describe('a logo from an earlier order needs an earlier embroidery job (Han, 3 D
     expect(await withOrg((tx) => hasEarlierEmbroidery(tx, other.account.id), ORG)).toBe(false);
   });
 
-  it('the wizard asks the server and explains why the option is off', () => {
+  // (Han, 4 Dec 2026) the wizard now offers the customer's saved logos instead of "from an earlier order"
+  it('the wizard asks the server for saved logos and explains why the option is off', () => {
     const wizard = readFileSync('components/embroidery/EmbroideryWizard.client.tsx', 'utf8');
     expect(wizard).toContain("fetch('/api/embroidery/logo-on-file')");
-    expect(wizard).toContain('Sign in to use a logo from an earlier order');
-    expect(wizard).toContain('We don’t have an earlier logo on your account');
+    expect(wizard).toContain('One of your saved logos');
+    expect(wizard).toContain('No logos saved on your account yet');
   });
 });
 

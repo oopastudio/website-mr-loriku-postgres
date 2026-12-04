@@ -1,5 +1,5 @@
-import { and, desc, eq, inArray, ne } from 'drizzle-orm';
-import { isLogoPath, LOGO_PATH } from '@/app/api/embroidery/_logos';
+import { and, eq, inArray, ne } from 'drizzle-orm';
+import { isLogoPath } from '@/app/api/embroidery/_logos';
 import { embroideryPrices, serviceVariants, storePositions } from '@/lib/embroidery';
 import { LEGACY_OWN_TYPES, MAX_ITEMS, MAX_LOGOS, MAX_POSITIONS, MAX_TEXTS, NAME_MAX, NOTE_MAX, OWN_TYPES, TEXT_MAX, type EmbJob, type EmbLogo, type EmbName, type EmbText, type LogoSource } from '@/lib/embroidery-shared';
 import type { Tx } from '@/lib/db/client';
@@ -32,13 +32,18 @@ export const TEXT_TWICE = 'Your embroidery order has two texts on the same spot.
 const str = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 const int = (v: unknown) => (Number.isInteger(v) ? (v as number) : null);
 
-const SOURCES: LogoSource[] = ['upload', 'on-file', 'email'];
+const SOURCES: LogoSource[] = ['upload', 'saved', 'on-file', 'email'];
+// (Han, 4 Dec 2026) a saved logo that is no longer on the account
+export const SAVED_GONE = 'A saved logo in your embroidery order is no longer on your account. Remove the embroidery from your cart and add it again.';
+/** The customer's saved logos for checkout: id -> its file path and whether it is set up (no setup fee). */
+export type SavedLogoMap = Map<number, { path: string; setUp: boolean }>;
 const positionsOf = (v: unknown) => (Array.isArray(v) ? v.map((p) => str(p, 30)).filter(Boolean).slice(0, MAX_POSITIONS) : []);
 
 function parseLogo(l: Record<string, unknown>): EmbLogo {
   const source = SOURCES.includes(l?.source as LogoSource) ? (l.source as LogoSource) : fail(CHANGED);
   // (Han, 3 Dec 2026: PNG only) the upload route names the file from its bytes, so .png means a real PNG
   const file = typeof l.file === 'string' && isLogoPath(l.file) && l.file.endsWith('.png') ? l.file : null;
+  if (source === 'saved') return { source, file: null, saved: int(l.saved) ?? fail(CHANGED), size: int(l.size), positions: positionsOf(l.positions) };
   return { source, file: source === 'upload' ? file : null, size: int(l.size), positions: positionsOf(l.positions) };
 }
 
@@ -92,7 +97,7 @@ export function offeredPositions(job: Pick<EmbJob, 'own' | 'items'>): string[] {
 export const offeredPosition = (offered: string[], p: string) => offered.find((o) => o.toLowerCase() === p.replace(/\s+/g, ' ').trim().toLowerCase()) ?? null;
 
 /** Groups the checkout lines by embroidery group and checks each against the priced quantities. */
-export function embroideryGroups(lines: { variantId: number; quantity: number; embroidery?: EmbroideryRef | null }[]): EmbGroup[] {
+export function embroideryGroups(lines: { variantId: number; quantity: number; embroidery?: EmbroideryRef | null }[], saved: SavedLogoMap = new Map()): EmbGroup[] {
   const by = new Map<string, { job?: string | null; idx: number[] }>();
   lines.forEach((l, i) => {
     const g = l.embroidery?.group;
@@ -136,6 +141,9 @@ export function embroideryGroups(lines: { variantId: number; quantity: number; e
     const setupQty = new Map<number, number>();
     for (const l of job.logos) {
       if (l.source === 'upload' && !l.file) fail('A logo for your embroidery order is missing. Add the embroidery again and upload the logo.');
+      // A saved logo takes its file from the account; once staff have set it up it pays no setup fee (Han, 4 Dec 2026)
+      const mineSaved = l.source === 'saved' ? saved.get(l.saved ?? -1) ?? fail(SAVED_GONE) : null;
+      if (mineSaved) l.file = mineSaved.path;
       const size = l.size;
       if (!size || !sv.logo.has(size) || !l.positions.length) return fail(CHANGED);
       for (const p of l.positions) {
@@ -144,7 +152,7 @@ export function embroideryGroups(lines: { variantId: number; quantity: number; e
       }
       logoQty.set(size, (logoQty.get(size) ?? 0) + count * l.positions.length);
       const setup = sv.setupFor(size);
-      if (l.source !== 'on-file' && setup != null) setupQty.set(setup, (setupQty.get(setup) ?? 0) + 1);
+      if (l.source !== 'on-file' && !mineSaved?.setUp && setup != null) setupQty.set(setup, (setupQty.get(setup) ?? 0) + 1);
     }
     const sum = (m: Map<number, number>) => [...m.values()].reduce((a, b) => a + b, 0);
     for (const [id, n] of logoQty) if (qtyOf(sv.logo, id) !== n) fail(CHANGED);
@@ -230,7 +238,7 @@ export async function createEmbroideryJobs(tx: Tx, o: { orgId: number; orderId: 
     const { placement, jobPlacement } = placementOf(j);
     // One line per logo: its file, or where it will come from
     const artwork = j.logos
-      .map((l, k) => `${many ? `${logoLabel(k)} (${l.positions.join(', ')}): ` : ''}${l.source === 'upload' ? l.file : l.source === 'on-file' ? LOGO_ON_FILE : LOGO_TO_FOLLOW}`)
+      .map((l, k) => `${many ? `${logoLabel(k)} (${l.positions.join(', ')}): ` : ''}${(l.source === 'upload' || l.source === 'saved') && l.file ? l.file : l.source === 'on-file' ? LOGO_ON_FILE : LOGO_TO_FOLLOW}`)
       .join('\n') || null;
     const [job] = await tx.insert(customisationJobs).values({
       organisationId: o.orgId, number: jobNo, orderId: o.orderId, service: 'embroidery',
@@ -290,33 +298,3 @@ export async function createEmbroideryJobs(tx: Tx, o: { orgId: number; orderId: 
   }
 }
 
-// (Han, 4 Dec 2026: the account lists its logos) The logo files in a job's artwork: one line per logo, written by
-// createEmbroideryJobs as "/admin/customisation/logo/<file>" or, with several logos, "Logo 2 (Left chest): <path>".
-export function logosInArtwork(artwork: string | null | undefined): { file: string; spots: string | null }[] {
-  return (artwork ?? '').split('\n').flatMap((line) => {
-    const m = /^(?:Logo \d+ \(([^)]*)\): )?(\S+)$/.exec(line.trim());
-    return m && isLogoPath(m[2]) ? [{ file: m[2].slice(LOGO_PATH.length), spots: m[1] ?? null }] : [];
-  });
-}
-
-export type CustomerLogo = { file: string; spots: string | null; orderId: number; orderNumber: string; orderedAt: Date };
-
-/** Every logo the customer (or their company) has uploaded with an embroidery order, newest first, each file once. */
-export async function customerLogos(tx: Tx, owner: { accountId: number; companyId: number | null }): Promise<CustomerLogo[]> {
-  const rows = await tx.select({ artwork: customisationJobs.artwork, placement: customisationJobs.placement, orderId: orders.id, orderNumber: orders.number, orderedAt: orders.createdAt })
-    .from(customisationJobs).innerJoin(orders, eq(orders.id, customisationJobs.orderId))
-    .where(and(owner.companyId ? eq(orders.companyId, owner.companyId) : eq(orders.accountId, owner.accountId), eq(customisationJobs.service, 'embroidery'), ne(customisationJobs.status, 'cancelled')))
-    .orderBy(desc(orders.createdAt)).limit(200);
-  const seen = new Set<string>();
-  const out: CustomerLogo[] = [];
-  for (const r of rows) {
-    for (const l of logosInArtwork(r.artwork)) {
-      if (seen.has(l.file)) continue;
-      seen.add(l.file);
-      // One logo: its spots are in the job's placement ("Logo: Left chest · Text (Back)")
-      const spots = l.spots ?? (/^Logos?: ([^·]+)/.exec(r.placement ?? '')?.[1].trim() || null);
-      out.push({ file: l.file, spots, orderId: r.orderId, orderNumber: r.orderNumber, orderedAt: r.orderedAt });
-    }
-  }
-  return out;
-}

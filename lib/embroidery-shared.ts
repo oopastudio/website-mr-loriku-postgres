@@ -10,13 +10,15 @@ export type EmbPrices = {
   text: EmbSize[];
 };
 
-export type LogoSource = 'upload' | 'on-file' | 'email';
+// 'saved': one of the logos saved on the customer's account (Han, 4 Dec 2026); 'on-file' is from carts made before that
+export type LogoSource = 'upload' | 'saved' | 'on-file' | 'email';
 
 /** One logo in the order (Han, 3 Dec 2026: an order can have several, e.g. the company logo on the chest and
  *  a client's logo on the sleeve). Each has its own file, size and positions, and a new logo its own setup fee. */
 export type EmbLogo = {
   source: LogoSource;
-  file: string | null; // staff path of the uploaded logo
+  file: string | null; // staff path of the uploaded logo (for a saved logo, filled in at checkout from the account)
+  saved?: number | null; // the saved logo's id, when source is 'saved'
   size: number | null; // logo size variant id
   positions: string[]; // no position is used by two logos
 };
@@ -45,7 +47,7 @@ export type LegacyEmbJob = Omit<EmbJob, 'texts'> & { text: string; textSize: num
 
 /** A logo card in the wizard (Han, 3 Dec 2026: one spot per logo or text). A card is one spot; "same" reuses an
  *  earlier card's logo (`same` is that card's id) for no second setup fee. */
-export type LogoCard = { id: number; source: LogoSource | 'same'; same: number | null; file: string | null; size: number | null; position: string | null };
+export type LogoCard = { id: number; source: LogoSource | 'same'; same: number | null; file: string | null; saved?: number | null; size: number | null; position: string | null };
 
 /** Turns the wizard's logo cards into the job's logos: each "same" card's spot joins its original's positions, so
  *  the job keeps one entry (and one setup fee) per distinct logo. `of` maps each card id to its logo's index.
@@ -56,7 +58,7 @@ export function mergeLogoCards(cards: LogoCard[]): { logos: EmbLogo[]; of: Recor
   for (const c of cards) {
     if (c.source === 'same') continue;
     of[c.id] = logos.length;
-    logos.push({ source: c.source, file: c.source === 'upload' ? c.file : null, size: c.size, positions: c.position ? [c.position] : [] });
+    logos.push({ source: c.source, file: c.source === 'upload' ? c.file : null, ...(c.source === 'saved' ? { saved: c.saved ?? null } : {}), size: c.size, positions: c.position ? [c.position] : [] });
   }
   for (const c of cards) {
     if (c.source !== 'same' || c.same == null || of[c.same] == null || !c.position) continue;

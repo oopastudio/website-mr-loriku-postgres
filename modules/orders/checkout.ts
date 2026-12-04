@@ -29,7 +29,8 @@ import { GUEST, portalLocationId, priceLines, type Buyer } from './pricing';
 import { customisationJobs, deliveryZones, depositRules, pickupSlots, quotes } from './schema';
 import { initialJobStatus } from './jobs';
 import { unpaidBlock } from './unpaid';
-import { checkLogosOnFile, createEmbroideryJobs, embroideryGroups, EmbroideryError, type EmbroideryRef } from './embroidery';
+import { checkLogosOnFile, createEmbroideryJobs, embroideryGroups, EmbroideryError, type EmbroideryRef, type SavedLogoMap } from './embroidery';
+import { addLogo, ownerOf, savedLogos } from '@/modules/portal/logos';
 import { serviceVariants } from '@/lib/embroidery';
 
 export class OrderError extends Error {
@@ -266,7 +267,9 @@ export async function placeOrder(session: CustomerSession | null, input: Checkou
     // Embroidery groups from the /embroidery flow: checked against the priced lines, one job each below
     let embGroups: ReturnType<typeof embroideryGroups> = [];
     try {
-      embGroups = embroideryGroups(lines);
+      // (Han, 4 Dec 2026) the signed-in customer's saved logos, for logos picked from their account
+      const saved: SavedLogoMap = new Map(session && !opts.staff ? (await savedLogos(tx, ownerOf(session))).map((l) => [l.id, { path: l.path, setUp: l.setUp }]) : []);
+      embGroups = embroideryGroups(lines, saved);
       // (Han, 3 Dec 2026: a logo from an earlier order, with no setup fee, only for a signed-in customer with an earlier embroidery job)
       if (!opts.staff) await checkLogosOnFile(tx, session?.account.id, embGroups);
     } catch (e) { if (e instanceof EmbroideryError) fail(e.message); throw e; }
@@ -365,6 +368,11 @@ export async function placeOrder(session: CustomerSession | null, input: Checkou
     }
 
     if (embGroups.length) await createEmbroideryJobs(tx, { orgId, orderId: order.id, number, locationId, note: order.note }, embGroups, inserted.map((l) => l.id));
+    // (Han, 4 Dec 2026) a logo a signed-in customer uploads with an order is saved on their account, not set up until staff say so
+    if (session && !opts.staff) {
+      const owner = ownerOf(session);
+      for (const l of embGroups.flatMap((g) => g.job.logos)) if (l.source === 'upload' && l.file) await addLogo(tx, orgId, owner, { name: `Logo from ${number}`, file: l.file.split('/').pop()!, addedBy: 'order' }).catch(() => null);
+    }
 
     // Bank transfer: a payment waits for the bank statement (the deposit first, when one is due). A $0.00 order
     // has nothing to wait for: a $0 transfer could never be matched (QA loop 2026-12-03, B5-6)

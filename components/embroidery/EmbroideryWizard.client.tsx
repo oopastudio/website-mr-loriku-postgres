@@ -22,10 +22,12 @@ type Kind = 'store' | 'own';
 // One logo card being set up (Han, 3 Dec 2026: an order can have several logos, each with its own file and size).
 // (Han, 3 Dec 2026: one spot per logo or text) A card goes on one spot; "same" reuses an earlier card's logo (`same`
 // is that card's id), with its file and size and no second setup fee.
-type LogoDraft = { id: number; source: LogoSource | 'same'; same: number | null; file: { path: string; name: string } | null; preview: string | null; size: number | null; position: string | null };
+type LogoDraft = { id: number; source: LogoSource | 'same'; same: number | null; saved?: number | null; file: { path: string; name: string } | null; preview: string | null; size: number | null; position: string | null };
 // One text card: the same text on every item, or a name per item, on one spot
 type TextDraft = { id: number; mode: 'same' | 'each'; text: string; names: Record<string, string>; paste: string; size: number | null; position: string | null };
 type Card = { kind: 'logo' | 'text'; id: number };
+// A logo saved on the customer's account (Han, 4 Dec 2026)
+type SavedPick = { id: number; name: string; url: string; setUp: boolean };
 type Step = 1 | 2 | 3;
 // (Han, 3 Dec 2026: friendlier embroidery flow) a step's first problem: the message, the field to focus, its card
 type Problem = { msg: string; focus: string; card?: Card };
@@ -104,18 +106,20 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
     setHits([]);
   };
 
-  // (Han, 3 Dec 2026: "from an earlier order" has no setup fee, so it is only offered to a signed-in customer
-  // with an earlier embroidery job; checkout checks it again.) null until known.
-  const [onFile, setOnFile] = useState<{ signedIn: boolean; eligible: boolean } | null>(null);
+  // (Han, 4 Dec 2026) The signed-in customer's saved logos: pick one instead of uploading. A logo staff have set up
+  // pays no setup fee; checkout checks both again. null until known.
+  const [onFile, setOnFile] = useState<{ signedIn: boolean; logos: SavedPick[] } | null>(null);
   useEffect(() => {
-    fetch('/api/embroidery/logo-on-file').then((r) => r.json()).then((d) => setOnFile({ signedIn: !!d.signedIn, eligible: !!d.eligible })).catch(() => setOnFile({ signedIn: false, eligible: false }));
+    fetch('/api/embroidery/logo-on-file').then((r) => r.json()).then((d) => setOnFile({ signedIn: !!d.signedIn, logos: Array.isArray(d.logos) ? d.logos : [] })).catch(() => setOnFile({ signedIn: false, logos: [] }));
   }, []);
-  // (Han, 3 Dec 2026: friendlier embroidery flow) a guest doesn't see "from an earlier order", only one sign-in line
+  // (Han, 3 Dec 2026: friendlier embroidery flow) a guest doesn't see the saved-logo choice, only one sign-in line
   const guest = onFile?.signedIn === false;
-  const onFileWhy = !onFile || onFile.eligible ? '' : onFile.signedIn ? 'We don’t have an earlier logo on your account' : 'Sign in to use a logo from an earlier order';
-  // A logo set to "earlier order" before we knew moves back to upload
+  const savedList = onFile?.logos ?? [];
+  const savedOf = (id: number | null | undefined) => savedList.find((x) => x.id === id) ?? null;
+  const savedWhy = onFile?.signedIn && !savedList.length ? 'No logos saved on your account yet' : '';
+  // Carts from before saved logos used "from an earlier order"; that, or a saved logo no longer there, moves back to upload
   useEffect(() => {
-    if (onFile && !onFile.eligible) setLogos((ls) => (ls.some((l) => l.source === 'on-file') ? ls.map((l) => (l.source === 'on-file' ? { ...l, source: 'upload' } : l)) : ls));
+    if (onFile) setLogos((ls) => (ls.some((l) => l.source === 'on-file' || (l.source === 'saved' && l.saved != null && !onFile.logos.some((x) => x.id === l.saved))) ? ls.map((l) => (l.source === 'on-file' || (l.source === 'saved' && l.saved != null && !onFile.logos.some((x) => x.id === l.saved)) ? { ...l, source: 'upload', saved: null, file: null, preview: null } : l)) : ls));
   }, [onFile]);
 
   // Product page shortcut: /embroidery?product=<handle>&variant=<id>
@@ -159,7 +163,7 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
   const logoName = (k: number) => (many ? `Logo ${k + 1}` : 'Logo');
   const logoIdx = (id: number) => logos.findIndex((l) => l.id === id);
   // A logo another card can reuse: uploaded, or from an earlier order
-  const reusableLogo = (o: LogoDraft) => (o.source === 'upload' && !!o.file) || o.source === 'on-file';
+  const reusableLogo = (o: LogoDraft) => (o.source === 'upload' && !!o.file) || (o.source === 'saved' && o.saved != null) || o.source === 'on-file';
   // A "same as" card's original: an earlier card with a logo it can reuse
   const origOf = (l: LogoDraft) => (l.source === 'same' ? logos.find((o) => o.id === l.same && reusableLogo(o)) ?? null : l);
   const distinct = logos.filter((l) => l.source !== 'same');
@@ -171,13 +175,13 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
     return logos.slice(0, k).filter((o) => reusableLogo(o) && cardsOf(o.id) - (me?.source === 'same' && me.same === o.id ? 1 : 0) + brings <= MAX_POSITIONS);
   };
   const sizeOf = (l: LogoDraft) => prices.logo.find((s) => s.id === origOf(l)?.size) ?? null;
-  const merged = mergeLogoCards(logos.map((l) => ({ id: l.id, source: l.source, same: l.same, file: l.file?.path ?? null, size: l.size, position: l.position })));
+  const merged = mergeLogoCards(logos.map((l) => ({ id: l.id, source: l.source, same: l.same, file: l.file?.path ?? null, saved: l.saved ?? null, size: l.size, position: l.position })));
   // Each distinct logo: its size, its quantity (one per item per spot) and, for a new logo, one setup fee however
   // many cards use it
   const logoLines = merged.logos.map((m, j) => {
     const card = distinct[j];
     const size = prices.logo.find((s) => s.id === m.size) ?? null;
-    return { m, j, card, label: logoName(logoIdx(card.id)), uses: cardsOf(card.id), size, qty: count * m.positions.length, setup: m.source !== 'on-file' && size ? prices.setup[size.id] ?? null : null };
+    return { m, j, card, label: logoName(logoIdx(card.id)), uses: cardsOf(card.id), size, qty: count * m.positions.length, setup: m.source !== 'on-file' && !(m.source === 'saved' && savedOf(m.saved)?.setUp) && size ? prices.setup[size.id] ?? null : null };
   });
   const patchLogo = (id: number, patch: Partial<LogoDraft>) => setLogos((ls) => ls.map((l) => (l.id === id ? { ...l, ...patch } : l)));
 
@@ -301,6 +305,7 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
   const unfinished = (): { note: string; focus: string; card: Card } | null => {
     for (const [k, l] of logos.entries()) {
       const name = many ? logoName(k) : 'the logo';
+      if (l.source === 'saved' && l.saved == null) return { note: `Choose which saved logo is ${name}.`, focus: `#emb-logo-${l.id} .ml-emb__saved input`, card: { kind: 'logo', id: l.id } };
       if (l.source === 'upload' && !l.file) return { note: uploading === l.id ? `Wait for ${name} to finish uploading.` : `Choose the file for ${name} first.`, focus: `#emb-logo-${l.id} .ml-emb__file-input`, card: { kind: 'logo', id: l.id } };
       if (l.source === 'same' && !origOf(l)) return { note: `Choose which logo ${name} is first.`, focus: `#emb-logo-${l.id} input[type=radio]:not(:disabled)`, card: { kind: 'logo', id: l.id } };
     }
@@ -337,7 +342,7 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
     setAskLogo(false);
     const id = logoSeq.current++;
     const reuse = typeof as === 'number' ? options.find((o) => o.id === as) ?? null : as === 'new' || newLogoOk ? null : options[0];
-    setLogos((ls) => [...ls, { id, source: reuse ? 'same' : 'upload', same: reuse?.id ?? null, file: null, preview: null, size: prices.logo[0]?.id ?? null, position: null }]);
+    setLogos((ls) => [...ls, { id, source: reuse ? 'same' : savedList.length ? 'saved' : 'upload', same: reuse?.id ?? null, saved: null, file: null, preview: null, size: prices.logo[0]?.id ?? null, position: null }]);
     setActive({ kind: 'logo', id });
   };
   const addText = () => {
@@ -367,7 +372,7 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
   // (Han, 3 Dec 2026: friendlier embroidery flow) shorter text size names, for the folded line only
   const shortText = (label: string) => (/short text/i.test(label) ? 'Short text' : label);
   const logoMissing = (l: LogoDraft) =>
-    l.source === 'upload' && !l.file ? 'Needs the file' : l.source === 'same' && !origOf(l) ? 'Choose which logo' : !sizeOf(l) ? 'Needs a size' : !l.position ? 'Needs a spot' : '';
+    l.source === 'upload' && !l.file ? 'Needs the file' : l.source === 'saved' && l.saved == null ? 'Choose a saved logo' : l.source === 'same' && !origOf(l) ? 'Choose which logo' : !sizeOf(l) ? 'Needs a size' : !l.position ? 'Needs a spot' : '';
   const textMissing = (t: TextDraft) =>
     (t.mode === 'same' ? !t.text.trim() : !filledOf(t).length) ? (t.mode === 'same' ? 'Needs the text' : 'Needs names') : !prices.text.some((x) => x.id === t.size) ? 'Needs a size' : !t.position ? 'Needs a spot' : '';
   // Open a folded card and move focus into it
@@ -476,6 +481,7 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
       const at = `#emb-logo-${l.id}`;
       const say = (m: string, focus: string): Problem => ({ msg: many ? `${logoName(k)}: ${m}` : m.charAt(0).toUpperCase() + m.slice(1), focus, card });
       if (l.source === 'same' && !origOf(l)) return say('choose which logo this is, or upload one.', `${at} input[type=radio]:not(:disabled)`);
+      if (l.source === 'saved' && l.saved == null) return say('choose one of your saved logos, or upload one.', `${at} .ml-emb__saved input`);
       if (l.source === 'upload' && !l.file) return uploading === l.id ? { msg: 'Wait for the logo to finish uploading.', focus: `${at} .ml-emb__file-input`, card } : say('upload the logo, or choose another option.', `${at} .ml-emb__file-input`);
       if (!sizeOf(l)) return say('choose the logo size.', `${at} .ml-emb__sizeopt input`);
       if (!l.position) return say(noSpot('the logo'), free.length ? `${at} .ml-emb__chip:not(:disabled)` : at);
@@ -779,7 +785,7 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
           <fieldset className="ml-emb__group">
             <legend>What to embroider</legend>
             {!logoOn && !texts.length && <p className="ml-acct__hint">Add a logo, text, or both. Each one goes on one spot; add another to fill another spot.</p>}
-            {guest && logoOn && <p className="ml-acct__hint ml-emb__signin">Ordered with us before? <a href="/account/login?next=/embroidery">Sign in to reuse your logo</a></p>}
+            {guest && logoOn && <p className="ml-acct__hint ml-emb__signin">Saved a logo with us? <a href="/account/login?next=/embroidery">Sign in to use it</a></p>}
             {logos.map((l, k) => {
               const me: Card = { kind: 'logo', id: l.id };
               const o = origOf(l);
@@ -790,7 +796,8 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
               if (!same(current, me)) {
                 const miss = logoMissing(l);
                 const thumb = o?.preview ? <img src={o.preview} alt="" /> : <span>{l.source === 'email' ? 'Later' : l.source === 'on-file' || o?.source === 'on-file' ? 'On file' : 'PNG'}</span>;
-                const what = l.source === 'same' ? `Same as ${oName}` : l.source === 'email' ? 'File sent later' : l.source === 'on-file' ? 'From an earlier order' : '';
+                const savedName = o?.source === 'saved' ? savedOf(o.saved)?.name ?? '' : '';
+                const what = l.source === 'same' ? `Same as ${oName}` : l.source === 'email' ? 'File sent later' : l.source === 'on-file' ? 'From an earlier order' : savedName;
                 return foldLine(me, `emb-logo-${l.id}`, logoName(k), thumb, [what, l.position, size && sizeWords(size.label)].filter(Boolean).join(' · '), miss);
               }
               const isSame = l.source === 'same';
@@ -803,15 +810,15 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
                   {/* (Han, 3 Dec 2026: friendlier embroidery flow) a new logo shows where the file comes from; a reused one
                       shows which logo it is, with a link to switch */}
                   {!isSame && <div className="ml-emb__choices">
-                    {([['upload', 'Upload the logo'], ['on-file', 'You have it from an earlier order'], ['email', 'I’ll send it later']] as const).filter(([v]) => v !== 'on-file' || !guest).map(([v, t]) => {
-                      const onFileOff = v === 'on-file' && !onFile?.eligible; // (Han, 3 Dec 2026)
-                      const off = onFileOff;
-                      const why = onFileOff ? onFileWhy : '';
+                    {([['saved', 'One of your saved logos'], ['upload', 'Upload a new logo'], ['email', 'I’ll send it later']] as const).filter(([v]) => v !== 'saved' || (onFile?.signedIn ?? false)).map(([v, t]) => {
+                      const savedOff = v === 'saved' && !savedList.length; // (Han, 4 Dec 2026)
+                      const off = savedOff;
+                      const why = savedOff ? savedWhy : '';
                       return (
                         <label key={v} className={`ml-acct__check${off ? ' is-disabled' : ''}`}>
-                          <input type="radio" name={`emb-logo-${l.id}`} checked={l.source === v} disabled={off} aria-describedby={off && why ? `emb-why-${l.id}-${v}` : undefined} onChange={() => setSource(l, v)} />
+                          <input type="radio" name={`emb-logo-${l.id}`} checked={l.source === v} disabled={off} aria-describedby={off && why ? `emb-why-${l.id}-${v}` : undefined} onChange={() => (v === 'saved' ? patchLogo(l.id, { source: 'saved', same: null, saved: null, file: null, preview: null }) : setSource(l, v))} />
                           {/* (Han, 3 Dec 2026) the reason on its own line under the choice */}
-                          <span className="ml-emb__choice-text"><span>{t}</span>{off && why && <small id={`emb-why-${l.id}-${v}`} className="ml-emb__why">{why}{onFileOff && !onFile?.signedIn && <> · <a href="/account/login?next=/embroidery">Sign in</a></>}</small>}</span>
+                          <span className="ml-emb__choice-text"><span>{t}</span>{off && why && <small id={`emb-why-${l.id}-${v}`} className="ml-emb__why">{why} · <a href="/account#logos-h">Add one to your account</a></small>}</span>
                         </label>
                       );
                     })}
@@ -828,6 +835,17 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
                       </label>
                     ))}
                   </div>}
+                  {l.source === 'saved' && (
+                    <div className="ml-emb__saved" role="radiogroup" aria-label={`Which saved logo is ${logoName(k)}`}>
+                      {savedList.map((sl) => (
+                        <label key={sl.id} className={`ml-emb__saved-opt${l.saved === sl.id ? ' is-on' : ''}`}>
+                          <input type="radio" name={`emb-saved-${l.id}`} checked={l.saved === sl.id} onChange={() => patchLogo(l.id, { saved: sl.id, file: { path: '', name: sl.name }, preview: sl.url })} />
+                          <img src={sl.url} alt="" />
+                          <span><strong>{sl.name}</strong><small className={sl.setUp ? 'is-ready' : ''}>{sl.setUp ? 'Set up · no setup fee' : 'Setup fee applies'}</small></span>
+                        </label>
+                      ))}
+                    </div>
+                  )}
                   {l.source === 'upload' && (
                     <div className="ml-emb__upload">
                       <div className="ml-emb__logo-preview" aria-hidden={!l.file}>
@@ -845,7 +863,7 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
                   {l.source === 'same' && o && (
                     <div className="ml-emb__upload">
                       <div className="ml-emb__logo-preview">
-                        {o.preview ? <img src={o.preview} alt={`${oName}’s logo`} /> : <span>{o.source === 'on-file' ? 'From your earlier order' : 'Same logo'}</span>}
+                        {o.preview ? <img src={o.preview} alt={`${oName}’s logo`} /> : <span>{o.source === 'on-file' ? 'From your earlier order' : o.source === 'saved' ? savedOf(o.saved)?.name ?? 'Saved logo' : 'Same logo'}</span>}
                       </div>
                       <div className="ml-emb__upload-side">
                         <p className="ml-acct__hint">The same file as {oName}, at the same size. No second setup fee: you pay for this spot only.</p>
@@ -880,7 +898,7 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
                         <label key={sz.id} className="ml-emb__sizeopt">
                           <input type="radio" name={`emb-size-${l.id}`} checked={l.size === sz.id} onChange={() => patchLogo(l.id, { size: sz.id })}
                             onFocus={() => { if (l.position) zoomTo(l.position); }} />
-                          <span><strong>{sz.label}</strong>{money(sz.price)} per position{l.source !== 'on-file' && prices.setup[sz.id] ? `, plus ${money(prices.setup[sz.id].price)} one-off setup` : ''}</span>
+                          <span><strong>{sz.label}</strong>{money(sz.price)} per position{l.source !== 'on-file' && !(l.source === 'saved' && savedOf(l.saved)?.setUp) && prices.setup[sz.id] ? `, plus ${money(prices.setup[sz.id].price)} one-off setup` : ''}</span>
                         </label>
                       ))}
                     </div>
@@ -1053,6 +1071,7 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
           <ul className="ml-emb__notes">
             <li>{proofNote}</li>
             {distinct.some((l) => l.source === 'email') && <li>Send us {distinct.length > 1 ? 'the logos you haven’t uploaded' : 'your logo'} after you order, with your order number.</li>}
+            {distinct.some((l) => l.source === 'saved' && !savedOf(l.saved)?.setUp) && <li>A saved logo that isn’t set up yet pays its setup fee once. After we set it up, it has none.</li>}
             {distinct.some((l) => l.source === 'on-file') && <li>We’ll use {distinct.length > 1 ? 'the logos' : 'the logo'} from your earlier order. If we can’t find {distinct.length > 1 ? 'one' : 'it'}, we’ll ask you for it (setup fee may apply).</li>}
             {kind === 'own' && <li>Bring your {ownCount} item{ownCount > 1 ? 's' : ''} to our shop in Dili. We start when they arrive.</li>}
           </ul>

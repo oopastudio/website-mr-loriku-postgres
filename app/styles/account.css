@@ -283,3 +283,16 @@ button.ml-acct__forgot { padding: 0; border: 0; background: none; font: inherit;
 .ml-portal__logo-pic span { font-size: 0.875rem; font-weight: 600; color: #555; }
 .ml-portal__logo-pic:hover { border-color: #111; }
 .ml-portal__logo-meta { white-space: nowrap; font-size: 0.875rem; color: #555; line-height: 1.4; }
+.ml-portal__logo-state { color: #8a5a00; }
+.ml-portal__logo-state.is-ready { color: #1b6e2a; }
+.ml-portal__logo-meta b { color: #111; font-weight: 600; white-space: normal; }
+.ml-portal__logo-remove { background: none; border: 0; padding: 0; min-height: 32px; font: inherit; font-size: 0.875rem; color: #555; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.ml-portal__logo-remove:hover { color: #c62828; }
+.ml-portal__logo-add { margin-top: 8px; }
+.ml-portal__logo-add > summary { list-style: none; display: inline-flex; cursor: pointer; }
+.ml-portal__logo-add > summary::-webkit-details-marker { display: none; }
+.ml-portal__logo-add[open] > summary { display: none; }
+.ml-logo-up { padding-top: 8px; }
+.ml-logo-up__file { display: flex; gap: 16px; align-items: flex-end; }
+.ml-logo-up__file img { width: 72px; height: 72px; object-fit: contain; border: 1px solid #e6e6e6; border-radius: 8px; padding: 4px; background: #fafafa; }
+.ml-logo-up__file label { flex: 1; }

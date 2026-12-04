@@ -8,6 +8,9 @@ import { IdempotencyConflict } from '@/lib/idempotency';
 import { QuoteError, openQuoteLink } from '@/modules/orders/quotes';
 import { PortalError, deleteCustomerAccount, signOutCustomer } from '@/modules/portal/auth';
 import { CHANGE_SENT, requestDetailsChange } from '@/modules/portal/change-requests';
+import { withOrg } from '@/lib/db/client';
+import { isLogoPath, LOGO_PATH, readLogo } from '@/app/api/embroidery/_logos';
+import { LogoError, addLogo, ownerOf, removeLogo } from '@/modules/portal/logos';
 
 // Portal actions. Each one re-reads the signed-in customer; the modules check what that customer may do.
 
@@ -20,7 +23,7 @@ async function run(path: string, ok: string, fn: () => Promise<unknown>, next?: 
     await fn();
     target = back(next ?? path, { ok });
   } catch (e) {
-    if (e instanceof PortalError || e instanceof OrderError || e instanceof ReturnError || e instanceof QuoteError) target = back(path, { error: e.message });
+    if (e instanceof PortalError || e instanceof LogoError || e instanceof OrderError || e instanceof ReturnError || e instanceof QuoteError) target = back(path, { error: e.message });
     else if (e instanceof IdempotencyConflict) target = back(path, { error: 'That form was already sent. Reload the page to send another request.' }); // (Han, 3 Dec 2026)
     else throw e;
   }
@@ -76,4 +79,20 @@ export async function openQuoteAction(f: FormData) {
 export async function changeRequestAction(f: FormData) {
   const s = await requireCustomer();
   await run('/account', CHANGE_SENT, () => requestDetailsChange(s, { field: str(f, 'field'), value: str(f, 'value'), reason: str(f, 'reason') }, { key: str(f, 'key').slice(0, 128) || undefined }));
+}
+
+// (Han, 4 Dec 2026) Logos saved on the account. The file is uploaded first (PNG only, checked by its bytes); this
+// saves it with its name. It is not set up until staff have digitised it, so its first order pays the setup fee.
+export async function addLogoAction(f: FormData) {
+  const s = await requireCustomer();
+  const path = str(f, 'path');
+  await run('/account', 'Your logo is saved.', async () => {
+    if (!isLogoPath(path) || !path.endsWith('.png') || !(await readLogo(path.slice(LOGO_PATH.length)))) throw new LogoError('Upload your logo as a PNG file.');
+    await withOrg((tx) => addLogo(tx, s.account.organisationId, ownerOf(s), { name: str(f, 'name'), file: path.slice(LOGO_PATH.length), addedBy: 'customer' }));
+  });
+}
+
+export async function removeLogoAction(f: FormData) {
+  const s = await requireCustomer();
+  await run('/account', 'The logo is removed from your account.', () => withOrg((tx) => removeLogo(tx, ownerOf(s), Number(str(f, 'id')))));
 }

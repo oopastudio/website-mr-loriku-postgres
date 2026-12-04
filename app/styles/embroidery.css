@@ -364,3 +364,15 @@ body.ml-focus .ml-focusbar { display: block; position: sticky; top: 0; z-index: 
   .ml-emb__review-pic .ml-emb__view { flex-basis: calc(50% - 4px); }
   .ml-emb__review-pic .ml-emb__view svg { height: 130px; max-height: 130px; }
 }
+
+/* Saved logos picker (Han, 4 Dec 2026) */
+.ml-emb__saved { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; margin: 8px 0 16px; }
+.ml-emb__saved-opt { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 8px 12px; border: 1px solid #d9d9d9; border-radius: 12px; cursor: pointer; background: #fff; }
+.ml-emb__saved-opt.is-on { border-color: #111; box-shadow: 0 0 0 1px #111; }
+.ml-emb__saved-opt input { position: absolute; opacity: 0; pointer-events: none; }
+.ml-emb__saved-opt:has(input:focus-visible) { outline: 2px solid #111; outline-offset: 2px; }
+.ml-emb__saved-opt img { width: 48px; height: 48px; object-fit: contain; background: #fafafa; border-radius: 6px; flex: none; }
+.ml-emb__saved-opt span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ml-emb__saved-opt strong { font-size: 0.9375rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ml-emb__saved-opt small { font-size: 0.8125rem; color: #8a5a00; }
+.ml-emb__saved-opt small.is-ready { color: #1b6e2a; }

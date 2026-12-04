@@ -29,7 +29,7 @@ export default async function CustomisationPage({ searchParams }: { searchParams
 
   return (
     <>
-      <h1>{tr('Customisation')}</h1>
+      <div className="adm-between"><h1>{tr('Customisation')}</h1><a className="adm-btn ghost" href="/admin/customisation/logos">{tr('Customer logos')}</a></div>
       <p className="adm-muted">{/* Jobs start when the order is placed, paid or not (QA loop 2026-12-03, L1 O-14) */}{tr('Embroidery, printing and alterations from orders, as soon as they are placed, paid or not. A logo job waits for artwork, then the customer approves a proof before it is scheduled. Finished jobs stay here for a week.')}</p>
       <Flash {...sp} />
       {!jobs.length && (
