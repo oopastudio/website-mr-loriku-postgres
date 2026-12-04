@@ -281,6 +281,9 @@ body:is([data-page='product'], [data-page='account']) .ml-foot__news { display: 
    column, in the empty space there, so it covers nothing. Where the filters are a drawer (no column), no branch. */
 @media (min-width: 750px) and (max-width: 1839px) {
   .ml-xmas[data-page='collection'] .facets-block-wrapper.facets-block-wrapper--vertical { position: relative !important; }
+  /* short collections: the filters run to the end of the products, so the branch would land on the footer; the
+     product section clips it, so there it simply doesn't show (Han, 4 Dec 2026) */
+  .ml-xmas[data-page='collection'] #shopify-section-main { overflow: clip; }
   .ml-xmas[data-page='collection'] .facets-block-wrapper.facets-block-wrapper--vertical::after {
     content: ''; position: absolute; top: calc(100% + 32px); z-index: 1; pointer-events: none;
     width: 200px; aspect-ratio: 640 / 375;
