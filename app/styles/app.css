@@ -277,14 +277,14 @@ body:is([data-page='product'], [data-page='account']) .ml-foot__news { display: 
     filter: drop-shadow(0 6px 6px rgb(0 0 0 / 0.18));
   }
 }
-/* Narrower screens (Han, 4 Dec 2026): a smaller branch from the left edge, its tip reaching 40px over the filter
-   column. Clicks pass through it. */
+/* Narrower screens (Han, 4 Dec 2026): a smaller branch from the left edge of the screen, just below the filter
+   column, in the empty space there, so it covers nothing. Where the filters are a drawer (no column), no branch. */
 @media (min-width: 750px) and (max-width: 1839px) {
-  .ml-xmas[data-page='collection'] #shopify-section-main { position: relative; overflow-x: clip; }
-  .ml-xmas[data-page='collection'] #shopify-section-main::before {
-    content: ''; position: absolute; top: 45%; z-index: 3; pointer-events: none;
-    width: 180px; aspect-ratio: 640 / 375;
-    left: calc(max(48px, (100% - 1664px) / 2) + 40px - 180px);
+  .ml-xmas[data-page='collection'] .facets-block-wrapper.facets-block-wrapper--vertical { position: relative !important; }
+  .ml-xmas[data-page='collection'] .facets-block-wrapper.facets-block-wrapper--vertical::after {
+    content: ''; position: absolute; top: calc(100% + 32px); z-index: 1; pointer-events: none;
+    width: 200px; aspect-ratio: 640 / 375;
+    left: calc(-1 * max(48px, (100vw - 1664px) / 2));
     background: url('/decor/pine-right.webp') no-repeat 0 0 / contain;
     transform: scaleX(-1);
     filter: drop-shadow(0 6px 6px rgb(0 0 0 / 0.18));
@@ -316,23 +316,14 @@ body:is([data-page='product'], [data-page='account']) .ml-foot__news { display: 
   .ml-xmas[data-page='collection'] #shopify-section-ml_banner::after { right: 32px; width: 124px; }
 }
 /* From 750px (tablet and desktop): the left red bauble sat on Sort and the grid buttons, so hang only the gold one and the small red one
-   (Han, 4 Dec 2026). Same image with the left bauble cut out and cropped from the left, so the right edge stays put. */
+   (Han, 4 Dec 2026). Same image with the left bauble cut out and cropped from the left, so the right edge stays put.
+   Like wide screens, they hang just past the product grid, behind the page: where the margin is narrow only a sliver shows. */
 @media (min-width: 750px) {
   .ml-xmas[data-page='collection'] #shopify-section-ml_banner::after {
-    /* both baubles always fully on screen: where the margin is too narrow they move in over the last product photo,
-       in front of it (behind it the photo's white background hid them). The gold ribbon falls between Sort and the grid
-       buttons, the red one just right of them. */
-    right: calc(max(48px, (100% - 1664px) / 2) - 41px); width: 160px; aspect-ratio: 450 / 789;
-    top: calc(100% - 8px); z-index: 2;
+    right: calc(max(48px, (100% - 1664px) / 2) - 184px); width: 180px; aspect-ratio: 450 / 789;
     background-image: url('/decor/baubles-hang-two.webp');
   }
 }
-/* wide screens: the margin fits both baubles, so they hang there, clear of the products */
-@media (min-width: 2040px) {
-  .ml-xmas[data-page='collection'] #shopify-section-ml_banner::after { right: calc((100% - 1664px) / 2 - 184px); width: 180px; }
-}
-/* the toolbar and its Sort menu stay above the baubles */
-.ml-xmas[data-page='collection'] .facets.facets--horizontal.facets-controls-wrapper { position: relative !important; z-index: 3; }
 
 /* Collection filters scroll with the page instead of staying pinned: the filter column and the bar above the products (Han, 4 Dec 2026) */
 body .facets-block-wrapper.facets-block-wrapper--vertical { position: static !important; top: auto !important; max-height: none !important; overflow: visible !important; }
