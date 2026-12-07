@@ -90,9 +90,7 @@ export const CATALOGUE_TEXT = `
 2|Name badges||/search?q=name+badge&type=product
 1|Services|SRV|/pages/custom|ml-embroidery-machine.jpg
 2|Embroidery||/pages/embroidery
-2|Name printing||/pages/uv-dtf-stickers
-2|Logo setup||/pages/custom
-2|Alterations||/pages/contact
+2|UV DTF sticker printing||/pages/uv-dtf-stickers
 M|New arrivals||/collections/newest-products
 M|Bestsellers||/collections/best-selling-products
 M|On sale||/collections/fast-sale
