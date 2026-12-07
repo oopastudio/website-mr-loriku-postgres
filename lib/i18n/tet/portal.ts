@@ -159,7 +159,6 @@ export const portal: Record<string, string> = {
   '{service} for order {number}': '{service} ba orden {number}',
   'Embroidery': 'Bordadu',
   'Printing': 'Imprensaun',
-  'Alterations': 'Alterasaun',
   'You approved this design.': 'Ita aprova ona dezeñu ida-ne’e.',
   'You asked for changes. We’ll send a new proof.': 'Ita husu ona mudansa. Ami sei haruka prova foun.',
   'This proof isn’t waiting for an answer.': 'Prova ida-ne’e la hein resposta.',

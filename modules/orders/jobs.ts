@@ -1,4 +1,4 @@
-// Customisation jobs (spec section 12 "Customisation"): embroidery, printing and alterations. A logo job
+// Customisation jobs (spec section 12 "Customisation"): embroidery and printing. A logo job
 // waits for artwork, then a proof goes to the customer as a link by email and must be approved before it is
 // scheduled. Names-only jobs start approved. Status changes are customisation.update_status
 // (Owner, Manager, Logistics). Job cost = machine time × hourly rate + materials.

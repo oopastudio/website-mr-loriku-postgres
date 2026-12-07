@@ -21,7 +21,7 @@ import { money, plain } from '../../purchasing/data';
 import { EmptyRows } from '../../EmptyRows';
 
 export async function generateMetadata(): Promise<Metadata> { return { title: (await staffTr())('Customisation job') }; }
-const SERVICE: Record<string, string> = { embroidery: 'Embroidery', printing: 'Printing', alterations: 'Alterations' };
+const SERVICE: Record<string, string> = { embroidery: 'Embroidery', printing: 'Printing' };
 const PILL: Partial<Record<JobStatus, string>> = { awaiting_artwork: 'warn', proof_sent: 'lim', approved: 'ok', scheduled: 'lim', in_production: 'lim', quality_check: 'warn', done: 'ok', cancelled: 'bad' };
 const MOVE: Partial<Record<JobStatus, string>> = { awaiting_artwork: 'Back to waiting for artwork', approved: 'Back to approved', scheduled: 'Schedule', in_production: 'Start production', quality_check: 'Send to quality check', done: 'Mark as done', cancelled: 'Cancel job' };
 const fmtDay = (d: string | null, lang?: string) => fmtShared(d, lang);

@@ -13,7 +13,7 @@ import { staffTr } from '@/lib/i18n/server';
 import { EmptyTable } from '../EmptyRows';
 
 export async function generateMetadata(): Promise<Metadata> { return { title: (await staffTr())('Customisation') }; }
-const SERVICE: Record<string, string> = { embroidery: 'Embroidery', printing: 'Printing', alterations: 'Alterations' };
+const SERVICE: Record<string, string> = { embroidery: 'Embroidery', printing: 'Printing' };
 const fmtDay = (d: string, lang?: string) => (lang === 'tet' ? fmtFullDay(d, lang).replace(/ \d{4}$/, '') : new Date(`${d}T00:00:00Z`).toLocaleDateString('en-AU', { timeZone: 'UTC', day: 'numeric', month: 'short' }));
 
 export default async function CustomisationPage({ searchParams }: { searchParams: FlashParams }) {
@@ -30,7 +30,7 @@ export default async function CustomisationPage({ searchParams }: { searchParams
   return (
     <>
       <div className="adm-between"><h1>{tr('Customisation')}</h1><a className="adm-btn ghost" href="/admin/customisation/logos">{tr('Customer logos')}</a></div>
-      <p className="adm-muted">{/* Jobs start when the order is placed, paid or not (QA loop 2026-12-03, L1 O-14) */}{tr('Embroidery, printing and alterations from orders, as soon as they are placed, paid or not. A logo job waits for artwork, then the customer approves a proof before it is scheduled. Finished jobs stay here for a week.')}</p>
+      <p className="adm-muted">{/* Jobs start when the order is placed, paid or not (QA loop 2026-12-03, L1 O-14) */}{tr('Embroidery and printing from orders, as soon as they are placed, paid or not. A logo job waits for artwork, then the customer approves a proof before it is scheduled. Finished jobs stay here for a week.')}</p>
       <Flash {...sp} />
       {!jobs.length && (
         <EmptyTable headers={[tr('Job'), tr('Service'), tr('Sale'), tr('Due'), tr('Machine and operator')]}>

@@ -11,7 +11,7 @@ export const money = (c: number) => `${c < 0 ? '−' : ''}$${(Math.abs(c) / 100)
 export const plain = (c: number | null | undefined) => (c == null ? '' : (c / 100).toFixed(2));
 export const label = (s: string) => s.replace(/_/g, ' ');
 
-export const SERVICES = { embroidery: 'Embroidery', printing: 'Printing', alterations: 'Alterations' } as const;
+export const SERVICES = { embroidery: 'Embroidery', printing: 'Printing' } as const;
 export const QUOTE_PILL: Record<string, string> = { draft: '', sent: 'lim', accepted: 'ok', converted: 'ok', declined: 'bad', expired: 'warn' };
 
 export type FoundVariant = { id: number; product: string; variant: string; sku: string | null; priceCents: number };

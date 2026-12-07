@@ -9,7 +9,7 @@ import { approveProofAction, decideProofAction, rejectProofAction } from './acti
 export const metadata = { title: 'Check your design', robots: { index: false } };
 export const dynamic = 'force-dynamic';
 
-const SERVICE = { embroidery: 'Embroidery', printing: 'Printing', alterations: 'Alterations' } as const;
+const SERVICE = { embroidery: 'Embroidery', printing: 'Printing' } as const;
 // Only https:// or a path on this site is shown: never //host or http:// (QA loop 2026-12-03, O2-1). A PDF or a
 // page is a link to open, not a broken image (QA loop 2026-12-03, S2-6).
 const isImage = (ref: string | null) => !!ref && isLink(ref) && /\.(png|jpe?g|gif|webp|svg|avif)(\?\S*)?$/i.test(ref);

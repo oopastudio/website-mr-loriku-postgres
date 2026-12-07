@@ -151,7 +151,7 @@ export const orderLines = mysqlTable(
     special: boolean('special').notNull().default(false), // special order: a purchase order line is raised for it
     poLineId: bigint('po_line_id', { mode: 'number' }),
     names: json('names').$type<string[]>(), // per-unit personalisation (one entry per unit)
-    service: varchar('service', { length: 20 }), // embroidery | printing | alterations (a service line)
+    service: varchar('service', { length: 20 }), // embroidery | printing (a service line)
     jobId: bigint('job_id', { mode: 'number' }),
     returned: int('returned').notNull().default(0),
   },

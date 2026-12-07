@@ -262,7 +262,7 @@ export const customisationJobs = mysqlTable(
     organisationId: orgId(),
     number: varchar('number', { length: 20 }).notNull(), // JOB-26-00031
     orderId: bigint('order_id', { mode: 'number' }).notNull(),
-    service: varchar('service', { length: 20 }).notNull(), // embroidery | printing | alterations
+    service: varchar('service', { length: 20 }).notNull(), // embroidery | printing
     status: varchar('status', { length: 20 }).notNull().default('awaiting_artwork'), // awaiting_artwork | proof_sent | approved | scheduled | in_production | quality_check | done | cancelled
     artwork: text('artwork'), // file reference
     placement: varchar('placement', { length: 100 }),
