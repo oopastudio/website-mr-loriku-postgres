@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
+import { INDUSTRIES } from '@/components/sections/ml-industries';
 import { TemplatePage } from '@/components/TemplatePage';
 import { getCollection } from '@/lib/catalog';
 import { stripHtml } from '@/lib/format';
@@ -18,5 +19,8 @@ export default async function CollectionPage({ params, searchParams }: Props) {
   const sp = await searchParams;
   // ?view=industry renders templates/collection.industry.json, like Shopify's alternate template views.
   const view = typeof sp.view === 'string' ? sp.view : null;
+  // industry pages moved to /industries/<key>, with filters (Han, 7 Dec 2026)
+  const ind = view === 'industry' ? INDUSTRIES.find((i) => i.collection === handle) : undefined;
+  if (ind) redirect(`/industries/${ind.key}`);
   return <TemplatePage type="collection" suffix={view} context={{ path: `/collections/${handle}`, searchParams: sp, collection }} />;
 }

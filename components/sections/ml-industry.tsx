@@ -104,7 +104,7 @@ export default function MlIndustry({ section, context }: SectionProps) {
         </div>
       </div>
 
-      <div className="ml-sec">
+      {s.show_kit !== false && <div className="ml-sec">
         <div className="ml-wrap">
           <h2 className="ml-title ml-ind__kit-heading">{s.kit_heading}</h2>
           {!key && (
@@ -164,7 +164,7 @@ export default function MlIndustry({ section, context }: SectionProps) {
             })}
           </div>
         </div>
-      </div>
+      </div>}
     </div>
   );
 }

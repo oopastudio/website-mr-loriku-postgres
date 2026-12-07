@@ -63,6 +63,9 @@ export type PageContext = {
   collection?: Collection;
   page?: Page;
   searchTerms?: string;
+  /** A product list that isn't one collection (an industry page): its products, its own URL, and the
+      category links for the filter column. main-collection uses it in place of the collection's. */
+  listing?: { products: Product[]; path: string; categories?: { title: string; url: string }[] };
 };
 
 export type SectionProps = { section: SectionData; context: PageContext };

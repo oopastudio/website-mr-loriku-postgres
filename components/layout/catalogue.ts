@@ -164,7 +164,7 @@ export function industries(): { industries: Industry[]; kits: IndustryKit[] } {
   for (const f of rows(INDUSTRIES)) {
     if (f[0] === 'I') {
       const [, key, title, handle, image, intro, link] = f;
-      list.push({ key, title, handle, image, intro, url: link || `/collections/${handle}?view=industry` });
+      list.push({ key, title, handle, image, intro, url: link || `/industries/${key}` });
     } else if (f[0] === 'K') {
       kits.push({ key: f[1], title: f[2], handle: f[3] });
     }

@@ -25,8 +25,8 @@ export default function MainCollection({ section, context }: SectionProps) {
   let perPage = s.enable_infinite_scroll === false ? Number(s.products_per_page ?? 24) : 24;
   if (view === '40' || view === '80') perPage = perPageChoice;
 
-  const path = `/collections/${collection.handle}`;
-  const source = collection.handle === 'all' ? allProducts() : collectionProducts(collection.handle);
+  const path = context.listing?.path ?? `/collections/${collection.handle}`;
+  const source = context.listing?.products ?? (collection.handle === 'all' ? allProducts() : collectionProducts(collection.handle));
   const infinite = s.enable_infinite_scroll !== false;
   const listing = buildListing(source, sp, {
     path,
@@ -67,6 +67,7 @@ export default function MainCollection({ section, context }: SectionProps) {
                 resultsUrl={path}
                 perPage={perPageChoice}
                 searchParams={sp}
+                categories={context.listing?.categories}
               />
             )}
             <ProductGrid

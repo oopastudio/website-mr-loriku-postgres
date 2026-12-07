@@ -43,5 +43,5 @@ export const KITS: KitGroup[] = [
   { industry: 'government', title: 'Hi-vis vests', collection: 'hi-vist-vest' },
 ];
 
-/** Industry page link: the optional override, else the collection's industry view. */
-export const industryUrl = (i: Industry) => i.link || `/collections/${i.collection}?view=industry`;
+/** Industry page link: the optional override, else /industries/<key> (its kit's products, with filters). */
+export const industryUrl = (i: Industry) => i.link || `/industries/${i.key}`;

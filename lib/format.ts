@@ -67,7 +67,7 @@ export const handleize = (s: string) =>
 export function pageKind(path: string): string {
   if (path.startsWith('/products/')) return 'product';
   if (path.startsWith('/account')) return 'account';
-  if (path.startsWith('/collections')) return 'collection';
+  if (path.startsWith('/collections') || path.startsWith('/industries/')) return 'collection';
   if (path === '/') return 'index';
   return 'other';
 }

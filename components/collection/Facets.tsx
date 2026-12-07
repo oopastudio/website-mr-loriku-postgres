@@ -22,6 +22,8 @@ export type FacetsProps = {
   path: string;
   /** form action (results_url) */
   resultsUrl: string;
+  /** category links for the filter column in place of the catalogue's (industry pages) */
+  categories?: { title: string; url: string }[];
   /** current page size choice: 20, 40 or 80 (template suffix) */
   perPage: number;
   searchParams: SearchParams;
@@ -96,7 +98,7 @@ export function PerPage({ mode, current, baseUrl }: { mode: 'desktop' | 'mobile'
 
 // ---------- ml-facet-cats ----------
 
-export function FacetCats({ here }: { here: string }) {
+export function FacetCats({ here, items: given }: { here: string; items?: { title: string; url: string }[] }) {
   let start = 0;
   let childLevel = '1';
   let p2 = 0;
@@ -117,8 +119,8 @@ export function FacetCats({ here }: { here: string }) {
       break;
     }
   }
-  const items: { title: string; url: string }[] = [];
-  for (const n of CATALOGUE.slice(start)) {
+  const items: { title: string; url: string }[] = given ? [...given] : [];
+  if (!given) for (const n of CATALOGUE.slice(start)) {
     if (childLevel === '2' && (n.level === '1' || n.level === 'M')) break;
     if (childLevel === '3' && (n.level === '1' || n.level === '2' || n.level === 'M')) break;
     if (n.level !== childLevel && n.level !== 'M') continue;
@@ -518,7 +520,7 @@ function RemovePill({ url, label }: { url: string; label: string }) {
 
 // ---------- the block ----------
 
-export function Facets({ listing, settings: s, sectionId, pageType, collection, path, resultsUrl, perPage, searchParams }: FacetsProps) {
+export function Facets({ listing, settings: s, sectionId, pageType, collection, path, resultsUrl, perPage, searchParams, categories }: FacetsProps) {
   const filterStyle: string = s.filter_style ?? 'horizontal';
   const vertical = filterStyle === 'vertical';
   const enableFiltering = s.enable_filtering !== false;
@@ -582,7 +584,7 @@ export function Facets({ listing, settings: s, sectionId, pageType, collection, 
         }
       >
         <div className={`facets facets--${filterStyle} spacing-style`} style={spacingStyle(s)} aria-label="Filters">
-          {vertical && <FacetCats here={path} />}
+          {vertical && <FacetCats here={path} items={categories} />}
           <facets-form-component className="facets__form-wrapper" section-id={sectionId} form-style={filterStyle} {...dataAttrs}>
             <form action={resultsUrl} id={`FacetFiltersForm--${sectionId}-desktop`} className="facets__form" key={formKey}>
               <PerPage mode="input" current={perPage} baseUrl={path} />
