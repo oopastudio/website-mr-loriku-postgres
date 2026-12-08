@@ -114,7 +114,7 @@ export async function createReturn(who: { staff: Actor; source: 'till' | 'back_o
       const l = avail.find((x) => x.line.id === w.orderLineId)!.line;
       return { organisationId: orgId, returnId: r.id, orderLineId: w.orderLineId, quantity: w.quantity, reason: w.reason, lotId: l.lots?.[0]?.lotId ?? null, refundCents: refundOf(w.orderLineId, w.quantity) };
     }));
-    if (!staff) await notify(tx, orgId, await staffWithRoles(tx, ['manager', 'sales_staff'], o.locationId), { type: 'return.requested', title: `Return request ${number} for ${o.number}`, href: `/admin/customer-returns/${r.id}`, refType: 'return', refId: r.id });
+    if (!staff) await notify(tx, orgId, await staffWithRoles(tx, ['manager', 'sales_staff'], o.locationId), { type: 'return.requested', title: `Return request ${number} for ${o.number}`, href: `/staff/customer-returns/${r.id}`, refType: 'return', refId: r.id });
     await writeAudit(tx, { organisationId: orgId, action: 'return.create', actorStaffId: staff?.staffId ?? null, entityType: 'return', entityId: r.id, after: { number, order: o.number, lines: want, refundTo: input.refundTo, total } });
     return r;
   }, orgId);
@@ -220,7 +220,7 @@ export async function completeReturn(actor: Actor, returnId: number, input: Comp
       refundMethod = method;
       // A bank transfer refund isn't money out of a drawer: someone has to send it. The Owner and Accountant are
       // told, as for a paid order that is cancelled (QA loop 2026-12-03, W5-5)
-      if (method === 'bank_transfer') await notify(tx, actor.organisationId, await staffWithRoles(tx, ['owner', 'accountant']), { type: 'return.refund_due', title: `${r.number}: send ${dollars(refund)} back to ${o.customerName ?? 'the customer'} by bank transfer`, body: `Order ${o.number}. Put ${r.number} in the transfer reference.`, href: `/admin/customer-returns/${r.id}`, refType: 'return', refId: r.id });
+      if (method === 'bank_transfer') await notify(tx, actor.organisationId, await staffWithRoles(tx, ['owner', 'accountant']), { type: 'return.refund_due', title: `${r.number}: send ${dollars(refund)} back to ${o.customerName ?? 'the customer'} by bank transfer`, body: `Order ${o.number}. Put ${r.number} in the transfer reference.`, href: `/staff/customer-returns/${r.id}`, refType: 'return', refId: r.id });
     }
     // A bank transfer still awaited follows what is owed after the return, so the order page and the bank match
     // ask for $59.70, not the original $79.60 (QA loop 2026-12-03, O2-4). Worked out as the order page does.

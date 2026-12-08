@@ -63,7 +63,7 @@ describe('the job placement is never cut (W4-4)', () => {
 
   it('keeps every position, and leaves the long text to the text line instead of cutting it', () => {
     const j = job({
-      logos: [{ source: 'upload', file: '/admin/x.png', size: 1, positions: ['Back'] }, { source: 'on-file', file: null, size: 1, positions: ['Right chest', 'Left chest'] }],
+      logos: [{ source: 'upload', file: '/staff/x.png', size: 1, positions: ['Back'] }, { source: 'on-file', file: null, size: 1, positions: ['Right chest', 'Left chest'] }],
       texts: [{ text: 'MR LORIKU 🧵 DILI TIMOR-LESTE TEAM 2026', names: [], size: 1, position: 'Left arm' }],
     });
     const { placement, jobPlacement } = placementOf(j);

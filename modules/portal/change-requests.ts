@@ -56,7 +56,7 @@ export async function requestDetailsChange(s: CustomerSession, input: ChangeRequ
       title: `${who} asks to change: ${CHANGE_FIELDS[field]}`.slice(0, 200),
       body: [`New: ${value}`, `Reason: ${reason}`, now, `Account ${a.code}`, 'Make the change in admin, then email the customer.'].join(' · '),
       // Company accounts have an admin page; an individual's account is found by its code (Han, 3 Dec 2026)
-      href: company ? `/admin/accounts/${company.id}` : '/admin/accounts',
+      href: company ? `/staff/accounts/${company.id}` : '/staff/accounts',
       refType: company ? 'company' : 'customer_account', refId: company ? company.id : a.id,
     });
     await writeAudit(tx, { organisationId: orgId, action: 'account.change_request', entityType: 'customer_account', entityId: a.id, after: { field, value, reason, company: company?.code ?? null } });

@@ -10,7 +10,7 @@ import { randomUUID } from 'node:crypto';
 const DIR = process.env.QUOTE_PHOTO_DIR || join(process.cwd(), 'storage', 'quote-photos');
 const NAME = /^[0-9a-f-]{36}\.(jpg|png|webp|gif|heic)$/;
 const TYPES = { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif', heic: 'image/heic' } as const;
-export const PHOTO_PATH = '/admin/quotes/photo/';
+export const PHOTO_PATH = '/staff/quotes/photo/';
 
 function kind(b: Uint8Array): keyof typeof TYPES | null {
   const ascii = (from: number, to: number) => String.fromCharCode(...b.subarray(from, to));

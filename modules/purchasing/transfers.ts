@@ -79,7 +79,7 @@ export async function shipTransfer(actor: Actor, id: number) {
     await applyMovement(tx, { ...base, reason: 'transfer_shipped' }, lines.map((l) => ({ stockItemId: l.stockItemId, locationId: t.originId, lotId: l.lotId, deltas: { committed: -l.quantity } })));
     await applyMovement(tx, { ...base, reason: 'transfer_incoming' }, lines.map((l) => ({ stockItemId: l.stockItemId, locationId: t.destinationId, deltas: { incoming: l.quantity } })));
     await tx.update(transfers).set({ status: 'in_transit', shippedAt: new Date() }).where(eq(transfers.id, id));
-    await notify(tx, actor.organisationId, await staffWithRoles(tx, ['logistics', 'manager'], t.destinationId), { type: 'transfer.shipped', title: `${t.number} is on its way`, href: `/admin/inventory/transfers/${id}` });
+    await notify(tx, actor.organisationId, await staffWithRoles(tx, ['logistics', 'manager'], t.destinationId), { type: 'transfer.shipped', title: `${t.number} is on its way`, href: `/staff/inventory/transfers/${id}` });
     await writeAudit(tx, { organisationId: actor.organisationId, action: 'transfer.ship', actorStaffId: actor.staffId, entityType: 'transfer', entityId: id });
   }, actor.organisationId);
 }

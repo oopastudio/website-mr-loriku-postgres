@@ -1,4 +1,4 @@
-// Tetun for Special prices (/admin/special-prices, 30 Nov 2026), keyed by the English.
+// Tetun for Special prices (/staff/special-prices, 30 Nov 2026), keyed by the English.
 // Drafts: a Tetun speaker checks them before launch.
 export const prices: Record<string, string> = {
   'Special prices': 'Presu espesiál',

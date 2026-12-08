@@ -16,7 +16,7 @@ const dayOf = (d: string, lang?: string) => {
 };
 // A website request's line note can hold the staff-only path of the customer's photo: the customer can't open it
 // and its length widened the page at 390 px, so it is left out; long links wrap (QA loop 2026-12-03, W4-5, W4-14)
-const lineNote = (n: string | null) => n?.split(' · ').filter((p) => !/^Photo: \/admin\//.test(p)).join(' · ') || null;
+const lineNote = (n: string | null) => n?.split(' · ').filter((p) => !/^Photo: \/(admin|staff)\//.test(p)).join(' · ') || null;
 const STATUS = { converted: 'You accepted this quote. Your order is on its way through.', declined: 'This quote was declined.', expired: 'This quote has expired. Ask us for a new one.', draft: 'This quote isn’t ready yet.', accepted: 'Accepted.' } as const;
 
 /** The quote a customer opens from the link in our email: read it, then accept (it becomes an order) or decline. */

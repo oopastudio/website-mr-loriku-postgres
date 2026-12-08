@@ -173,7 +173,7 @@ export async function allocateBackorders(tx: Tx, organisationId: number, stockIt
     const [{ n }] = await tx.select({ n: sql<number>`count(*)`.mapWith(Number) }).from(orderLines).where(and(eq(orderLines.orderId, o.id), gt(orderLines.backordered, 0)));
     if (!n) {
       if (o.customerEmail) await enqueue(tx, organisationId, 'email.send', { to: o.customerEmail, template: 'backorder_arrived', params: { number: o.number } });
-      await notify(tx, organisationId, await staffWithRoles(tx, ['manager', 'sales_staff'], o.locationId), { type: 'order.stock_arrived', title: `${o.number}: everything is in stock now`, href: `/admin/orders/${o.id}`, refType: 'order', refId: o.id });
+      await notify(tx, organisationId, await staffWithRoles(tx, ['manager', 'sales_staff'], o.locationId), { type: 'order.stock_arrived', title: `${o.number}: everything is in stock now`, href: `/staff/orders/${o.id}`, refType: 'order', refId: o.id });
     }
   }
 }
@@ -364,7 +364,7 @@ export async function placeOrder(session: CustomerSession | null, input: Checkou
       const service = priced[inserted.indexOf(named[0])].service ?? 'embroidery';
       const [job] = await tx.insert(customisationJobs).values({ organisationId: orgId, number: jobNo, orderId: order.id, service, status: initialJobStatus({ names: true }), placement: 'Name', colours: null }).$returningId();
       await tx.update(orderLines).set({ jobId: job.id }).where(inArray(orderLines.id, named.map((l) => l.id)));
-      await notify(tx, orgId, await staffWithRoles(tx, ['manager', 'logistics'], locationId), { type: 'job.new', title: `${jobNo}: names to ${service === 'printing' ? 'print' : 'embroider'} for ${number}`, href: `/admin/customisation`, refType: 'job', refId: job.id });
+      await notify(tx, orgId, await staffWithRoles(tx, ['manager', 'logistics'], locationId), { type: 'job.new', title: `${jobNo}: names to ${service === 'printing' ? 'print' : 'embroider'} for ${number}`, href: `/staff/customisation`, refType: 'job', refId: job.id });
     }
 
     if (embGroups.length) await createEmbroideryJobs(tx, { orgId, orderId: order.id, number, locationId, note: order.note }, embGroups, inserted.map((l) => l.id));
@@ -385,7 +385,7 @@ export async function placeOrder(session: CustomerSession | null, input: Checkou
     await enqueue(tx, orgId, 'email.send', { to: order.customerEmail, template: 'order_received', params: { number, total: (total / 100).toFixed(2), method: input.paymentMethod, deposit: (deposit.cents / 100).toFixed(2) } });
     await notify(tx, orgId, await staffWithRoles(tx, approval === 'staff' ? ['owner', 'accountant'] : ['manager', 'sales_staff'], locationId), {
       type: approval === 'staff' ? 'order.credit_hold' : 'order.new', title: approval === 'staff' ? (overLimit ? `${number} waits: it takes the account over its credit limit` /* (W5-2) */ : `${number} waits: the account is on credit hold`) : `New ${opts.staff ? 'staff' : 'website'} order ${number}`,
-      body: `${input.name.trim()} · $${(total / 100).toFixed(2)}`, href: `/admin/orders/${order.id}`, refType: 'order', refId: order.id,
+      body: `${input.name.trim()} · $${(total / 100).toFixed(2)}`, href: `/staff/orders/${order.id}`, refType: 'order', refId: order.id,
     });
     await writeAudit(tx, { organisationId: orgId, action: 'order.place', actorStaffId: opts.staff?.staffId ?? null, locationId, entityType: 'order', entityId: order.id, after: { number, total, approval, method: input.paymentMethod, account: session?.account.code }, ip: opts.ip });
     return { order, duplicate: false };
@@ -398,7 +398,7 @@ export async function afterOrderPaid(tx: Tx, organisationId: number, orderId: nu
   if (!o || o.status !== 'open') return;
   const paidEnough = o.paidCents >= (o.depositDueCents || o.totalCents);
   if (!paidEnough) return;
-  await notify(tx, organisationId, await staffWithRoles(tx, ['manager', 'logistics'], o.locationId), { type: 'order.paid', title: `${o.number} is paid${o.paidCents < o.totalCents ? ' (deposit)' : ''}: ready to pack`, href: `/admin/orders/${o.id}`, refType: 'order', refId: o.id });
+  await notify(tx, organisationId, await staffWithRoles(tx, ['manager', 'logistics'], o.locationId), { type: 'order.paid', title: `${o.number} is paid${o.paidCents < o.totalCents ? ' (deposit)' : ''}: ready to pack`, href: `/staff/orders/${o.id}`, refType: 'order', refId: o.id });
 }
 
 // ---- Approval ----
@@ -447,7 +447,7 @@ export async function cancelOrder(who: { staff: Actor } | { customer: CustomerSe
     await tx.update(orders).set({ status: 'cancelled', cancelledAt: new Date(), note: `${o.note ? `${o.note}\n` : ''}Cancelled: ${reason}` }).where(eq(orders.id, o.id));
     const staffId = 'staff' in who ? who.staff.staffId : null;
     await cancelSideEffects(tx, o, staffId);
-    if (o.paidCents > 0) await notify(tx, orgId, await staffWithRoles(tx, ['owner', 'accountant']), { type: 'order.refund_due', title: `${o.number} was cancelled after $${(o.paidCents / 100).toFixed(2)} was paid: refund due`, href: `/admin/orders/${o.id}`, refType: 'order', refId: o.id });
+    if (o.paidCents > 0) await notify(tx, orgId, await staffWithRoles(tx, ['owner', 'accountant']), { type: 'order.refund_due', title: `${o.number} was cancelled after $${(o.paidCents / 100).toFixed(2)} was paid: refund due`, href: `/staff/orders/${o.id}`, refType: 'order', refId: o.id });
     if (o.customerEmail) await enqueue(tx, orgId, 'email.send', { to: o.customerEmail, template: 'order_cancelled', params: { number: o.number } });
     await writeAudit(tx, { organisationId: orgId, action: 'order.cancel', actorStaffId: staffId, entityType: 'order', entityId: o.id, after: { reason, by: 'customer' in who ? who.customer.account.code : 'staff' } });
   }, orgId);

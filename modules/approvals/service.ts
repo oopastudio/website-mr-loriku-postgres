@@ -114,7 +114,7 @@ export async function requestApproval(tx: Tx, actor: Actor, input: RequestInput)
   const approvers = (await staffWithRoles(tx, approverRoles(permission), input.locationId)).filter((id) => id !== actor.staffId);
   await notify(tx, actor.organisationId, approvers, {
     type: 'approval.requested', title: `${TYPES[input.type].label} request ${number}`,
-    body: `${actor.name}: ${input.reason}${input.amountCents ? ` · $${(input.amountCents / 100).toFixed(2)}` : ''}`, href: `/admin/approvals/${req.id}`, refType: 'approval', refId: req.id,
+    body: `${actor.name}: ${input.reason}${input.amountCents ? ` · $${(input.amountCents / 100).toFixed(2)}` : ''}`, href: `/staff/approvals/${req.id}`, refType: 'approval', refId: req.id,
   });
   await writeAudit(tx, { organisationId: actor.organisationId, action: 'approval.request', actorStaffId: actor.staffId, locationId: input.locationId, entityType: 'approval', entityId: req.id, after: { number, type: input.type, amountCents: input.amountCents, reason: input.reason } });
   return req;
@@ -238,7 +238,7 @@ export async function sweepApprovals(organisationId: number) {
     const owners = await staffWithRoles(tx, ['owner']);
     for (const r of due) {
       await tx.update(approvalRequests).set({ escalatedAt: new Date() }).where(eq(approvalRequests.id, r.id));
-      await notify(tx, organisationId, owners.filter((o) => o !== r.requestedBy), { type: 'approval.escalated', title: `${r.number} waiting over ${minutes} minutes`, href: `/admin/approvals/${r.id}`, refType: 'approval', refId: r.id });
+      await notify(tx, organisationId, owners.filter((o) => o !== r.requestedBy), { type: 'approval.escalated', title: `${r.number} waiting over ${minutes} minutes`, href: `/staff/approvals/${r.id}`, refType: 'approval', refId: r.id });
       await enqueue(tx, organisationId, 'email.send', { to: 'owner', template: 'approval_waiting', params: { number: r.number, minutes } });
     }
     return { expired, escalated: due.length };

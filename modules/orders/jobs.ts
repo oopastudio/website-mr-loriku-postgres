@@ -121,7 +121,7 @@ export async function decideProof(token: string, decision: 'approved' | 'rejecte
     if (j.status !== 'proof_sent' && j.proofDecision === decision) return;
     if (j.status !== 'proof_sent') return fail('This proof has already been answered.');
     await tx.update(customisationJobs).set({ status: decision === 'approved' ? 'approved' : 'awaiting_artwork', proofDecision: decision, proofDecidedAt: new Date(), proofNote: note?.trim() || null }).where(eq(customisationJobs.id, j.id));
-    await notify(tx, j.organisationId, await staffWithRoles(tx, ['manager', 'logistics']), { type: 'job.proof', title: `${j.number}: proof ${decision === 'approved' ? 'approved' : 'needs changes'}`, body: note, href: `/admin/customisation`, refType: 'job', refId: j.id });
+    await notify(tx, j.organisationId, await staffWithRoles(tx, ['manager', 'logistics']), { type: 'job.proof', title: `${j.number}: proof ${decision === 'approved' ? 'approved' : 'needs changes'}`, body: note, href: `/staff/customisation`, refType: 'job', refId: j.id });
     await writeAudit(tx, { organisationId: j.organisationId, action: `job.proof_${decision}`, entityType: 'job', entityId: j.id, after: { note } });
   });
 }
@@ -151,7 +151,7 @@ export async function updateJob(actor: Actor, jobId: number, input: JobUpdate) {
     if (input.status === 'done') {
       const [o] = await tx.select().from(orders).where(eq(orders.id, j.orderId));
       const open = await tx.select({ id: customisationJobs.id }).from(customisationJobs).where(and(eq(customisationJobs.orderId, o.id), inArray(customisationJobs.status, JOB_STATUSES.filter((s) => s !== 'done' && s !== 'cancelled'))));
-      if (!open.length) await notify(tx, actor.organisationId, await staffWithRoles(tx, ['manager', 'logistics'], o.locationId), { type: 'job.done', title: `${o.number}: customisation finished, ready to pack`, href: `/admin/orders/${o.id}`, refType: 'order', refId: o.id });
+      if (!open.length) await notify(tx, actor.organisationId, await staffWithRoles(tx, ['manager', 'logistics'], o.locationId), { type: 'job.done', title: `${o.number}: customisation finished, ready to pack`, href: `/staff/orders/${o.id}`, refType: 'order', refId: o.id });
     }
     await writeAudit(tx, { organisationId: actor.organisationId, action: 'job.update', actorStaffId: actor.staffId, entityType: 'job', entityId: j.id, before: { status: j.status }, after: set });
     return u;

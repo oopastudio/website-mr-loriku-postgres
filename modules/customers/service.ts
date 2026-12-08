@@ -330,7 +330,7 @@ export async function runCreditHold(tx: Tx, organisationId: number, today = dili
       held.push(`${c.name}: ${h.reason}`);
     }
   }
-  if (held.length) await notify(tx, organisationId, await staffWithRoles(tx, ['owner', 'accountant']), { type: 'credit.hold', title: `${held.length} account${held.length === 1 ? '' : 's'} put on credit hold`, body: held.slice(0, 5).join('; '), href: '/admin/accounts' });
+  if (held.length) await notify(tx, organisationId, await staffWithRoles(tx, ['owner', 'accountant']), { type: 'credit.hold', title: `${held.length} account${held.length === 1 ? '' : 's'} put on credit hold`, body: held.slice(0, 5).join('; '), href: '/staff/accounts' });
   return held;
 }
 

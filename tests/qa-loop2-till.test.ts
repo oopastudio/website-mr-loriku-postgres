@@ -162,7 +162,7 @@ describe('TF2-8: a refused sale’s notice can be acted on', () => {
     const lost = sale({ sessionId: randomUUID() });
     expect((await one(lost)).ok).toBe(false);
     const [m] = await withOrg((tx) => tx.select().from(notifications).where(and(eq(notifications.refType, 'till_op'), eq(notifications.refId, lost.id), eq(notifications.recipientStaffId, manager.staffId))));
-    expect(m.href).toBe('/admin/audit?action=till.refused');
+    expect(m.href).toBe('/staff/audit?action=till.refused');
   });
 });
 

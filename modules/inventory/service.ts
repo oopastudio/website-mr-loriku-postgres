@@ -317,7 +317,7 @@ export async function submitCount(actor: Actor, countId: number, ctx: { ip?: str
     await tx.update(stockCounts).set({ status: 'submitted', submittedBy: actor.staffId, submittedAt: new Date() }).where(eq(stockCounts.id, countId));
     await writeAudit(tx, { organisationId: actor.organisationId, action: 'stock_count.submit', actorStaffId: actor.staffId, locationId: c.locationId, entityType: 'stock_count', entityId: countId, after: { lines: lines.length }, ip: ctx.ip });
     const approvers = (await staffWithRoles(tx, ['owner', 'manager'], c.locationId)).filter((id) => id !== actor.staffId);
-    await notify(tx, actor.organisationId, approvers, { type: 'stock_count.submitted', title: `Stock count ${c.number} to approve`, body: `${lines.length} item${lines.length === 1 ? '' : 's'} counted by ${actor.name}`, href: `/admin/inventory/counts/${countId}`, refType: 'stock_count', refId: countId });
+    await notify(tx, actor.organisationId, approvers, { type: 'stock_count.submitted', title: `Stock count ${c.number} to approve`, body: `${lines.length} item${lines.length === 1 ? '' : 's'} counted by ${actor.name}`, href: `/staff/inventory/counts/${countId}`, refType: 'stock_count', refId: countId });
   }, actor.organisationId);
 }
 
@@ -353,7 +353,7 @@ export async function decideCount(actor: Actor, countId: number, decision: 'appr
       if (moves.length) groupId = await applyMovement(tx, { organisationId: actor.organisationId, reason: 'count', staffId: actor.staffId, refType: 'stock_count', refId: c.number }, moves);
     }
     await tx.update(stockCounts).set({ status: decision === 'approve' ? 'approved' : 'rejected', decidedBy: actor.staffId, decidedAt: new Date(), decisionNote: note || null, ledgerGroupId: groupId }).where(eq(stockCounts.id, countId));
-    if (c.submittedBy) await notify(tx, actor.organisationId, [c.submittedBy], { type: `stock_count.${decision === 'approve' ? 'approved' : 'rejected'}`, title: `Stock count ${c.number} ${decision === 'approve' ? 'approved: stock updated' : 'rejected'}`, body: note || undefined, href: `/admin/inventory/counts/${countId}`, refType: 'stock_count', refId: countId });
+    if (c.submittedBy) await notify(tx, actor.organisationId, [c.submittedBy], { type: `stock_count.${decision === 'approve' ? 'approved' : 'rejected'}`, title: `Stock count ${c.number} ${decision === 'approve' ? 'approved: stock updated' : 'rejected'}`, body: note || undefined, href: `/staff/inventory/counts/${countId}`, refType: 'stock_count', refId: countId });
     await writeAudit(tx, { organisationId: actor.organisationId, action: `stock_count.${decision}`, actorStaffId: actor.staffId, approverStaffId: actor.staffId, locationId: c.locationId, entityType: 'stock_count', entityId: countId, after: { changedLines: changed, groupId, note }, ip: ctx.ip });
     return { changed, groupId };
   }, actor.organisationId);

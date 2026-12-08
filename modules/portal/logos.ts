@@ -104,6 +104,6 @@ export async function allLogos(tx: Tx, q = '', limit = 100): Promise<StaffLogoRo
   return rows.map((r) => ({
     ...shape(r.l),
     owner: r.l.companyId ? `${r.companyName ?? 'Company'} (${r.companyCode ?? ''})` : `${r.accountName ?? 'Customer'} (${r.accountCode ?? ''})`,
-    ownerHref: r.l.companyId ? `/admin/accounts/${r.l.companyId}` : null,
+    ownerHref: r.l.companyId ? `/staff/accounts/${r.l.companyId}` : null,
   }));
 }

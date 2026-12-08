@@ -88,7 +88,7 @@ export async function exceptionDigest(tx: Tx, organisationId: number, day: strin
     ...(Number(after[0]?.n) ? [`${after[0].n} sale${Number(after[0].n) === 1 ? '' : 's'} outside opening hours (${open}:00–${close}:00)`] : []),
   ];
   if (items.length) {
-    await notify(tx, organisationId, await staffWithRoles(tx, ['owner', 'manager']), { type: 'exceptions', title: `${items.length} exception${items.length === 1 ? '' : 's'} on ${day}`, body: items.slice(0, 8).join('; '), href: `/admin/reports/day?date=${day}` });
+    await notify(tx, organisationId, await staffWithRoles(tx, ['owner', 'manager']), { type: 'exceptions', title: `${items.length} exception${items.length === 1 ? '' : 's'} on ${day}`, body: items.slice(0, 8).join('; '), href: `/staff/reports/day?date=${day}` });
   }
   return items;
 }

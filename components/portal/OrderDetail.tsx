@@ -14,7 +14,7 @@ const RET = { requested: 'Requested', open: 'Accepted: bring the items in', clos
 /** `tr` gives the customer's language (29 Nov round 2, R2-L7); without it the page is in English. */
 // Every logo of the job is in: uploaded (a staff path) or already on file; none still to be sent by the customer
 const logoReceived = (artwork: string | null | undefined) =>
-  !!artwork?.includes('/admin/') && artwork.split('\n').every((l) => l.includes('/admin/') || /on file/i.test(l));
+  !!artwork?.includes('/staff/') && artwork.split('\n').every((l) => l.includes('/staff/') || /on file/i.test(l));
 
 export function OrderDetail({ v, children, tr = makeTrFrom('en', {}) }: { v: View; children?: React.ReactNode; tr?: Tr }) {
   const o = v.order;

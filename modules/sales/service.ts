@@ -247,7 +247,7 @@ export async function reportRefused(ctx: TillContext, op: ParsedOp, error: strin
       body = `${plainReason(error)} Reason: ${op.reason}. By ${who?.name ?? `staff ${op.staffId}`}. Check whether money was handed back.`;
     }
     const recipients = await staffWithRoles(tx, ['owner', 'manager'], ctx.till.locationId);
-    await notify(tx, ctx.organisationId, recipients, { type: 'till.refused', title, body, href: s ? `/admin/cash-sessions/${s.id}` : '/admin/audit?action=till.refused', refType: 'till_op', refId: op.id });
+    await notify(tx, ctx.organisationId, recipients, { type: 'till.refused', title, body, href: s ? `/staff/cash-sessions/${s.id}` : '/staff/audit?action=till.refused', refType: 'till_op', refId: op.id });
     const { staffToken: _t, ...kept } = op;
     void _t;
     await writeAudit(tx, { organisationId: ctx.organisationId, action: 'till.refused', actorStaffId: op.staffId, locationId: ctx.till.locationId, deviceId: ctx.deviceId, entityType: 'cash_session', entityId: s?.id ?? null, after: { error, op: kept } });
@@ -269,7 +269,7 @@ async function checkDate(tx: Tx, ctx: TillContext, op: ParsedOp, order: { id: nu
   await notify(tx, ctx.organisationId, who, {
     type: 'till.check_date', title: `Check this ${what}’s date: ${which}`,
     body: `The till dated it ${diliTime(new Date(op.at))}, which is more than a day ago or before its cash session opened. It was recorded with that date. Ask the cashier when it really happened, and check the till’s clock.`,
-    href: order ? `/admin/orders/${order.id}` : '/admin/cash-sessions', refType: order ? 'order' : 'till_op', refId: order ? order.id : op.id,
+    href: order ? `/staff/orders/${order.id}` : '/staff/cash-sessions', refType: order ? 'order' : 'till_op', refId: order ? order.id : op.id,
   });
   await writeAudit(tx, { organisationId: ctx.organisationId, action: 'till.check_date', actorStaffId: op.staffId, locationId: ctx.till.locationId, deviceId: ctx.deviceId, entityType: order ? 'order' : 'till_op', entityId: order?.id ?? null, after: { kind: op.kind, at: op.at, receivedAt: new Date().toISOString(), number: order?.number } });
 }
@@ -408,7 +408,7 @@ async function closeSession(tx: Tx, ctx: TillContext, op: z.infer<typeof CloseSe
   await expireForSession(tx, s.id);
   if (!s.training && Math.abs(discrepancy) > cfg.discrepancyThreshold) {
     const who = await staffWithRoles(tx, ['owner', 'manager', 'accountant'], ctx.till.locationId);
-    await notify(tx, ctx.organisationId, who, { type: 'cash.discrepancy', title: `Cash ${discrepancy < 0 ? 'short' : 'over'} $${(Math.abs(discrepancy) / 100).toFixed(2)} on ${s.number}`, body: op.note, href: `/admin/cash-sessions/${s.id}`, refType: 'cash_session', refId: s.id });
+    await notify(tx, ctx.organisationId, who, { type: 'cash.discrepancy', title: `Cash ${discrepancy < 0 ? 'short' : 'over'} $${(Math.abs(discrepancy) / 100).toFixed(2)} on ${s.number}`, body: op.note, href: `/staff/cash-sessions/${s.id}`, refType: 'cash_session', refId: s.id });
   }
   await writeAudit(tx, { organisationId: ctx.organisationId, action: 'cash_session.close', actorStaffId: op.staffId, locationId: ctx.till.locationId, deviceId: ctx.deviceId, entityType: 'cash_session', entityId: s.id, after: { countedCents: op.countedCents, expectedCents: expected, discrepancyCents: discrepancy, note: op.note, ...(verified ? {} : { staffUnverified: true }) } });
   return { number: s.number, expectedCents: expected, discrepancyCents: discrepancy };
@@ -588,7 +588,7 @@ async function recordSale(tx: Tx, ctx: TillContext, op: z.infer<typeof Sale>, ve
     if (short2.length) {
       flags.push(op.offline ? 'stock_conflict' : 'oversold');
       const who = await staffWithRoles(tx, ['manager', 'owner', 'logistics'], loc);
-      await notify(tx, ctx.organisationId, who, { type: 'stock.negative', title: `${op.number} sold more than the system had`, body: 'Check the shelf and count these items.', href: `/admin/orders/${order.id}`, refType: 'order', refId: order.id });
+      await notify(tx, ctx.organisationId, who, { type: 'stock.negative', title: `${op.number} sold more than the system had`, body: 'Check the shelf and count these items.', href: `/staff/orders/${order.id}`, refType: 'order', refId: order.id });
     }
   }
   if (op.payments.length) {

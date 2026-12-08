@@ -136,19 +136,19 @@ describe('proofs (O-3, O-11)', () => {
   }
 
   it('refuses a proof that is not a link', async () => {
-    const id = await job('/admin/customisation/logo/x.png');
+    const id = await job('/staff/customisation/logo/x.png');
     await expect(sendProof(logistics, id, { proof: 'not a url' })).rejects.toThrow(/as a link/);
     await expect(sendProof(logistics, id, { proof: 'https://example.com/mockup.png' })).resolves.toMatchObject({ path: expect.stringMatching(/^\/proof\//) });
   });
 
   it('refuses a proof while the customer’s logo is still to come, until the artwork is a file', async () => {
     const id = await job(LOGO_TO_FOLLOW);
-    await expect(sendProof(logistics, id, { proof: '/admin/customisation/logo/mock.png' })).rejects.toThrow(/hasn’t arrived/);
-    await expect(sendProof(logistics, id, { proof: '/admin/customisation/logo/mock.png', artwork: '/admin/customisation/logo/their-logo.png' })).resolves.toBeTruthy();
+    await expect(sendProof(logistics, id, { proof: '/staff/customisation/logo/mock.png' })).rejects.toThrow(/hasn’t arrived/);
+    await expect(sendProof(logistics, id, { proof: '/staff/customisation/logo/mock.png', artwork: '/staff/customisation/logo/their-logo.png' })).resolves.toBeTruthy();
   });
 
   it('a double tap on Approve is not an error; a change of mind afterwards still is', async () => {
-    const id = await job('/admin/customisation/logo/x.png');
+    const id = await job('/staff/customisation/logo/x.png');
     const { path } = await sendProof(logistics, id, { proof: 'https://example.com/m.png' });
     const token = path.split('/').pop()!;
     await decideProof(token, 'approved');

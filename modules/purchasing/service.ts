@@ -301,7 +301,7 @@ export async function submitPo(actor: Actor, poId: number, ctx: { ip?: string | 
     const limit = await settingNumber(tx, 'po_manager_approval_limit_cents', 50000);
     await tx.update(purchaseOrders).set({ status: 'submitted', submittedAt: new Date(), estUsdCents: usd }).where(eq(purchaseOrders.id, poId));
     const approvers = (await staffWithRoles(tx, usd <= limit ? ['owner', 'manager'] : ['owner'])).filter((id) => id !== actor.staffId);
-    await notify(tx, actor.organisationId, approvers, { type: 'po.submitted', title: `Purchase order ${po.number} to approve`, body: `About $${(usd / 100).toFixed(2)} · ${actor.name}`, href: `/admin/purchasing/orders/${poId}`, refType: 'purchase_order', refId: poId });
+    await notify(tx, actor.organisationId, approvers, { type: 'po.submitted', title: `Purchase order ${po.number} to approve`, body: `About $${(usd / 100).toFixed(2)} · ${actor.name}`, href: `/staff/purchasing/orders/${poId}`, refType: 'purchase_order', refId: poId });
     await writeAudit(tx, { organisationId: actor.organisationId, action: 'po.submit', actorStaffId: actor.staffId, entityType: 'purchase_order', entityId: poId, after: { estUsdCents: usd }, ip: ctx.ip });
   }, actor.organisationId);
 }
@@ -321,7 +321,7 @@ export async function decidePo(actor: Actor, poId: number, decision: 'approve' |
       const why = note?.trim();
       if (!why) return fail('Say why it is rejected.');
       await tx.update(purchaseOrders).set({ status: 'draft', decidedBy: actor.staffId, decidedAt: new Date(), decisionNote: why }).where(eq(purchaseOrders.id, poId));
-      await notify(tx, actor.organisationId, [po.createdBy], { type: 'po.rejected', title: `${po.number} sent back to draft`, body: why, href: `/admin/purchasing/orders/${poId}` });
+      await notify(tx, actor.organisationId, [po.createdBy], { type: 'po.rejected', title: `${po.number} sent back to draft`, body: why, href: `/staff/purchasing/orders/${poId}` });
       await writeAudit(tx, { organisationId: actor.organisationId, action: 'po.reject', actorStaffId: po.createdBy, approverStaffId: actor.staffId, entityType: 'purchase_order', entityId: poId, after: { note }, ip: ctx.ip });
       return;
     }
@@ -333,7 +333,7 @@ export async function decidePo(actor: Actor, poId: number, decision: 'approve' |
       if (usd > limit) fail(`This order is about $${(usd / 100).toFixed(2)}, above your approval limit of $${(limit / 100).toFixed(2)}. The Owner approves it.`);
     }
     await tx.update(purchaseOrders).set({ status: 'approved', rateToUsd: rate, rateDate: day, estUsdCents: usd, decidedBy: actor.staffId, decidedAt: new Date(), decisionNote: note?.trim() || null }).where(eq(purchaseOrders.id, poId));
-    await notify(tx, actor.organisationId, [po.createdBy], { type: 'po.approved', title: `${po.number} approved`, body: 'Send it to the supplier.', href: `/admin/purchasing/orders/${poId}` });
+    await notify(tx, actor.organisationId, [po.createdBy], { type: 'po.approved', title: `${po.number} approved`, body: 'Send it to the supplier.', href: `/staff/purchasing/orders/${poId}` });
     await writeAudit(tx, { organisationId: actor.organisationId, action: 'po.approve', actorStaffId: po.createdBy, approverStaffId: actor.staffId, entityType: 'purchase_order', entityId: poId, after: { rate, rateDate: day, estUsdCents: usd }, ip: ctx.ip });
   }, actor.organisationId);
 }
@@ -353,7 +353,7 @@ export async function markOrdered(actor: Actor, poId: number, ctx: { ip?: string
     await tx.update(purchaseOrders).set({ status: 'ordered', orderedAt: new Date() }).where(eq(purchaseOrders.id, poId));
     const [s] = await tx.select().from(suppliers).where(eq(suppliers.id, po.supplierId));
     if (s?.email) await enqueue(tx, actor.organisationId, 'email.send', { to: s.email, template: 'purchase_order', poId, number: po.number });
-    await notify(tx, actor.organisationId, await staffWithRoles(tx, ['logistics', 'manager'], po.destinationId), { type: 'po.ordered', title: `${po.number} ordered: goods to receive`, href: `/admin/purchasing/orders/${poId}` });
+    await notify(tx, actor.organisationId, await staffWithRoles(tx, ['logistics', 'manager'], po.destinationId), { type: 'po.ordered', title: `${po.number} ordered: goods to receive`, href: `/staff/purchasing/orders/${poId}` });
     await writeAudit(tx, { organisationId: actor.organisationId, action: 'po.order', actorStaffId: actor.staffId, entityType: 'purchase_order', entityId: poId, after: { transfer: tr.number }, ip: ctx.ip });
     return tr;
   }, actor.organisationId);
@@ -487,8 +487,8 @@ export async function receivePo(actor: Actor, poId: number, input: { lines: Rece
     const done = tls.every((t) => t.accepted + t.rejected + t.cancelled >= t.quantity);
     await tx.update(transfers).set({ status: done ? 'received' : 'partially_received', receivedAt: done ? new Date() : null }).where(eq(transfers.id, tr.id));
     await tx.update(purchaseOrders).set({ status: done ? 'received' : 'partially_received' }).where(eq(purchaseOrders.id, poId));
-    if (over) await notify(tx, actor.organisationId, await staffWithRoles(tx, ['owner', 'manager']), { type: 'po.over_received', title: `${po.number}: ${over} more units arrived than were ordered`, href: `/admin/purchasing/orders/${poId}` });
-    await notify(tx, actor.organisationId, [po.createdBy], { type: 'po.received', title: `${po.number} ${done ? 'received' : 'partly received'}`, href: `/admin/purchasing/orders/${poId}` });
+    if (over) await notify(tx, actor.organisationId, await staffWithRoles(tx, ['owner', 'manager']), { type: 'po.over_received', title: `${po.number}: ${over} more units arrived than were ordered`, href: `/staff/purchasing/orders/${poId}` });
+    await notify(tx, actor.organisationId, [po.createdBy], { type: 'po.received', title: `${po.number} ${done ? 'received' : 'partly received'}`, href: `/staff/purchasing/orders/${poId}` });
     await writeAudit(tx, { organisationId: actor.organisationId, action: 'po.receive', actorStaffId: actor.staffId, locationId: po.destinationId, entityType: 'purchase_order', entityId: poId, after: { receipt: receipt.id, rate, lines: work, overReceived: over }, ip: ctx.ip });
     return { receiptId: receipt.id, done, overReceived: over };
   })).result, actor.organisationId);

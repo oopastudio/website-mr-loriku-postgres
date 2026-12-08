@@ -126,7 +126,7 @@ export async function deactivateStaff(actor: Actor, staffId: number, ctx: { ip?:
     // Open approval requests they made are withdrawn; an open cash session is flagged to Managers
     await tx.update(approvalRequests).set({ status: 'cancelled' }).where(and(eq(approvalRequests.requestedBy, staffId), inArray(approvalRequests.status, ['pending', 'approved', 'approved_with_changes'])));
     const open = await tx.select({ id: cashSessions.id, number: cashSessions.number }).from(cashSessions).where(and(eq(cashSessions.openedBy, staffId), eq(cashSessions.status, 'open')));
-    if (open.length) await notify(tx, actor.organisationId, await staffWithRoles(tx, ['owner', 'manager']), { type: 'staff.offboarded', title: `Close cash session ${open.map((o) => o.number).join(', ')}: opened by someone just deactivated`, href: '/admin/cash-sessions' });
+    if (open.length) await notify(tx, actor.organisationId, await staffWithRoles(tx, ['owner', 'manager']), { type: 'staff.offboarded', title: `Close cash session ${open.map((o) => o.number).join(', ')}: opened by someone just deactivated`, href: '/staff/cash-sessions' });
     await writeAudit(tx, { organisationId: actor.organisationId, action: 'staff.deactivate', actorStaffId: actor.staffId, entityType: 'staff', entityId: staffId, before, after: { status: 'deactivated' }, ip: ctx.ip });
   }, actor.organisationId);
 }

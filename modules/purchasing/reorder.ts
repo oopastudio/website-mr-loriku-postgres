@@ -111,7 +111,7 @@ export async function refreshSuggestions(tx: Tx, organisationId: number, now = n
   for (const e of existing) if (!seen.has(key(e)) && e.status === 'open') await tx.delete(reorderSuggestions).where(eq(reorderSuggestions.id, e.id));
   if (opened) {
     await notify(tx, organisationId, await staffWithRoles(tx, ['logistics', 'manager']), {
-      type: 'reorder.suggested', title: `${opened} new reorder suggestion${opened === 1 ? '' : 's'}`, body: 'Minimum and maximum worked out from recent sales and supplier lead times.', href: '/admin/inventory/reorder',
+      type: 'reorder.suggested', title: `${opened} new reorder suggestion${opened === 1 ? '' : 's'}`, body: 'Minimum and maximum worked out from recent sales and supplier lead times.', href: '/staff/inventory/reorder',
     });
   }
   return opened;

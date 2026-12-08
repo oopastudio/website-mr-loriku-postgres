@@ -159,7 +159,7 @@ export async function applyForAccount(input: Application, ctx: Ctx = {}) {
     const [acc] = await tx.select().from(customerAccounts).where(eq(customerAccounts.id, accountId));
     await tx.insert(companyUsers).values({ organisationId, companyId: company.id, accountId: acc.id, role: 'buyer_admin', approvalLimitCents: null });
     if (input.address?.trim()) await tx.insert(companyAddresses).values({ organisationId, companyId: company.id, label: 'Main address', address: input.address.trim(), contactName: input.contactName.trim(), contactPhone: phone });
-    await notify(tx, organisationId, await staffWithRoles(tx, ['owner', 'manager']), { type: 'account.applied', title: `${input.type === 'reseller' ? 'Reseller' : 'Business'} application: ${company.name}`, href: `/admin/accounts/${company.id}`, refType: 'company', refId: company.id });
+    await notify(tx, organisationId, await staffWithRoles(tx, ['owner', 'manager']), { type: 'account.applied', title: `${input.type === 'reseller' ? 'Reseller' : 'Business'} application: ${company.name}`, href: `/staff/accounts/${company.id}`, refType: 'company', refId: company.id });
     await writeAudit(tx, { organisationId, action: 'account.apply', entityType: 'company', entityId: company.id, after: { code: companyCode, type: input.type, email }, ip: ctx.ip });
     return { company, account: acc };
   });

@@ -29,12 +29,20 @@ const nextConfig: NextConfig = {
   // The PDF renderer (purchase orders, quotes, invoices) breaks when bundled; Node loads it as is.
   serverExternalPackages: ['@react-pdf/renderer'],
   devIndicators: { position: 'bottom-right' }, // bottom-left covers the back office's sign-out button
+  // The back office moved from /admin to /staff (Han, 8 Dec 2026): old links, bookmarks and photo paths saved in
+  // quote notes go on to the same page there.
+  async redirects() {
+    return [
+      { source: '/admin', destination: '/staff', permanent: true },
+      { source: '/admin/:path*', destination: '/staff/:path*', permanent: true },
+    ];
+  },
   async headers() {
     return [
       { source: '/:path*', headers: common },
-      { source: '/admin/:path*', headers: [{ key: 'Content-Security-Policy', value: adminCsp }, { key: 'X-Frame-Options', value: 'DENY' }, { key: 'Cache-Control', value: 'no-store' }] },
+      { source: '/staff/:path*', headers: [{ key: 'Content-Security-Policy', value: adminCsp }, { key: 'X-Frame-Options', value: 'DENY' }, { key: 'Cache-Control', value: 'no-store' }] },
       { source: '/till', headers: [{ key: 'Content-Security-Policy', value: adminCsp }, { key: 'X-Frame-Options', value: 'DENY' }, { key: 'Cache-Control', value: 'no-store' }] },
-      { source: '/admin', headers: [{ key: 'Content-Security-Policy', value: adminCsp }, { key: 'X-Frame-Options', value: 'DENY' }, { key: 'Cache-Control', value: 'no-store' }] },
+      { source: '/staff', headers: [{ key: 'Content-Security-Policy', value: adminCsp }, { key: 'X-Frame-Options', value: 'DENY' }, { key: 'Cache-Control', value: 'no-store' }] },
     ];
   },
   // `npm run check` builds into its own folder so it doesn't disturb a running dev server, and a dev server

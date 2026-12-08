@@ -368,7 +368,7 @@ export async function acceptQuote(token: string, input: { name: string; phone?: 
     }
     const order = await convert(tx, { ...q, accountId }, { name: input.name.trim(), phone: input.phone ? normalisePhone(input.phone) : null, email: input.email?.trim().toLowerCase() || null, fulfilment: input.fulfilment, deliveryAddress: input.deliveryAddress?.trim() || null, clientPo: input.clientPo?.trim() || null });
     await tx.update(quotes).set({ status: 'converted', decidedAt: new Date(), orderId: order.id }).where(eq(quotes.id, q.id));
-    await notify(tx, q.organisationId, [q.createdBy], { type: 'quote.accepted', title: `${q.number} accepted: order ${order.number}`, href: `/admin/orders/${order.id}`, refType: 'order', refId: order.id });
+    await notify(tx, q.organisationId, [q.createdBy], { type: 'quote.accepted', title: `${q.number} accepted: order ${order.number}`, href: `/staff/orders/${order.id}`, refType: 'order', refId: order.id });
     await writeAudit(tx, { organisationId: q.organisationId, action: 'quote.accept', entityType: 'quote', entityId: q.id, after: { order: order.number, by: input.name.trim() } });
     return order;
   });
@@ -379,7 +379,7 @@ export async function declineQuote(token: string, note?: string) {
     const [q] = await tx.select().from(quotes).where(eq(quotes.accessToken, sha256(token))).for('update');
     if (!q || q.status !== 'sent') return fail('This quote can’t be declined now.');
     await tx.update(quotes).set({ status: 'declined', decidedAt: new Date(), note: note ? `${q.note ? `${q.note}\n` : ''}Declined: ${note}` : q.note }).where(eq(quotes.id, q.id));
-    await notify(tx, q.organisationId, [q.createdBy], { type: 'quote.declined', title: `${q.number} was declined`, body: note, href: `/admin/quotes/${q.id}`, refType: 'quote', refId: q.id });
+    await notify(tx, q.organisationId, [q.createdBy], { type: 'quote.declined', title: `${q.number} was declined`, body: note, href: `/staff/quotes/${q.id}`, refType: 'quote', refId: q.id });
     await writeAudit(tx, { organisationId: q.organisationId, action: 'quote.decline', entityType: 'quote', entityId: q.id, after: { note } });
   });
 }
@@ -442,7 +442,7 @@ async function convert(tx: Tx, q: Quote, who: { name: string; phone: string | nu
     return { organisationId: q.organisationId, orderId: order.id, position: l.position, variantId: l.variantId, stockItemId: si?.tracked ? si.id : null, title: l.title, sku: l.sku, quantity: l.quantity, unitPriceCents: l.unitPriceCents, discountCents: share, totalCents: gross - share, costCents: (si?.avgCostCents ?? 0) * l.quantity, service: l.service };
   }));
   if (approval === 'none') await commitOrder(tx, order, staffId);
-  else await notify(tx, q.organisationId, await staffWithRoles(tx, ['owner', 'accountant'], locationId), { type: 'order.credit_hold', title: `${number} waits: ${c!.name} is on credit hold or over its limit`, href: `/admin/orders/${order.id}`, refType: 'order', refId: order.id });
+  else await notify(tx, q.organisationId, await staffWithRoles(tx, ['owner', 'accountant'], locationId), { type: 'order.credit_hold', title: `${number} waits: ${c!.name} is on credit hold or over its limit`, href: `/staff/orders/${order.id}`, refType: 'order', refId: order.id });
   if (!terms) await tx.insert(payments).values({ organisationId: q.organisationId, orderId: order.id, method: 'bank_transfer', kind: q.depositDueCents ? 'deposit' : 'payment', amountCents: q.depositDueCents || q.totalCents, status: 'awaiting', reference: number, staffId, createdAt: new Date() });
   if (order.customerEmail) await enqueue(tx, q.organisationId, 'email.send', { to: order.customerEmail, template: 'order_received', params: { number, total: (q.totalCents / 100).toFixed(2), method: order.paymentMethod, deposit: (q.depositDueCents / 100).toFixed(2) } });
   return order;
@@ -497,10 +497,10 @@ export async function createQuoteRequest(input: WebQuoteRequest) {
       customerName: input.organisation?.trim() ? `${name} (${input.organisation.trim().slice(0, 40)})` : name, customerPhone: phone, customerEmail: input.email.trim(),
       lines: lines.length ? lines : [{ variantId: null, title: 'Items in the request (see the note)', quantity: 1, unitPriceCents: 0 }], note,
     });
-    await notify(tx, organisationId, await staffWithRoles(tx, ['sales_staff', 'manager']), { type: 'quote.requested', title: `Quote request ${number} from ${name}`, body: input.organisation?.trim() || undefined, href: `/admin/quotes/${q.id}`, refType: 'quote', refId: q.id });
+    await notify(tx, organisationId, await staffWithRoles(tx, ['sales_staff', 'manager']), { type: 'quote.requested', title: `Quote request ${number} from ${name}`, body: input.organisation?.trim() || undefined, href: `/staff/quotes/${q.id}`, refType: 'quote', refId: q.id });
     const [contact] = await tx.select({ value: settings.value }).from(settings).where(eq(settings.key, 'document_contact'));
     const shop = String(contact?.value ?? '').match(/[^\s,;]+@[^\s,;]+\.[^\s,;]+/)?.[0] ?? 'owner';
-    await enqueue(tx, organisationId, 'email.send', { to: shop, template: 'quote_request', params: { number, name, email: input.email.trim(), phone: input.phone?.trim() || '', organisation: input.organisation?.trim() || '', request: input.body.trim().slice(0, 5000), link: `/admin/quotes/${q.id}` } });
+    await enqueue(tx, organisationId, 'email.send', { to: shop, template: 'quote_request', params: { number, name, email: input.email.trim(), phone: input.phone?.trim() || '', organisation: input.organisation?.trim() || '', request: input.body.trim().slice(0, 5000), link: `/staff/quotes/${q.id}` } });
     await writeAudit(tx, { organisationId, action: 'quote.request', entityType: 'quote', entityId: q.id, after: { number, email: input.email.trim(), lines: lines.length } });
     return { number, id: q.id };
   }, organisationId);

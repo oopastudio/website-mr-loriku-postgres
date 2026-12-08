@@ -95,7 +95,7 @@ export async function proposeSpecialPrice(actor: Actor, input: { target: Target;
       [{ id }] = await tx.insert(specialPrices).values({ ...base, status: 'pending' }).$returningId();
       const what = input.priceCents == null ? 'remove the special price' : `${money(input.priceCents / 100)}`;
       await notify(tx, actor.organisationId, (await staffWithRoles(tx, ['owner', 'manager'])).filter((s) => s !== actor.staffId), {
-        type: 'price.special.pending', title: `Special price to approve: ${p.title}`, body: `${actor.name} proposed ${what} for ${who}`, href: '/admin/special-prices', refType: 'special_price', refId: id,
+        type: 'price.special.pending', title: `Special price to approve: ${p.title}`, body: `${actor.name} proposed ${what} for ${who}`, href: '/staff/special-prices', refType: 'special_price', refId: id,
       });
     }
     await writeAudit(tx, { organisationId: actor.organisationId, action: direct ? 'price.special.set' : 'price.special.propose', actorStaffId: actor.staffId, entityType: 'special_price', entityId: id, before: current ? { priceCents: current.priceCents } : undefined, after: { target: targetKey(base), productId: p.id, priceCents: input.priceCents, reason }, ip: ctx.ip });
@@ -129,7 +129,7 @@ export async function decideSpecialPrice(actor: Actor, id: number, decision: 'ap
     }
     const [p] = await tx.select({ title: products.title }).from(products).where(eq(products.id, row.productId));
     await notify(tx, row.organisationId, [row.proposedBy], {
-      type: `price.special.${decision === 'approve' ? 'approved' : 'rejected'}`, title: `Special price ${decision === 'approve' ? 'approved' : 'rejected'}: ${p?.title ?? 'product'}`, body: clean ? `${actor.name}: ${clean}` : `By ${actor.name}`, href: '/admin/special-prices', refType: 'special_price', refId: id,
+      type: `price.special.${decision === 'approve' ? 'approved' : 'rejected'}`, title: `Special price ${decision === 'approve' ? 'approved' : 'rejected'}: ${p?.title ?? 'product'}`, body: clean ? `${actor.name}: ${clean}` : `By ${actor.name}`, href: '/staff/special-prices', refType: 'special_price', refId: id,
     });
     await writeAudit(tx, { organisationId: row.organisationId, action: `price.special.${decision}`, actorStaffId: actor.staffId, entityType: 'special_price', entityId: id, after: { target: targetKey(row), productId: row.productId, priceCents: row.priceCents, note: clean }, ip: ctx.ip });
     return decision;

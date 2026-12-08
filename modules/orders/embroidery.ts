@@ -290,7 +290,7 @@ export async function createEmbroideryJobs(tx: Tx, o: { orgId: number; orderId: 
     }
     extra.push(`Embroidery ${jobNo}: ${j.items}${j.own ? ' (customer drops off their own items at the shop)' : ''}. ${placement}${names.length ? `. Names: ${names.map((n) => `${n.item}: ${n.name}`).join(', ')}` : ''}${j.logos.some((l) => l.source === 'email') ? `. ${many ? 'A logo' : 'Logo'} to follow` : ''}${j.note ? `. Note: ${j.note}` : ''}`);
     await notify(tx, o.orgId, await staffWithRoles(tx, ['manager', 'logistics'], o.locationId), {
-      type: 'job.new', title: `${jobNo}: embroidery for ${o.number}${j.own ? ', items to be dropped off' : ''}`, href: '/admin/customisation', refType: 'job', refId: job.id,
+      type: 'job.new', title: `${jobNo}: embroidery for ${o.number}${j.own ? ', items to be dropped off' : ''}`, href: '/staff/customisation', refType: 'job', refId: job.id,
     });
   }
   if (extra.length) {

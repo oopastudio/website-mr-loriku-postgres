@@ -15,7 +15,7 @@ const setup = sv.setupFor(logo.id);
 const t1 = p.text[0];
 const t2 = p.text[1] ?? p.text[0];
 const POLO = 999_001;
-const FILE = '/admin/customisation/logo/00000000-0000-4000-8000-000000000000.png';
+const FILE = '/staff/customisation/logo/00000000-0000-4000-8000-000000000000.png';
 
 /** Cart lines for a store group of 3 polos: the job on the garment line, then the given service lines. */
 const group = (job: EmbJob | LegacyEmbJob, service: { variantId: number; quantity: number; logo?: number; text?: number }[]) => [

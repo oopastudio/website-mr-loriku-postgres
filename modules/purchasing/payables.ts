@@ -131,7 +131,7 @@ async function insertBill(tx: Tx, actor: Actor, input: BillInput, lines: BillInp
       ...extras.map((x) => ({ organisationId: actor.organisationId, billId: bill.id, poLineId: null, description: x.description.trim() || 'Extra cost', quantity: 1, unitCost: x.amount })),
     ];
     if (rows.length) await tx.insert(supplierBillLines).values(rows);
-    if (variances.length) await notify(tx, actor.organisationId, await staffWithRoles(tx, ['owner', 'accountant']), { type: 'bill.variance', title: `${number} from ${s.name} doesn’t match the order`, body: variances.map((v) => v.message).join(' '), href: `/admin/purchasing/bills/${bill.id}` });
+    if (variances.length) await notify(tx, actor.organisationId, await staffWithRoles(tx, ['owner', 'accountant']), { type: 'bill.variance', title: `${number} from ${s.name} doesn’t match the order`, body: variances.map((v) => v.message).join(' '), href: `/staff/purchasing/bills/${bill.id}` });
     await writeAudit(tx, { organisationId: actor.organisationId, action: 'bill.create', actorStaffId: actor.staffId, entityType: 'supplier_bill', entityId: bill.id, after: { number, total, currency, match: bill.match, variances }, ip: ctx.ip });
     return bill;
   }

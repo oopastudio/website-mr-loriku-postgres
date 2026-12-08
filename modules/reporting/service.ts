@@ -153,7 +153,7 @@ export async function runDailyJobs(organisationId: number, now = new Date()) {
       await notify(tx, organisationId, owners, {
         type: 'end_of_day', title: `End of day ${day}: ${money(s.sales.total)} from ${s.sales.orders} sales`,
         body: `Cash ${s.cashDiscrepancy === 0 ? 'balanced' : `${s.cashDiscrepancy < 0 ? 'short' : 'over'} ${money(Math.abs(s.cashDiscrepancy))}`} · ${s.voids.n} voids · ${s.negativeStock} items below zero`,
-        href: `/admin/reports/day?date=${day}`,
+        href: `/staff/reports/day?date=${day}`,
       });
       await enqueue(tx, organisationId, 'email.send', { to: 'owner', template: 'end_of_day', summary: s });
       done.push('end_of_day');
@@ -166,7 +166,7 @@ export async function runDailyJobs(organisationId: number, now = new Date()) {
         where DATEDIFF(l.expires_on, ${day}) in (90, 30) and exists (select 1 from lot_levels ll where ll.lot_id = l.id and ll.available + ll.on_hold > 0)`));
       if (expiring.length) {
         await notify(tx, organisationId, await staffWithRoles(tx, ['logistics', 'manager']), {
-          type: 'lot.expiring', title: `${expiring.length} lot${expiring.length === 1 ? '' : 's'} expiring in 30 or 90 days`, body: expiring.slice(0, 5).map((e) => `${e.title} (${e.code}, ${e.expires})`).join('; '), href: '/admin/reports/stock',
+          type: 'lot.expiring', title: `${expiring.length} lot${expiring.length === 1 ? '' : 's'} expiring in 30 or 90 days`, body: expiring.slice(0, 5).map((e) => `${e.title} (${e.code}, ${e.expires})`).join('; '), href: '/staff/reports/stock',
         });
       }
       await alertUnmatched(tx, organisationId);

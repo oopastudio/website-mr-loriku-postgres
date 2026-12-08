@@ -81,9 +81,9 @@ afterAll(async () => {
 describe('proofs and jobs (O2-1, O2-2, O2-9)', () => {
   it('refuses //host, /\\host and http:// proofs; takes https:// and a path on this site', async () => {
     const { order } = await handedOverOrder(1);
-    const id = await jobOn(order.id, '/admin/customisation/logo/x.png');
+    const id = await jobOn(order.id, '/staff/customisation/logo/x.png');
     for (const bad of ['//evil.example/x', '/\\evil.example/x', 'http://example.com/m.png']) await expect(sendProof(logistics, id, { proof: bad })).rejects.toThrow(/as a link/);
-    await expect(sendProof(logistics, id, { proof: '/admin/customisation/logo/mock.png' })).resolves.toBeTruthy();
+    await expect(sendProof(logistics, id, { proof: '/staff/customisation/logo/mock.png' })).resolves.toBeTruthy();
     await expect(sendProof(logistics, id, { proof: 'https://example.com/m.png' })).resolves.toBeTruthy();
   });
 

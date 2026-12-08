@@ -234,7 +234,7 @@ export async function recordDelivery(actor: Actor, docketId: number, input: Deli
         await tx.insert(returnLines).values({ organisationId: actor.organisationId, returnId: r.id, orderLineId: ol.id, quantity: e.quantity, reason: EXCEPTION_REASON[e.type], lotId: line.lots[0]?.lotId ?? null, refundCents: cents });
       }
       await tx.update(returns).set({ refundCents }).where(eq(returns.id, r.id)); // what the return pays back is the sum of its lines
-      await notify(tx, actor.organisationId, await staffWithRoles(tx, ['owner', 'manager'], o.locationId), { type: 'docket.exception', title: `${d.number}: ${ex.map((e) => `${e.quantity} ${e.type}`).join(', ')} at delivery`, body: `Return ${number} opened for ${o.number}`, href: `/admin/customer-returns/${r.id}`, refType: 'return', refId: r.id });
+      await notify(tx, actor.organisationId, await staffWithRoles(tx, ['owner', 'manager'], o.locationId), { type: 'docket.exception', title: `${d.number}: ${ex.map((e) => `${e.quantity} ${e.type}`).join(', ')} at delivery`, body: `Return ${number} opened for ${o.number}`, href: `/staff/customer-returns/${r.id}`, refType: 'return', refId: r.id });
     }
 
     // Invoicing for company orders on terms

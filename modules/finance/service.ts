@@ -248,7 +248,7 @@ async function capture(tx: Tx, organisationId: number, lineId: number | null, pa
   await writeAudit(tx, { organisationId, action: 'bank.match', actorStaffId: staffId, entityType: 'payment', entityId: paymentId, after: { lineId, order: o.number, amountCents: p.amountCents, automatic: staffId == null } });
   if (o.customerEmail) await enqueue(tx, organisationId, 'email.send', { to: o.customerEmail, template: 'payment_received', params: { number: o.number, amount: (p.amountCents / 100).toFixed(2) } });
   if (o.channel !== 'till') await afterOrderPaid(tx, organisationId, o.id);
-  if (o.staffId) await notify(tx, organisationId, [o.staffId], { type: 'bank.matched', title: `Transfer received for ${o.number}`, href: `/admin/orders/${o.id}`, refType: 'order', refId: o.id });
+  if (o.staffId) await notify(tx, organisationId, [o.staffId], { type: 'bank.matched', title: `Transfer received for ${o.number}`, href: `/staff/orders/${o.id}`, refType: 'order', refId: o.id });
 }
 
 /** Matches a bank line to one waiting transfer, or to several whose amounts add up to it (29 Nov test, R2-M7). */
@@ -311,7 +311,7 @@ export async function ignoreLine(actor: Actor, lineId: number, note: string) {
 export async function alertUnmatched(tx: Tx, organisationId: number) {
   const old = await tx.select({ n: sql<number>`count(*)`.mapWith(Number) }).from(bankLines).where(and(eq(bankLines.status, 'unmatched'), sql`${bankLines.postedOn} < DATE(UTC_TIMESTAMP() + INTERVAL 9 HOUR) - INTERVAL 2 DAY`));
   if (!old[0].n) return 0;
-  await notify(tx, organisationId, await staffWithRoles(tx, ['accountant', 'owner']), { type: 'bank.unmatched', title: `${old[0].n} bank transfers unmatched for over 2 days`, href: '/admin/finance/bank' });
+  await notify(tx, organisationId, await staffWithRoles(tx, ['accountant', 'owner']), { type: 'bank.unmatched', title: `${old[0].n} bank transfers unmatched for over 2 days`, href: '/staff/finance/bank' });
   return old[0].n;
 }
 

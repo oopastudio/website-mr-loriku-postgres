@@ -30,8 +30,8 @@ export const getStaffSession = cache(async (): Promise<SessionInfo | null> => re
 /** For back-office pages and actions: sends people who aren't fully signed in to the right step. */
 export async function requireStaff(): Promise<SessionInfo> {
   const s = await getStaffSession();
-  if (!s) redirect('/admin/login');
-  if (!s.twoFactorPassed) redirect('/admin/two-factor');
+  if (!s) redirect('/staff/login');
+  if (!s.twoFactorPassed) redirect('/staff/two-factor');
   return s;
 }
 

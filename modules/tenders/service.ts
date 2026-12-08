@@ -47,7 +47,7 @@ export async function createTender(actor: Actor, input: TenderInput) {
     const [t] = await tx.select().from(tenders).where(eq(tenders.id, tenderId));
     const docs = (input.documents ?? []).filter((d) => d.name.trim());
     if (docs.length) await tx.insert(tenderDocuments).values(docs.map((d, i) => ({ organisationId: actor.organisationId, tenderId: t.id, position: i + 1, name: d.name.trim(), required: d.required ?? true, libraryDocumentId: d.libraryDocumentId ?? null, status: d.libraryDocumentId ? 'ready' : 'missing' })));
-    await notify(tx, actor.organisationId, [input.salesOfficerId, ...(input.backupId ? [input.backupId] : [])].filter((id) => id !== actor.staffId), { type: 'tender.assigned', title: `${number}: ${t.title}`, body: `Deadline ${diliDay(t.deadline)}`, href: `/admin/tenders/${t.id}`, refType: 'tender', refId: t.id });
+    await notify(tx, actor.organisationId, [input.salesOfficerId, ...(input.backupId ? [input.backupId] : [])].filter((id) => id !== actor.staffId), { type: 'tender.assigned', title: `${number}: ${t.title}`, body: `Deadline ${diliDay(t.deadline)}`, href: `/staff/tenders/${t.id}`, refType: 'tender', refId: t.id });
     await writeAudit(tx, { organisationId: actor.organisationId, action: 'tender.create', actorStaffId: actor.staffId, entityType: 'tender', entityId: t.id, after: { number, reference: t.reference } });
     return t;
   }, actor.organisationId);
@@ -204,13 +204,13 @@ export async function runTenderAlerts(tx: Tx, organisationId: number, now = new 
     const mark: string[] = [];
     for (const k of [7, 3, 1]) if (days <= k && days >= 0 && !t.remindersSent.includes(`${k}d`)) mark.push(`${k}d`);
     if (mark.length) {
-      await notify(tx, organisationId, who, { type: 'tender.deadline', title: `${t.number} is due in ${days} day${days === 1 ? '' : 's'}`, body: t.title, href: `/admin/tenders/${t.id}`, refType: 'tender', refId: t.id });
+      await notify(tx, organisationId, who, { type: 'tender.deadline', title: `${t.number} is due in ${days} day${days === 1 ? '' : 's'}`, body: t.title, href: `/staff/tenders/${t.id}`, refType: 'tender', refId: t.id });
       sent++;
     }
     if (days <= 3 && days >= 0 && !t.remindersSent.includes('missing')) {
       const missing = await tx.select({ name: tenderDocuments.name }).from(tenderDocuments).where(and(eq(tenderDocuments.tenderId, t.id), eq(tenderDocuments.required, true), eq(tenderDocuments.status, 'missing')));
       if (missing.length) {
-        await notify(tx, organisationId, [...new Set([...who, ...managers])], { type: 'tender.missing_documents', title: `${t.number}: ${missing.length} document${missing.length === 1 ? '' : 's'} still missing`, body: missing.map((m) => m.name).join(', '), href: `/admin/tenders/${t.id}`, refType: 'tender', refId: t.id });
+        await notify(tx, organisationId, [...new Set([...who, ...managers])], { type: 'tender.missing_documents', title: `${t.number}: ${missing.length} document${missing.length === 1 ? '' : 's'} still missing`, body: missing.map((m) => m.name).join(', '), href: `/staff/tenders/${t.id}`, refType: 'tender', refId: t.id });
         mark.push('missing');
         sent++;
       }
@@ -221,7 +221,7 @@ export async function runTenderAlerts(tx: Tx, organisationId: number, now = new 
   const warnDays = await settingNumber(tx, 'document_expiry_warning_days', 30);
   const expiring = await tx.select().from(companyDocuments).where(and(isNotNull(companyDocuments.expiresOn), lte(companyDocuments.expiresOn, addDays(today, warnDays)), isNull(companyDocuments.warnedAt)));
   for (const d of expiring) {
-    await notify(tx, organisationId, managers, { type: 'document.expiring', title: `${d.name} ${d.expiresOn! < today ? 'has expired' : `expires on ${d.expiresOn}`}`, href: `/admin/tenders/library`, refType: 'company_document', refId: d.id });
+    await notify(tx, organisationId, managers, { type: 'document.expiring', title: `${d.name} ${d.expiresOn! < today ? 'has expired' : `expires on ${d.expiresOn}`}`, href: `/staff/tenders/library`, refType: 'company_document', refId: d.id });
     await tx.update(companyDocuments).set({ warnedAt: now }).where(eq(companyDocuments.id, d.id));
     sent++;
   }
@@ -230,7 +230,7 @@ export async function runTenderAlerts(tx: Tx, organisationId: number, now = new 
   const late = await tx.select().from(shipments).where(and(notInArray(shipments.status, ['received', 'delivered_to_client']), isNotNull(shipments.eta), lte(shipments.eta, addDays(today, -lateDays)), isNull(shipments.overdueNotifiedOn)));
   const logistics = await staffWithRoles(tx, ['owner', 'manager', 'logistics']);
   for (const s of late) {
-    await notify(tx, organisationId, logistics, { type: 'shipment.late', title: `${s.number} is late: it was due ${s.eta}`, href: `/admin/shipments/${s.id}`, refType: 'shipment', refId: s.id });
+    await notify(tx, organisationId, logistics, { type: 'shipment.late', title: `${s.number} is late: it was due ${s.eta}`, href: `/staff/shipments/${s.id}`, refType: 'shipment', refId: s.id });
     await tx.update(shipments).set({ overdueNotifiedOn: today }).where(eq(shipments.id, s.id));
     sent++;
   }
@@ -238,12 +238,12 @@ export async function runTenderAlerts(tx: Tx, organisationId: number, now = new 
   const due = await tx.select({ m: contractMilestones, t: tenders }).from(contractMilestones).innerJoin(tenders, eq(tenders.id, contractMilestones.tenderId))
     .where(and(isNull(contractMilestones.doneOn), eq(contractMilestones.dueOn, addDays(today, 3)))).orderBy(asc(contractMilestones.dueOn));
   for (const { m, t } of due) {
-    await notify(tx, organisationId, [t.salesOfficerId, ...(t.backupId ? [t.backupId] : [])], { type: 'milestone.due', title: `${t.number}: ${m.description} due ${m.dueOn}`, href: `/admin/tenders/${t.id}`, refType: 'tender', refId: t.id });
+    await notify(tx, organisationId, [t.salesOfficerId, ...(t.backupId ? [t.backupId] : [])], { type: 'milestone.due', title: `${t.number}: ${m.description} due ${m.dueOn}`, href: `/staff/tenders/${t.id}`, refType: 'tender', refId: t.id });
     sent++;
   }
   const guarantees = await tx.select().from(tenders).where(and(isNotNull(tenders.guaranteeExpiresOn), eq(tenders.guaranteeExpiresOn, addDays(today, 30))));
   for (const t of guarantees) {
-    await notify(tx, organisationId, managers, { type: 'tender.guarantee', title: `${t.number}: performance guarantee expires ${t.guaranteeExpiresOn}`, href: `/admin/tenders/${t.id}`, refType: 'tender', refId: t.id });
+    await notify(tx, organisationId, managers, { type: 'tender.guarantee', title: `${t.number}: performance guarantee expires ${t.guaranteeExpiresOn}`, href: `/staff/tenders/${t.id}`, refType: 'tender', refId: t.id });
     sent++;
   }
   return sent;

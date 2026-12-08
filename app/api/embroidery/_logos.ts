@@ -12,7 +12,7 @@ import { randomUUID } from 'node:crypto';
 const DIR = process.env.EMBROIDERY_LOGO_DIR || join(process.cwd(), 'storage', 'embroidery-logos');
 const NAME = /^[0-9a-f-]{36}\.(jpg|png|webp|gif|heic|pdf)$/;
 const TYPES = { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif', heic: 'image/heic', pdf: 'application/pdf' } as const;
-export const LOGO_PATH = '/admin/customisation/logo/';
+export const LOGO_PATH = '/staff/customisation/logo/';
 export const LOGO_MAX_BYTES = 15 * 1024 * 1024;
 
 function kind(b: Uint8Array): keyof typeof TYPES | null {
