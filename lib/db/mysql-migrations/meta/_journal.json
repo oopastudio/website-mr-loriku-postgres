@@ -29,6 +29,13 @@
       "when": 1796344141439,
       "tag": "0003_customer_logos",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "5",
+      "when": 1796803538134,
+      "tag": "0004_payment_photos",
+      "breakpoints": true
     }
   ]
 }

@@ -51,7 +51,7 @@ describe('PNG-only logo upload', () => {
     const r = await post(PNG, 'logo.png');
     const d = await r.json();
     expect(d.ok).toBe(true);
-    expect(d.url).toMatch(/^\/admin\/customisation\/logo\/[0-9a-f-]{36}\.png$/);
+    expect(d.url).toMatch(/^\/staff\/customisation\/logo\/[0-9a-f-]{36}\.png$/);
     expect(readdirSync(dir)).toHaveLength(1);
   });
 });

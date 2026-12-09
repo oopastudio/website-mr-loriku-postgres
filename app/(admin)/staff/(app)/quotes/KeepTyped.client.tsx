@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
+import { addLine } from './QuoteLines.client';
 
 // Find reloads the quote page with ?find=, which used to wipe what was typed in the editor below it: the
 // customer's details, terms and lines (QA loop 2026-12-03, L1 O-7). On Find, the editor's fields are kept in
@@ -35,6 +36,9 @@ export function KeepTyped({ formId, findId, lines, found }: { formId: string; fi
             if (i >= saved.lines && i < saved.lines + saved.found) continue;
             if (i >= saved.lines + saved.found) target = `${m[1]}_${i - saved.found + found}`;
           }
+          // A line added on the page before Find or a failed save: add rows until it exists again
+          const n = target.match(/_(\d+)$/);
+          for (let guard = 0; n && !form.elements.namedItem(target) && guard < 200; guard++) if (addLine(form) == null) break;
           const el = form.elements.namedItem(target);
           if (el instanceof Element && field(el)) el.value = value;
         }

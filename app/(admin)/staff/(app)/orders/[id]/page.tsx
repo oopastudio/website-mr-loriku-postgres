@@ -14,7 +14,7 @@ import { deliveryDockets, docketLines } from '@/modules/orders/schema';
 import { orderView } from '@/modules/orders/storefront';
 import { lots } from '@/modules/inventory/schema';
 import { poLines, purchaseOrders } from '@/modules/purchasing/schema';
-import { cashSessions, orderLines, orders, payments, tills } from '@/modules/sales/schema';
+import { cashSessions, orderLines, orders, paymentPhotos, payments, tills } from '@/modules/sales/schema';
 import { Flash } from '../../Flash';
 import { canAccounts, canDockets, canReturns } from '../../access';
 import { fmtDate, fmtDay } from '../../data';
@@ -51,6 +51,8 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
       ...row,
       lines: await tx.select().from(orderLines).where(eq(orderLines.orderId, id)).orderBy(asc(orderLines.position)),
       pays: await tx.select().from(payments).where(eq(payments.orderId, id)).orderBy(asc(payments.id)),
+      // Which payments have a slip photo from the till (Han, 9 Dec 2026)
+      photoIds: (await tx.select({ id: paymentPhotos.paymentId }).from(paymentPhotos).innerJoin(payments, eq(payments.id, paymentPhotos.paymentId)).where(eq(payments.orderId, id))).map((r) => r.id),
       approvals: await tx.select().from(approvalRequests).where(or(
         and(eq(approvalRequests.refType, 'cart'), eq(approvalRequests.refId, row.o.clientId)),
         and(eq(approvalRequests.refType, 'order'), eq(approvalRequests.refId, row.o.clientId)),
@@ -175,7 +177,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
               {openReturns.length > 0 && o.paymentMethod !== 'terms' && o.status === 'open' && <p className="adm-msg info">{tr('Return {number} is still open. Complete it to take its items off what is owed, or to refund what was paid for them.', { number: openReturns.map((r) => r.number).join(', ') })}</p>}
             </>
           )}
-          {data.pays.map((p) => <div key={p.id} className="adm-between" style={{ marginBottom: 8 }}><span>{TENDER[p.method] ? tr.msg(TENDER[p.method]) : p.method}{p.kind === 'deposit' && <span className="adm-sub"> · {tr('deposit')}</span>}{p.reference && <span className="adm-sub"> · {p.reference}</span>}{p.status !== 'captured' && <span className="adm-sub"> · {tr.msg(p.status)}</span>}</span><b>{money(p.amountCents)}</b></div>)}
+          {data.pays.map((p) => <div key={p.id} className="adm-between" style={{ marginBottom: 8 }}><span>{TENDER[p.method] ? tr.msg(TENDER[p.method]) : p.method}{p.kind === 'deposit' && <span className="adm-sub"> · {tr('deposit')}</span>}{p.reference && <span className="adm-sub"> · {p.reference}</span>}{p.status !== 'captured' && <span className="adm-sub"> · {tr.msg(p.status)}</span>}{data.photoIds.includes(p.id) && <> · <a href={`/staff/payments/${p.id}/photo`} target="_blank" rel="noopener">{tr('Slip photo')}</a></>}</span><b>{money(p.amountCents)}</b></div>)}
           {!data.pays.length && o.status !== 'cancelled' && <p className="adm-muted">{tr('Not paid yet.')}</p>}
           <p><span className={`adm-pill ${o.paymentStatus === 'paid' ? 'ok' : 'warn'}`}>{statusLabel(tr, o.paymentStatus)}</span></p>
 

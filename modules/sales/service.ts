@@ -27,8 +27,12 @@ import { returns, storeCreditEntries } from '@/modules/orders/schema';
 import { customerAccounts } from '@/modules/portal/schema';
 import { normalisePhone } from '@/modules/portal/auth';
 import { spendStoreCredit } from '@/modules/orders/returns';
-import { cashMovements, cashSessions, orderLines, orders, payments, tills, type Till } from './schema';
+import { cashMovements, cashSessions, orderLines, orders, paymentPhotos, payments, tills, type Till } from './schema';
 import { checkStaffToken, signStaffToken } from './staff-token';
+import { allProducts } from '@/lib/catalog';
+import { canEmbroider, embroideryPrices, serviceVariants, storePositions } from '@/lib/embroidery';
+import { createEmbroideryJobs, EmbroideryError, embroideryGroups, SAVED_GONE, type EmbGroup, type SavedLogoMap } from '@/modules/orders/embroidery';
+import { findOwner, savedLogos } from '@/modules/portal/logos';
 
 export class SaleError extends Error {
   readonly status: number = 400;
@@ -139,8 +143,22 @@ export async function bootstrap(ctx: TillContext) {
       staff: staffOut,
       session: session ? { clientId: session.clientId, number: session.number, openedAt: session.openedAt, floatCents: session.openingFloatCents, training: session.training } : null,
       serverTime: new Date().toISOString(),
+      embroidery: tillEmbroidery(),
     };
   }, ctx.organisationId);
+}
+
+/** What the till needs to add embroidery to a store item (Han, 9 Dec 2026): the same prices and spots as the
+ *  website's embroidery flow, and which variants can be embroidered. Kept offline with the catalogue. */
+function tillEmbroidery() {
+  try {
+    const prices = embroideryPrices();
+    if (!prices.logo.length && !prices.text.length) return null;
+    const variantIds = allProducts().filter(canEmbroider).flatMap((p) => p.variants.map((v) => v.id));
+    return { prices, positions: storePositions(), variantIds };
+  } catch {
+    return null;
+  }
 }
 
 // ---- Operations sent by the till ----
@@ -153,15 +171,20 @@ const staffToken = z.string().max(200).optional();
 const OpenSession = z.object({ kind: z.literal('open_session'), id: z.string().uuid(), staffId: z.number().int(), staffToken, at: z.string(), floatCents: cents, training: z.boolean().default(false), offline: z.boolean().default(false) });
 const CashMove = z.object({ kind: z.literal('cash_move'), id: z.string().uuid(), sessionId: z.string().uuid(), staffId: z.number().int(), staffToken, at: z.string(), direction: z.enum(['in', 'out']), amountCents: cents.min(1), note: z.string().min(1).max(500), approvalId: z.number().int().optional(), offlineApproval: offlineApproval.optional(), offline: z.boolean().default(false) });
 const CloseSession = z.object({ kind: z.literal('close_session'), id: z.string().uuid(), sessionId: z.string().uuid(), staffId: z.number().int(), staffToken, at: z.string(), countedCents: cents, note: z.string().max(500).optional(), offline: z.boolean().default(false) });
-const SaleLine = z.object({ variantId: z.number().int().nullable(), title: z.string().max(500).optional(), quantity: z.number().int().min(1).max(10_000), unitPriceCents: cents, discountCents: cents.default(0) });
+// (Han, 9 Dec 2026) Embroidery on a store item: the same group reference as the website's cart lines carry
+const SaleEmbroidery = z.object({ group: z.string().min(1).max(40), job: z.string().max(20_000).nullish(), logo: z.number().int().nullish(), text: z.number().int().nullish() });
+const SaleLine = z.object({ variantId: z.number().int().nullable(), title: z.string().max(500).optional(), quantity: z.number().int().min(1).max(10_000), unitPriceCents: cents, discountCents: cents.default(0), embroidery: SaleEmbroidery.optional() });
 const SalePayment = z.object({ method: z.enum(['cash', 'bank_transfer', 'wallet', 'store_credit']), tender: z.string().max(60).optional(), amountCents: cents.min(1), tenderedCents: cents.optional(), reference: z.string().max(120).optional(),
   // The cashier ticked that the money is in the shop's bank or wallet account (Han, 3 Dec 2026: a transfer or wallet
   // payment counts as paid only once the cashier confirms it has arrived)
-  confirmed: z.boolean().optional() });
+  confirmed: z.boolean().optional(),
+  // A photo of the customer's bank slip or wallet screen, shrunk on the till to a JPEG (Han, 9 Dec 2026)
+  photo: z.string().max(900_000).regex(/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/).optional() });
 const Sale = z.object({
   kind: z.literal('sale'), id: z.string().uuid(), number: z.string().regex(/^(S|TRN)-T\d+-\d{2}-\d{6}$/), sessionId: z.string().uuid(), staffId: z.number().int(), staffToken, at: z.string(),
   lines: z.array(SaleLine).min(1).max(300), cartDiscountCents: cents.default(0), customer: z.object({ name: z.string().max(200).optional(), phone: z.string().max(30).optional() }).optional(),
   accountId: z.number().int().optional(), // the customer account whose store credit pays (online only)
+  logoOwner: z.string().max(120).optional(), // whose saved logo the embroidery uses: phone, email or code (Han, 9 Dec 2026)
   payments: z.array(SalePayment).max(10), training: z.boolean().default(false), offline: z.boolean().default(false),
   approvals: z.array(z.object({ type: z.enum(['discount', 'custom_item']), id: z.number().int() })).default([]),
   offlineApprovals: z.array(offlineApproval.extend({ type: z.enum(['discount', 'custom_item']) })).default([]),
@@ -449,6 +472,30 @@ async function recordSale(tx: Tx, ctx: TillContext, op: z.infer<typeof Sale>, ve
     if (l.discountCents > gross) throw new SaleError(`Line ${i + 1}: discount is more than the line.`);
     return { ...l, r, list, custom, gross, title: r ? `${r.p}${r.v.title && r.v.title !== 'Default Title' ? ` · ${r.v.title}` : ''}` : l.title!.trim(), sku: r?.v.sku ?? null };
   });
+  // Embroidery groups (Han, 9 Dec 2026): checked against the embroidery prices like a website cart, so the setup fee
+  // and the per-item stitching can't be dropped; the service lines sell at their price with no discount, and the
+  // customer's name or phone is needed to call them when it's ready
+  let embGroups: EmbGroup[] = [];
+  if (op.lines.some((l) => l.embroidery)) {
+    // A logo saved on the customer's account: found again from the same phone, email or code, so its file and
+    // whether it is set up (no setup fee) come from the account, not the till (Han, 9 Dec 2026)
+    const owner = op.logoOwner ? await findOwner(tx, op.logoOwner) : null;
+    const saved: SavedLogoMap = new Map(owner ? (await savedLogos(tx, owner.owner)).map((l) => [l.id, { path: l.path, setUp: l.setUp }]) : []);
+    try { embGroups = embroideryGroups(op.lines.map((l) => ({ variantId: l.variantId ?? -1, quantity: l.quantity, embroidery: l.embroidery ?? null })), saved); } catch (e) {
+      if (e instanceof EmbroideryError && e.message === SAVED_GONE) throw new SaleError('The saved logo on this embroidery isn’t on that customer’s account any more. Edit the embroidery and choose the logo again.');
+      if (e instanceof EmbroideryError) throw new SaleError('The embroidery on this sale changed. Remove it and add it again.');
+      throw e;
+    }
+    const sv = serviceVariants();
+    for (const [i, l] of lines.entries()) {
+      const service = l.variantId != null && (sv.logo.has(l.variantId) || sv.setup.has(l.variantId) || sv.text.has(l.variantId));
+      if (!service) continue;
+      if (!op.lines[i].embroidery) throw new SaleError(`Line ${i + 1}: add embroidery from the item it goes on.`);
+      if (l.unitPriceCents !== l.list || l.discountCents > 0) throw new SaleError('Embroidery sells at its listed price, with no discount.');
+    }
+    if (!hasName(op.customer?.name) && !hasPhoneDigits(op.customer?.phone) && !op.training) throw new SaleError('Embroidery needs the customer’s name or phone, so they can be told when it’s ready.');
+  }
+  const embroidered = new Set(embGroups.flatMap((g) => g.lineIdx));
   const subtotal = lines.reduce((n, l) => n + l.gross, 0);
   const lineDiscounts = lines.reduce((n, l) => n + l.discountCents, 0);
   const discount = lineDiscounts + op.cartDiscountCents;
@@ -552,9 +599,9 @@ async function recordSale(tx: Tx, ctx: TillContext, op: z.infer<typeof Sale>, ve
   if (checkDateFlag && !op.training) flags.push('check_date');
   const [{ id: orderId }] = await tx.insert(orders).values({
     organisationId: ctx.organisationId, clientId: op.id, number: op.number, channel: 'till', locationId: loc, tillId: ctx.till.id, cashSessionId: s.id, staffId: op.staffId,
-    accountId: creditAccount?.id ?? null, customerName: op.customer?.name?.trim() || null, customerPhone: op.customer?.phone?.trim() || null, status: paid >= total ? 'completed' : 'open',
-    paymentStatus: captured >= total ? 'paid' : captured > 0 ? 'partially_paid' : 'unpaid', fulfilmentStatus: 'fulfilled', subtotalCents: subtotal, discountCents: discount, taxCents: tax, totalCents: total, paidCents: captured,
-    training: op.training, offline: op.offline, createdAt: at, completedAt: paid >= total ? at : null,
+    accountId: creditAccount?.id ?? null, customerName: op.customer?.name?.trim() || null, customerPhone: op.customer?.phone?.trim() || null, status: paid >= total && !embroidered.size ? 'completed' : 'open',
+    paymentStatus: captured >= total ? 'paid' : captured > 0 ? 'partially_paid' : 'unpaid', fulfilmentStatus: embroidered.size ? (embroidered.size === lines.length ? 'unfulfilled' : 'partially_fulfilled') : 'fulfilled', subtotalCents: subtotal, discountCents: discount, taxCents: tax, totalCents: total, paidCents: captured,
+    training: op.training, offline: op.offline, createdAt: at, completedAt: paid >= total && !embroidered.size ? at : null,
   }).$returningId();
   const order = { id: orderId, number: op.number };
 
@@ -562,9 +609,14 @@ async function recordSale(tx: Tx, ctx: TillContext, op: z.infer<typeof Sale>, ve
   const moves = [];
   const lineRows = [];
   // Spread the cart discount over lines by value, so each line knows its own net
+  // Embroidery service lines take no share of it (Han, 3 Dec 2026: no discounts on embroidery)
   let cartLeft = op.cartDiscountCents;
+  const svc = embGroups.length ? serviceVariants() : null;
+  const isService = (l: (typeof lines)[number]) => !!svc && l.variantId != null && (svc.logo.has(l.variantId) || svc.setup.has(l.variantId) || svc.text.has(l.variantId));
+  const spreadBase = lines.filter((l) => !isService(l)).reduce((n, l) => n + l.gross - l.discountCents, 0);
+  const lastSpread = lines.map((l, i) => (isService(l) ? -1 : i)).reduce((a, b) => Math.max(a, b), -1);
   for (const [i, l] of lines.entries()) {
-    const share = i === lines.length - 1 ? cartLeft : Math.floor((op.cartDiscountCents * (l.gross - l.discountCents)) / Math.max(1, subtotal - lineDiscounts));
+    const share = isService(l) ? 0 : i === lastSpread ? cartLeft : Math.floor((op.cartDiscountCents * (l.gross - l.discountCents)) / Math.max(1, spreadBase));
     cartLeft -= share;
     const lineDiscount = l.discountCents + share;
     const lineTax = Math.round(((l.gross - lineDiscount) * cfg.taxPercent) / 100);
@@ -578,10 +630,11 @@ async function recordSale(tx: Tx, ctx: TillContext, op: z.infer<typeof Sale>, ve
     lineRows.push({
       organisationId: ctx.organisationId, orderId: order.id, position: i + 1, variantId: l.variantId, stockItemId: l.r?.si?.id ?? null, title: l.title, sku: l.sku, quantity: l.quantity,
       unitPriceCents: l.unitPriceCents, listPriceCents: l.list, discountCents: lineDiscount, taxCents: lineTax, totalCents: l.gross - lineDiscount + lineTax, costCents: (l.r?.si?.avgCostCents ?? 0) * l.quantity,
-      custom: l.custom, lots: lotsUsed, fulfilled: l.quantity, // handed over at the till
+      custom: l.custom, lots: lotsUsed, fulfilled: embroidered.has(i) ? 0 : l.quantity, // handed over at the till; embroidered items once they're done
     });
   }
-  await tx.insert(orderLines).values(lineRows);
+  const lineIds = (await tx.insert(orderLines).values(lineRows).$returningId()).map((r) => r.id);
+  if (embGroups.length && !op.training) await createEmbroideryJobs(tx, { orgId: ctx.organisationId, orderId: order.id, number: op.number, locationId: loc, note: null }, embGroups, lineIds);
   if (moves.length) {
     await applyMovement(tx, { organisationId: ctx.organisationId, reason: 'sale', staffId: op.staffId, deviceId: ctx.deviceId, refType: 'order', refId: op.number, allowNegative: true }, moves);
     const short2 = await tx.select({ id: stockLevels.stockItemId }).from(stockLevels).where(and(eq(stockLevels.locationId, loc), inArray(stockLevels.stockItemId, moves.map((m) => m.stockItemId)), sql`${stockLevels.available} < 0`));
@@ -591,11 +644,13 @@ async function recordSale(tx: Tx, ctx: TillContext, op: z.infer<typeof Sale>, ve
       await notify(tx, ctx.organisationId, who, { type: 'stock.negative', title: `${op.number} sold more than the system had`, body: 'Check the shelf and count these items.', href: `/staff/orders/${order.id}`, refType: 'order', refId: order.id });
     }
   }
-  if (op.payments.length) {
-    await tx.insert(payments).values(op.payments.map((p) => ({
+  // One at a time, so a slip photo can be kept against its own payment
+  for (const p of op.payments) {
+    const [row] = await tx.insert(payments).values({
       organisationId: ctx.organisationId, orderId: order.id, method: p.method, tender: p.tender ?? null, amountCents: p.amountCents, tenderedCents: p.tenderedCents ?? null, reference: p.reference ?? null,
       status: awaiting(p) ? 'awaiting' : 'captured', cashSessionId: s.id, staffId: op.staffId, createdAt: at,
-    })));
+    }).$returningId();
+    if (p.photo && p.method !== 'cash') await tx.insert(paymentPhotos).values({ organisationId: ctx.organisationId, paymentId: row.id, photo: p.photo, createdAt: at });
   }
   if (creditAccount && !op.training) await spendStoreCredit(tx, ctx.organisationId, creditAccount.id, creditCents, { type: 'order', id: op.number }, op.staffId);
   if (flags.length) await tx.update(orders).set({ flags }).where(eq(orders.id, order.id));

@@ -5,7 +5,7 @@ import { withOrg } from '@/lib/db/client';
 import { can, contactFields } from '@/lib/permissions';
 import { bankLines } from '@/modules/finance/schema';
 import { settings } from '@/modules/platform/schema';
-import { orders, payments } from '@/modules/sales/schema';
+import { orders, paymentPhotos, payments } from '@/modules/sales/schema';
 import { ignoreAction, importStatementAction, markReceivedAction, matchAction } from '../actions';
 import { Flash } from '../../Flash';
 import { NotAllowed } from '../../NotAllowed';
@@ -42,6 +42,8 @@ export default async function BankPage({ searchParams }: { searchParams: Promise
   ]);
   // Every waiting transfer with the same amount as a shown line, not only the newest few (29 Nov test, Low)
   const amounts = [...new Set(lines.map((l) => l.amountCents))];
+  // Slip photos the cashier took, to check against the statement (Han, 9 Dec 2026)
+  const withPhoto = new Set(waiting.length ? (await withOrg((tx) => tx.select({ id: paymentPhotos.paymentId }).from(paymentPhotos).where(inArray(paymentPhotos.paymentId, waiting.map((w) => w.p.id))), orgId)).map((r) => r.id) : []);
   const sameAmount = amounts.length ? await withOrg((tx) => tx.select({ id: payments.id, amount: payments.amountCents, number: orders.number, customer: orders.customerName }).from(payments).innerJoin(orders, eq(orders.id, payments.orderId))
     .where(and(awaitingTransfer, inArray(payments.amountCents, amounts))).orderBy(desc(payments.createdAt)), orgId) : [];
   const accounts = (acc?.value as string[] | undefined) ?? ['BNCTL', 'Mandiri'];
@@ -110,7 +112,7 @@ export default async function BankPage({ searchParams }: { searchParams: Promise
               <tbody>
                 {waiting.map((w) => (
                   <tr key={w.p.id}>
-                    <td><a href={`/staff/orders/${w.orderId}`}>{w.number}</a><div className="adm-sub">{fmtDate(w.p.createdAt, tr.lang)}{w.customer && ` · ${w.customer}`}{contact.phone && w.phone && ` · ${phone(w.phone)}`}</div></td>
+                    <td><a href={`/staff/orders/${w.orderId}`}>{w.number}</a><div className="adm-sub">{fmtDate(w.p.createdAt, tr.lang)}{w.customer && ` · ${w.customer}`}{contact.phone && w.phone && ` · ${phone(w.phone)}`}</div>{withPhoto.has(w.p.id) && <a href={`/staff/payments/${w.p.id}/photo`} target="_blank" rel="noopener" className="adm-sub">{tr('Slip photo')}</a>}</td>
                     <td className="adm-num">{money(w.p.amountCents)}</td>
                     <td>
                       <form action={markReceivedAction} className="adm-row" style={{ flexWrap: 'wrap' }}>

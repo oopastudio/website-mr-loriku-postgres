@@ -130,7 +130,7 @@ describe('a logo over 15 MB gets the size message (W4-13)', () => {
 describe('customer quote page (W4-5, W4-14)', () => {
   it('leaves the staff-only photo path out of the line note', () => {
     const page = readFileSync('app/(public)/quote/[token]/page.tsx', 'utf8');
-    expect(page).toContain("filter((p) => !/^Photo: \\/admin\\//.test(p))");
+    expect(page).toContain("filter((p) => !/^Photo: \\/(admin|staff)\\//.test(p))"); // the back office moved to /staff; old /admin notes are still hidden
     expect(page).toContain("overflowWrap: 'anywhere'");
   });
 });

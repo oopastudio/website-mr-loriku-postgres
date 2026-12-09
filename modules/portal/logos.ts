@@ -5,6 +5,7 @@ import { requirePermission, type Actor } from '@/lib/permissions';
 import { LOGO_PATH } from '@/app/api/embroidery/_logos';
 import { companies } from '@/modules/customers/schema';
 import { companyUsers, customerAccounts, customerLogos } from './schema';
+import { normalisePhone } from './auth';
 
 // (Han, 4 Dec 2026) Logos saved on a customer's account. A company user's logos belong to the company, so every
 // user of it sees the same list. Customers upload them on their account page (or they are saved from an order);
@@ -76,13 +77,16 @@ export async function staffAddLogo(tx: Tx, actor: Actor, q: string, input: { nam
   return found.label;
 }
 
-/** Staff: finds the owner from a customer email or code (an account's, or a company's). */
+/** Staff: finds the owner from a customer email or code (an account's, or a company's), or an account's phone
+ *  (Han, 9 Dec 2026: the till looks customers up by the phone on the sale). */
 export async function findOwner(tx: Tx, q: string): Promise<{ owner: LogoOwner; label: string } | null> {
   const v = q.trim();
   if (!v) return null;
   const [c] = await tx.select({ id: companies.id, name: companies.name, code: companies.code }).from(companies).where(or(eq(companies.code, v.toUpperCase()), eq(companies.email, v.toLowerCase()))).limit(1);
   if (c) return { owner: { accountId: null, companyId: c.id }, label: `${c.name} (${c.code})` };
-  const [a] = await tx.select({ id: customerAccounts.id, name: customerAccounts.name, code: customerAccounts.code }).from(customerAccounts).where(or(eq(customerAccounts.code, v.toUpperCase()), eq(customerAccounts.email, v.toLowerCase()))).limit(1);
+  const phone = normalisePhone(v);
+  const [a] = await tx.select({ id: customerAccounts.id, name: customerAccounts.name, code: customerAccounts.code }).from(customerAccounts)
+    .where(or(eq(customerAccounts.code, v.toUpperCase()), eq(customerAccounts.email, v.toLowerCase()), phone ? eq(customerAccounts.phone, phone) : undefined)).limit(1);
   if (!a) return null;
   // A company user's logos belong to the company
   const [cu] = await tx.select({ companyId: companyUsers.companyId, name: companies.name, code: companies.code }).from(companyUsers).innerJoin(companies, eq(companies.id, companyUsers.companyId)).where(eq(companyUsers.accountId, a.id)).limit(1);

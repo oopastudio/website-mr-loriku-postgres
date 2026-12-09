@@ -140,7 +140,11 @@ export const sales: Record<string, string> = {
   'Not from the catalogue': 'La’ós husi katálogu',
   'Line note': 'Nota liña',
   'e.g. logo on left chest': 'ezemplu logo iha hirus-matan karuk',
-  'Set a quantity of 0 to leave a line out. Embroidery and printing go on their own line with the service chosen.': 'Tau kuantidade 0 atu husik liña ida. Bordadu no imprensaun tama iha sira-nia liña rasik ho servisu ne’ebé hili.',
+  'Remove a line, or set its quantity to 0, to leave it out. Embroidery and printing go on their own line with the service chosen.': 'Hasai liña ida, ka tau ninia kuantidade 0, atu husik nia. Bordadu no imprensaun tama iha sira-nia liña rasik ho servisu ne’ebé hili.',
+  'Add line': 'Aumenta liña',
+  'Blank: pay on order. Only accounts with a credit limit can have terms.': 'Mamuk: selu bainhira hala\u2019o order. Konta ho limite kréditu de\u2019it mak bele iha prazu.',
+  'Blank: the standard validity.': 'Mamuk: validade padraun.',
+  'Remove line': 'Hasai liña',
   'Discount ($)': 'Deskontu ($)',
   'Deposit due ($)': 'Depózitu atu selu ($)',
   'Payment terms (days)': 'Prazu pagamentu (loron)',
@@ -602,4 +606,6 @@ export const sales: Record<string, string> = {
   'Say why this unpaid order can go out.': 'Hatete tanba sa mak orden seidauk selu ida-ne’e bele sai.',
   'Only an open order can be released.': 'Orden ne’ebé loke hela de’it mak bele autoriza.',
   'Nothing is owed on this order, so it doesn’t need releasing.': 'Laiha tusan iha orden ida-ne’e, entaun la presiza autoriza.',
+  // Slip photos (9 Dec 2026)
+  'Slip photo': 'Foto slip',
 };

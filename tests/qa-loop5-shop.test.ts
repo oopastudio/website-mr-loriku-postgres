@@ -195,7 +195,7 @@ describe('a staff placement over 100 characters gets a message, not a crash (W5-
   it('says how long it can be', async () => {
     await expect(sendProof(manager, 0, { proof: 'https://example.test/p.png', placement: 'x'.repeat(101) })).rejects.toThrow('Placement can be up to 100 characters. Shorten it and send the proof again.');
     await expect(sendProof(manager, 0, { proof: 'https://example.test/p.png', colours: 'x'.repeat(201) })).rejects.toThrow('Colours can be up to 200 characters. Shorten them and send the proof again.');
-    const page = readFileSync('app/(admin)/admin/(app)/customisation/[id]/page.tsx', 'utf8');
+    const page = readFileSync('app/(admin)/staff/(app)/customisation/[id]/page.tsx', 'utf8');
     expect(page).toContain('name="placement" maxLength={100}');
   });
 });

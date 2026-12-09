@@ -693,3 +693,87 @@ a.adm-stat-card:hover { border-color: var(--line-ctl); }
 /* Approvals list at phone width: fold the long columns under the number (QA loop 2026-12-03, L1 T-22) */
 @media (max-width: 640px) { .adm-appr .adm-wide-col { display: none; } .adm-appr td:first-child { min-width: 120px; } .adm-appr th, .adm-appr td { padding-left: var(--s2); padding-right: var(--s2); } .adm-appr .adm-narrow-only { white-space: normal; margin-top: var(--s1); } }
 @media (min-width: 641px) { .adm-appr .adm-narrow-only { display: none; } }
+
+/* Products list, Shopify style: inventory column, variants open as rows under their product */
+.adm-table label.adm-expand { display: inline-flex; flex-direction: row; font-weight: 400; align-items: center; gap: var(--s1); margin-top: var(--s2); min-height: 32px; padding-right: var(--s2); color: var(--ink-2); font-size: var(--t-small); cursor: pointer; }
+.adm-expand:hover { color: var(--ink); }
+.adm-expand input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.adm-expand input:focus-visible + svg { outline: 2px solid currentColor; outline-offset: 2px; border-radius: 4px; }
+.adm-expand svg { transition: transform 150ms; }
+.adm-expand:has(input:checked) svg { transform: rotate(90deg); }
+.adm-prod:not(:has(.adm-expand input:checked)) .adm-var { display: none; }
+.adm-table .adm-var td { padding-top: var(--s2); padding-bottom: var(--s2); font-size: var(--t-meta); background: var(--surface-2, transparent); }
+.adm-table td.adm-out { color: #b42318; }
+@media (prefers-color-scheme: dark) { .adm-table td.adm-out { color: #f97066; } }
+
+/* Sidebar: a chevron on menus that have sub menus; it turns when the section is open */
+.adm-nav .adm-nav-link svg.adm-nav-chev { width: 16px; height: 16px; margin-left: auto; color: var(--side-ink-2); transition: transform 150ms; }
+.adm-nav-link .adm-badge + svg.adm-nav-chev { margin-left: 0; }
+.adm-nav-link svg.adm-nav-chev.is-open { transform: rotate(180deg); }
+.is-collapsed .adm-nav-link svg.adm-nav-chev { display: none; }
+@media (max-width: 900px) { .is-collapsed .adm-nav-link svg.adm-nav-chev { display: block; } }
+@media (prefers-reduced-motion: reduce) { .adm-nav-link svg.adm-nav-chev { transition: none; } }
+
+/* Dropdown panels for every back office select (AdminSelects.client.tsx) (Han, 9 Dec 2026: no grey system menu).
+   Panel radius 12 with 4px padding, so options are 12 − 4 = 8 round; option text starts 1 + 4 + 12 = 17px in,
+   in line with the select's own text (1px border + 16px padding). */
+.adm-select-panel { position: fixed; z-index: 90; box-sizing: border-box; overflow-y: auto; padding: var(--s1); background: var(--menu, var(--surface-1)); color: var(--ink); border: 1px solid var(--line); border-radius: var(--r-menu); box-shadow: var(--shadow-float); }
+.adm-select-option { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); min-height: 40px; padding: var(--s2) var(--s3); border-radius: var(--r-item); font-size: var(--t-body); line-height: 24px; cursor: pointer; }
+.adm-select-option span { min-width: 0; }
+.adm-select-option.is-active { background: var(--hover); }
+.adm-select-option[aria-selected='true'] { font-weight: 700; }
+.adm-select-option[aria-disabled='true'] { color: var(--ink-disabled); cursor: default; }
+.adm-select-option svg { flex: none; }
+.adm-select-group { margin: var(--s1) 0 0; padding: var(--s2) var(--s3) var(--s1); border-top: 1px solid var(--line); color: var(--ink-2); font-size: var(--t-small); font-weight: 700; }
+.adm-select-group:first-child { margin-top: 0; border-top: 0; }
+
+/* Settings, Shopify-style (Han, 9 Dec 2026): the settings list on the left, one settings page at a time on the
+   right (at most 800 wide), fields grouped in cards with short values two to a row, and a dark "Unsaved changes"
+   bar that appears at the top of the screen only once something has changed. */
+.adm-set { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: var(--s6); align-items: start; }
+.adm-set-nav { position: sticky; top: 0; padding: var(--s2); background: var(--surface-1); border: 1px solid var(--line); border-radius: var(--r-card); }
+.adm-set-nav-title { display: flex; align-items: center; gap: var(--s3); margin: 0 0 var(--s1); padding: var(--s2) var(--s3); font-weight: 700; font-size: var(--t-body); }
+.adm-set-nav ul { position: relative; display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.adm-set-nav a { display: flex; align-items: center; gap: var(--s3); min-height: 40px; padding: 0 var(--s3); border-radius: var(--r-item); color: var(--ink); text-decoration: none; font-size: var(--t-meta); }
+.adm-set-nav a svg { flex: none; color: var(--ink-2); }
+.adm-set-nav a:hover { background: var(--hover); }
+.adm-set-nav a[aria-current='page'] { background: var(--hover); font-weight: 700; }
+.adm-set-nav a[aria-current='page'] svg { color: var(--ink); }
+.adm-set-main { min-width: 0; }
+.adm-set-head { margin-bottom: var(--s5); }
+.adm-set-head h1 { margin: 0; }
+.adm-set-head p { margin: var(--s1) 0 0; color: var(--ink-2); font-size: var(--t-meta); }
+.adm-set-form { display: grid; gap: var(--s4); }
+.adm-set-card { display: grid; gap: var(--s4); }
+.adm-set-card header h2 { margin: 0; font-size: var(--t-h3); }
+.adm-set-card header p { margin: var(--s1) 0 0; color: var(--ink-2); font-size: var(--t-meta); }
+.adm-set-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s4) var(--s5); align-items: start; }
+.adm-set-fields .adm-set-wide { grid-column: 1 / -1; }
+.adm-set-link { justify-self: start; display: inline-flex; align-items: center; min-height: 44px; color: var(--ink); font-size: var(--t-meta); font-weight: 700; }
+.adm-set-foot { display: flex; justify-content: flex-end; }
+/* Pages with lists (Pickup and delivery): headings, lists and form cards stacked at one width */
+.adm-set-stack { display: grid; gap: var(--s4); }
+.adm-set-stack > h2 { margin: var(--s4) 0 0; }
+.adm-set-stack > h2:first-child { margin-top: 0; }
+.adm-set-stack > p, .adm-set-stack > form > p { margin: 0; }
+.adm-set-stack > form:not(.adm-filters) { display: grid; gap: var(--s4); }
+.adm-set-stack > form.adm-filters { margin-bottom: 0; }
+.adm-set-days { margin: 0; padding: 0; border: 0; min-width: 0; }
+.adm-set-days legend { padding: 0; margin-bottom: var(--s1); font-weight: 700; font-size: var(--t-meta); }
+.adm-set-weekdays { gap: var(--s1) var(--s5); }
+.adm-set-weekdays label.adm-check { min-height: 44px; }
+.adm-set-bar { position: sticky; top: calc(var(--s7) * -1 + var(--s3)); z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: var(--s4); padding: var(--s2) var(--s2) var(--s2) var(--s4); border: 1px solid #2c3438; border-radius: var(--r-card); background: #11171a; color: #e0e0e0; font-weight: 700; font-size: var(--t-meta); }
+.adm-set-bar[hidden] { display: none; }
+.adm-set-bar > div { display: flex; gap: var(--s2); }
+.adm .adm-set-bar .adm-btn { background: #e0e0e0; border-color: #e0e0e0; color: #11171a; }
+.adm .adm-set-bar .adm-btn.ghost { background: transparent; border-color: #5d686e; color: #e0e0e0; }
+.adm .adm-set-bar .adm-btn.ghost:hover { background: #2a3337; }
+@media (max-width: 900px) {
+  .adm-set { grid-template-columns: minmax(0, 1fr); gap: var(--s4); }
+  .adm-set-nav { position: static; padding: 0; background: none; border: 0; }
+  .adm-set-nav-title { display: none; }
+  .adm-set-nav ul { display: flex; gap: var(--s2); overflow-x: auto; margin: 0 calc(var(--s4) * -1); padding: 0 var(--s4); scrollbar-width: none; }
+  .adm-set-nav a { flex: none; min-height: 44px; border: 1px solid var(--line); white-space: nowrap; }
+  .adm-set-bar { top: 68px; }
+}
+@media (max-width: 600px) { .adm-set-fields { grid-template-columns: minmax(0, 1fr); } }

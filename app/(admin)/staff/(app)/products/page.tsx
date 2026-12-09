@@ -4,7 +4,7 @@ import { and, asc, inArray, isNull, like as likeOp, or, sql, type SQL } from 'dr
 import { requireStaff } from '@/lib/auth/staff';
 import { withOrg } from '@/lib/db/client';
 import { can } from '@/lib/permissions';
-import { products } from '@/modules/catalogue/schema';
+import { products, variants } from '@/modules/catalogue/schema';
 import { setCategoryAction } from '../inventory/actions';
 import { categoryIndex, PAGE_SIZE, pageOf } from '../inventory/queries';
 import { Flash } from '../Flash';
@@ -61,6 +61,15 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
   const [{ unplaced }] = await withOrg((tx) => tx.select({ unplaced: sql<number>`count(*)`.mapWith(Number) }).from(products).where(and(isNull(products.categoryId), sql`${products.status} <> 'archived'`)), orgId);
   const hasMore = rows.length > PAGE_SIZE;
   const list = rows.slice(0, PAGE_SIZE);
+  // Stock for each variant of the listed products, shown under the product name
+  const variantRows = list.length ? await withOrg(
+    (tx) => tx.select({ productId: variants.productId, id: variants.id, title: variants.title, sku: variants.sku, priceCents: variants.priceCents,
+      onHand: sql<number>`coalesce((select sum(sl.available + sl.committed + sl.damaged + sl.on_hold) from stock_levels sl join stock_items si on si.id = sl.stock_item_id where si.variant_id = variants.id), 0)`.mapWith(Number),
+    }).from(variants).where(inArray(variants.productId, list.map((p) => p.id))).orderBy(asc(variants.productId), asc(variants.position)),
+    orgId,
+  ) : [];
+  const byProduct = new Map<number, typeof variantRows>();
+  for (const v of variantRows) byProduct.set(v.productId, [...(byProduct.get(v.productId) ?? []), v]);
   const here = (p: Record<string, string | number | undefined>) => withParams('/staff/products', { q: sp.q, category: sp.category, price: sp.price, status: sp.status, ...p });
   const tops = cats.rows.filter((r) => r.depth <= 2);
 
@@ -96,22 +105,47 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
         <input type="hidden" name="back" value={here({ page })} />
         <div className="adm-table-wrap">
           <table className="adm-table">
-            <thead><tr>{canEdit && <th aria-label={tr('Select')} />}<th /><th>{tr('Product')}</th><th>{tr('Category')}</th><th className="adm-num">{tr('Price')}</th><th className="adm-num">{tr('Variants')}</th><th className="adm-num">{tr('On hand')}</th><th>{tr('Status')}</th></tr></thead>
-            <tbody>
-              {list.map((p) => (
-                <tr key={p.id}>
-                  {canEdit && <td><input type="checkbox" name="productId" value={p.id} aria-label={tr('Select {name}', { name: p.title })} style={{ width: 'auto' }} /></td>}
-                  <td>{p.image ? <img className="adm-thumb" src={p.image} alt="" loading="lazy" /> : <span className="adm-thumb" />}</td>
-                  <td className="adm-wrap"><a href={`/staff/products/${p.id}`}>{p.title}</a><div className="adm-sub">{p.vendor}</div></td>
-                  <td className="adm-nowrap">{p.categoryId ? cats.label(p.categoryId) : <span className="adm-pill warn">{tr('Needs a category')}</span>}</td>
-                  <td className="adm-num">{!p.minPrice ? <span className="adm-pill warn">{tr('No price')}</span> : p.minPrice === p.maxPrice ? money(p.minPrice) : `${money(p.minPrice)}–${money(p.maxPrice)}`}</td>
-                  <td className="adm-num">{p.variants}</td>
-                  <td className="adm-num">{p.onHand.toLocaleString()}</td>
-                  <td><span className={`adm-pill ${p.status === 'active' ? 'ok' : ''}`}>{statusLabel(tr, p.status)}</span></td>
-                </tr>
-              ))}
-              {!list.length && <EmptyRows cols={8}>{tr('No products match.')}</EmptyRows>}
-            </tbody>
+            <thead><tr>{canEdit && <th aria-label={tr('Select')} />}<th /><th>{tr('Product')}</th><th>{tr('Status')}</th><th>{tr('Inventory')}</th><th>{tr('Category')}</th><th className="adm-num">{tr('Price')}</th></tr></thead>
+            {list.map((p) => {
+              const vs = byProduct.get(p.id) ?? [];
+              const many = vs.length > 1;
+              return (
+                <tbody key={p.id} className="adm-prod">
+                  <tr>
+                    {canEdit && <td><input type="checkbox" name="productId" value={p.id} aria-label={tr('Select {name}', { name: p.title })} style={{ width: 'auto' }} /></td>}
+                    <td>{p.image ? <img className="adm-thumb" src={p.image} alt="" loading="lazy" /> : <span className="adm-thumb" />}</td>
+                    <td className="adm-wrap">
+                      <a href={`/staff/products/${p.id}`}>{p.title}</a><div className="adm-sub">{p.vendor}</div>
+                      {many && (
+                        <label className="adm-expand">
+                          <input type="checkbox" aria-label={tr('Show variants of {name}', { name: p.title })} />
+                          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M6 4l4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                          {tr('{n} variants', { n: vs.length })}
+                        </label>
+                      )}
+                    </td>
+                    <td><span className={`adm-pill ${p.status === 'active' ? 'ok' : ''}`}>{statusLabel(tr, p.status)}</span></td>
+                    <td className={`adm-nowrap${p.onHand <= 0 ? ' adm-out' : ''}`}>
+                      {many ? tr('{n} in stock for {v} variants', { n: p.onHand.toLocaleString(), v: p.variants }) : tr('{n} in stock', { n: p.onHand.toLocaleString() })}
+                    </td>
+                    <td className="adm-nowrap">{p.categoryId ? cats.label(p.categoryId) : <span className="adm-pill warn">{tr('Needs a category')}</span>}</td>
+                    <td className="adm-num">{!p.minPrice ? <span className="adm-pill warn">{tr('No price')}</span> : p.minPrice === p.maxPrice ? money(p.minPrice) : `${money(p.minPrice)}–${money(p.maxPrice)}`}</td>
+                  </tr>
+                  {many && vs.map((v) => (
+                    <tr key={v.id} className="adm-var">
+                      {canEdit && <td />}
+                      <td />
+                      <td className="adm-wrap">{v.title}{v.sku && <div className="adm-sub">{tr('SKU')} {v.sku}</div>}</td>
+                      <td />
+                      <td className={`adm-nowrap${v.onHand <= 0 ? ' adm-out' : ''}`}>{tr('{n} in stock', { n: v.onHand.toLocaleString() })}</td>
+                      <td />
+                      <td className="adm-num">{v.priceCents ? money(v.priceCents) : <span className="adm-pill warn">{tr('No price')}</span>}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              );
+            })}
+            {!list.length && <tbody><EmptyRows cols={canEdit ? 7 : 6}>{tr('No products match.')}</EmptyRows></tbody>}
           </table>
         </div>
         {canEdit && list.length > 0 && (

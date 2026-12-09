@@ -39,7 +39,7 @@ const dayKey = (d: Date) => d.toLocaleDateString('en-CA', { timeZone: 'Asia/Dili
 
 function Weekdays({ name, checked, tr }: { name: string; checked: readonly number[]; tr: Tr }) {
   return (
-    <div className="adm-row" style={{ gap: 8 }}>
+    <div className="adm-row adm-set-weekdays">
       {WEEKDAYS.map(([n, l]) => <label key={n} className="adm-check"><input type="checkbox" name={name} value={n} defaultChecked={checked.includes(n)} /> {tr.msg(l)}</label>)}
     </div>
   );
@@ -48,17 +48,15 @@ function Weekdays({ name, checked, tr }: { name: string; checked: readonly numbe
 type Zone = typeof deliveryZones.$inferSelect;
 function ZoneForm({ z, tr }: { z?: Zone; tr: Tr }) {
   return (
-    <form action={saveZoneAction} className="adm-form">
+    <form action={saveZoneAction} className="adm-set-fields">
       {z && <input type="hidden" name="id" value={z.id} />}
-      <label>{tr('Name')} <input name="name" required defaultValue={z?.name} /></label>
-      <label>{tr('Areas')} <small>{tr('One suburb or town per line, as customers write it in their address.')}</small><textarea name="areas" rows={5} required defaultValue={z?.areas.join('\n')} /></label>
-      <div className="adm-row">
-        <label>{tr('Fee ($)')} <input name="fee" inputMode="decimal" required defaultValue={z ? plain(z.feeCents) : ''} style={{ width: 120 }} /></label>
-        <label>{tr('Free from ($)')} <small>{tr('Blank: never free')}</small><input name="freeFrom" inputMode="decimal" defaultValue={plain(z?.freeFromCents)} style={{ width: 140 }} /></label>
-      </div>
-      <div><b style={{ fontSize: 14 }}>{tr('Delivers on')}</b><Weekdays name="days" checked={z?.days ?? [1, 2, 3, 4, 5, 6]} tr={tr} /></div>
-      <label className="adm-check"><input type="checkbox" name="active" defaultChecked={z?.active ?? true} /> {tr('Active')}</label>
-      <div className="adm-row">
+      <label className="adm-set-wide">{tr('Name')} <input name="name" required defaultValue={z?.name} /></label>
+      <label className="adm-set-wide">{tr('Areas')} <textarea name="areas" rows={4} required defaultValue={z?.areas.join('\n')} /><small>{tr('One suburb or town per line, as customers write it in their address.')}</small></label>
+      <label>{tr('Fee ($)')} <input name="fee" inputMode="decimal" required defaultValue={z ? plain(z.feeCents) : ''} /></label>
+      <label>{tr('Free from ($)')} <input name="freeFrom" inputMode="decimal" defaultValue={plain(z?.freeFromCents)} /><small>{tr('Blank: never free')}</small></label>
+      <fieldset className="adm-set-wide adm-set-days"><legend>{tr('Delivers on')}</legend><Weekdays name="days" checked={z?.days ?? [1, 2, 3, 4, 5, 6]} tr={tr} /></fieldset>
+      <label className="adm-check adm-set-wide"><input type="checkbox" name="active" defaultChecked={z?.active ?? true} /> {tr('Active')}</label>
+      <div className="adm-row adm-set-wide">
         <button className="adm-btn">{z ? tr('Save zone') : tr('Add zone')}</button>
         {z && <a className="adm-btn ghost" href="/staff/settings/fulfilment">{tr('Cancel')}</a>}
       </div>
@@ -92,13 +90,15 @@ export default async function FulfilmentPage({ searchParams }: { searchParams: P
 
   return (
     <>
-      <p><a className="adm-back" href="/staff/settings">{tr('Back')}</a></p>
-      <h1>{tr('Pickup and delivery')}</h1>
-      <p className="adm-muted">{tr('Where we deliver and for how much, when customers can collect, and what deposit an order needs at checkout.')}</p>
+      <header className="adm-set-head">
+        <h1>{tr('Pickup and delivery')}</h1>
+        <p>{tr('Where we deliver and for how much, when customers can collect, and what deposit an order needs at checkout.')}</p>
+      </header>
       <Flash ok={sp.ok} error={sp.error} />
 
+      {/* Settings layout (Han, 9 Dec 2026): each list full width with its form in a card under it */}
+      <div className="adm-set-stack">
       <h2>{tr('Delivery zones')}</h2>
-      <div className="adm-two">
         <div className="adm-table-wrap">
           <table className="adm-table">
             <thead><tr><th>{tr('Zone')}</th><th>{tr('Areas')}</th><th className="adm-num">{tr('Fee')}</th><th className="adm-num">{tr('Free from')}</th><th>{tr('Days')}</th><th>{tr('Status')}</th><th /></tr></thead>
@@ -111,18 +111,17 @@ export default async function FulfilmentPage({ searchParams }: { searchParams: P
                   <td className="adm-num">{z.freeFromCents != null ? money(z.freeFromCents) : '—'}</td>
                   <td>{z.days.length === 7 ? tr('Every day') : WEEKDAYS.filter(([n]) => z.days.includes(n)).map(([, l]) => tr.msg(l)).join(', ')}</td>
                   <td><span className={`adm-pill ${z.active ? 'ok' : ''}`}>{z.active ? tr('active') : tr('off')}</span></td>
-                  <td><a className="adm-btn ghost small" href={`/staff/settings/fulfilment?zone=${z.id}`}>{tr('Edit')}</a></td>
+                  <td><a className="adm-btn ghost small" href={`/staff/settings/fulfilment?zone=${z.id}#zone-form`}>{tr('Edit')}</a></td>
                 </tr>
               ))}
               {!zones.length && <EmptyRows cols={7}>{tr('No zones yet.')}</EmptyRows>}
             </tbody>
           </table>
         </div>
-        <section className="adm-card">
-          <h2 style={{ marginTop: 0 }}>{editing ? tr('Edit {name}', { name: editing.name }) : tr('Add a zone')}</h2>
+        <section className="adm-card adm-set-card" id="zone-form">
+          <header><h2>{editing ? tr('Edit {name}', { name: editing.name }) : tr('Add a zone')}</h2></header>
           <ZoneForm key={editing?.id ?? 'new'} z={editing} tr={tr} />
         </section>
-      </div>
 
       <h2>{tr('Pickup slots')}</h2>
       <form className="adm-filters">
@@ -131,7 +130,6 @@ export default async function FulfilmentPage({ searchParams }: { searchParams: P
         </label>
         <button className="adm-btn ghost">{tr('Show slots')}</button>
       </form>
-      <div className="adm-two">
         <div className="adm-table-wrap">
           <table className="adm-table">
             <thead><tr><th>{tr('Day')}</th><th>{tr('Time')}</th><th className="adm-num">{tr('Booked')}</th><th>{tr('Capacity')}</th></tr></thead>
@@ -154,30 +152,22 @@ export default async function FulfilmentPage({ searchParams }: { searchParams: P
             </tbody>
           </table>
         </div>
-        <section className="adm-card">
-          <h2 style={{ marginTop: 0 }}>{tr('Make slots')}</h2>
-          <p className="adm-sub" style={{ marginTop: 0 }}>{tr('Slots that already exist are left as they are. Up to two months at a time.')}</p>
-          <form action={generateSlotsAction} className="adm-form">
-            <label>{tr('Location')}
+        <section className="adm-card adm-set-card">
+          <header><h2>{tr('Make slots')}</h2><p>{tr('Slots that already exist are left as they are. Up to two months at a time.')}</p></header>
+          <form action={generateSlotsAction} className="adm-set-fields">
+            <label className="adm-set-wide">{tr('Location')}
               <select name="locationId" defaultValue={locationId || ''} required>{active.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</select>
             </label>
-            <div className="adm-row">
-              <label>{tr('From')} <input name="from" type="date" required min={today} defaultValue={today} /></label>
-              <label>{tr('To')} <input name="to" type="date" required min={today} defaultValue={addDays(today, 27)} /></label>
-            </div>
-            <div><b style={{ fontSize: 14 }}>{tr('On')}</b><Weekdays name="weekdays" checked={[1, 2, 3, 4, 5, 6]} tr={tr} /></div>
-            <div className="adm-row">
-              <label>{tr('Opens')} <input name="startTime" type="time" required defaultValue="09:00" /></label>
-              <label>{tr('Closes')} <input name="endTime" type="time" required defaultValue="17:00" /></label>
-            </div>
-            <div className="adm-row">
-              <label>{tr('Minutes per slot')} <input name="minutes" type="number" min={15} max={240} step={15} required defaultValue={60} style={{ width: 120 }} /></label>
-              <label>{tr('Orders per slot')} <input name="capacity" type="number" min={1} required defaultValue={5} style={{ width: 120 }} /></label>
-            </div>
-            <div><button className="adm-btn">{tr('Make slots')}</button></div>
+            <label>{tr('From')} <input name="from" type="date" required min={today} defaultValue={today} /></label>
+            <label>{tr('To')} <input name="to" type="date" required min={today} defaultValue={addDays(today, 27)} /></label>
+            <fieldset className="adm-set-wide adm-set-days"><legend>{tr('On')}</legend><Weekdays name="weekdays" checked={[1, 2, 3, 4, 5, 6]} tr={tr} /></fieldset>
+            <label>{tr('Opens')} <input name="startTime" type="time" required defaultValue="09:00" /></label>
+            <label>{tr('Closes')} <input name="endTime" type="time" required defaultValue="17:00" /></label>
+            <label>{tr('Minutes per slot')} <input name="minutes" type="number" min={15} max={240} step={15} required defaultValue={60} /></label>
+            <label>{tr('Orders per slot')} <input name="capacity" type="number" min={1} required defaultValue={5} /></label>
+            <div className="adm-set-wide"><button className="adm-btn">{tr('Make slots')}</button></div>
           </form>
         </section>
-      </div>
 
       <h2 id="deposits">{tr('Deposit rules')}</h2>
       <p className="adm-muted">{tr('Checked in order at checkout; the first rule that matches the customer and order total sets the deposit. Change the order numbers to reorder. Set a row’s deposit to “Remove” to delete it; empty rows are ignored.')}</p>
@@ -230,7 +220,8 @@ export default async function FulfilmentPage({ searchParams }: { searchParams: P
           </tbody>
         </table>
       </div>
-      <p><a href="/staff/settings">{tr('Change these in Settings')}</a></p>
+      <p><a href="/staff/settings/orders">{tr('Change these in Settings')}</a></p>
+      </div>
     </>
   );
 }

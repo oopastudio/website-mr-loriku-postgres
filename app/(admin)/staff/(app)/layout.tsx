@@ -138,7 +138,7 @@ export default async function AdminAppLayout({ children }: { children: React.Rea
       path={path}
       initialCollapsed={collapsed}
       user={{ name: s.staff.name, initials, role: roleNames.join(', ') || s.staff.code, unread }}
-      labels={{ notifications: t('nav.notifications'), website: t('nav.website'), signOut: t('auth.sign_out'), language: t('lang.switch_long'), menu: t('nav.menu'), collapse: t('nav.collapse'), close: tr('Close'), nav: tr('Back office'), home: tr('Mr. Loriku back office'), newCount: tr('{n} new'), unreadCount: tr('{n} unread'), skip: tr('Skip to content') }}
+      labels={{ notifications: t('nav.notifications'), website: t('nav.website'), signOut: t('auth.sign_out'), language: t('lang.switch_long'), menu: t('nav.menu'), collapse: t('nav.collapse'), close: tr('Close'), nav: tr('Back office'), home: tr('Mr. Loriku back office'), newCount: tr('{n} new'), unreadCount: tr('{n} unread'), skip: tr('Skip to content'), signOutTitle: tr('Sign out?'), signOutBody: tr('You will need your password and code to sign back in.'), cancel: tr('Cancel') }}
       signOut={signOutAction}
     >
       {children}

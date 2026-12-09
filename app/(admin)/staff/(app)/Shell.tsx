@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import {
-  BarChart3, Bell, Boxes, ChevronsUpDown, Landmark, Lock, CircleCheckBig, Receipt, Wallet, ClipboardCheck, ExternalLink, FolderTree, History, Package, LayoutDashboard, LogOut, Menu, MonitorSmartphone,
+  BarChart3, Bell, Boxes, ChevronDown, ChevronsUpDown, Landmark, Lock, CircleCheckBig, Receipt, Wallet, ClipboardCheck, ExternalLink, FolderTree, History, Package, LayoutDashboard, LogOut, Menu, MonitorSmartphone,
   PanelLeft, ScrollText, Settings, ShieldCheck, Users, X, Truck, FileText, Undo2, ArrowLeftRight, RefreshCw, Building2, Coins, FileDown, ShoppingCart, FileSignature, PackageCheck, RotateCcw, Scissors, BadgePercent, Gavel, Ship, CalendarClock, TrendingUp, RefreshCcwDot, ChartLine, UserRound, type LucideIcon,
   Mail,
 } from 'lucide-react';
@@ -23,7 +23,7 @@ type Props = {
   initialCollapsed: boolean;
   user: { name: string; initials: string; role: string; unread: number };
   // newCount and unreadCount keep a {n} for the number
-  labels: { notifications: string; website: string; signOut: string; language: string; menu: string; collapse: string; close: string; nav: string; home: string; newCount: string; unreadCount: string; skip: string };
+  labels: { notifications: string; website: string; signOut: string; language: string; menu: string; collapse: string; close: string; nav: string; home: string; newCount: string; unreadCount: string; skip: string; signOutTitle: string; signOutBody: string; cancel: string };
   signOut: (f: FormData) => void;
   children: React.ReactNode;
 };
@@ -37,6 +37,7 @@ const isCurrent = (href: string, path: string, all: string[]) => {
 export function Shell({ sections, bottom, path, initialCollapsed, user, labels, signOut, children }: Props) {
   const [collapsed, setCollapsed] = useState(initialCollapsed);
   const [open, setOpen] = useState(false); // phone drawer
+  const signOutDlg = useRef<HTMLDialogElement>(null);
 
   const [menu, setMenu] = useState<{ left: number; bottom: number; width: number; keys: boolean } | null>(null); // account menu
   const userBtn = useRef<HTMLButtonElement>(null);
@@ -76,13 +77,14 @@ export function Shell({ sections, bottom, path, initialCollapsed, user, labels, 
   };
 
   const allHrefs = [...sections.flatMap((g) => [g, ...g.items]), ...bottom].map((n) => n.href);
-  const link = (n: NavItem, inMenu = false) => {
+  const link = (n: NavItem, inMenu = false, sub?: 'open' | 'shut') => {
     const Icon = ICONS[n.icon];
     return (
       <a key={n.href} href={n.href} className="adm-nav-link" aria-current={isCurrent(n.href, path, allHrefs) ? 'page' : undefined} title={collapsed && !inMenu ? n.label : undefined}>
         <Icon size={20} strokeWidth={2} aria-hidden />
         <span>{n.label}</span>
         {!!n.badge && <b className="adm-badge" aria-label={labels.newCount.replace('{n}', String(n.badge))}>{n.badge > 99 ? '99+' : n.badge}</b>}
+        {sub && <ChevronDown className={`adm-nav-chev${sub === 'open' ? ' is-open' : ''}`} size={16} strokeWidth={2} aria-hidden />}
       </a>
     );
   };
@@ -111,7 +113,7 @@ export function Shell({ sections, bottom, path, initialCollapsed, user, labels, 
             const inSection = [g, ...g.items].some((n) => isCurrent(n.href, path, allHrefs));
             return (
               <div key={g.href} className={`adm-nav-sec${inSection ? ' is-in' : ''}`}>
-                {link(g)}
+                {link(g, false, g.items.length > 0 ? (inSection ? 'open' : 'shut') : undefined)}
                 {/* Shopify-style: the section's other pages show under it only while you are in the section */}
                 {inSection && g.items.length > 0 && <div className="adm-nav-sub">{g.items.map((n) => link(n))}</div>}
               </div>
@@ -144,16 +146,29 @@ export function Shell({ sections, bottom, path, initialCollapsed, user, labels, 
                 <span>{labels.website}</span>
               </a>
               <hr />
-              <form action={signOut}>
-                <button className="adm-nav-link">
-                  <LogOut size={20} strokeWidth={2} aria-hidden />
-                  <span>{labels.signOut}</span>
-                </button>
-              </form>
+              <button type="button" className="adm-nav-link" onClick={() => { setMenu(null); signOutDlg.current?.showModal(); }}>
+                <LogOut size={20} strokeWidth={2} aria-hidden />
+                <span>{labels.signOut}</span>
+              </button>
             </div>
           )}
         </div>
       </aside>
+
+      {/* Sign out asks first (Han, 9 Dec 2026) */}
+      <dialog ref={signOutDlg} className="adm-dialog adm-confirm" aria-labelledby="adm-signout-title" onClose={() => userBtn.current?.focus()}>
+        <header>
+          <h2 id="adm-signout-title">{labels.signOutTitle}</h2>
+          <button type="button" className="adm-dialog-x" onClick={() => signOutDlg.current?.close()} aria-label={labels.close}><X size={20} strokeWidth={2} aria-hidden /></button>
+        </header>
+        <div className="adm-confirm-body"><p>{labels.signOutBody}</p></div>
+        <form action={signOut}>
+          <footer>
+            <button type="button" className="adm-btn ghost" onClick={() => signOutDlg.current?.close()} autoFocus>{labels.cancel}</button>
+            <button type="submit" className="adm-btn">{labels.signOut}</button>
+          </footer>
+        </form>
+      </dialog>
 
       <main className="adm-main" id="adm-main" tabIndex={-1}>
         <div className="adm-panel">{children}</div>

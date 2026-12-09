@@ -1,9 +1,11 @@
 'use client';
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { Banknote, CloudOff, Cloud, Delete, LogOut, Minus, PauseCircle, Plus, Printer, Search, ShieldCheck, Trash2, Wallet, X } from 'lucide-react';
+import { AlertCircle, Banknote, CheckCircle2, Camera, ChevronLeft, ChevronRight, CloudOff, Cloud, Delete, ImagePlus, Landmark, LogOut, Minus, PauseCircle, Plus, Printer, Search, ShieldCheck, Shirt, Smartphone, Trash2, X } from 'lucide-react';
 import { get, pinMatches, set, wipe } from '@/lib/till/local';
+import { shrinkSlipPhoto } from '@/lib/till/photo';
 import { variantIdFromCode } from '@/lib/barcode';
+import { NOTE_MAX, TEXT_MAX, type EmbJob, type EmbPrices } from '@/lib/embroidery-shared';
 import { makeTrFrom, type Tr } from '@/lib/i18n/tr-core';
 import { common } from '@/lib/i18n/tet/common';
 import { till as tillDict } from '@/lib/i18n/tet/till';
@@ -24,12 +26,17 @@ type Boot = {
   staff: StaffOff[];
   session: { clientId: string; number: string; openedAt: string; floatCents: number; training: boolean } | null;
   serverTime: string;
+  embroidery?: TillEmb;
 };
 type User = { id: number; name: string; language?: string; permissions: Perms; token?: string };
-type Line = { key: string; variantId: number | null; title: string; sku: string; unitPriceCents: number; listPriceCents: number | null; quantity: number; discountCents: number };
+type Line = { key: string; variantId: number | null; title: string; sku: string; unitPriceCents: number; listPriceCents: number | null; quantity: number; discountCents: number;
+  /** Embroidery (Han, 9 Dec 2026): the spec on the item's line, the group reference on it and its service lines */
+  embSpec?: EmbSpec; emb?: EmbRef; embParent?: string };
 type Approval = { id?: number; number?: string; status: string; amountCents: number; lines?: string; approvedAmountCents?: number | null; note?: string | null; offline?: { approverStaffId: number; decidedAt: string; reason: string }; prev?: Approval; expiresAt?: string | null };
 type Cart = { id: string; lines: Line[]; cartDiscountCents: number; customerName: string; customerPhone: string; approvals: Partial<Record<'discount' | 'custom_item', Approval>> };
-type Pay = { method: 'cash' | 'bank_transfer' | 'wallet' | 'store_credit'; tender?: string; amountCents: number; tenderedCents?: number; reference?: string; confirmed?: boolean };
+type Pay = { method: 'cash' | 'bank_transfer' | 'wallet' | 'store_credit'; tender?: string; amountCents: number; tenderedCents?: number; reference?: string; confirmed?: boolean;
+  /** Photo of the customer's bank slip or wallet screen (JPEG data URL), sent with the sale (Han, 9 Dec 2026) */
+  photo?: string };
 type Session = { id: string; number?: string; openedAt: string; floatCents: number; training: boolean };
 type Op = { kind: string; id: string; [k: string]: unknown };
 type Problem = { op: Op; error: string; code: string };
@@ -93,6 +100,64 @@ const DICT = { ...common, ...tillDict, ...messages };
 const trFor = (language?: string) => makeTrFrom((void language, 'en'), DICT);
 const TrContext = createContext<Tr>(trFor());
 const useTr = () => useContext(TrContext);
+
+// ---- Embroidery on a store item (Han, 9 Dec 2026) ----
+// The cashier adds embroidery to a cart line of an item that can be embroidered. The spec lives on that line; the
+// service lines (stitching per item and spot, a one-off logo setup, text per item) are made from it, at the website's
+// prices, and rebuilt whenever the item's quantity changes. They travel with the same group reference as a website
+// cart, so the server checks them the same way and opens one customisation job.
+type TillEmb = { prices: EmbPrices; positions: string[]; variantIds: number[] } | null;
+/** A logo saved on the customer's account: `owner` is the phone, email or code it was found with */
+type SavedPick = { id: number; name: string; setUp: boolean; owner: string; ownerLabel: string };
+type EmbSpec = { logo: { size: number; positions: string[]; saved?: SavedPick } | null; texts: { text: string; size: number; position: string }[]; note: string };
+type EmbRef = { group: string; job?: string; logo?: number; text?: number };
+
+/** The service lines for one embroidered line, and the job the server reads, from its spec. */
+function embChildren(parent: Line, spec: EmbSpec, prices: EmbPrices): { job: string; lines: Line[] } {
+  const count = parent.quantity;
+  const job: EmbJob = {
+    own: false, items: `${parent.title} × ${count}`, count,
+    // The logo comes later: the customer emails it or brings it, and staff attach it on the job
+    // A saved logo takes its file from the customer's account; a set-up one pays no setup fee (Han, 9 Dec 2026)
+    logos: spec.logo ? [spec.logo.saved ? { source: 'saved', file: null, saved: spec.logo.saved.id, size: spec.logo.size, positions: spec.logo.positions } : { source: 'email', file: null, size: spec.logo.size, positions: spec.logo.positions }] : [],
+    texts: spec.texts.map((t) => ({ text: t.text, names: [], size: t.size, position: t.position })),
+    note: spec.note,
+  };
+  const line = (variantId: number, title: string, quantity: number, price: number, ref: Omit<EmbRef, 'group'>): Line => ({
+    key: `${parent.key}:${title}`, variantId, title, sku: 'EMBROIDERY', unitPriceCents: price, listPriceCents: price, quantity, discountCents: 0, embParent: parent.key, emb: { group: parent.key, ...ref },
+  });
+  const out: Line[] = [];
+  if (spec.logo) {
+    const size = prices.logo.find((s) => s.id === spec.logo!.size);
+    if (size) {
+      out.push(line(size.id, `Embroidery – logo${spec.logo.saved ? ` “${spec.logo.saved.name}”` : ''} · ${spec.logo.positions.join(', ')} · ${size.label}`, count * spec.logo.positions.length, size.price, { logo: 0 }));
+      const setup = spec.logo.saved?.setUp ? null : prices.setup[size.id];
+      if (setup) out.push(line(setup.id, `Embroidery – logo setup · one-off, ${size.label.toLowerCase()}`, 1, setup.price, { logo: 0 }));
+    }
+  }
+  spec.texts.forEach((t, i) => {
+    const size = prices.text.find((s) => s.id === t.size);
+    if (size) out.push(line(size.id, `Embroidery – text · “${t.text}”, ${t.position} · ${size.label}`, count, size.price, { text: i }));
+  });
+  return { job: JSON.stringify(job), lines: out };
+}
+
+/** Puts every embroidered line's service lines right after it, rebuilt from its spec and quantity. */
+function syncEmb(lines: Line[], emb: TillEmb): Line[] {
+  const out: Line[] = [];
+  for (const l of lines) {
+    if (l.embParent) continue;
+    if (!l.embSpec || !emb) { out.push(l.emb ? { ...l, emb: undefined, embSpec: undefined } : l); continue; }
+    const { job, lines: kids } = embChildren(l, l.embSpec, emb.prices);
+    out.push({ ...l, emb: { group: l.key, job } }, ...kids);
+  }
+  return out;
+}
+
+const embCost = (spec: EmbSpec, count: number, prices: EmbPrices) => {
+  const kids = embChildren({ key: 'x', variantId: 0, title: '', sku: '', unitPriceCents: 0, listPriceCents: 0, quantity: count, discountCents: 0 }, spec, prices).lines;
+  return { setup: kids.filter((k) => k.title.includes('setup')).reduce((n, k) => n + k.unitPriceCents, 0), total: kids.reduce((n, k) => n + k.quantity * k.unitPriceCents, 0) };
+};
 
 function totals(cart: Cart, taxPercent: number) {
   const subtotal = cart.lines.reduce((n, l) => n + l.unitPriceCents * l.quantity, 0);
@@ -257,7 +322,9 @@ export function Till() {
     if (!deviceKey) return null;
     for (let i = 0; syncing.current && i < 80; i++) await new Promise((r) => setTimeout(r, 100));
     if (syncing.current) return null;
-    const queued = queueRef.current.slice(0, extra ? 500 : 100);
+    let queued = queueRef.current.slice(0, extra ? 500 : 100);
+    // Slip photos make sales heavy: send at most about 4 MB at a time, and at least one op (Han, 9 Dec 2026)
+    if (!extra) { let bytes = 0; const cut = queued.findIndex((o, i) => (bytes += JSON.stringify(o).length) > 4_000_000 && i > 0); if (cut > 0) queued = queued.slice(0, cut); }
     if (extra && queued.length < queueRef.current.length) return null;
     const batch = extra ? [...queued, extra] : queued;
     if (!batch.length) return null;
@@ -381,6 +448,10 @@ export function Till() {
   const offlineTooLong = !!boot && !online && lastSyncAt > 0 && Date.now() - lastSyncAt > boot.settings.offlineLimitHours * 3600_000;
   const can = (p: string) => user?.permissions[p] ?? 'deny';
 
+  // Embroidery on store items (Han, 9 Dec 2026)
+  const embServices = useMemo(() => { const p = boot?.embroidery?.prices; return new Set(p ? [...p.logo, ...Object.values(p.setup), ...p.text].map((x) => x.id) : []); }, [boot?.embroidery]);
+  const embroiderable = useMemo(() => new Set(boot?.embroidery?.variantIds ?? []), [boot?.embroidery]);
+  const [embLine, setEmbLine] = useState<string | null>(null);
   if (otherTab && !ready) return <div className="till-center"><div className="till-card"><h1>{tr('The till is open in another tab')}</h1><p>{tr('Use the other tab or window. If you close it, this one takes over.')}</p></div></div>;
   if (!ready) return <div className="till-center">{tr('Loading…')}</div>;
   if (!deviceKey || !boot) return <TrContext.Provider value={tr}><Setup onDone={async (k) => { try { localStorage.setItem('till-device-key', k); } catch {} setDeviceKey(k); }} deviceKey={deviceKey} onRetry={refresh} /></TrContext.Provider>;
@@ -452,13 +523,19 @@ export function Till() {
     return out;
   })();
 
-  const addItem = (it: Item) => setCart((c) => {
-    const existing = c.lines.find((l) => l.variantId === it[0] && l.unitPriceCents === it[5]);
-    if (existing) return { ...c, lines: c.lines.map((l) => (l === existing ? { ...l, quantity: l.quantity + 1 } : l)) };
+  const addItem = (it: Item) => {
+    // Embroidery is added from the item it goes on, not scanned on its own (Han, 9 Dec 2026)
+    if (embServices.has(it[0])) { flash(tr('Add embroidery from the item it goes on: tap Embroidery on the item in the sale.')); return; }
+    addCartItem(it);
+  };
+  const addCartItem = (it: Item) => setCart((c) => {
+    const existing = c.lines.find((l) => l.variantId === it[0] && l.unitPriceCents === it[5] && !l.embParent);
+    if (existing) return { ...c, lines: syncEmb(c.lines.map((l) => (l === existing ? { ...l, quantity: l.quantity + 1 } : l)), boot?.embroidery ?? null) };
     return { ...c, lines: [...c.lines, { key: uuid(), variantId: it[0], title: `${it[1]}${it[2] && it[2] !== 'Default Title' ? ` · ${it[2]}` : ''}`, sku: it[3], unitPriceCents: it[5], listPriceCents: it[5], quantity: 1, discountCents: 0 }] };
   });
   // Edits keep the approvals: each is checked against the amount the sale needs now (QA loop 2026-12-03, L1 T-12)
-  const updateLine = (key: string, patch: Partial<Line>) => setCart((c) => ({ ...c, lines: c.lines.map((l) => (l.key === key ? { ...l, ...patch } : l)).filter((l) => l.quantity > 0) }));
+  const updateLine = (key: string, patch: Partial<Line>) => setCart((c) => ({ ...c, lines: syncEmb(c.lines.map((l) => (l.key === key ? { ...l, ...patch } : l)).filter((l) => l.quantity > 0), boot?.embroidery ?? null) }));
+  const embNeedsCustomer = cart.lines.some((l) => l.embSpec) && !hasCustomerOf(cart);
 
   const complete = (pays: Pay[]) => {
     const at = stamp(); // the server's time, not the till's clock (QA loop 2026-12-03, TF3-1)
@@ -468,7 +545,8 @@ export function Till() {
     const approvals = (Object.entries(cart.approvals) as ['discount' | 'custom_item', Approval][]).map(([type, a]) => [type, usable(a, type === 'discount' ? t.discount : t.overrideCents, type) ?? a] as ['discount' | 'custom_item', Approval]);
     enqueue({
       kind: 'sale', id: cart.id, number, sessionId: session.id, staffId: user.id, ...signed(), at,
-      lines: cart.lines.map((l) => ({ variantId: l.variantId, title: l.title, quantity: l.quantity, unitPriceCents: l.unitPriceCents, discountCents: l.discountCents })),
+      lines: cart.lines.map((l) => ({ variantId: l.variantId, title: l.title, quantity: l.quantity, unitPriceCents: l.unitPriceCents, discountCents: l.discountCents, ...(l.emb ? { embroidery: l.emb } : {}) })),
+      ...(cart.lines.find((l) => l.embSpec?.logo?.saved) ? { logoOwner: cart.lines.find((l) => l.embSpec?.logo?.saved)!.embSpec!.logo!.saved!.owner } : {}),
       cartDiscountCents: cart.cartDiscountCents, customer: { name: cart.customerName.trim() || undefined, phone: cart.customerPhone.trim() || undefined }, payments: pays, training: session.training,
       approvals: approvals.filter(([, a]) => a.id && !a.offline).map(([type, a]) => ({ type, id: a.id })),
       offlineApprovals: approvals.filter(([, a]) => a.offline).map(([type, a]) => ({ type, ...a.offline })),
@@ -476,7 +554,7 @@ export function Till() {
     setSeq(next);
     const paid = pays.reduce((n, p) => n + p.amountCents, 0);
     const change = pays.reduce((n, p) => n + Math.max(0, (p.tenderedCents ?? p.amountCents) - p.amountCents), 0);
-    const rc: Receipt = { number, at, staff: user.name, lines: cart.lines, subtotal: t.subtotal, discount: t.discount, tax: t.tax, total: t.total, payments: pays, paid, change, training: session.training, customer: cart.customerName.trim() || cart.customerPhone.trim() || undefined, offline: !live };
+    const rc: Receipt = { number, at, staff: user.name, lines: cart.lines, subtotal: t.subtotal, discount: t.discount, tax: t.tax, total: t.total, payments: pays.map((p) => ({ ...p, photo: undefined })), paid, change, training: session.training, customer: cart.customerName.trim() || cart.customerPhone.trim() || undefined, offline: !live };
     setReceipt(rc);
     setReprint(false);
     // Recent sales show the sale's total and keep the receipt for a reprint (29 Nov test, R2-L8)
@@ -509,9 +587,24 @@ export function Till() {
             </div>
           </div>
           <div className="till-lines">
-            {cart.lines.map((l) => (
-              <div className="till-line" key={l.key}>
-                <div className="till-line-title">{l.title}<small>{l.sku}{l.listPriceCents != null && l.unitPriceCents !== l.listPriceCents && <> · {tr('was {price}', { price: money(l.listPriceCents) })}</>}</small></div>
+            {cart.lines.map((l) => l.embParent ? (
+              // An embroidery service line: priced from the item's embroidery, changed from there (Han, 9 Dec 2026)
+              <div className="till-line till-line-sub" key={l.key}>
+                <div className="till-line-title">{l.title}</div>
+                <div className="till-line-qty">× {l.quantity}</div>
+                <span className="till-price">{money(l.unitPriceCents * l.quantity)}</span>
+              </div>
+            ) : (
+              <div className={`till-line${l.embSpec ? ' has-emb' : ''}`} key={l.key}>
+                {/* Every line the same height (Han, 9 Dec 2026): the name on one line, the SKU and the embroidery button on
+                    the second, side by side */}
+                <div className="till-line-title"><span className="till-line-name" title={l.title}>{l.title}</span>
+                  <span className="till-line-meta"><small>{l.sku}{l.listPriceCents != null && l.unitPriceCents !== l.listPriceCents && <> · {tr('was {price}', { price: money(l.listPriceCents) })}</>}</small>
+                    {l.variantId != null && embroiderable.has(l.variantId) && boot.embroidery && (
+                      <button type="button" className="till-line-act" onClick={() => setEmbLine(l.key)}><Shirt size={14} aria-hidden /> {l.embSpec ? tr('Edit embroidery') : tr('Add embroidery')}</button>
+                    )}
+                  </span>
+                </div>
                 <div className="till-qty">
                   <button onClick={() => updateLine(l.key, { quantity: l.quantity - 1 })} aria-label={tr('One less')}><Minus size={16} /></button>
                   <span>{l.quantity}</span>
@@ -537,12 +630,21 @@ export function Till() {
             {deniedDiscount && <p className="till-note bad">{tr('Your role can’t give discounts.')}</p>}
             {/* A custom item says so, not "price change" (QA loop 2026-12-03, L1 T-19) */}
             {blockedBy.length > 0 && <button className="till-btn warn" onClick={() => setModal('approval')}><ShieldCheck size={18} /> {cart.approvals[blockedBy[0]]?.status === 'pending' ? tr('Waiting for approval…') : blockedBy.length > 1 ? tr('Needs approval: discount and price change') : blockedBy[0] === 'discount' ? tr('Needs approval: discount') : cart.lines.some((l) => l.variantId == null) ? tr('Needs approval: custom item') : tr('Needs approval: price change')}</button>}
+            {embNeedsCustomer && <p className="till-note bad">{tr('Embroidery needs the customer’s name or phone, so they can be told when it’s ready.')}</p>}
             {short.map((s) => <p key={s.title} className="till-note bad">{tr('{title}: only {n} in stock here.', { title: s.title, n: s.n })}</p>)}
-            <button className="till-btn primary big" disabled={!cart.lines.length || blockedBy.length > 0 || deniedDiscount || offlineTooLong || t.total < 0 || short.length > 0} onClick={() => setModal('pay')}>{tr('Pay {amount}', { amount: money(t.total) })}</button>
+            <button className="till-btn primary big" disabled={!cart.lines.length || blockedBy.length > 0 || deniedDiscount || offlineTooLong || t.total < 0 || short.length > 0 || embNeedsCustomer} onClick={() => setModal('pay')}>{tr('Pay {amount}', { amount: money(t.total) })}</button>
           </div>
         </section>
       </div>
 
+      {embLine && boot.embroidery && (() => {
+        const l = cart.lines.find((x) => x.key === embLine);
+        return l ? <EmbroideryModal line={l} emb={boot.embroidery} deviceKey={deviceKey} online={live} lookup={cart.customerPhone || cart.customerName} onClose={() => setEmbLine(null)} onSave={(spec) => {
+          setCart((c) => ({ ...c, lines: syncEmb(c.lines.map((x) => (x.key === embLine ? { ...x, embSpec: spec ?? undefined } : x)), boot.embroidery ?? null) }));
+          setEmbLine(null);
+          flash(spec ? tr('Embroidery added.') : tr('Embroidery removed.'));
+        }} /> : null;
+      })()}
       {modal === 'pay' && <PayModal hasCustomer={hasCustomerOf(cart)} total={t.total} tenders={boot.settings.tenders} online={live} onClose={() => setModal(null)} onPaid={complete} />}
       {modal === 'custom' && <CustomItem onClose={() => setModal(null)} onAdd={(title, cents) => { setCart((c) => ({ ...c, lines: [...c.lines, { key: uuid(), variantId: null, title, sku: 'CUSTOM', unitPriceCents: cents, listPriceCents: null, quantity: 1, discountCents: 0 }] })); setModal(null); }} />}
       {modal === 'approval' && <ApprovalModal key={blockedBy[0] ?? 'none'} sale={{ subtotal: t.subtotal, discount: t.discount, total: t.total }} deviceKey={deviceKey} online={live} staff={boot.staff} user={user} cart={cart} needs={blockedBy} amounts={{ discount: t.discount, custom_item: t.overrideCents }} session={session}
@@ -823,11 +925,11 @@ function Catalogue({ items, onAdd, onCustom, canCustom }: { items: Item[]; onAdd
   );
 }
 
-function Modal({ title, onClose, children, wide }: { title: string; onClose: () => void; children: React.ReactNode; wide?: boolean }) {
+function Modal({ title, onClose, children, wide, className }: { title: string; onClose: () => void; children: React.ReactNode; wide?: boolean; className?: string }) {
   const tr = useTr();
   return (
     <div className="till-modal-bg" onClick={onClose}>
-      <div className={`till-modal${wide ? ' wide' : ''}`} role="dialog" aria-modal aria-label={title} onClick={(e) => e.stopPropagation()}>
+      <div className={`till-modal${wide ? ' wide' : ''}${className ? ` ${className}` : ''}`} role="dialog" aria-modal aria-label={title} onClick={(e) => e.stopPropagation()}>
         <div className="till-modal-head"><b>{title}</b><button className="till-icon" onClick={onClose} aria-label={tr('Close')}><X size={20} /></button></div>
         {children}
       </div>
@@ -849,72 +951,375 @@ function CustomItem({ onClose, onAdd }: { onClose: () => void; onAdd: (title: st
   );
 }
 
+type SpotUse = 'none' | 'logo' | 'text';
+
+/** A saved logo's picture, fetched with the till's device key. */
+function LogoThumb({ id, deviceKey }: { id: number; deviceKey: string }) {
+  const [src, setSrc] = useState<string | null>(null);
+  useEffect(() => {
+    let url: string | null = null;
+    let live = true;
+    fetch(`/api/v1/till/logos/${id}`, { headers: { 'X-Device-Key': deviceKey } }).then((r) => (r.ok ? r.blob() : null)).then((b) => { if (b && live) { url = URL.createObjectURL(b); setSrc(url); } }).catch(() => {});
+    return () => { live = false; if (url) URL.revokeObjectURL(url); };
+  }, [id, deviceKey]);
+  return <span className="till-logo-thumb">{src ? <img src={src} alt="" /> : <ImagePlus size={20} aria-hidden />}</span>;
+}
+
+function EmbroideryModal({ line, emb, deviceKey, online, lookup, onClose, onSave }: { line: Line; emb: NonNullable<TillEmb>; deviceKey: string; online: boolean; lookup: string; onClose: () => void; onSave: (spec: EmbSpec | null) => void }) {
+  const tr = useTr();
+  const start = line.embSpec;
+  // Which logo: a new one (to follow, with a setup fee) or one saved on the customer's account (Han, 9 Dec 2026)
+  const [logoKind, setLogoKind] = useState<'new' | 'saved'>(start?.logo?.saved ? 'saved' : 'new');
+  const [picked, setPicked] = useState<SavedPick | null>(start?.logo?.saved ?? null);
+  const [q, setQ] = useState(start?.logo?.saved?.owner ?? lookup);
+  const [found, setFound] = useState<{ owner: string | null; q: string; logos: { id: number; name: string; setUp: boolean }[] } | null>(null);
+  const [finding, setFinding] = useState(false);
+  const [findError, setFindError] = useState('');
+  const find = async () => {
+    const v = q.trim();
+    if (v.length < 3) { setFindError(tr('Type the customer’s phone, email or customer code.')); return; }
+    setFinding(true); setFindError('');
+    try {
+      const r = await fetch(`/api/v1/till/logos?q=${encodeURIComponent(v)}`, { headers: { 'X-Device-Key': deviceKey }, cache: 'no-store' });
+      const j = await r.json();
+      if (!r.ok) setFindError(j.error ?? tr('Couldn’t look that up. Try again.'));
+      else setFound({ ...j, q: v });
+    } catch { setFindError(tr('Couldn’t look that up. Check the connection.')); } finally { setFinding(false); }
+  };
+  const [use, setUse] = useState<Record<string, SpotUse>>(() => Object.fromEntries(emb.positions.map((p) => [p, start?.logo?.positions.includes(p) ? 'logo' : start?.texts.some((t) => t.position === p) ? 'text' : 'none'])));
+  const [logoSize, setLogoSize] = useState<number | null>(start?.logo?.size ?? emb.prices.logo[0]?.id ?? null);
+  const [texts, setTexts] = useState<Record<string, { text: string; size: number | null }>>(() => Object.fromEntries((start?.texts ?? []).map((t) => [t.position, { text: t.text, size: t.size }])));
+  const [note, setNote] = useState(start?.note ?? '');
+  const [tried, setTried] = useState(false);
+  const logoSpots = emb.positions.filter((p) => use[p] === 'logo');
+  const textSpots = emb.positions.filter((p) => use[p] === 'text');
+  const textOf = (p: string) => texts[p] ?? { text: '', size: emb.prices.text[0]?.id ?? null };
+  const spec: EmbSpec = {
+    logo: logoSpots.length && logoSize ? { size: logoSize, positions: logoSpots, ...(logoKind === 'saved' && picked ? { saved: picked } : {}) } : null,
+    texts: textSpots.map((p) => ({ text: textOf(p).text.trim(), size: textOf(p).size ?? 0, position: p })),
+    note: note.trim(),
+  };
+  const errNone = !logoSpots.length && !textSpots.length ? tr('Choose a logo or text for at least one spot.') : '';
+  const errText = (p: string) => (!textOf(p).text.trim() ? tr('Type the text to stitch.') : textOf(p).text.length > TEXT_MAX ? tr('Keep it to {n} characters.', { n: TEXT_MAX }) : '');
+  const errLogo = logoSpots.length && logoKind === 'saved' && !picked ? tr('Choose one of the customer’s saved logos, or use a new logo.') : '';
+  const bad = !!errNone || !!errLogo || textSpots.some((p) => errText(p));
+  const cost = embCost(spec, line.quantity, emb.prices);
+  const save = () => { setTried(true); if (!bad) onSave(spec); };
+  const segs: [SpotUse, string][] = [['none', tr('None')], ['logo', tr('Logo')], ['text', tr('Text')]];
+  return (
+    <Modal title={tr('Embroidery · {item}', { item: line.title })} onClose={onClose} wide className="till-pay-modal till-emb-modal">
+      <div className="till-pay till-emb">
+        <div className="till-pay-body">
+          <h3 className="till-pay-h">{tr('Where does it go?')}</h3>
+          <p className="till-help">{tr('One logo or text per spot. The same logo on several spots has one setup fee.')}</p>
+          <div className="till-emb-spots">
+            {emb.positions.map((p) => (
+              <div key={p} className="till-emb-spot">
+                <div className="till-emb-row">
+                  <b>{tr.msg(p)}</b>
+                  <div className="till-emb-seg" role="radiogroup" aria-label={tr.msg(p)}>
+                    {segs.map(([v, l]) => <button key={v} type="button" role="radio" aria-checked={use[p] === v} className={use[p] === v ? 'on' : ''} onClick={() => setUse({ ...use, [p]: v })}>{l}</button>)}
+                  </div>
+                </div>
+                {use[p] === 'text' && (
+                  <div className="till-emb-text">
+                    <input className="till-input" value={textOf(p).text} maxLength={TEXT_MAX + 10} placeholder={tr('Name or text')} aria-label={tr('Text for {spot}', { spot: tr.msg(p) })} aria-invalid={tried && !!errText(p)}
+                      onChange={(e) => setTexts({ ...texts, [p]: { ...textOf(p), text: e.target.value } })} />
+                    <select className="till-input" value={textOf(p).size ?? ''} aria-label={tr('Text size')} onChange={(e) => setTexts({ ...texts, [p]: { ...textOf(p), size: Number(e.target.value) } })}>
+                      {emb.prices.text.map((s) => <option key={s.id} value={s.id}>{tr.msg(s.label)} · {money(s.price)}</option>)}
+                    </select>
+                    {tried && <FieldError id={`emb-err-${p}`} text={errText(p)} />}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+          {tried && <FieldError id="emb-err" text={errNone} />}
+          {logoSpots.length > 0 && <>
+            <h3 className="till-pay-h till-emb-h">{tr('Logo size')}</h3>
+            <div className="till-emb-sizes" role="radiogroup" aria-label={tr('Logo size')}>
+              {emb.prices.logo.map((s) => (
+                <button key={s.id} type="button" role="radio" aria-checked={logoSize === s.id} className={`till-method${logoSize === s.id ? ' on' : ''}`} onClick={() => setLogoSize(s.id)}>
+                  <span><b>{tr.msg(s.label)}</b><small>{tr('{price} per item per spot', { price: money(s.price) })}{emb.prices.setup[s.id] ? ` · ${tr('{price} setup, once', { price: money(emb.prices.setup[s.id].price) })}` : ''}</small></span>
+                </button>
+              ))}
+            </div>
+            <h3 className="till-pay-h till-emb-h">{tr('Which logo?')}</h3>
+            <div className="till-emb-sizes" role="radiogroup" aria-label={tr('Which logo?')}>
+              <button type="button" role="radio" aria-checked={logoKind === 'new'} className={`till-method${logoKind === 'new' ? ' on' : ''}`} onClick={() => setLogoKind('new')}>
+                <span><b>{tr('New logo')}</b><small>{tr('The customer emails or brings it. Setup fee applies.')}</small></span>
+              </button>
+              <button type="button" role="radio" aria-checked={logoKind === 'saved'} className={`till-method${logoKind === 'saved' ? ' on' : ''}`} onClick={() => setLogoKind('saved')}>
+                <span><b>{tr('Saved logo')}</b><small>{tr('One on the customer’s account. No setup fee once it’s set up.')}</small></span>
+              </button>
+            </div>
+            {logoKind === 'saved' && (
+              <div className="till-emb-saved">
+                <label className="till-label" htmlFor="emb-find">{tr('Customer’s phone, email or code')}</label>
+                <div className="till-emb-find">
+                  <input id="emb-find" className="till-input" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void find(); } }} autoComplete="off" />
+                  <button type="button" className="till-btn" disabled={!online || finding} onClick={() => void find()}><Search size={18} /> {finding ? tr('Finding…') : tr('Find')}</button>
+                </div>
+                {!online && <small className="till-help">{tr('Saved logos need the till online.')}</small>}
+                <FieldError id="emb-find-err" text={findError} />
+                {found && !found.owner && <p className="till-muted small">{tr('No customer with that phone, email or code.')}</p>}
+                {found?.owner && !found.logos.length && <p className="till-muted small">{tr('{who} has no saved logos.', { who: found.owner })}</p>}
+                {found?.owner && found.logos.length > 0 && <>
+                  <small className="till-help">{found.owner}</small>
+                  <div className="till-emb-logos" role="radiogroup" aria-label={tr('Saved logos')}>
+                    {found.logos.map((l) => {
+                      const on = picked?.id === l.id;
+                      return (
+                        <button key={l.id} type="button" role="radio" aria-checked={on} className={`till-method till-emb-logo${on ? ' on' : ''}`} onClick={() => setPicked({ ...l, owner: found.q, ownerLabel: found.owner! })}>
+                          <LogoThumb id={l.id} deviceKey={deviceKey} />
+                          <span><b>{l.name}</b><small>{l.setUp ? tr('Set up · no setup fee') : tr('Not set up yet · setup fee applies')}</small></span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </>}
+                {picked && !found && (
+                  <div className="till-method till-emb-logo on">
+                    <LogoThumb id={picked.id} deviceKey={deviceKey} />
+                    <span><b>{picked.name}</b><small>{picked.ownerLabel} · {picked.setUp ? tr('Set up · no setup fee') : tr('Not set up yet · setup fee applies')}</small></span>
+                  </div>
+                )}
+                {tried && <FieldError id="emb-logo-err" text={errLogo} />}
+              </div>
+            )}
+            {logoKind === 'new' && <p className="till-callout">{tr('The customer emails or brings the logo. Staff add it to the job before stitching.')}</p>}
+          </>}
+          <label className="till-label till-emb-h" htmlFor="emb-note">{tr('Note for the workshop')} <small className="till-optional">{tr('Optional')}</small></label>
+          <textarea id="emb-note" className="till-input" rows={2} maxLength={NOTE_MAX} value={note} onChange={(e) => setNote(e.target.value)} />
+        </div>
+        <div className="till-pay-list">
+          <div className="till-sum till-pay-top"><span>{tr('Items')}</span><span>{line.quantity}</span></div>
+          <div className="till-pay-body">
+            {spec.logo && <div className="till-sum"><span>{spec.logo.positions.length === 1 ? tr('Logo, 1 spot') : tr('Logo, {n} spots', { n: spec.logo.positions.length })}</span><span>{money((emb.prices.logo.find((s) => s.id === spec.logo!.size)?.price ?? 0) * spec.logo.positions.length * line.quantity)}</span></div>}
+            {cost.setup > 0 && <div className="till-sum"><span>{tr('Logo setup, once')}</span><span>{money(cost.setup)}</span></div>}
+            {spec.texts.map((t) => <div key={t.position} className="till-sum"><span>{tr('Text: {spot}', { spot: tr.msg(t.position) })}</span><span>{money((emb.prices.text.find((s) => s.id === t.size)?.price ?? 0) * line.quantity)}</span></div>)}
+            {!spec.logo && !spec.texts.length && <p className="till-muted small">{tr('Choose a spot to see the price.')}</p>}
+          </div>
+          <div className="till-pay-foot">
+            <div className="till-sum total"><span>{tr('Embroidery')}</span><span>{money(cost.total)}</span></div>
+            <p className="till-muted small">{tr('No discounts on embroidery. The items stay at the shop until they’re stitched.')}</p>
+            <button type="button" className="till-btn primary till-cta" onClick={save}>{start ? tr('Update embroidery') : tr('Add embroidery')}</button>
+            {start && <button type="button" className="till-btn" onClick={() => onSave(null)}><Trash2 size={18} /> {tr('Remove embroidery')}</button>}
+          </div>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+// The payment window, laid out like Shopify POS (Han, 9 Dec 2026): pick how the customer pays, then a short form for
+// that method with its errors under each field; the payments so far and what is still due stay on the right.
+type PayMethod = Pay['method'];
+const METHOD_HELP: Record<string, string> = { cash: 'Notes and coins at the counter', bank_transfer: 'From the customer’s bank to the shop’s account', wallet: 'From the customer’s mobile wallet' };
+const MethodIcon = ({ m, size = 20 }: { m: string; size?: number }) => (m === 'cash' ? <Banknote size={size} aria-hidden /> : m === 'wallet' ? <Smartphone size={size} aria-hidden /> : <Landmark size={size} aria-hidden />);
+
+/** A field's error under it, Shopify-style: red, with an icon, tied to the field for screen readers. */
+const FieldError = ({ id, text }: { id: string; text?: string }) => (text ? <p id={id} className="till-field-error"><AlertCircle size={16} aria-hidden /> {text}</p> : null);
+
 function PayModal({ total, tenders, online, hasCustomer, onClose, onPaid }: { total: number; tenders: string[]; online: boolean; hasCustomer: boolean; onClose: () => void; onPaid: (p: Pay[]) => void }) {
   const tr = useTr();
   const [pays, setPays] = useState<Pay[]>([]);
+  const [method, setMethod] = useState<PayMethod | null>(null);
   const [amount, setAmount] = useState('');
   const [ref, setRef] = useState('');
   // The cashier's tick that the money is in the shop's bank or wallet account (Han, 3 Dec 2026)
   const [arrived, setArrived] = useState(false);
+  // A photo of the slip or wallet screen, taken with the camera or chosen from the device (Han, 9 Dec 2026)
+  const [photo, setPhoto] = useState<string | null>(null);
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const [photoError, setPhotoError] = useState('');
+  // Errors show once a field is left or the form is sent, as in Shopify
+  const [touched, setTouched] = useState<Record<string, boolean>>({});
+  const [tried, setTried] = useState(false);
+  const camera = useRef<HTMLInputElement>(null);
+  const picker = useRef<HTMLInputElement>(null);
+  const amountRef = useRef<HTMLInputElement>(null);
+  const completeRef = useRef<HTMLButtonElement>(null);
+  const firstMethod = useRef<HTMLButtonElement>(null);
+  const touch = useMemo(() => typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches, []);
+
   const paid = pays.reduce((n, p) => n + p.amountCents, 0);
   const due = Math.max(0, total - paid);
-  // Store credit needs the customer's account, and the till can't pick one yet, so it isn't offered here
-  const options = [...new Set([...tenders, 'wallet'])].filter((m) => ['cash', 'bank_transfer', 'wallet'].includes(m)) as Pay['method'][];
-  const add = (method: Pay['method']) => {
-    const entered = amount ? parseMoney(amount) : due;
-    if (!entered || Number.isNaN(entered)) return;
-    if (method === 'cash') setPays([...pays, { method, amountCents: Math.min(entered, due), tenderedCents: entered }]);
-    else setPays([...pays, { method, amountCents: Math.min(entered, due), reference: ref || undefined, confirmed: realRef(ref) && arrived }]);
-    setAmount('');
-    setRef('');
-    setArrived(false);
-  };
   const change = pays.reduce((n, p) => n + Math.max(0, (p.tenderedCents ?? p.amountCents) - p.amountCents), 0);
+  // Store credit needs the customer's account, and the till can't pick one yet, so it isn't offered here
+  const options = [...new Set([...tenders, 'wallet'])].filter((m) => ['cash', 'bank_transfer', 'wallet'].includes(m)) as PayMethod[];
+
+  const choose = (m: PayMethod) => {
+    setMethod(m);
+    setAmount((due / 100).toFixed(2));
+    setRef(''); setArrived(false); setPhoto(null); setPhotoError(''); setTouched({}); setTried(false);
+    setTimeout(() => amountRef.current?.select(), 0);
+  };
+
+  // ---- Validation ----
+  const entered = parseMoney(amount);
+  const amountError = !amount.trim() || Number.isNaN(entered) || entered <= 0
+    ? tr('Enter an amount, like 12.50.')
+    : method !== 'cash' && entered > due ? tr('Can’t be more than the {amount} still due.', { amount: money(due) }) : undefined;
+  const refError = method !== 'cash' && ref.trim() !== '' && !realRef(ref) ? tr('Use at least 4 letters or digits, as on the customer’s slip.') : undefined;
+  const show = (k: string) => tried || touched[k];
+  const blur = (k: string) => () => setTouched((t) => ({ ...t, [k]: true }));
+
+  const takePhoto = async (files: FileList | null) => {
+    const f = files?.[0];
+    if (!f) return;
+    setPhotoBusy(true); setPhotoError('');
+    try { setPhoto(await shrinkSlipPhoto(f)); } catch (e) { setPhotoError(e instanceof Error ? e.message : 'That photo couldn’t be added.'); } finally { setPhotoBusy(false); }
+  };
+
+  const add = () => {
+    setTried(true);
+    if (!method || amountError || refError) return;
+    if (method === 'cash') setPays([...pays, { method, amountCents: Math.min(entered, due), tenderedCents: entered }]);
+    else setPays([...pays, { method, amountCents: entered, reference: ref.trim() || undefined, confirmed: realRef(ref) && arrived, photo: photo ?? undefined }]);
+    setMethod(null);
+  };
+
+  // Cash: the exact amount and the next round notes up from it
+  const quick = method === 'cash' && due > 0 ? [...new Set([due, ...[500, 1000, 2000, 5000, 10000].map((n) => Math.ceil(due / n) * n)])].filter((c) => c >= due).sort((a, b) => a - b).slice(0, 4) : [];
+  const cashChange = method === 'cash' && !amountError ? Math.max(0, entered - due) : 0;
+
   // Goods leave before the money is in only against a name or phone; a transfer with no reference isn't money in
   // (QA loop 2026-12-03, TF2-6)
   const unpaidTransfer = due === 0 && receivedOf(pays) < total && !hasCustomer;
-  // A reference typed has to be one the statement can show (QA loop 2026-12-03, TF3-2)
-  const shortRef = ref.trim() !== '' && !realRef(ref);
-  // The note covers wallets too, so a 3-letter reference blocks Mobile wallet as well (QA loop 2026-12-03, B4-23)
+  const label = (m: string) => tr.msg(TENDER_LABEL[m]);
+  // Focus follows the step, so the cashier never has to reach for the next control (Han, 9 Dec 2026)
+  useEffect(() => {
+    if (method) return;
+    if (due === 0 && pays.length) completeRef.current?.focus();
+    else firstMethod.current?.focus();
+  }, [method, due, pays.length]);
+  // Esc steps back from a method's form to the list, and closes the window from the list
+  const onKey = (e: React.KeyboardEvent) => {
+    if (e.key !== 'Escape') return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (method) setMethod(null); else onClose();
+  };
+
   return (
-    <Modal title={tr('Payment · {amount}', { amount: money(total) })} onClose={onClose} wide>
-      <div className="till-pay">
-        <div>
-          <label className="till-label">{tr('Amount (leave blank for the rest: {amount})', { amount: money(due) })}<input className="till-input big" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder={(due / 100).toFixed(2)} autoFocus /></label>
-          {badMoney(amount) && <p className="till-note bad">{tr('Type an amount like 12.50, up to 1,000,000.')}</p>}
-          <label className="till-label">{tr('Reference (bank transfer, wallet)')}<input className="till-input" value={ref} onChange={(e) => setRef(e.target.value)} /></label>
-          {shortRef && <p className="till-note bad">{tr('A transfer reference needs at least 4 letters or digits, as on the customer’s bank slip. Without one, leave it blank: the sale waits for the bank statement.')}</p>}
-          {/* Required for a transfer or wallet payment to count as paid (Han, 3 Dec 2026) */}
-          {due > 0 && <label className="till-check">
-            <input type="checkbox" checked={arrived && realRef(ref)} disabled={!realRef(ref)} onChange={(e) => setArrived(e.target.checked)} />
-            <span>{tr('I checked the shop’s bank or wallet app: {amount} from this customer has arrived.', { amount: money(amount && !badMoney(amount) ? Math.min(parseMoney(amount), due) : due) })}</span>
-          </label>}
-          {due > 0 && !realRef(ref) && <p className="till-muted small">{tr('For a bank transfer or mobile wallet: type the reference, then check the shop’s app and tick when the money is in.')}</p>}
-          <div className="till-tenders">
-            {options.map((m) => (
-              <button key={m} className="till-btn" disabled={!due || badMoney(amount) || (m === 'wallet' && !online) || ((m === 'bank_transfer' || m === 'wallet') && shortRef)} onClick={() => add(m)} title={m === 'wallet' && !online ? tr('Not available offline') : undefined}>
-                {m === 'cash' ? <Banknote size={18} /> : <Wallet size={18} />} {tr.msg(TENDER_LABEL[m])}
-              </button>
-            ))}
-          </div>
+    <Modal title={tr('Payment · {amount}', { amount: money(total) })} onClose={onClose} wide className="till-pay-modal">
+      <div className="till-pay" onKeyDown={onKey}>
+        <div className="till-pay-main">
+          {!method ? (
+            <div className="till-pay-step" key="methods">
+              <div className="till-pay-top"><h3 className="till-pay-h">{due > 0 ? tr('How is the customer paying?') : tr('Paid in full')}</h3></div>
+              <div className="till-pay-body">
+              {due === 0 && <div className="till-pay-done"><CheckCircle2 size={40} aria-hidden /><p>{tr('Complete the sale, or remove a payment to change it.')}</p></div>}
+              {due > 0 && <div className="till-methods">
+                {options.map((m, i) => {
+                  const off = m === 'wallet' && !online;
+                  return (
+                    <button key={m} ref={i === 0 ? firstMethod : undefined} type="button" className="till-method" disabled={off} onClick={() => choose(m)}>
+                      <MethodIcon m={m} />
+                      <span><b>{label(m)}</b><small>{off ? tr('Not available offline') : tr.msg(METHOD_HELP[m])}</small></span>
+                      <ChevronRight size={20} aria-hidden />
+                    </button>
+                  );
+                })}
+              </div>}
+              {due > 0 && pays.length > 0 && <p className="till-muted small">{tr('Add another payment to split the rest, or complete the sale.')}</p>}
+              </div>
+            </div>
+          ) : (
+            <form className="till-pay-step till-pay-form" key={method} noValidate onSubmit={(e) => { e.preventDefault(); add(); }}>
+              <div className="till-pay-top till-pay-back">
+                <button type="button" className="till-icon" onClick={() => setMethod(null)} aria-label={tr('All payment methods')}><ChevronLeft size={20} /></button>
+                <MethodIcon m={method} />
+                <h3 className="till-pay-h">{label(method)}</h3>
+              </div>
+              <div className="till-pay-body">
+
+              <label className="till-label" htmlFor="pay-amount">{method === 'cash' ? tr('Amount received') : tr('Amount')}</label>
+              <input id="pay-amount" ref={amountRef} className="till-input big" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} onBlur={blur('amount')}
+                aria-invalid={show('amount') && !!amountError} aria-describedby={show('amount') && amountError ? 'pay-amount-err' : 'pay-amount-help'} />
+              {show('amount') && amountError ? <FieldError id="pay-amount-err" text={amountError} /> : <small id="pay-amount-help" className="till-help">{tr('{amount} still due. Enter less to split the payment.', { amount: money(due) })}</small>}
+
+              {method === 'cash' && (
+                <>
+                  <div className="till-quick" role="group" aria-label={tr('Quick amounts')}>
+                    {quick.map((c) => <button key={c} type="button" className={`till-btn${parseMoney(amount) === c ? ' on' : ''}`} onClick={() => setAmount((c / 100).toFixed(2))}>{c === due ? tr('Exact') : money(c)}</button>)}
+                  </div>
+                  {cashChange > 0 && <div className="till-sum change"><span>{tr('Change due')}</span><span>{money(cashChange)}</span></div>}
+                </>
+              )}
+
+              {method !== 'cash' && (
+                <>
+                  <label className="till-label" htmlFor="pay-ref">{tr('Reference')}</label>
+                  <input id="pay-ref" className="till-input" value={ref} onChange={(e) => { setRef(e.target.value); if (!realRef(e.target.value)) setArrived(false); }} onBlur={blur('ref')}
+                    aria-invalid={show('ref') && !!refError} aria-describedby={show('ref') && refError ? 'pay-ref-err' : 'pay-ref-help'} autoComplete="off" />
+                  {show('ref') && refError ? <FieldError id="pay-ref-err" text={refError} /> : <small id="pay-ref-help" className="till-help">{tr('As on the customer’s slip or wallet screen.')}</small>}
+
+                  {/* Proof of a transfer or wallet payment: a photo of the customer's slip or screen (Han, 9 Dec 2026) */}
+                  <span className="till-label">{tr('Slip photo')} <small className="till-optional">{tr('Optional')}</small></span>
+                  {photo ? (
+                    <div className="till-photo-thumb">
+                      <img src={photo} alt={tr('Slip photo')} />
+                      <div className="till-photo-acts">
+                        <button type="button" className="till-btn" onClick={() => (touch ? camera : picker).current?.click()}>{tr('Replace')}</button>
+                        <button type="button" className="till-btn" onClick={() => setPhoto(null)}><Trash2 size={18} /> {tr('Remove')}</button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="till-drop">
+                      <ImagePlus size={24} aria-hidden />
+                      <div className="till-drop-btns">
+                        {touch && <button type="button" className="till-btn" disabled={photoBusy} onClick={() => camera.current?.click()}><Camera size={18} /> {tr('Take photo')}</button>}
+                        <button type="button" className="till-btn" disabled={photoBusy} onClick={() => picker.current?.click()}>{touch ? tr('Choose photo') : tr('Add photo')}</button>
+                      </div>
+                      <small className="till-help">{photoBusy ? tr('Preparing the photo…') : tr('A photo of the customer’s bank slip or wallet screen. JPG, PNG or HEIC.')}</small>
+                    </div>
+                  )}
+                  <input ref={camera} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { void takePhoto(e.target.files); e.target.value = ''; }} />
+                  <input ref={picker} type="file" accept="image/*" hidden onChange={(e) => { void takePhoto(e.target.files); e.target.value = ''; }} />
+                  <FieldError id="pay-photo-err" text={photoError ? tr.msg(photoError) : undefined} />
+
+                  {/* Required for a transfer or wallet payment to count as paid (Han, 3 Dec 2026) */}
+                  <label className="till-check">
+                    <input type="checkbox" checked={arrived && realRef(ref)} disabled={!realRef(ref)} onChange={(e) => setArrived(e.target.checked)} aria-describedby="pay-arrived-help" />
+                    <span>{tr('The money has arrived in the shop’s account')}<small id="pay-arrived-help" className="till-help">{realRef(ref) ? tr('Check the shop’s bank or wallet app for {amount} before ticking.', { amount: money(amountError ? due : entered) }) : tr('Enter the reference first.')}</small></span>
+                  </label>
+                  {!realRef(ref) && <p className="till-callout">{tr('Without a reference, this payment waits for the bank statement and the sale shows unpaid until then.')}</p>}
+                  {realRef(ref) && !arrived && <p className="till-callout">{tr('Not ticked: this payment waits on Finance › Bank until someone marks it received.')}</p>}
+                </>
+              )}
+
+              </div>
+              <div className="till-pay-foot">
+              <button type="submit" className="till-btn primary till-cta">{tr('Add {method} payment', { method: label(method).toLowerCase() })}{!amountError && ` · ${money(method === 'cash' ? Math.min(entered, due) : entered)}`}</button>
+              </div>
+            </form>
+          )}
         </div>
+
         <div className="till-pay-list">
+          <div className="till-sum till-pay-top"><span>{tr('Total')}</span><span>{money(total)}</span></div>
+          <div className="till-pay-body till-paid-list">
+          {!pays.length && <p className="till-muted small">{tr('Payments you add show here.')}</p>}
           {pays.map((p, i) => (
-            <div className="till-sum" key={i}><span>{tr.msg(TENDER_LABEL[p.method])}{p.reference ? ` · ${p.reference}` : ''}</span><span>{money(p.amountCents)} <button className="till-link" onClick={() => setPays(pays.filter((_, j) => j !== i))}>{tr('remove')}</button></span></div>
+            <div className="till-paid" key={i}>
+              <MethodIcon m={p.method} />
+              <span className="till-paid-what"><b>{label(p.method)}</b>{(p.reference || p.photo || awaitingPay(p)) && <small>{[p.reference, p.photo ? tr('with photo') : '', awaitingPay(p) ? tr('to be confirmed') : ''].filter(Boolean).join(' · ')}</small>}</span>
+              <span className="till-paid-amt">{money(p.amountCents)}</span>
+              <button type="button" className="till-icon" onClick={() => setPays(pays.filter((_, j) => j !== i))} aria-label={tr('Remove {method} {amount}', { method: label(p.method), amount: money(p.amountCents) })}><X size={18} /></button>
+            </div>
           ))}
+          </div>
+          <div className="till-pay-foot">
           <div className="till-sum total"><span>{tr('Still due')}</span><span>{money(due)}</span></div>
           {change > 0 && <div className="till-sum change"><span>{tr('Change due')}</span><span>{money(change)}</span></div>}
-          {/* A transfer with no reference isn't money in yet: the sale stays unpaid until the statement shows it (QA loop 2026-12-03, L1 T-18) */}
-          {pays.some((p) => p.method === 'bank_transfer' && !realRef(p.reference)) && <p className="till-note">{tr('No transfer reference: this payment waits for the bank statement, and the sale shows unpaid until then.')}</p>}
-          {/* The same for a mobile wallet with no reference (QA loop 2026-12-03, B5-5) */}
-          {pays.some((p) => p.method === 'wallet' && !realRef(p.reference)) && <p className="till-note">{tr('No wallet reference: this payment waits until it is checked, and the sale shows unpaid until then.')}</p>}
-          {/* (Han, 3 Dec 2026) A reference that isn't ticked as arrived waits on Finance › Bank */}
-          {pays.some((p) => (p.method === 'bank_transfer' || p.method === 'wallet') && realRef(p.reference) && !p.confirmed) && <p className="till-note">{tr('Not confirmed as arrived: this payment waits on Finance › Bank until someone marks it received, and the sale shows unpaid until then.')}</p>}
           {unpaidTransfer && <p className="till-note bad">{tr('This payment isn’t confirmed as money in yet. Remove it and add it again with the reference and the tick, or close this and add the customer’s name or phone.')}</p>}
-          <button className="till-btn primary big" disabled={due > 0 || unpaidTransfer} onClick={() => onPaid(pays)}>{tr('Complete sale')}</button>
+          <button ref={completeRef} className="till-btn primary till-cta" disabled={due > 0 || unpaidTransfer} onClick={() => onPaid(pays)}>{tr('Complete sale')}</button>
           {/* Goods leave with a balance only against a name or phone (QA loop 2026-12-03, L1 T-8) */}
           <button className="till-btn" disabled={!pays.length || due === 0 || !hasCustomer} onClick={() => onPaid(pays)}>{tr('Part paid: complete and collect later')}</button>
           {pays.length > 0 && due > 0 && !hasCustomer && <p className="till-muted small">{tr('To collect the rest later, close this and add the customer’s name or phone to the sale.')}</p>}
+          </div>
         </div>
       </div>
     </Modal>

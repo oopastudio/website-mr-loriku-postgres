@@ -119,7 +119,9 @@ function settingRaw(key: SettingKey, raw: string): string {
 
 export async function updateSettingsAction(f: FormData) {
   const { actor } = await requireStaff();
-  await run('/staff/settings', 'Settings saved.', async (ip) => {
+  // Back to the settings page the form was on (Han, 9 Dec 2026: settings are split into pages)
+  const to = String(f.get('back') ?? '');
+  await run(/^\/staff\/settings\/[a-z]+$/.test(to) ? to : '/staff/settings', 'Settings saved.', async (ip) => {
     // Check every value before saving any, so a bad one doesn't leave the form half saved (29 Nov test)
     const keys = SETTING_KEYS.filter((key) => f.has(key));
     const raw = new Map(keys.map((key) => [key, settingRaw(key as SettingKey, String(f.get(key)))]));

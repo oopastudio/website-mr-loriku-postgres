@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { bigint, boolean, datetime, index, int, json, mysqlTable, text, unique, varchar } from 'drizzle-orm/mysql-core';
+import { bigint, boolean, datetime, index, int, json, mediumtext, mysqlTable, text, unique, varchar } from 'drizzle-orm/mysql-core';
 
 // Sales and POS (spec section 6): tills, cash sessions and movements, orders, lines and payments.
 // Money is integer US cents (brief A4.6). Till sales are created offline-first: the till sends each
@@ -176,6 +176,20 @@ export const payments = mysqlTable(
     createdAt: ts('created_at').notNull(),
   },
   (t) => [index('payments_order_idx').on(t.orderId), index('payments_session_idx').on(t.cashSessionId)],
+);
+
+// A photo of the customer's bank slip or wallet screen, taken at the till as proof of a transfer (Han, 9 Dec 2026).
+// Kept apart from payments so lists of payments stay light; one JPEG data URL, shrunk on the device.
+export const paymentPhotos = mysqlTable(
+  'payment_photos',
+  {
+    id: bigint('id', { mode: 'number' }).autoincrement().primaryKey(),
+    organisationId: orgId(),
+    paymentId: bigint('payment_id', { mode: 'number' }).notNull(),
+    photo: mediumtext('photo').notNull(),
+    createdAt: ts('created_at').notNull(),
+  },
+  (t) => [index('payment_photos_payment_idx').on(t.paymentId)],
 );
 
 export type Till = typeof tills.$inferSelect;
