@@ -7,9 +7,10 @@ import { fmtDay } from '../data';
 
 type Point = { bucket: string; net: number };
 
-const W = 720, H = 220, LEFT = 52, BOTTOM = 26, TOP = 8;
+const W = 720, H = 220, LEFT = 64, BOTTOM = 26, TOP = 8;
 const money = (c: number) => `$${Math.round(c / 100).toLocaleString('en-US')}`;
-const short = (c: number) => (c >= 100_000_00 ? `$${Math.round(c / 100_000)}k` : c >= 10_000_00 ? `$${(c / 100_000).toFixed(1)}k` : money(c));
+// $1M and up reads "$2M", not "$2000k", so the label fits left of the plot (layout audit 9 Dec)
+const short = (c: number) => (c >= 1_000_000_00 ? `$${+(c / 1_000_000_00).toFixed(1)}M` : c >= 100_000_00 ? `$${Math.round(c / 100_000)}k` : c >= 10_000_00 ? `$${(c / 100_000).toFixed(1)}k` : money(c));
 // "3 Nov" (Tetun month names in Tetun); a week bucket reads "3 Nov week"
 const label = (d: string, unit: string, tr: Tr) => {
   const day = tr.lang === 'tet' ? fmtDay(d, tr.lang).replace(/ \d{4}$/, '') : new Date(`${d}T00:00:00Z`).toLocaleDateString('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'short' });

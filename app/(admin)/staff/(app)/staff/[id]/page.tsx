@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { roleName } from '@/lib/permissions/matrix';
 import { notFound } from 'next/navigation';
-import { desc, eq, or, and } from 'drizzle-orm';
+import { desc, eq, or, and, inArray } from 'drizzle-orm';
 import { requireStaff } from '@/lib/auth/staff';
 import { withOrg } from '@/lib/db/client';
 import { auditEvents } from '@/lib/audit/schema';
@@ -36,6 +36,8 @@ export default async function StaffDetail({ params, searchParams }: { params: Pr
       : Promise.resolve([]),
   ]);
   if (!p) notFound();
+  const actorIds = [...new Set(history.map((e) => e.actorStaffId).filter((x): x is number => x != null))];
+  const actorNames = new Map((actorIds.length ? await withOrg((tx) => tx.select({ id: staff.id, name: staff.name }).from(staff).where(inArray(staff.id, actorIds)), orgId) : []).map((r) => [r.id, r.name]));
   const manageable = d.outcome === 'limited' ? ((d.rule.roles as RoleKey[]) ?? []) : ROLES;
   const canEdit = assignments.every((a) => manageable.includes(a.role as RoleKey));
   const locCode = new Map(locations.map((l) => [l.id, l.code]));
@@ -52,7 +54,7 @@ export default async function StaffDetail({ params, searchParams }: { params: Pr
       <Flash {...await searchParams} />
       {!canEdit && <p className="adm-msg info">{tr('This person holds a role you can’t manage, so you can view but not change them.')}</p>}
 
-      <div className="adm-grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))' }}>
+      <div className="adm-grid adm-staff-cards" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))' }}>
         <div className="adm-card">
           <h2 style={{ marginTop: 0 }}>{tr('Details')}</h2>
           <p>{p.email}<br />
@@ -65,7 +67,7 @@ export default async function StaffDetail({ params, searchParams }: { params: Pr
           <table className="adm-table">
             <tbody>
               {assignments.map((a) => (
-                <tr key={a.id}>
+                <tr key={a.id} className="adm-mid">
                   <td>{roleName(a.role, s.staff.language)}</td>
                   <td>{a.locationId ? locCode.get(a.locationId) : tr('All locations')}</td>
                   <td style={{ textAlign: 'right' }}>
@@ -83,7 +85,7 @@ export default async function StaffDetail({ params, searchParams }: { params: Pr
             </tbody>
           </table>
           {canEdit && active && (
-            <form className="adm-form" action={assignRoleAction} style={{ marginTop: 16 }}>
+            <form className="adm-form" action={assignRoleAction}>
               <input type="hidden" name="staffId" value={p.id} />
               <RoleFields roles={manageable} locations={locations} language={s.staff.language} tr={tr} />
               <div><button className="adm-btn ghost">{tr('Add role')}</button></div>
@@ -117,8 +119,8 @@ export default async function StaffDetail({ params, searchParams }: { params: Pr
                   <tr key={e.id}>
                     <td>{fmtDate(e.createdAt, tr.lang)}</td>
                     <td><code>{e.action}</code></td>
-                    <td>{e.actorStaffId ?? '—'}</td>
-                    <td><code>{e.after ? JSON.stringify(e.after) : e.before ? JSON.stringify(e.before) : ''}</code></td>
+                    <td>{e.actorStaffId != null ? (actorNames.get(e.actorStaffId) ?? `#${e.actorStaffId}`) : '—'}</td>
+                    <td><code className="adm-json">{e.after ? JSON.stringify(e.after) : e.before ? JSON.stringify(e.before) : ''}</code></td>
                   </tr>
                 ))}
               </tbody>

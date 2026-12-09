@@ -49,22 +49,23 @@ export default async function NewProductPage({ searchParams }: { searchParams: F
         <p className="adm-sub">{tr('One row per size, colour or type. For a single item, leave the name blank and fill in one row. Empty rows are skipped; more variants can be added after saving.')}</p>
         <label style={{ maxWidth: 320, marginBottom: 16 }}>{tr('What the variants differ by')} <input name="optionName" maxLength={60} placeholder={tr('For example: Size')} /></label>
         <div className="adm-table-wrap">
-          <table className="adm-table">
+          <table className="adm-table adm-var-new">
+            <colgroup><col style={{ width: '40%' }} /><col style={{ width: '22%' }} /><col style={{ width: '22%' }} />{canPrice && <col />}</colgroup>
             <thead><tr><th>{tr('Variant')}</th><th>{tr('SKU')}</th><th>{tr('Barcode')}</th>{canPrice && <th className="adm-num">{tr('Price')}</th>}</tr></thead>
             <tbody>
               {Array.from({ length: ROWS }, (_, i) => (
                 <tr key={i}>
-                  <td><input name="vTitle" maxLength={255} aria-label={tr('Variant {n} name', { n: i + 1 })} placeholder={i === 0 ? tr('For example: Large') : ''} style={{ minWidth: 140 }} /></td>
-                  <td><input name="vSku" maxLength={64} aria-label={tr('Variant {n} SKU', { n: i + 1 })} style={{ width: 150 }} /></td>
-                  <td><input name="vBarcode" maxLength={64} aria-label={tr('Variant {n} barcode', { n: i + 1 })} style={{ width: 160 }} /></td>
-                  {canPrice ? <td className="adm-num"><input name="vPrice" inputMode="decimal" placeholder="0.00" aria-label={tr('Variant {n} price', { n: i + 1 })} style={{ width: 110, textAlign: 'right' }} /></td> : null}
+                  <td><input name="vTitle" maxLength={255} aria-label={tr('Variant {n} name', { n: i + 1 })} placeholder={i === 0 ? tr('For example: Large') : ''} /></td>
+                  <td><input name="vSku" maxLength={64} aria-label={tr('Variant {n} SKU', { n: i + 1 })} /></td>
+                  <td><input name="vBarcode" maxLength={64} aria-label={tr('Variant {n} barcode', { n: i + 1 })} /></td>
+                  {canPrice ? <td className="adm-num"><input name="vPrice" inputMode="decimal" placeholder="0.00" aria-label={tr('Variant {n} price', { n: i + 1 })} style={{ textAlign: 'right' }} /></td> : null}
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
 
-        <div className="adm-row" style={{ marginTop: 16 }}>
+        <div className="adm-row" style={{ marginTop: 16, alignItems: 'flex-end' }}>
           {canPrice ? (
             <label style={{ minWidth: 220 }}>{tr('Status')}
               <select name="status" defaultValue="draft">

@@ -94,7 +94,7 @@ export default async function CustomerReturnPage({ params, searchParams }: { par
                 <tr key={rl.id}>
                   <td>{title}<div className="adm-sub">{sku}{lot && ` · ${tr('lot {lots}', { lots: lot })}`}</div></td>
                   <td className="adm-num">{rl.quantity}</td>
-                  <td className="adm-wrap">{RETURN_REASONS[rl.reason as keyof typeof RETURN_REASONS] ? tr.msg(RETURN_REASONS[rl.reason as keyof typeof RETURN_REASONS]) : rl.reason}</td>
+                  <td>{RETURN_REASONS[rl.reason as keyof typeof RETURN_REASONS] ? tr.msg(RETURN_REASONS[rl.reason as keyof typeof RETURN_REASONS]) : rl.reason}</td>
                   <td>{rl.disposition ? (DISPOSITIONS[rl.disposition as keyof typeof DISPOSITIONS] ? tr.msg(DISPOSITIONS[rl.disposition as keyof typeof DISPOSITIONS]) : rl.disposition) : <span className="adm-muted">{tr('Not checked in yet')}</span>}</td>
                   <td className="adm-num">{money(rl.refundCents)}</td>
                 </tr>

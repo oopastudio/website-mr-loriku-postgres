@@ -7,6 +7,7 @@ import { LogoUpload } from '@/components/portal/LogoUpload.client';
 import { Flash, type FlashParams } from '../../Flash';
 import { NotAllowed } from '../../NotAllowed';
 import { EmptyRows } from '../../EmptyRows';
+import { canAccounts } from '../../access';
 import { staffTr } from '@/lib/i18n/server';
 import { setLogoSetUpAction, staffAddLogoAction, staffRemoveLogoAction } from './actions';
 
@@ -48,14 +49,14 @@ export default async function CustomerLogosPage({ searchParams }: { searchParams
               <tr key={l.id}>
                 <td><a href={l.path} target="_blank" rel="noopener"><img src={l.path} alt={l.name} width={48} height={48} style={{ objectFit: 'contain', background: '#fafafa', borderRadius: 6 }} /></a></td>
                 <td>{l.name}</td>
-                <td>{l.ownerHref ? <a href={l.ownerHref}>{l.owner}</a> : l.owner}</td>
+                <td>{l.ownerHref && canAccounts(s.actor) ? <a href={l.ownerHref}>{l.owner}</a> : l.owner}</td>
                 <td>{day(l.createdAt)}<div className="adm-sub">{l.addedBy === 'staff' ? tr('by staff') : l.addedBy === 'order' ? tr('from an order') : tr('by the customer')}</div></td>
                 <td>{l.setUp ? <span className="adm-pill ok">{tr('Set up')}</span> : <span className="adm-pill warn">{tr('Not set up')}</span>}</td>
                 {edit && (
                   <td style={{ whiteSpace: 'nowrap' }}>
                     <form action={setLogoSetUpAction} style={{ display: 'inline' }}>
                       <input type="hidden" name="id" value={l.id} /><input type="hidden" name="on" value={l.setUp ? 'no' : 'yes'} />
-                      <button className="adm-btn ghost">{l.setUp ? tr('Mark not set up') : tr('Mark set up')}</button>
+                      <button className="adm-btn ghost adm-logo-toggle">{l.setUp ? tr('Mark not set up') : tr('Mark set up')}</button>
                     </form>{' '}
                     <form action={staffRemoveLogoAction} style={{ display: 'inline' }}>
                       <input type="hidden" name="id" value={l.id} />

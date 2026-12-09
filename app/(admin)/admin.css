@@ -416,7 +416,7 @@ a.adm-stat-card:hover { border-color: var(--line-ctl); }
 .adm-table td.adm-num, .adm-table th.adm-num { text-align: right; }
 .adm-neg { color: var(--bad); font-weight: 700; }
 .adm-pos { color: var(--ok); font-weight: 700; }
-.adm-two { display: grid; gap: var(--s5); grid-template-columns: minmax(0, 1.4fr) minmax(320px, 1fr); align-items: start; }
+.adm-two { display: grid; gap: var(--s5); grid-template-columns: minmax(0, 2fr) minmax(320px, 1fr); align-items: start; } /* 2:1 so the table side fits its columns at 1440 (layout audit 9 Dec) */
 @media (max-width: 1100px) { .adm-two { grid-template-columns: minmax(0, 1fr); } }
 /* Bank transfers: the two tables carry forms, so they only sit side by side on very wide screens (QA loop 2026-12-03, L1 F-13) */
 @media (max-width: 1600px) { .adm-two.adm-two-wide { grid-template-columns: minmax(0, 1fr); } }
@@ -777,3 +777,34 @@ a.adm-stat-card:hover { border-color: var(--line-ctl); }
   .adm-set-bar { top: 68px; }
 }
 @media (max-width: 600px) { .adm-set-fields { grid-template-columns: minmax(0, 1fr); } }
+
+/* Layout audit 9 Dec 2026: fixes for tables and rows that were crooked */
+.adm-table .adm-nowrap { white-space: nowrap; }
+.adm-pl-act { display: flex; align-items: center; gap: var(--s2); }
+.adm-pl-act form { margin: 0; }
+.adm-pl-act .adm-icon-btn { color: var(--ink-2); }
+.adm-pl-act .adm-icon-btn:hover { background: var(--hover); color: var(--ink); }
+@media (max-width: 900px) {
+  .adm-board { grid-template-columns: minmax(0, 1fr); }
+  .adm-board .adm-card { min-width: 0; overflow-wrap: anywhere; }
+}
+/* Side-by-side settings fields share rows, so a label that wraps keeps both inputs level */
+@supports (grid-template-rows: subgrid) {
+  .adm-set-fields > label:not(.adm-set-wide):not(.adm-check) { grid-row: span 3; grid-template-rows: subgrid; row-gap: 0; align-content: start; }
+  .adm-set-fields > label:not(.adm-set-wide):not(.adm-check) > :is(input, select) { align-self: end; margin-top: var(--s2); }
+}
+.adm-table tr.adm-mid td { vertical-align: middle; }
+.adm-var-new { table-layout: fixed; }
+.adm-var-new td input { width: 100%; min-width: 0; }
+/* Staff member: cards share a height and their main button sits on the same line */
+.adm-staff-cards > .adm-card { display: flex; flex-direction: column; }
+.adm-staff-cards > .adm-card > form.adm-form:last-child { margin-top: auto; padding-top: var(--s4); }
+/* Customer logos: the set-up toggle keeps one width so Remove lines up down the table */
+.adm .adm-logo-toggle { min-width: 156px; }
+/* Orders: each warning is its own pill and they wrap, so one long list does not widen the Number column */
+.adm-flags { display: flex; flex-wrap: wrap; gap: var(--s1); max-width: 200px; margin-top: var(--s1); white-space: normal; }
+/* Audit details on a staff member wrap instead of stretching the table */
+.adm-table td code.adm-json { white-space: pre-wrap; overflow-wrap: anywhere; display: block; max-width: 520px; }
+.adm-set-help { display: grid; gap: var(--s1); margin-top: var(--s2); font-weight: 400; }
+.adm-table td.adm-when { white-space: normal; }
+.adm-table td.adm-when .adm-sub { max-width: 200px; }

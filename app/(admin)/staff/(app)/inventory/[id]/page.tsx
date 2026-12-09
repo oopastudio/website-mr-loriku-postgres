@@ -104,20 +104,18 @@ export default async function StockItemPage({ params, searchParams }: { params: 
           <h2>{tr('History')}</h2>
           <div className="adm-table-wrap">
             <table className="adm-table">
-              <thead><tr><th>{tr('When')}</th><th>{tr('Reason')}</th><th>{tr('State')}</th><th className="adm-num">{tr('Change')}</th><th className="adm-num">{tr('After')}</th><th>{tr('Lot')}</th><th>{tr('By')}</th></tr></thead>
+              <thead><tr><th>{tr('When')}</th><th>{tr('Reason')}</th><th className="adm-num">{tr('Change')}</th><th className="adm-num">{tr('After')}</th><th>{tr('Lot')}</th></tr></thead>
               <tbody>
                 {history.map(({ e, who, lot }) => (
                   <tr key={e.id}>
-                    <td style={{ whiteSpace: 'nowrap' }}>{fmtDate(e.createdAt, tr.lang)}<div className="adm-sub">{locCode.get(e.locationId)}</div></td>
-                    <td><code>{e.reason}</code>{e.refId && <div className="adm-sub">{e.refId}</div>}{e.note && <div className="adm-sub">{e.note}</div>}</td>
-                    <td>{statusLabel(tr, e.state)}</td>
+                    <td className="adm-when"><span className="adm-nowrap">{fmtDate(e.createdAt, tr.lang)}</span><div className="adm-sub">{[locCode.get(e.locationId), who].filter(Boolean).join(' · ')}</div></td>
+                    <td><code>{e.reason}</code><span className="adm-sub"> · {statusLabel(tr, e.state)}</span>{e.refId && <div className="adm-sub adm-nowrap">{e.refId}</div>}{e.note && <div className="adm-sub">{e.note}</div>}</td>
                     <td className={`adm-num ${e.delta < 0 ? 'adm-neg' : 'adm-pos'}`}>{e.delta > 0 ? '+' : ''}{e.delta}</td>
                     <td className="adm-num">{e.qtyAfter}</td>
                     <td><code>{lot ?? ''}</code></td>
-                    <td>{who ?? '—'}</td>
                   </tr>
                 ))}
-                {!history.length && <EmptyRows cols={7}>{tr('No movements yet.')}</EmptyRows>}
+                {!history.length && <EmptyRows cols={5}>{tr('No movements yet.')}</EmptyRows>}
               </tbody>
             </table>
           </div>

@@ -70,7 +70,7 @@ export default async function DocketPage({ params, searchParams }: { params: Pro
             <tbody>
               {data.lines.map(({ dl, l, lotCodes }) => (
                 <tr key={dl.id}>
-                  <td>{l.title}<div className="adm-sub">{l.sku}</div></td>
+                  <td className="adm-wrap">{l.title}<div className="adm-sub">{l.sku}</div></td>
                   <td className="adm-num">{dl.quantity}</td>
                   <td>{lotCodes.length ? lotCodes.map((c) => <code key={c}>{c} </code>) : <span className="adm-muted">{d.status === 'draft' ? tr('Chosen at dispatch') : '—'}</span>}</td>
                   {delivered && <td>{dl.exceptionType ? <><span className="adm-pill bad">{dl.exceptionQuantity} {tr.msg(EXCEPTION[dl.exceptionType]?.toLowerCase() ?? dl.exceptionType)}</span>{dl.note && <div className="adm-sub">{dl.note}</div>}</> : <span className="adm-pill ok">{tr('Received')}</span>}</td>}

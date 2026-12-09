@@ -88,7 +88,7 @@ export default async function InsightsPage({ searchParams }: { searchParams: Pro
         <div className="adm-card"><SalesChart points={data.series.points} unit={data.series.unit} tr={tr} /></div>
       </section>
 
-      <div className="adm-two">
+      <div className="adm-two adm-two-wide">
         <section className="adm-section">
           <h2 className="adm-section-label">{tr('Best sellers')}</h2>
           <div className="adm-table-wrap">

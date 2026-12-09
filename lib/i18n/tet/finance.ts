@@ -243,6 +243,7 @@ export const finance: Record<string, string> = {
   Closed: 'Taka ona',
   Reopened: 'Loke fali ona',
   'Close {month}': 'Taka {month}',
+  'Close month': 'Taka fulan',
   'Reason to reopen': 'Razaun atu loke fali',
   Reopen: 'Loke fali',
   // Closing month messages

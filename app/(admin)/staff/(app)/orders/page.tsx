@@ -52,13 +52,13 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
       </form>
       <div className="adm-table-wrap">
         <table className="adm-table">
-          <thead><tr><th>{tr('Number')}</th><th>{tr('When')}</th><th>{tr('Till or channel')}</th><th>{tr('Staff')}</th><th>{tr('Customer')}</th>{seesMoney && <><th className="adm-num">{tr('Total')}</th><th>{tr('Payment')}</th></>}<th>{tr('Fulfilment')}</th><th>{tr('Status')}</th></tr></thead>
+          <thead><tr><th>{tr('Number')}</th><th>{tr('When')}</th><th>{tr('Till or channel')}</th><th>{tr('Customer')}</th>{seesMoney && <><th className="adm-num">{tr('Total')}</th><th>{tr('Payment')}</th></>}<th>{tr('Fulfilment')}</th><th>{tr('Status')}</th></tr></thead>
           <tbody>
             {list.map(({ o, by, till }) => (
               <tr key={o.id}>
-                <td style={{ whiteSpace: 'nowrap' }}><a href={`/staff/orders/${o.id}`}>{o.number}</a>{o.flags.length > 0 && <div><span className="adm-pill bad">{o.flags.map((f) => statusLabel(tr, f)).join(', ')}</span></div>}</td>
+                <td style={{ whiteSpace: 'nowrap' }}><a href={`/staff/orders/${o.id}`}>{o.number}</a>{o.flags.length > 0 && <div className="adm-flags">{o.flags.map((f) => <span key={f} className="adm-pill bad">{statusLabel(tr, f)}</span>)}</div>}</td>
                 <td style={{ whiteSpace: 'nowrap' }}>{fmtDate(o.createdAt, tr.lang)}{o.offline && <div className="adm-sub">{tr('made offline')}</div>}</td>
-                <td>{o.channel === 'till' ? till : (CHANNELS[o.channel] ? tr.msg(CHANNELS[o.channel]) : o.channel)}</td><td>{by}</td><td>{o.customerName ?? (contact.phone ? o.customerPhone : null) ?? <span className="adm-muted">{tr('Walk-in')}</span>}</td>
+                <td>{o.channel === 'till' ? till : (CHANNELS[o.channel] ? tr.msg(CHANNELS[o.channel]) : o.channel)}{by && <div className="adm-sub">{by}</div>}</td><td>{o.customerName ?? (contact.phone ? o.customerPhone : null) ?? <span className="adm-muted">{tr('Walk-in')}</span>}</td>
                 {seesMoney && <>
                   <td className="adm-num">{money(o.totalCents)}</td>
                   <td><span className={`adm-pill ${o.paymentStatus === 'paid' ? 'ok' : o.paymentStatus.includes('refund') ? '' : 'warn'}`}>{statusLabel(tr, o.paymentStatus)}</span></td>
@@ -67,7 +67,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                 <td>{o.status === 'cancelled' ? <span className="adm-pill bad">{tr('voided')}</span> : tr.msg(o.status)}</td>
               </tr>
             ))}
-            {!list.length && <EmptyRows cols={9}>{tr('No sales yet. They appear here as tills sync.')}</EmptyRows>}
+            {!list.length && <EmptyRows cols={seesMoney ? 8 : 6}>{tr('No sales yet. They appear here as tills sync.')}</EmptyRows>}
           </tbody>
         </table>
       </div>

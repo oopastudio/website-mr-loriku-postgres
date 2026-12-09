@@ -62,7 +62,7 @@ export default async function PriceListPage({ params, searchParams }: { params: 
           <p className="adm-muted">{tr('Clear a price and save to remove it. Add the same item again with a higher minimum quantity for a quantity break.')}</p>
           <div className="adm-table-wrap">
             <table className="adm-table">
-              <thead><tr><th>{tr('Item')}</th><th className="adm-num">{tr('From qty')}</th><th className="adm-num">{tr('Shop price')}</th><th>{tr('List price ($)')}</th><th /></tr></thead>
+              <thead><tr><th>{tr('Item')}</th><th className="adm-num">{tr('From qty')}</th><th className="adm-num">{tr('Shop price')}</th><th>{tr('List price ($)')}</th></tr></thead>
               <tbody>
                 {sorted.map((i) => {
                   const n = names.get(i.variantId);
@@ -72,22 +72,22 @@ export default async function PriceListPage({ params, searchParams }: { params: 
                       <td className="adm-num">{i.minQty}</td>
                       <td className="adm-num">{n ? money(shopPrice(n)) : ''}</td>
                       <td>
+                        <div className="adm-pl-act">
                         <form action={setPriceListItemAction} className="adm-row" style={{ flexWrap: 'nowrap' }}>
                           <input type="hidden" name="priceListId" value={id} /><input type="hidden" name="variantId" value={i.variantId} /><input type="hidden" name="minQty" value={i.minQty} />
                           <input name="price" inputMode="decimal" defaultValue={plain(i.priceCents)} aria-label={tr('List price in dollars')} style={{ width: 96 }} />
-                          <button className="adm-btn small">{tr('Save')}</button>
+                          <button className="adm-btn">{tr('Save')}</button>
                         </form>
-                      </td>
-                      <td>
                         <form action={removePriceListItemAction}>
                           <input type="hidden" name="priceListId" value={id} /><input type="hidden" name="variantId" value={i.variantId} /><input type="hidden" name="minQty" value={i.minQty} />
-                          <button className="adm-btn ghost small">{tr('Remove')}</button>
+                          <button className="adm-icon-btn" aria-label={tr('Remove')} title={tr('Remove')}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6" /></svg></button>
                         </form>
+                        </div>
                       </td>
                     </tr>
                   );
                 })}
-                {!sorted.length && <EmptyRows cols={5}>{tr('No prices yet. Find an item below to add one.')}</EmptyRows>}
+                {!sorted.length && <EmptyRows cols={4}>{tr('No prices yet. Find an item below to add one.')}</EmptyRows>}
               </tbody>
             </table>
           </div>

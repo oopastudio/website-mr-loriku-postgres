@@ -71,16 +71,16 @@ export default async function PeriodsPage({ searchParams }: { searchParams: Prom
               const r = byPeriod.get(p);
               const closed = r?.status === 'closed';
               return (
-                <tr key={p}>
+                <tr key={p} className="adm-mid">
                   <td>{label(p)}</td>
                   <td>{closed ? <><span className="adm-pill ok">{tr('Closed')}</span> <span className="adm-sub">{fmtDate(r!.closedAt, tr.lang)}</span></> : r?.status === 'reopened' ? <><span className="adm-pill warn">{tr('Reopened')}</span> <span className="adm-sub">{r.reopenReason}</span></> : <span className="adm-pill">{tr('Open')}</span>}</td>
                   <td style={{ textAlign: 'right' }}>
-                    {!closed && <a className="adm-btn small" href={`/staff/finance/periods?confirm=${p}`}>{tr('Close {month}', { month: label(p) })}</a>}
+                    {!closed && <a className="adm-btn" href={`/staff/finance/periods?confirm=${p}`} aria-label={tr('Close {month}', { month: label(p) })}>{tr('Close month')}</a>}
                     {closed && owner && (
                       <form action={reopenPeriodAction} className="adm-row" style={{ justifyContent: 'flex-end', flexWrap: 'nowrap' }}>
                         <input type="hidden" name="period" value={p} />
                         <input name="reason" placeholder={tr('Reason to reopen')} required style={{ width: 200 }} aria-label={tr('Reason to reopen')} />
-                        <button className="adm-btn ghost small">{tr('Reopen')}</button>
+                        <button className="adm-btn ghost">{tr('Reopen')}</button>
                       </form>
                     )}
                   </td>
