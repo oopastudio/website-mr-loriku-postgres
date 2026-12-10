@@ -13,7 +13,7 @@ export function affectedRows(result: unknown): number {
 
 /**
  * postgres-js options shared by the site and the scripts. bigint (count(*), sum() of integers) and numeric
- * come back as JS numbers rather than strings, as they did from MySQL; every amount in this app is in cents
+ * come back as JS numbers rather than strings, as the app expects; every amount in this app is in cents
  * and far below 2^53. Sessions run in UTC so now() agrees with the UTC times the app reads and writes.
  */
 export const pgOptions = {

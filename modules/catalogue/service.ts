@@ -68,7 +68,7 @@ function cleanBarcode(barcode: string | null | undefined) {
 
 async function barcodeFree(tx: Tx, code: string | null, variantId?: number) {
   if (!code) return;
-  const [dupe] = await tx.select({ id: variants.id }).from(variants).where(and(eq(variants.barcode, code), variantId ? ne(variants.id, variantId) : undefined));
+  const [dupe] = await tx.select({ id: variants.id }).from(variants).where(and(sql`lower(${variants.barcode}) = lower(${code})`, variantId ? ne(variants.id, variantId) : undefined));
   if (dupe) throw new CatalogueError('Another variant already uses that barcode.');
 }
 
@@ -80,7 +80,7 @@ function cleanSku(sku: string | null | undefined) {
 
 async function skuFree(tx: Tx, sku: string | null, variantId?: number) {
   if (!sku) return;
-  const [dupe] = await tx.select({ id: variants.id }).from(variants).where(and(eq(variants.sku, sku), variantId ? ne(variants.id, variantId) : undefined)).limit(1);
+  const [dupe] = await tx.select({ id: variants.id }).from(variants).where(and(sql`lower(${variants.sku}) = lower(${sku})`, variantId ? ne(variants.id, variantId) : undefined)).limit(1);
   if (dupe) throw new CatalogueError(`Another variant already uses SKU ${sku}.`);
 }
 

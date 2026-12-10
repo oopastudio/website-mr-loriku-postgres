@@ -70,7 +70,7 @@ export async function generateSlots(actor: Actor, p: SlotPlan) {
   });
   if (!rows.length) fail('Those dates and times make no slots.');
   return withOrg(async (tx) => {
-    // INSERT IGNORE skips slots that already exist; affectedRows counts only the new ones
+    // ON CONFLICT DO NOTHING skips slots that already exist; affectedRows counts only the new ones
     const made = affectedRows(await tx.insert(pickupSlots).values(rows.map((r) => ({ organisationId: actor.organisationId, locationId: p.locationId, capacity: p.capacity, ...r }))).onConflictDoNothing());
     await writeAudit(tx, { organisationId: actor.organisationId, action: 'slots.generate', actorStaffId: actor.staffId, entityType: 'location', entityId: p.locationId, after: { ...p, created: made } });
     return made;

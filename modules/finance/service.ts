@@ -111,7 +111,7 @@ export function parseStatement(csv: string): StatementLine[] {
     if (!postedOn) { bad.push(`row ${row} (date “${rawDate}”, expected day/month/year)`); return; }
     if (postedOn > tomorrow) { bad.push(`row ${row} (date “${rawDate}” is in the future)`); return; } // (QA loop 2026-12-03, L1 F-17)
     if (postedOn < floor) { bad.push(`row ${row} (date “${rawDate}” is more than a year ago)`); return; } // the payments' floor (QA loop 2026-12-03, TF2-9)
-    out.push({ postedOn, description: (r[desc] ?? '').trim(), reference: ref >= 0 ? r[ref]?.trim() || null : null, amountCents: cents });
+    out.push({ postedOn, description: (r[desc] ?? '').trim(), reference: ref >= 0 ? r[ref]?.trim().slice(0, 200) || null : null, amountCents: cents });
   });
   if (bad.length) throw new FinanceError(`Nothing was imported. Check these rows and import again: ${bad.slice(0, 5).join('; ')}${bad.length > 5 ? ` and ${bad.length - 5} more` : ''}.`);
   return out;
@@ -172,7 +172,7 @@ function toIsoDate(s: string): string | null {
 
 export async function importStatement(actor: Actor, input: { account: string; fileName: string; csv: string }, ctx: { ip?: string | null } = {}) {
   requirePermission(actor, 'bank.match');
-  const account = input.account.trim() || 'Bank';
+  const account = input.account.trim().slice(0, 60) || 'Bank';
   const lines = parseStatement(input.csv);
   return withOrg(async (tx) => {
     const [imp] = await tx.insert(bankImports).values({ organisationId: actor.organisationId, account, fileName: input.fileName.slice(0, 255), lines: lines.length, newLines: 0, importedBy: actor.staffId }).returning();

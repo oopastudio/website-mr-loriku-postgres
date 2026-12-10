@@ -1,0 +1,2 @@
+ALTER TABLE "supplier_bills" DROP CONSTRAINT "supplier_bills_ref_unique";--> statement-breakpoint
+CREATE UNIQUE INDEX "supplier_bills_ref_unique" ON "supplier_bills" USING btree ("organisation_id","supplier_id","kind",lower("supplier_ref"));

@@ -216,7 +216,8 @@ export async function exportCustomerData(accountId: number) {
     data.addresses = await tx.select().from(companyAddresses).where(eq(companyAddresses.accountId, accountId));
     data.consents = await tx.select().from(consents).where(eq(consents.accountId, accountId));
     data.savedItems = (await tx.select({ items: savedLists.items }).from(savedLists).where(eq(savedLists.accountId, accountId)))[0]?.items ?? [];
-    data.orders = rowsOf(await tx.execute(sql`select number, created_at, status, payment_status, fulfilment_status, total_cents from orders where account_id = ${accountId} order by id`));
+    data.orders = rowsOf<{ created_at: string }>(await tx.execute(sql`select number, created_at, status, payment_status, fulfilment_status, total_cents from orders where account_id = ${accountId} order by id`))
+      .map((o) => ({ ...o, created_at: new Date(o.created_at).toISOString() }));
     return data;
   });
 }

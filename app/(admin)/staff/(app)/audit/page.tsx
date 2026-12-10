@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { and, desc, eq, inArray, like, lt, type SQL } from 'drizzle-orm';
+import { and, desc, eq, ilike, inArray, lt, type SQL } from 'drizzle-orm';
 import { requireStaff } from '@/lib/auth/staff';
 import { withOrg } from '@/lib/db/client';
 import { auditEvents } from '@/lib/audit/schema';
@@ -20,7 +20,7 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
   if (!can(s.actor, 'audit.view')) return <NotAllowed />;
   const { action, before } = await searchParams;
   const where: SQL[] = [];
-  if (action) where.push(like(auditEvents.action, `${action.replace(/[%_]/g, '')}%`));
+  if (action) where.push(ilike(auditEvents.action, `${action.replace(/[%_]/g, '')}%`));
   if (before && /^\d+$/.test(before)) where.push(lt(auditEvents.id, Number(before)));
   const rows = await withOrg(
     (tx) => tx.select({ e: auditEvents, actor: staff.name }).from(auditEvents).leftJoin(staff, eq(staff.id, auditEvents.actorStaffId)).where(where.length ? and(...where) : undefined).orderBy(desc(auditEvents.id)).limit(PAGE),

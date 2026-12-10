@@ -71,7 +71,7 @@ export async function exceptionDigest(tx: Tx, organisationId: number, day: strin
     select s.name, sum(ol.discount_cents) as disc, sum(ol.unit_price_cents * ol.quantity) as gross
     from orders o join order_lines ol on ol.order_id = o.id join staff s on s.id = o.staff_id
     where o.training = false and DATE(o.created_at + interval '9 hours') = ${day} and o.status <> 'cancelled'
-    group by s.name having sum(ol.discount_cents) * 100 > ${pct} * sum(ol.unit_price_cents * ol.quantity)`));
+    group by s.name having sum(ol.discount_cents) * 100 > ${pct}::numeric * sum(ol.unit_price_cents * ol.quantity)`));
   const voids = rowsOf<{ name: string; n: number }>(await tx.execute(sql`
     select s.name, count(*) as n from orders o join staff s on s.id = o.staff_id
     where o.training = false and o.status = 'cancelled' and DATE(o.cancelled_at + interval '9 hours') = ${day} group by s.name`));

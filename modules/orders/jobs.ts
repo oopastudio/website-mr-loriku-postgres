@@ -3,7 +3,7 @@
 // scheduled. Names-only jobs start approved. Status changes are customisation.update_status
 // (Owner, Manager, Logistics). Job cost = machine time × hourly rate + materials.
 
-import { and, asc, eq, inArray } from 'drizzle-orm';
+import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { writeAudit } from '@/lib/audit';
 import { randomToken, sha256 } from '@/lib/crypto';
 import { serviceVariants } from '@/lib/embroidery';
@@ -161,7 +161,7 @@ export async function updateJob(actor: Actor, jobId: number, input: JobUpdate) {
 /** The board: every job not done or cancelled (plus the last week's finished ones), with its order and names. */
 export async function jobBoard(tx: Tx) {
   const jobs = await tx.select({ j: customisationJobs, number: orders.number, customer: orders.customerName }).from(customisationJobs).innerJoin(orders, eq(orders.id, customisationJobs.orderId))
-    .orderBy(asc(customisationJobs.dueOn), asc(customisationJobs.id));
+    .orderBy(sql`${customisationJobs.dueOn} asc nulls first`, asc(customisationJobs.id)); // jobs with no due date first, as before
   const ids = jobs.map((x) => x.j.id);
   const lines = ids.length ? await tx.select({ jobId: orderLines.jobId, title: orderLines.title, quantity: orderLines.quantity, names: orderLines.names }).from(orderLines).where(inArray(orderLines.jobId, ids)) : [];
   const rate = await settingNumber(tx, 'machine_hourly_rate_cents', 1500);

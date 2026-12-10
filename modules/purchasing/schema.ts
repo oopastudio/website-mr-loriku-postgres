@@ -1,4 +1,5 @@
-import { bigint, bigserial, boolean, date, timestamp, index, integer, jsonb, numeric, pgTable, primaryKey, text, unique, varchar } from 'drizzle-orm/pg-core';
+import { uniqueIndex, bigint, bigserial, boolean, date, timestamp, index, integer, jsonb, numeric, pgTable, primaryKey, text, unique, varchar } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
 
 // Purchasing, transfers and costing (spec section 7, section 12 phase 2): suppliers, multi-currency
 // purchase orders, receiving on transfers, landed costs, supplier bills and payments, returns to supplier
@@ -244,7 +245,7 @@ export const supplierBills = pgTable(
     createdBy: bigint('created_by', { mode: 'number' }).notNull(),
     createdAt: ts('created_at').notNull().defaultNow(),
   },
-  (t) => [unique('supplier_bills_org_number_unique').on(t.organisationId, t.number), unique('supplier_bills_ref_unique').on(t.organisationId, t.supplierId, t.kind, t.supplierRef), index('supplier_bills_status_idx').on(t.status, t.dueDate)],
+  (t) => [unique('supplier_bills_org_number_unique').on(t.organisationId, t.number), uniqueIndex('supplier_bills_ref_unique').on(t.organisationId, t.supplierId, t.kind, sql`lower(${t.supplierRef})`) /* INV-001 and inv-001 are the same bill */, index('supplier_bills_status_idx').on(t.status, t.dueDate)],
 );
 
 export const supplierBillLines = pgTable(

@@ -98,8 +98,8 @@ export async function journal(tx: Tx, from: string, to: string): Promise<Journal
   // The money is what the return actually paid back (capped by what was paid), not the value of its lines (29 Nov test, R2-M1).
   for (const r of await q<{ day: string; number: string; refund_to: string; on_account: boolean; refund: number; tax: number; cost: number }>(tx, sql`
     select to_char(r.closed_at + interval '9 hours', 'YYYY-MM-DD') as day, r.number, r.refund_to, bool_or(${onAccount}) as on_account, max(r.refund_cents) as refund,
-      sum(round(ol.tax_cents * rl.quantity / ol.quantity)) as tax,
-      sum(case when rl.disposition in ('restocked', 'damaged') then round(ol.cost_cents * rl.quantity / ol.quantity) else 0 end) as cost
+      sum(round(ol.tax_cents * rl.quantity / ol.quantity::numeric)) as tax,
+      sum(case when rl.disposition in ('restocked', 'damaged') then round(ol.cost_cents * rl.quantity / ol.quantity::numeric) else 0 end) as cost
     from returns r join return_lines rl on rl.return_id = r.id join order_lines ol on ol.id = rl.order_line_id join orders o on o.id = r.order_id
     where r.status = 'closed' and o.training = false and DATE(r.closed_at + interval '9 hours') ${range} group by r.id, 1, 2, 3`)) {
     const refund = r.on_account ? 0 : Number(r.refund), tax = refund ? Math.min(Number(r.tax), refund) : 0;

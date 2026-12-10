@@ -209,6 +209,8 @@ describe('supplier bills, three-way match and exchange gain or loss', () => {
     expect(allocs.reduce((n, a) => n + a.costedUsdCents, 0)).toBe(ok.costedUsdCents);
     expect(allocs.reduce((n, a) => n + a.fxGainCents, 0)).toBe(ok.costedUsdCents - 690);
     await expect(createBill(accountant, { supplierId: supplier.id, poId: po.id, supplierRef: ok.supplierRef, billDate: today, lines: [], extras: [{ description: 'x', amount: 1 }] })).rejects.toThrow(/already recorded/);
+    // The same reference in other letter case is the same bill (MySQL compared them case-insensitively too)
+    await expect(createBill(accountant, { supplierId: supplier.id, poId: po.id, supplierRef: ok.supplierRef.toLowerCase(), billDate: today, lines: [], extras: [{ description: 'x', amount: 1 }] })).rejects.toThrow(/already recorded/);
     await expect(createBill(sales, { supplierId: supplier.id, supplierRef: 'X', billDate: today, lines: [{ quantity: 1, unitCost: 1 }] })).rejects.toBeInstanceOf(PermissionDenied);
     const aged = await withOrg((tx) => agedPayables(tx), ORG);
     expect(aged.find((a) => a.code === supplier.code)).toBeUndefined(); // all paid
