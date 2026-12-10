@@ -99,7 +99,7 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
     const p = d.product;
     const ci = colourIndex(p);
     const v = p.variants.find((x) => x.id === variant) ?? p.variants.find((x) => x.available);
-    setChosen((c) => [...c, p]);
+    setChosen((c) => [p, ...c]); // newest on top (Han, 10 Dec 2026)
     if (ci >= 0 && v) setColour((c) => ({ ...c, [p.handle]: v.options[ci] }));
     if (variant && v?.id === variant && v.available) setQty((x) => ({ ...x, [v.id]: x[v.id] || start.qty || 1 }));
     setQ('');
@@ -127,6 +127,13 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
     if (start.product) void loadProduct(start.product, start.variant);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // (Han, 10 Dec 2026) Popular items to pick from before searching
+  const [picks, setPicks] = useState<EmbProductHit[]>([]);
+  useEffect(() => {
+    if (kind !== 'store' || picks.length) return;
+    fetch('/api/embroidery/products?recommended=1').then((r) => r.json()).then((d) => setPicks(Array.isArray(d.hits) ? d.hits : [])).catch(() => {});
+  }, [kind, picks.length]);
 
   useEffect(() => {
     if (q.trim().length < 2) return setHits([]);
@@ -662,6 +669,7 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
               )}
               {q.trim().length >= 2 && !searching && !hits.length && <p className="ml-acct__hint">No embroiderable items match “{q.trim()}”.</p>}
 
+
               {chosen.map((p) => {
                 const ci = colourIndex(p);
                 const colours = ci >= 0 ? [...new Set(p.variants.map((v) => v.options[ci]))] : [];
@@ -674,13 +682,14 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
                       <h3>{p.title}</h3>
                       <button type="button" className="ml-emb__link" onClick={() => { loaded.current.delete(p.handle); setChosen((c) => c.filter((x) => x.handle !== p.handle)); setQty((x) => { const y = { ...x }; p.variants.forEach((v) => delete y[v.id]); return y; }); }}>Remove</button>
                     </header>
-                    {colours.length > 1 && (
-                      <div className="ml-acct__field">
-                        <label htmlFor={`emb-c-${p.handle}`}>{p.options[ci]}</label>
-                        {/* (Han, 3 Dec 2026) the site's own dropdown, not the system menu */}
-                        <Select id={`emb-c-${p.handle}`} value={colour[p.handle] ?? ''} options={colours.map((c) => ({ value: c, label: c }))} onChange={(v) => setColour((c) => ({ ...c, [p.handle]: v }))} />
-                      </div>
-                    )}
+                    {/* (Han, 3 Dec 2026) the site's own dropdown, not the system menu. (Han, 10 Dec 2026) an item in one colour
+                        still shows it, greyed out, so every item reads the same */}
+                    <div className="ml-acct__field">
+                      <label htmlFor={`emb-c-${p.handle}`}>{ci >= 0 ? p.options[ci] : 'Colour'}</label>
+                      {colours.length > 1
+                        ? <Select id={`emb-c-${p.handle}`} value={colour[p.handle] ?? ''} options={colours.map((c) => ({ value: c, label: c }))} onChange={(v) => setColour((c) => ({ ...c, [p.handle]: v }))} />
+                        : <Select id={`emb-c-${p.handle}`} disabled value="one" options={[{ value: 'one', label: colours[0] ?? 'One colour only' }]} onChange={() => {}} />}
+                    </div>
                     {/* (Han, 3 Dec 2026: friendlier embroidery flow) a box for each size in stock; sold-out sizes on one line */}
                     {shown.some((v) => v.available) && <div className="ml-emb__sizes">
                       {shown.filter((v) => v.available).map((v) => (
@@ -697,6 +706,25 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
                   </article>
                 );
               })}
+              {q.trim().length < 2 && picks.length > 0 && !chosen.length && (
+                <section className="ml-emb__picks" aria-labelledby="emb-picks-title">
+                  <h3 id="emb-picks-title">Popular for embroidery</h3>
+                  <ul>
+                    {picks.map((h) => {
+                      const on = chosen.some((p) => p.handle === h.handle);
+                      return (
+                        <li key={h.handle}>
+                          <button type="button" onClick={() => void loadProduct(h.handle)} disabled={on} aria-pressed={on}>
+                            <span className="ml-emb__pick-img">{h.image ? <img src={img(h.image, 360)!} alt="" width={180} height={180} loading="lazy" /> : null}</span>
+                            <span className="ml-emb__pick-title">{h.title}</span>
+                            <span className="ml-emb__pick-foot"><small>from {money(h.from)}</small><b>{on ? 'Added' : 'Add'}</b></span>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </section>
+              )}
             </div>
           )}
 

@@ -8,6 +8,7 @@ import type { Product } from '@/lib/types';
 
 const cents = (p: string | null | undefined) => (p ? Math.round(parseFloat(p) * 100) : 0);
 const image = (p: Product) => p.images[0]?.src ?? null;
+const RECOMMENDED = ['polo', 'hi vis polo', 'work shirt', 'chef jacket', 'scrub top', 'softshell jacket', 'hoodie', 'cap', 'vest'];
 
 export type EmbProductHit = { handle: string; title: string; image: string | null; from: number };
 export type EmbProduct = EmbProductHit & {
@@ -43,6 +44,22 @@ export function GET(req: Request) {
       })),
     };
     return NextResponse.json({ ok: true, product: body });
+  }
+  // (Han, 10 Dec 2026) Suggestions shown before the customer searches: the first item that can be embroidered for each
+  // of the garments people bring us most, one of each kind
+  if (url.searchParams.get('recommended')) {
+    const seen = new Set<string>();
+    const hits: EmbProductHit[] = [];
+    for (const term of RECOMMENDED) {
+      // The cheapest of the closest few matches: an everyday garment rather than a specialist one
+      const near = searchProducts(term).filter((x) => canEmbroider(x) && !seen.has(x.handle) && !/\b(pants?|trousers?|shorts)\b/i.test(x.title)).slice(0, 6);
+      const p = near.sort((a, b) => Math.min(...a.variants.map((v) => cents(v.price))) - Math.min(...b.variants.map((v) => cents(v.price))))[0];
+      if (!p) continue;
+      seen.add(p.handle);
+      hits.push({ handle: p.handle, title: p.title, image: image(p), from: Math.min(...p.variants.map((v) => cents(v.price))) });
+      if (hits.length >= 8) break;
+    }
+    return NextResponse.json({ ok: true, hits });
   }
   const q = (url.searchParams.get('q') ?? '').slice(0, 80);
   const hits: EmbProductHit[] = searchProducts(q)

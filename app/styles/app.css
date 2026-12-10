@@ -348,6 +348,8 @@ body .facets.facets--horizontal.facets-controls-wrapper { position: static !impo
 .ml-select { position: relative; width: 100%; }
 .ml-select__trigger { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 48px; padding: 12px 16px; border: 1px solid #c9c9c9; border-radius: 8px; background: #fff; color: #111; font: inherit; font-size: 1rem; line-height: 1.25; text-align: left; cursor: pointer; }
 .ml-select__trigger:hover { border-color: #111; }
+.ml-select__trigger:disabled { background: #f5f5f5; border-color: #e0e0e0; color: #555; cursor: not-allowed; }
+.ml-select__trigger:disabled .ml-select__chevron { opacity: .35; }
 .ml-select__trigger:focus-visible, .ml-select.is-open .ml-select__trigger { outline: none; border-color: #111; box-shadow: 0 0 0 1px #111; }
 .ml-select__value { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ml-select__chevron { flex: none; transition: transform .2s ease; }

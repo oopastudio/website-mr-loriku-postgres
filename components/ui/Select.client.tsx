@@ -10,8 +10,10 @@ import { Check, ChevronDown } from 'lucide-react';
 
 export type SelectOption = { value: string; label: string };
 
-export function Select({ id, value, options, onChange, name, className = '' }: {
+export function Select({ id, value, options, onChange, name, className = '', disabled = false }: {
   id?: string;
+  /** Shown but can't be opened, e.g. an item that only comes in one colour */
+  disabled?: boolean;
   value: string;
   options: SelectOption[];
   onChange: (value: string) => void;
@@ -80,9 +82,9 @@ export function Select({ id, value, options, onChange, name, className = '' }: {
   };
 
   return (
-    <div ref={root} className={`ml-select${open ? ' is-open' : ''}${up ? ' is-up' : ''} ${className}`.trim()}>
+    <div ref={root} className={`ml-select${open ? ' is-open' : ''}${up ? ' is-up' : ''}${disabled ? ' is-disabled' : ''} ${className}`.trim()}>
       <button id={base} type="button" className="ml-select__trigger" role="combobox" aria-haspopup="listbox" aria-expanded={open} aria-controls={listId}
-        aria-activedescendant={open ? optId(active) : undefined} onClick={() => (open ? setOpen(false) : show())} onKeyDown={onKey}>
+        aria-activedescendant={open ? optId(active) : undefined} disabled={disabled} onClick={() => (open ? setOpen(false) : show())} onKeyDown={onKey}>
         <span className="ml-select__value">{options[selected]?.label ?? ''}</span>
         <ChevronDown className="ml-select__chevron" size={16} strokeWidth={2} aria-hidden="true" />
       </button>
