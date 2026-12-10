@@ -19,7 +19,7 @@ let setup: { lookback: number; safety: number; cover: number };
 
 async function sell(units: number) {
   await withOrg(async (tx) => {
-    const [o] = await tx.insert(orders).values({ organisationId: ORG, number: `RT-${uid()}`, clientId: randomUUID(), createdAt: new Date(), channel: 'till', locationId: shop, subtotalCents: units * 1000, totalCents: units * 1000, status: 'completed' }).$returningId();
+    const [o] = await tx.insert(orders).values({ organisationId: ORG, number: `RT-${uid()}`, clientId: randomUUID(), createdAt: new Date(), channel: 'till', locationId: shop, subtotalCents: units * 1000, totalCents: units * 1000, status: 'completed' }).returning();
     await tx.insert(orderLines).values({ organisationId: ORG, orderId: o.id, position: 1, stockItemId: item, title: 'Reorder test item', quantity: units, unitPriceCents: 1000, totalCents: units * 1000 });
   }, ORG);
 }
@@ -28,7 +28,7 @@ const refresh = () => withOrg((tx) => refreshSuggestions(tx, ORG), ORG);
 
 beforeAll(async () => {
   [owner, logistics, cashier] = await Promise.all((['owner', 'logistics', 'cashier'] as const).map(seededActor));
-  [{ id: shop }] = await withOrg((tx) => tx.insert(locations).values({ organisationId: ORG, code: `R${uid().slice(0, 4).toUpperCase()}-01`, name: 'Reorder test shop', type: 'shop' }).$returningId(), ORG);
+  [{ id: shop }] = await withOrg((tx) => tx.insert(locations).values({ organisationId: ORG, code: `R${uid().slice(0, 4).toUpperCase()}-01`, name: 'Reorder test shop', type: 'shop' }).returning(), ORG);
   [{ id: item }] = await withOrg((tx) => tx.select({ id: stockItems.id }).from(stockItems).where(eq(stockItems.tracked, true)).limit(1).offset(55), ORG);
   const supplier = await createSupplier(owner, { name: `Reorder supplier ${uid()}`, country: 'ID', defaultCurrency: 'USD', termsDays: 30, leadTimeDays: 30 });
   await setSupplierItem(owner, supplier.id, { stockItemId: item, casePack: 6, minOrder: 6, leadTimeDays: 10, preferred: true });

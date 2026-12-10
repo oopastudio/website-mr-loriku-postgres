@@ -26,8 +26,9 @@ export class FinanceError extends Error {
 /** A deadlock or lock wait: two tabs (or a double click) saving the same bank line or payment at once. The
  *  database rolled one back; the page says so instead of crashing (QA loop 2026-12-03, L1 F-5). */
 export function isLockConflict(e: unknown): boolean {
-  for (let x = e as { code?: string; errno?: number; cause?: unknown } | undefined, i = 0; x && i < 4; x = x.cause as typeof x, i++) {
-    if (x.code === 'ER_LOCK_DEADLOCK' || x.code === 'ER_LOCK_WAIT_TIMEOUT' || x.errno === 1213 || x.errno === 1205) return true;
+  // Postgres codes: 40P01 deadlock, 40001 serialization failure, 55P03 lock not available (lock wait timeout)
+  for (let x = e as { code?: string; cause?: unknown } | undefined, i = 0; x && i < 4; x = x.cause as typeof x, i++) {
+    if (x.code === '40P01' || x.code === '40001' || x.code === '55P03') return true;
   }
   return false;
 }
@@ -51,7 +52,7 @@ export async function closePeriod(actor: Actor, period: string, ctx: { ip?: stri
     const [existing] = await tx.select().from(periodLocks).where(eq(periodLocks.period, period));
     if (existing?.status === 'closed') return existing;
     await tx.insert(periodLocks).values({ organisationId: actor.organisationId, period, closedBy: actor.staffId })
-      .onDuplicateKeyUpdate({ set: { status: 'closed', closedBy: actor.staffId, closedAt: new Date(), reopenedBy: null, reopenedAt: null, reopenReason: null } });
+      .onConflictDoUpdate({ target: [periodLocks.organisationId, periodLocks.period], set: { status: 'closed', closedBy: actor.staffId, closedAt: new Date(), reopenedBy: null, reopenedAt: null, reopenReason: null } });
     const [row] = await tx.select().from(periodLocks).where(and(eq(periodLocks.organisationId, actor.organisationId), eq(periodLocks.period, period)));
     await writeAudit(tx, { organisationId: actor.organisationId, action: 'period.close', actorStaffId: actor.staffId, entityType: 'period', entityId: period, ip: ctx.ip });
     return row;
@@ -174,7 +175,7 @@ export async function importStatement(actor: Actor, input: { account: string; fi
   const account = input.account.trim() || 'Bank';
   const lines = parseStatement(input.csv);
   return withOrg(async (tx) => {
-    const [imp] = await tx.insert(bankImports).values({ organisationId: actor.organisationId, account, fileName: input.fileName.slice(0, 255), lines: lines.length, newLines: 0, importedBy: actor.staffId }).$returningId();
+    const [imp] = await tx.insert(bankImports).values({ organisationId: actor.organisationId, account, fileName: input.fileName.slice(0, 255), lines: lines.length, newLines: 0, importedBy: actor.staffId }).returning();
     let fresh = 0;
     // Two identical lines in one statement are two real payments (two customers each sending $50 with no
     // reference). The second copy gets its own key, so only lines an earlier import already brought in are
@@ -185,8 +186,8 @@ export async function importStatement(actor: Actor, input: { account: string; fi
       const n = (seen.get(key) ?? 0) + 1;
       seen.set(key, n);
       const hash = createHash('sha256').update(n === 1 ? key : `${key}|#${n}`).digest('hex');
-      // INSERT IGNORE: a line already imported (same hash) adds nothing
-      fresh += affectedRows(await tx.insert(bankLines).ignore().values({ organisationId: actor.organisationId, importId: imp.id, account, lineHash: hash, ...l }));
+      // ON CONFLICT DO NOTHING: a line already imported (same hash) adds nothing
+      fresh += affectedRows(await tx.insert(bankLines).values({ organisationId: actor.organisationId, importId: imp.id, account, lineHash: hash, ...l }).onConflictDoNothing());
     }
     const matched = await autoMatch(tx, actor.organisationId);
     await tx.update(bankImports).set({ newLines: fresh, matched }).where(eq(bankImports.id, imp.id));
@@ -309,7 +310,7 @@ export async function ignoreLine(actor: Actor, lineId: number, note: string) {
 
 /** Daily: tell the Accountant about lines unmatched for more than 2 days (spec section 12 notifications). */
 export async function alertUnmatched(tx: Tx, organisationId: number) {
-  const old = await tx.select({ n: sql<number>`count(*)`.mapWith(Number) }).from(bankLines).where(and(eq(bankLines.status, 'unmatched'), sql`${bankLines.postedOn} < DATE(UTC_TIMESTAMP() + INTERVAL 9 HOUR) - INTERVAL 2 DAY`));
+  const old = await tx.select({ n: sql<number>`count(*)`.mapWith(Number) }).from(bankLines).where(and(eq(bankLines.status, 'unmatched'), sql`${bankLines.postedOn} < DATE(now() + interval '9 hours') - interval '2 days'`));
   if (!old[0].n) return 0;
   await notify(tx, organisationId, await staffWithRoles(tx, ['accountant', 'owner']), { type: 'bank.unmatched', title: `${old[0].n} bank transfers unmatched for over 2 days`, href: '/staff/finance/bank' });
   return old[0].n;

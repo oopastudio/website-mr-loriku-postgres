@@ -60,7 +60,7 @@ export async function applyMovement(tx: Tx, ctx: MoveContext, lines: MoveLine[])
     if (touched.some(([s]) => (LOT_STATES as readonly string[]).includes(s)) && !line.lotId) throw new InventoryError('Choose the lot this stock belongs to.');
 
     // Stock level: create at zero if new, lock, check version, apply
-    await tx.insert(stockLevels).values({ organisationId: ctx.organisationId, stockItemId: line.stockItemId, locationId: line.locationId }).onDuplicateKeyUpdate({ set: { stockItemId: sql`${stockLevels.stockItemId}` } });
+    await tx.insert(stockLevels).values({ organisationId: ctx.organisationId, stockItemId: line.stockItemId, locationId: line.locationId }).onConflictDoUpdate({ target: [stockLevels.stockItemId, stockLevels.locationId], set: { stockItemId: sql`${stockLevels.stockItemId}` } });
     const [lvl] = await tx.select().from(stockLevels).where(and(eq(stockLevels.stockItemId, line.stockItemId), eq(stockLevels.locationId, line.locationId))).for('update');
     if (line.expectedVersion != null && lvl.version !== line.expectedVersion) throw new VersionConflict(line.stockItemId, line.locationId, line.expectedVersion, lvl.version);
     const next = { ...lvl };
@@ -73,7 +73,7 @@ export async function applyMovement(tx: Tx, ctx: MoveContext, lines: MoveLine[])
     // Lot level for the on-hand states
     const lotTouched = touched.filter(([s]) => s !== 'incoming');
     if (line.lotId && lotTouched.length) {
-      await tx.insert(lotLevels).values({ organisationId: ctx.organisationId, lotId: line.lotId, locationId: line.locationId, stockItemId: line.stockItemId }).onDuplicateKeyUpdate({ set: { lotId: sql`${lotLevels.lotId}` } });
+      await tx.insert(lotLevels).values({ organisationId: ctx.organisationId, lotId: line.lotId, locationId: line.locationId, stockItemId: line.stockItemId }).onConflictDoUpdate({ target: [lotLevels.lotId, lotLevels.locationId], set: { lotId: sql`${lotLevels.lotId}` } });
       const [ll] = await tx.select().from(lotLevels).where(and(eq(lotLevels.lotId, line.lotId), eq(lotLevels.locationId, line.locationId))).for('update');
       if (ll.stockItemId !== line.stockItemId) throw new InventoryError('That lot belongs to a different item.');
       const nl = { ...ll };
@@ -133,7 +133,7 @@ export async function createLot(tx: Tx, actor: Actor, input: { stockItemId: numb
   const code = input.code?.trim().toUpperCase() || (await newLotCode(tx, actor.organisationId));
   const [existing] = await tx.select().from(lots).where(and(eq(lots.stockItemId, input.stockItemId), eq(lots.code, code)));
   if (existing) return existing;
-  const [{ id }] = await tx.insert(lots).values({ organisationId: actor.organisationId, stockItemId: input.stockItemId, code, supplierLot: input.supplierLot || null, expiresOn: input.expiresOn || null, note: input.note || null, createdBy: actor.staffId }).$returningId();
+  const [{ id }] = await tx.insert(lots).values({ organisationId: actor.organisationId, stockItemId: input.stockItemId, code, supplierLot: input.supplierLot || null, expiresOn: input.expiresOn || null, note: input.note || null, createdBy: actor.staffId }).returning();
   const [lot] = await tx.select().from(lots).where(eq(lots.id, id));
   return lot;
 }
@@ -245,7 +245,7 @@ export async function createCount(actor: Actor, locationId: number, note?: strin
   requirePermission(actor, 'stock.count.submit', { locationId });
   return withOrg(async (tx) => {
     const { number } = await allocate(tx, actor.organisationId, 'stock_count');
-    const [{ id }] = await tx.insert(stockCounts).values({ organisationId: actor.organisationId, number, locationId, note: note || null, createdBy: actor.staffId }).$returningId();
+    const [{ id }] = await tx.insert(stockCounts).values({ organisationId: actor.organisationId, number, locationId, note: note || null, createdBy: actor.staffId }).returning();
     const [c] = await tx.select().from(stockCounts).where(eq(stockCounts.id, id));
     await writeAudit(tx, { organisationId: actor.organisationId, action: 'stock_count.create', actorStaffId: actor.staffId, locationId, entityType: 'stock_count', entityId: c.id, after: { number }, ip: ctx.ip });
     return c;
@@ -276,7 +276,7 @@ export async function setCountLine(actor: Actor, countId: number, input: { stock
     const [ll] = await tx.select({ available: lotLevels.available }).from(lotLevels).where(and(eq(lotLevels.lotId, lotId), eq(lotLevels.locationId, c.locationId)));
     const expected = ll?.available ?? 0;
     await tx.insert(stockCountLines).values({ organisationId: actor.organisationId, countId, stockItemId: input.stockItemId, lotId, counted: input.counted, expected })
-      .onDuplicateKeyUpdate({ set: { counted: input.counted, expected } });
+      .onConflictDoUpdate({ target: [stockCountLines.countId, stockCountLines.lotId], set: { counted: input.counted, expected } });
   }, actor.organisationId);
 }
 
@@ -313,7 +313,7 @@ export async function submitCount(actor: Actor, countId: number, ctx: { ip?: str
     const lines = await tx.select().from(stockCountLines).where(eq(stockCountLines.countId, countId));
     if (!lines.length) throw new InventoryError('Count at least one item before submitting.');
     // Each line's expected figure was taken when it was counted (29 Nov test, R2-M2); lines saved before that fix get it now
-    await tx.execute(sql`update stock_count_lines l set l.expected = coalesce((select ll.available from lot_levels ll where ll.lot_id = l.lot_id and ll.location_id = ${c.locationId}), 0) where l.count_id = ${countId} and l.expected is null`);
+    await tx.execute(sql`update stock_count_lines l set expected = coalesce((select ll.available from lot_levels ll where ll.lot_id = l.lot_id and ll.location_id = ${c.locationId}), 0) where l.count_id = ${countId} and l.expected is null`);
     await tx.update(stockCounts).set({ status: 'submitted', submittedBy: actor.staffId, submittedAt: new Date() }).where(eq(stockCounts.id, countId));
     await writeAudit(tx, { organisationId: actor.organisationId, action: 'stock_count.submit', actorStaffId: actor.staffId, locationId: c.locationId, entityType: 'stock_count', entityId: countId, after: { lines: lines.length }, ip: ctx.ip });
     const approvers = (await staffWithRoles(tx, ['owner', 'manager'], c.locationId)).filter((id) => id !== actor.staffId);

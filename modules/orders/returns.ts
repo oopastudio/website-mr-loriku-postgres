@@ -108,7 +108,7 @@ export async function createReturn(who: { staff: Actor; source: 'till' | 'back_o
     const [{ id: returnId }] = await tx.insert(returns).values({
       organisationId: orgId, number, orderId: o.id, locationId: o.locationId, status: staff ? 'open' : 'requested', source: staff ? ('source' in who ? who.source : 'back_office') : 'portal',
       refundTo: input.refundTo, refundCents: total, approvalId: input.approvalId ?? null, note: input.note?.trim() || null, requestedBy: staff?.staffId ?? null, accountId: o.accountId,
-    }).$returningId();
+    }).returning();
     const [r] = await tx.select().from(returns).where(eq(returns.id, returnId));
     await tx.insert(returnLines).values(want.map((w) => {
       const l = avail.find((x) => x.line.id === w.orderLineId)!.line;
@@ -173,7 +173,7 @@ export async function completeReturn(actor: Actor, returnId: number, input: Comp
         let lotId = rl.lotId;
         if (!lotId) {
           const code = await newLotCode(tx, actor.organisationId);
-          [{ id: lotId }] = await tx.insert(lots).values({ organisationId: actor.organisationId, stockItemId: ol.stockItemId, code, note: `Returned on ${r.number}` }).$returningId();
+          [{ id: lotId }] = await tx.insert(lots).values({ organisationId: actor.organisationId, stockItemId: ol.stockItemId, code, note: `Returned on ${r.number}` }).returning();
         }
         (disp === 'restocked' ? moves : damaged).push({ stockItemId: ol.stockItemId, locationId: r.locationId, lotId, deltas: disp === 'restocked' ? { available: rl.quantity } : { damaged: rl.quantity } });
       }
@@ -256,7 +256,7 @@ async function exchangeOrder(tx: Tx, actor: Actor, from: typeof orders.$inferSel
   const [{ id: orderId }] = await tx.insert(orders).values({
     organisationId: actor.organisationId, clientId: randomUUID(), number, channel: 'exchange', locationId: from.locationId, staffId: actor.staffId, customerName: from.customerName, customerPhone: from.customerPhone, accountId: from.accountId, companyId: from.companyId,
     fulfilment: 'counter', subtotalCents: total, totalCents: total, paidCents: total, paymentStatus: 'paid', fulfilmentStatus: 'fulfilled', status: 'completed', completedAt: new Date(), note: `Exchange for ${returnNumber}`, createdAt: new Date(),
-  }).$returningId();
+  }).returning();
   const [o] = await tx.select().from(orders).where(eq(orders.id, orderId));
   const moves: Parameters<typeof applyMovement>[2] = [];
   for (const [i, p] of priced.entries()) {

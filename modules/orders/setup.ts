@@ -35,7 +35,7 @@ export async function saveZone(actor: Actor, input: ZoneInput, id?: number) {
     if (clash && values.active) fail(`An area is already in ${clash.name}.`);
     let zid = id;
     if (zid) await tx.update(deliveryZones).set(values).where(eq(deliveryZones.id, zid));
-    else [{ id: zid }] = await tx.insert(deliveryZones).values({ organisationId: actor.organisationId, ...values }).$returningId();
+    else [{ id: zid }] = await tx.insert(deliveryZones).values({ organisationId: actor.organisationId, ...values }).returning();
     const [z] = await tx.select().from(deliveryZones).where(eq(deliveryZones.id, zid!));
     if (!z) fail('Zone not found.');
     await writeAudit(tx, { organisationId: actor.organisationId, action: id ? 'zone.update' : 'zone.create', actorStaffId: actor.staffId, entityType: 'delivery_zone', entityId: z.id, after: values });
@@ -71,7 +71,7 @@ export async function generateSlots(actor: Actor, p: SlotPlan) {
   if (!rows.length) fail('Those dates and times make no slots.');
   return withOrg(async (tx) => {
     // INSERT IGNORE skips slots that already exist; affectedRows counts only the new ones
-    const made = affectedRows(await tx.insert(pickupSlots).ignore().values(rows.map((r) => ({ organisationId: actor.organisationId, locationId: p.locationId, capacity: p.capacity, ...r }))));
+    const made = affectedRows(await tx.insert(pickupSlots).values(rows.map((r) => ({ organisationId: actor.organisationId, locationId: p.locationId, capacity: p.capacity, ...r }))).onConflictDoNothing());
     await writeAudit(tx, { organisationId: actor.organisationId, action: 'slots.generate', actorStaffId: actor.staffId, entityType: 'location', entityId: p.locationId, after: { ...p, created: made } });
     return made;
   }, actor.organisationId);
@@ -121,7 +121,7 @@ export async function savePriceList(actor: Actor, input: { name: string; kind: '
     const values = { name: input.name.trim(), kind: input.kind, active: input.active };
     let pid = id;
     if (pid) await tx.update(priceLists).set(values).where(eq(priceLists.id, pid));
-    else [{ id: pid }] = await tx.insert(priceLists).values({ organisationId: actor.organisationId, ...values }).$returningId();
+    else [{ id: pid }] = await tx.insert(priceLists).values({ organisationId: actor.organisationId, ...values }).returning();
     const [p] = await tx.select().from(priceLists).where(eq(priceLists.id, pid!));
     if (!p) fail('Price list not found.');
     await writeAudit(tx, { organisationId: actor.organisationId, action: id ? 'pricelist.update' : 'pricelist.create', actorStaffId: actor.staffId, entityType: 'price_list', entityId: p.id, after: values });
@@ -140,7 +140,7 @@ export async function setPriceListItem(actor: Actor, priceListId: number, input:
     const where = and(eq(priceListItems.priceListId, priceListId), eq(priceListItems.variantId, input.variantId), eq(priceListItems.minQty, input.minQty));
     if (input.priceCents == null) await tx.delete(priceListItems).where(where);
     else await tx.insert(priceListItems).values({ organisationId: actor.organisationId, priceListId, variantId: input.variantId, minQty: input.minQty, priceCents: input.priceCents })
-      .onDuplicateKeyUpdate({ set: { priceCents: input.priceCents } });
+      .onConflictDoUpdate({ target: [priceListItems.organisationId, priceListItems.priceListId, priceListItems.variantId, priceListItems.minQty], set: { priceCents: input.priceCents } });
     await writeAudit(tx, { organisationId: actor.organisationId, action: 'pricelist.item', actorStaffId: actor.staffId, entityType: 'price_list', entityId: priceListId, after: input });
   }, actor.organisationId);
 }

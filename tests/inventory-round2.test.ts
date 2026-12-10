@@ -28,7 +28,7 @@ async function lot(item: number, expiresOn: string | null = '2031-01-01') {
 }
 
 beforeAll(async () => {
-  [{ id: loc }] = await withOrg((tx) => tx.insert(locations).values({ organisationId: ORG, code: `R${uid().slice(0, 5).toUpperCase()}`, name: 'Round 2 test location', type: 'warehouse' }).$returningId());
+  [{ id: loc }] = await withOrg((tx) => tx.insert(locations).values({ organisationId: ORG, code: `R${uid().slice(0, 5).toUpperCase()}`, name: 'Round 2 test location', type: 'warehouse' }).returning());
   items = (await withOrg((tx) => tx.select({ id: stockItems.id }).from(stockItems).where(eq(stockItems.tracked, true)).limit(30).offset(60))).map((r) => r.id);
   expect(items.length).toBeGreaterThan(5);
 });
@@ -106,8 +106,8 @@ describe('R2-M13: labels get a per-variant code', () => {
 describe('M8 and R2-M10: customisation jobs', () => {
   async function job(status = 'approved') {
     return withOrg(async (tx) => {
-      const [{ id: orderId }] = await tx.insert(orders).values({ organisationId: ORG, clientId: randomUUID(), number: `T-${uid()}`, channel: 'staff', locationId: loc, subtotalCents: 0, totalCents: 0, createdAt: new Date() }).$returningId();
-      const [{ id }] = await tx.insert(customisationJobs).values({ organisationId: ORG, number: `JOB-T-${uid()}`, orderId, service: 'embroidery', status }).$returningId();
+      const [{ id: orderId }] = await tx.insert(orders).values({ organisationId: ORG, clientId: randomUUID(), number: `T-${uid()}`, channel: 'staff', locationId: loc, subtotalCents: 0, totalCents: 0, createdAt: new Date() }).returning();
+      const [{ id }] = await tx.insert(customisationJobs).values({ organisationId: ORG, number: `JOB-T-${uid()}`, orderId, service: 'embroidery', status }).returning();
       return id;
     });
   }

@@ -90,9 +90,9 @@ export async function proposeSpecialPrice(actor: Actor, input: { target: Target;
     let id: number;
     if (direct) {
       if (current) await tx.update(specialPrices).set({ status: 'replaced' }).where(eq(specialPrices.id, current.id));
-      [{ id }] = await tx.insert(specialPrices).values({ ...base, status: input.priceCents == null ? 'removed' : 'active', decidedBy: actor.staffId, decidedAt: now }).$returningId();
+      [{ id }] = await tx.insert(specialPrices).values({ ...base, status: input.priceCents == null ? 'removed' : 'active', decidedBy: actor.staffId, decidedAt: now }).returning();
     } else {
-      [{ id }] = await tx.insert(specialPrices).values({ ...base, status: 'pending' }).$returningId();
+      [{ id }] = await tx.insert(specialPrices).values({ ...base, status: 'pending' }).returning();
       const what = input.priceCents == null ? 'remove the special price' : `${money(input.priceCents / 100)}`;
       await notify(tx, actor.organisationId, (await staffWithRoles(tx, ['owner', 'manager'])).filter((s) => s !== actor.staffId), {
         type: 'price.special.pending', title: `Special price to approve: ${p.title}`, body: `${actor.name} proposed ${what} for ${who}`, href: '/staff/special-prices', refType: 'special_price', refId: id,

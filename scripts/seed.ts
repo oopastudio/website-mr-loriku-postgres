@@ -41,29 +41,31 @@ async function main() {
   const { locations, currencies, settings, roles, rolePermissions, staff, staffRoles } = schema;
 
   await db.transaction(async (tx) => {
-    // The business itself: a fresh MySQL database has no row for it (the Postgres migrations inserted it) (30 Nov)
-    await tx.insert(schema.organisations).values({ id: organisationId, code: 'MRL', name: 'Mr. Loriku' }).onDuplicateKeyUpdate({ set: { code: sql`${schema.organisations.code}` } });
+    // The business itself: a fresh database has no row for it (30 Nov)
+    await tx.insert(schema.organisations).values({ id: organisationId, code: 'MRL', name: 'Mr. Loriku' }).onConflictDoUpdate({ target: [schema.organisations.code], set: { code: sql`${schema.organisations.code}` } });
+    // The id was given explicitly, so move the id sequence past it
+    await tx.execute(sql`select setval(pg_get_serial_sequence('organisations', 'id'), greatest((select max(id) from organisations), 1))`);
     // Prices in cents, which the back office, till and checkout read: a catalogue imported before 30 Nov left them
-    // empty on MySQL (the Postgres migration filled them). Only empty ones are filled, so a re-run changes nothing.
+    // empty. Only empty ones are filled, so a re-run changes nothing.
     await tx.update(schema.variants).set({
       priceCents: sql`round(${schema.variants.price} * 100)`,
       compareAtCents: sql`case when ${schema.variants.compareAtPrice} is null then null else round(${schema.variants.compareAtPrice} * 100) end`,
     }).where(sql`${schema.variants.priceCents} is null`);
     // Location and currencies (brief A7: one location, the shop; USD base)
-    await tx.insert(locations).values({ organisationId, code: 'DIL-01', name: 'Mr. Loriku Dili', type: 'shop', timezone: 'Asia/Dili' }).onDuplicateKeyUpdate({ set: { code: sql`${locations.code}` } });
+    await tx.insert(locations).values({ organisationId, code: 'DIL-01', name: 'Mr. Loriku Dili', type: 'shop', timezone: 'Asia/Dili' }).onConflictDoUpdate({ target: [locations.organisationId, locations.code], set: { code: sql`${locations.code}` } });
     await tx.insert(currencies).values([
       { organisationId, code: 'USD', name: 'US dollar' },
       { organisationId, code: 'EUR', name: 'Euro' },
       { organisationId, code: 'AUD', name: 'Australian dollar' },
-    ]).onDuplicateKeyUpdate({ set: { code: sql`${currencies.code}` } });
+    ]).onConflictDoUpdate({ target: [currencies.organisationId, currencies.code], set: { code: sql`${currencies.code}` } });
 
     // Settings defaults; never overwrite a value someone has changed
-    await tx.insert(settings).values(SETTING_KEYS.map((key) => ({ organisationId, key, value: SETTINGS[key].default as object }))).onDuplicateKeyUpdate({ set: { key: sql`${settings.key}` } });
+    await tx.insert(settings).values(SETTING_KEYS.map((key) => ({ organisationId, key, value: SETTINGS[key].default as object }))).onConflictDoUpdate({ target: [settings.organisationId, settings.key], set: { key: sql`${settings.key}` } });
 
     // Roles, then the matrix re-synced for each role
     for (const key of ROLES) {
       await tx.insert(roles).values({ organisationId, key, nameEn: ROLE_NAMES[key] })
-        .onDuplicateKeyUpdate({ set: { nameEn: ROLE_NAMES[key] } });
+        .onConflictDoUpdate({ target: [roles.organisationId, roles.key], set: { nameEn: ROLE_NAMES[key] } });
     }
     const roleRows = await tx.select().from(roles).where(and(eq(roles.organisationId, organisationId), inArray(roles.key, [...ROLES])));
     const roleId = new Map(roleRows.map((r) => [r.key as RoleKey, r.id]));
@@ -83,14 +85,14 @@ async function main() {
     const idByPath = new Map<string, number>();
     for (const n of categoryTree()) {
       const parentId = n.parentPath ? idByPath.get(n.parentPath)! : null;
-      await tx.insert(categories).values({ organisationId, parentId, code: n.code, path: n.path, depth: n.depth, nameEn: n.nameEn, position: n.position, stockTracked: n.stockTracked, expiryRequired: n.expiryRequired }).onDuplicateKeyUpdate({ set: { path: sql`${categories.path}` } });
+      await tx.insert(categories).values({ organisationId, parentId, code: n.code, path: n.path, depth: n.depth, nameEn: n.nameEn, position: n.position, stockTracked: n.stockTracked, expiryRequired: n.expiryRequired }).onConflictDoUpdate({ target: [categories.organisationId, categories.path], set: { path: sql`${categories.path}` } });
       const [row] = await tx.select({ id: categories.id }).from(categories).where(and(eq(categories.organisationId, organisationId), eq(categories.path, n.path)));
       idByPath.set(n.path, row.id);
     }
     for (const a of ATTRIBUTES) {
-      await tx.insert(attributeDefinitions).values({ organisationId, code: a.code, nameEn: a.nameEn, type: a.type, allowedValues: a.values ?? null, variantAxis: a.variantAxis }).onDuplicateKeyUpdate({ set: { code: sql`${attributeDefinitions.code}` } });
+      await tx.insert(attributeDefinitions).values({ organisationId, code: a.code, nameEn: a.nameEn, type: a.type, allowedValues: a.values ?? null, variantAxis: a.variantAxis }).onConflictDoUpdate({ target: [attributeDefinitions.organisationId, attributeDefinitions.code], set: { code: sql`${attributeDefinitions.code}` } });
       const [row] = await tx.select({ id: attributeDefinitions.id }).from(attributeDefinitions).where(and(eq(attributeDefinitions.organisationId, organisationId), eq(attributeDefinitions.code, a.code)));
-      for (const path of a.categories) if (idByPath.has(path)) await tx.insert(categoryAttributes).values({ organisationId, categoryId: idByPath.get(path)!, attributeId: row.id }).onDuplicateKeyUpdate({ set: { categoryId: sql`${categoryAttributes.categoryId}` } });
+      for (const path of a.categories) if (idByPath.has(path)) await tx.insert(categoryAttributes).values({ organisationId, categoryId: idByPath.get(path)!, attributeId: row.id }).onConflictDoUpdate({ target: [categoryAttributes.categoryId, categoryAttributes.attributeId], set: { categoryId: sql`${categoryAttributes.categoryId}` } });
     }
     // Place imported products: the first leaf category (in menu order) whose collection holds the product.
     // Products already placed are left alone; the rest show under "Needs a category" in the back office.
@@ -111,8 +113,8 @@ async function main() {
     // Till devices registered before tills existed (M3) get their till code
     await tx.execute(sql`
       insert into tills (organisation_id, location_id, device_id, code, name)
-      select d.organisation_id, d.location_id, d.id, concat(l.code, '-T', row_number() over (order by d.id)
-               + (select count(*) from tills t where t.organisation_id = d.organisation_id)), d.name
+      select d.organisation_id, d.location_id, d.id, concat(l.code, '-T', (row_number() over (order by d.id)
+               + (select count(*) from tills t where t.organisation_id = d.organisation_id))::text), d.name
       from devices d join locations l on l.id = d.location_id
       where d.organisation_id = ${organisationId} and d.type = 'till' and d.status = 'active'
         and not exists (select 1 from tills t where t.device_id = d.id)`);
@@ -130,7 +132,7 @@ async function main() {
           organisationId, code, name: t.name, email: t.email,
           passwordHash: await hashSecret(t.password), ...(await pinFields(t.pin, organisationId)),
           totpSecret: encrypt(newTotpSecret()), totpEnabledAt: new Date(),
-        }).$returningId();
+        }).returning();
         await tx.insert(staffRoles).values({ organisationId, staffId: s.id, roleId: roleId.get(t.role)!, locationId: null });
         console.log(`Test staff: ${code} ${t.email} (${t.role})`);
       }

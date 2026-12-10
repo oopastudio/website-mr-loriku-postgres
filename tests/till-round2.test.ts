@@ -39,7 +39,7 @@ const flagsOf = async (number: string) => (await withOrg((tx) => tx.select({ fla
 beforeAll(async () => {
   const owner = await seededActor('owner');
   ownerId = owner.staffId;
-  const [{ id: locationId }] = await withOrg((tx) => tx.insert(locations).values({ organisationId: ORG, code: `R${uid().slice(0, 4).toUpperCase()}-01`, name: 'Till round 2 test shop' }).$returningId());
+  const [{ id: locationId }] = await withOrg((tx) => tx.insert(locations).values({ organisationId: ORG, code: `R${uid().slice(0, 4).toUpperCase()}-01`, name: 'Till round 2 test shop' }).returning());
   const { token } = await registerDevice(owner, { name: `Till ${uid()}`, type: 'till', locationId });
   deviceKey = token;
   ctx = (await resolveTill(token))!;
@@ -48,8 +48,8 @@ beforeAll(async () => {
   const [row] = await withOrg((tx) => tx.select({ variantId: variants.id, stockItemId: stockItems.id, price: variants.priceCents }).from(variants).innerJoin(stockItems, eq(stockItems.variantId, variants.id))
     .where(and(eq(stockItems.tracked, true), sql`${variants.priceCents} > 500`)).limit(1));
   const [freshLot, oldLot] = await withOrg(async (tx) => {
-    const [{ id: f }] = await tx.insert(lots).values({ organisationId: ORG, stockItemId: row.stockItemId, code: `R2F-${uid()}`, expiresOn: '2031-01-01' }).$returningId();
-    const [{ id: o }] = await tx.insert(lots).values({ organisationId: ORG, stockItemId: row.stockItemId, code: `R2X-${uid()}`, expiresOn: '2020-01-01' }).$returningId();
+    const [{ id: f }] = await tx.insert(lots).values({ organisationId: ORG, stockItemId: row.stockItemId, code: `R2F-${uid()}`, expiresOn: '2031-01-01' }).returning();
+    const [{ id: o }] = await tx.insert(lots).values({ organisationId: ORG, stockItemId: row.stockItemId, code: `R2X-${uid()}`, expiresOn: '2020-01-01' }).returning();
     await applyMovement(tx, { organisationId: ORG, reason: 'correction' }, [
       { stockItemId: row.stockItemId, locationId, lotId: f, deltas: { available: 2 } },
       { stockItemId: row.stockItemId, locationId, lotId: o, deltas: { available: 3 } },

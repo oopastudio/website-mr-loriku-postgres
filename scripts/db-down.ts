@@ -1,11 +1,10 @@
-// Rolled back the most recently applied migration on the PostgreSQL build (brief A1.6).
+// Rolls back the most recent migration (brief A1.6).
 //
-// The MySQL / MariaDB showcase build (m8) has no down migrations: its schema is generated in one go into
-// lib/db/mysql-migrations, and MySQL DDL isn't transactional, so a half-applied down file can't be undone.
-// To go back, restore a backup taken before the change: `npm run db:backup`, then
-// `scripts/db-backup.sh restore <file>`.
+// The PostgreSQL build has one generated migration set in lib/db/migrations (drizzle-kit generate) and no
+// down files. Each migration runs in a transaction, so a failed one leaves nothing half-applied. To go back
+// after a migration that did apply, restore the backup taken before it: `npm run db:backup` before migrating,
+// then `scripts/db-backup.sh restore <file>`.
 console.error(
-  'db:down is not used in the MySQL showcase build: there are no down migrations. ' +
-    'Restore a backup instead (scripts/db-backup.sh restore <file>).',
+  'db:down has no down migrations to run. Restore the backup taken before the change instead (scripts/db-backup.sh restore <file>).',
 );
 process.exit(1);

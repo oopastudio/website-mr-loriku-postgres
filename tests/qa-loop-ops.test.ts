@@ -52,9 +52,9 @@ beforeAll(async () => {
   [shop, shop2] = await withOrg(async (tx) => (await tx.insert(locations).values([
     { organisationId: ORG, code: shopCode, name: 'QA loop ops shop', type: 'shop' },
     { organisationId: ORG, code: `${shopCode.slice(0, 5)}-02`, name: 'QA loop ops store', type: 'warehouse' },
-  ]).$returningId()).map((r) => r.id), ORG);
+  ]).returning()).map((r) => r.id), ORG);
   previousPortal = (await withOrg((tx) => tx.select().from(settings).where(eq(settings.key, 'portal_location_code')), ORG))[0]?.value;
-  await withOrg((tx) => tx.insert(settings).values({ organisationId: ORG, key: 'portal_location_code', value: shopCode }).onDuplicateKeyUpdate({ set: { value: shopCode } }), ORG);
+  await withOrg((tx) => tx.insert(settings).values({ organisationId: ORG, key: 'portal_location_code', value: shopCode }).onConflictDoUpdate({ target: [settings.organisationId, settings.key], set: { value: shopCode } }), ORG);
   const [row] = await withOrg((tx) => tx.select({ v: variants.id, si: stockItems.id, price: variants.priceCents, dollars: variants.price }).from(variants).innerJoin(products, eq(products.id, variants.productId)).innerJoin(stockItems, eq(stockItems.variantId, variants.id))
     .where(and(eq(products.status, 'active'), eq(stockItems.tracked, true), sql`coalesce(${variants.priceCents}, 0) > 500`)).limit(1).offset(70), ORG);
   ({ v: variantA, si: itemA } = row);
@@ -131,7 +131,7 @@ describe('proofs (O-3, O-11)', () => {
   async function job(artwork: string | null) {
     const q = await sentQuote(1);
     const order = await convertQuote(manager, q.id, { fulfilment: 'pickup' });
-    const [{ id }] = await withOrg((tx) => tx.insert(customisationJobs).values({ organisationId: ORG, number: `JOB-QA-${uid()}`, orderId: order.id, service: 'embroidery', status: 'awaiting_artwork', artwork }).$returningId(), ORG);
+    const [{ id }] = await withOrg((tx) => tx.insert(customisationJobs).values({ organisationId: ORG, number: `JOB-QA-${uid()}`, orderId: order.id, service: 'embroidery', status: 'awaiting_artwork', artwork }).returning(), ORG);
     return id;
   }
 

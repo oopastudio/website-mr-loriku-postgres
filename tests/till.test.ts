@@ -34,7 +34,7 @@ const iso = (d: Date) => d.toISOString();
 
 beforeAll(async () => {
   const owner = await seededActor('owner');
-  const [{ id: locationId }] = await withOrg((tx) => tx.insert(locations).values({ organisationId: ORG, code: `Q${uid().slice(0, 4).toUpperCase()}-01`, name: 'Till test shop' }).$returningId());
+  const [{ id: locationId }] = await withOrg((tx) => tx.insert(locations).values({ organisationId: ORG, code: `Q${uid().slice(0, 4).toUpperCase()}-01`, name: 'Till test shop' }).returning());
   const { token } = await registerDevice(owner, { name: `Till ${uid()}`, type: 'till', locationId });
   ctx = (await resolveTill(token))!;
   expect(ctx.till.code).toMatch(/-T\d+$/);

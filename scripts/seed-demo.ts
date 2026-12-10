@@ -75,7 +75,7 @@ type Item = { variantId: number; stockItemId: number; title: string; price: numb
 
 async function main() {
   if (process.env.NODE_ENV === 'production') throw new Error('Demo data is never seeded in production.');
-  const host = new URL(process.env.MYSQL_DATABASE_URL || process.env.DATABASE_URL || 'mysql://x').hostname;
+  const host = new URL(process.env.DATABASE_URL || 'postgres://x').hostname;
   if (!['127.0.0.1', 'localhost', '::1', '[::1]'].includes(host)) throw new Error(`Demo data goes only into a database on this machine (the database URL points at ${host}).`);
 
   /** True when the query returns a row: each section checks for its own data first, so a re-run fills only what is missing. */
@@ -92,13 +92,13 @@ async function main() {
   const [shop] = await withOrg((tx) => tx.select().from(locations).where(eq(locations.code, 'DIL-01')), ORG);
   if (!shop) throw new Error('Run npm run db:seed first (no DIL-01 location).');
   await withOrg((tx) => tx.insert(settings).values({ organisationId: ORG, key: 'portal_location_code', value: shop.code })
-    .onDuplicateKeyUpdate({ set: { value: sql`if(json_unquote(${settings.value}) = '', values(${settings.value}), ${settings.value})` } }), ORG); // only fills an empty setting
+    .onConflictDoUpdate({ target: [settings.organisationId, settings.key], set: { value: sql`case when ${settings.value} #>> '{}' = '' then excluded.value else ${settings.value} end` } }), ORG); // only fills an empty setting
 
   // ---- The items we trade: 160 priced, tracked variants spread over the catalogue ----
   const pool: Item[] = await withOrg((tx) => tx.select({ variantId: variants.id, stockItemId: stockItems.id, title: products.title, price: variants.priceCents })
     .from(variants).innerJoin(products, eq(products.id, variants.productId)).innerJoin(stockItems, eq(stockItems.variantId, variants.id))
     .where(and(eq(products.status, 'active'), eq(stockItems.tracked, true), gt(variants.priceCents, 50), isNotNull(products.categoryId)))
-    .orderBy(sql`md5(${variants.id})`).limit(160), ORG) as Item[];
+    .orderBy(sql`md5(cast(${variants.id} as text))`).limit(160), ORG) as Item[];
   if (pool.length < 40) throw new Error('Not enough priced products in the catalogue; import it first (npm run db:import).');
   const fast = pool.slice(0, 40); // sell most days
   const steady = pool.slice(40, 120);
@@ -227,7 +227,7 @@ async function main() {
   // ---- Two returns on older till sales: one refunded from today's drawer, one waiting ----
   const [drawer] = till ? await withOrg((tx) => tx.select().from(cashSessions).where(and(eq(cashSessions.tillId, till.id), eq(cashSessions.status, 'open'))), ORG) : [];
   if (drawer && !(await has(sql`select 1 from returns limit 1`))) {
-    const back = rowsOf<{ id: number }>(await withOrg((tx) => tx.execute(sql`select id from orders where till_id = ${till.id} and status = 'completed' and created_at < now() - interval 20 day order by created_at limit 2`), ORG));
+    const back = rowsOf<{ id: number }>(await withOrg((tx) => tx.execute(sql`select id from orders where till_id = ${till.id} and status = 'completed' and created_at < now() - interval '20 days' order by created_at limit 2`), ORG));
     for (const [i, o] of back.entries()) {
       await step('return', async () => {
         const r = rowsOf<{ id: number }>(await withOrg((tx) => tx.execute(sql`select id from order_lines where order_id = ${o.id} order by position limit 1`), ORG));
@@ -373,7 +373,7 @@ async function main() {
     await refreshSalesDaily(tx, ORG, dayOffset(DAYS + 2));
     await refreshSuggestions(tx, ORG);
     await tx.insert(settings).values({ organisationId: ORG, key: 'demo_seeded_at', value: new Date().toISOString() })
-      .onDuplicateKeyUpdate({ set: { value: new Date().toISOString() } });
+      .onConflictDoUpdate({ target: [settings.organisationId, settings.key], set: { value: new Date().toISOString() } });
   }, ORG);
 
   console.log(failures ? `Done, with ${failures} step(s) skipped (see the warnings above).` : 'Done.');

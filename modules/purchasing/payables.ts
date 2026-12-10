@@ -215,7 +215,7 @@ export async function recordSupplierPayment(actor: Actor, input: { supplierId: n
       }
     }
     const { number } = await allocate(tx, actor.organisationId, 'supplier_payment');
-    const [{ id: payId }] = await tx.insert(supplierPayments).values({ organisationId: actor.organisationId, number, supplierId: input.supplierId, paidOn: input.paidOn, currency, amount: input.amount, usdCents: input.usdCents, method: input.method || 'bank_transfer', reference: input.reference?.trim() || null, createdBy: actor.staffId }).$returningId();
+    const [{ id: payId }] = await tx.insert(supplierPayments).values({ organisationId: actor.organisationId, number, supplierId: input.supplierId, paidOn: input.paidOn, currency, amount: input.amount, usdCents: input.usdCents, method: input.method || 'bank_transfer', reference: input.reference?.trim() || null, createdBy: actor.staffId }).returning();
     const [pay] = await tx.select().from(supplierPayments).where(eq(supplierPayments.id, payId));
     const usdParts = allocs.map((a, i) => (i === allocs.length - 1 ? 0 : Math.round((input.usdCents * a.amount) / input.amount)));
     usdParts[usdParts.length - 1] = input.usdCents - usdParts.reduce((n, x) => n + x, 0);
@@ -240,7 +240,8 @@ export async function recordSupplierPayment(actor: Actor, input: { supplierId: n
 /** Inserts a bill or credit note; null when the supplier's reference is already recorded (unique key). */
 async function insertBillOnce(tx: Tx, values: typeof supplierBills.$inferInsert): Promise<number | null> {
   try {
-    const [{ id }] = await tx.insert(supplierBills).values(values).$returningId();
+    // In a savepoint: a failed insert would otherwise abort the whole transaction in Postgres
+    const [{ id }] = await tx.transaction((sp) => sp.insert(supplierBills).values(values).returning());
     return id;
   } catch (e) {
     if (isDuplicateRef(e)) return null;
@@ -248,8 +249,8 @@ async function insertBillOnce(tx: Tx, values: typeof supplierBills.$inferInsert)
   }
 }
 const isDuplicateRef = (e: unknown): boolean => {
-  const err = e as { code?: string; message?: string; cause?: unknown };
-  if (err?.code === 'ER_DUP_ENTRY') return /supplier_bills_ref_unique/.test(err.message ?? '') || !/supplier_bills_org_number_unique/.test(err.message ?? '');
+  const err = e as { code?: string; constraint_name?: string; cause?: unknown };
+  if (err?.code === '23505') return err.constraint_name !== 'supplier_bills_org_number_unique'; // unique_violation
   return err?.cause ? isDuplicateRef(err.cause) : false;
 };
 
@@ -309,7 +310,7 @@ async function insertRts(tx: Tx, actor: Actor, input: Parameters<typeof createRt
     if (!s) fail('Supplier not found.');
     const lotRows = await tx.select().from(lots).where(inArray(lots.id, lines.map((l) => l.lotId)));
     const { number } = await allocate(tx, actor.organisationId, 'return_to_supplier');
-    const [{ id: rtsId }] = await tx.insert(returnsToSupplier).values({ organisationId: actor.organisationId, number, supplierId: s.id, poId: input.poId ?? null, locationId: input.locationId, status: 'on_hold', reason: input.reason, note: input.note?.trim() || null, createdBy: actor.staffId }).$returningId();
+    const [{ id: rtsId }] = await tx.insert(returnsToSupplier).values({ organisationId: actor.organisationId, number, supplierId: s.id, poId: input.poId ?? null, locationId: input.locationId, status: 'on_hold', reason: input.reason, note: input.note?.trim() || null, createdBy: actor.staffId }).returning();
     const [rts] = await tx.select().from(returnsToSupplier).where(eq(returnsToSupplier.id, rtsId));
     const move = lines.map((l) => {
       const lot = lotRows.find((x) => x.id === l.lotId) ?? fail('Lot not found.');
@@ -392,7 +393,7 @@ export async function creditRts(actor: Actor, id: number, input: { supplierRef: 
     for (const l of await tx.select().from(rtsLines).where(eq(rtsLines.rtsId, r.id))) {
       const [got] = await tx.select({ unit: receiptLines.landedUnitUsdCents }).from(receiptLines).innerJoin(receipts, eq(receipts.id, receiptLines.receiptId))
         .where(and(eq(receiptLines.stockItemId, l.stockItemId), isNotNull(receiptLines.landedUnitUsdCents), r.poId ? or(eq(receiptLines.lotId, l.lotId), eq(receipts.poId, r.poId)) : eq(receiptLines.lotId, l.lotId)))
-        .orderBy(desc(sql`${receiptLines.lotId} <=> ${l.lotId}`), desc(receiptLines.id)).limit(1);
+        .orderBy(desc(sql`${receiptLines.lotId} is not distinct from ${l.lotId}`), desc(receiptLines.id)).limit(1);
       const [si] = got?.unit != null ? [] : await tx.select({ avg: stockItems.avgCostCents, last: stockItems.lastCostCents }).from(stockItems).where(eq(stockItems.id, l.stockItemId));
       value += l.quantity * (got?.unit ?? Math.max(l.unitCostUsdCents ?? 0, si?.avg ?? 0, si?.last ?? 0));
     }

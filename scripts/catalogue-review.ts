@@ -28,9 +28,9 @@ async function main() {
   const q = async <T>(query: ReturnType<typeof sql>) => rowsOf<T>(await db.execute(query));
   try {
     const products = await q<Row>(sql`
-      select cast(p.id as char) as id, p.handle, p.title, p.vendor, p.product_type, p.status, c.path, c.name_en as category, (select count(*) from variants v where v.product_id = p.id) as variants
+      select cast(p.id as text) as id, p.handle, p.title, p.vendor, p.product_type, p.status, c.path, c.name_en as category, (select count(*) from variants v where v.product_id = p.id) as variants
       from products p left join categories c on c.id = p.category_id order by p.title`);
-    const colours = new Set((await q<{ c: string }>(sql`select distinct lower(trim(substring_index(title, ' / ', 1))) as c from variants where title like '% / %'`)).map((r) => r.c));
+    const colours = new Set((await q<{ c: string }>(sql`select distinct lower(trim(split_part(title, ' / ', 1))) as c from variants where title like '% / %'`)).map((r) => r.c));
     const names = new Map((await q<{ path: string; name: string }>(sql`select path, name_en as name from categories`)).map((r) => [r.path, r.name]));
     for (const c of NEW_CATEGORIES) names.set(c.path, c.name);
     for (const c of CATEGORY_CHANGES) names.set(c.to, c.name);

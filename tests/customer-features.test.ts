@@ -43,8 +43,8 @@ async function signedIn(): Promise<CustomerSession> {
 beforeAll(async () => {
   [owner, manager, logistics] = await Promise.all((['owner', 'manager', 'logistics'] as const).map(seededActor));
   shopCode = `F${uid().slice(0, 4).toUpperCase()}-01`;
-  const [{ id: shop }] = await withOrg((tx) => tx.insert(locations).values({ organisationId: ORG, code: shopCode, name: 'Customer features shop', type: 'shop' }).$returningId(), ORG);
-  await withOrg((tx) => tx.insert(settings).values({ organisationId: ORG, key: 'portal_location_code', value: shopCode }).onDuplicateKeyUpdate({ set: { value: shopCode } }), ORG);
+  const [{ id: shop }] = await withOrg((tx) => tx.insert(locations).values({ organisationId: ORG, code: shopCode, name: 'Customer features shop', type: 'shop' }).returning(), ORG);
+  await withOrg((tx) => tx.insert(settings).values({ organisationId: ORG, key: 'portal_location_code', value: shopCode }).onConflictDoUpdate({ target: [settings.organisationId, settings.key], set: { value: shopCode } }), ORG);
   const [r] = await withOrg((tx) => tx.select({ v: variants.id, si: stockItems.id, price: variants.priceCents, dollars: variants.price }).from(variants).innerJoin(products, eq(products.id, variants.productId)).innerJoin(stockItems, eq(stockItems.variantId, variants.id))
     .where(and(eq(products.status, 'active'), eq(variants.available, true), eq(stockItems.tracked, true), sql`coalesce(${variants.priceCents}, 0) > 500`)).limit(1).offset(40), ORG);
   variantA = r.v; priceA = r.price ?? Math.round(Number(r.dollars) * 100);
@@ -132,9 +132,9 @@ describe('my special prices', () => {
       .where(and(eq(products.status, 'active'), sql`coalesce(${variants.priceCents}, ${variants.price} * 100) >= 2000`, sql`(select count(*) from ${variants} v2 where v2.product_id = ${products.id}) = 1`)).limit(2), ORG);
     const shop = (r: typeof p1) => r.cents ?? Math.round(Number(r.dollars) * 100);
     const company = await withOrg(async (tx) => {
-      const [{ id: listId }] = await tx.insert(priceLists).values({ organisationId: ORG, name: `CF list ${uid()}` }).$returningId();
+      const [{ id: listId }] = await tx.insert(priceLists).values({ organisationId: ORG, name: `CF list ${uid()}` }).returning();
       await tx.insert(priceListItems).values({ organisationId: ORG, priceListId: listId, variantId: p2.v, minQty: 1, priceCents: shop(p2) - 100 });
-      const [{ id }] = await tx.insert(companies).values({ organisationId: ORG, code: `T-${uid()}`.slice(0, 20), name: `Prices Test ${uid()}`, type: 'business', status: 'approved', priceListId: listId }).$returningId();
+      const [{ id }] = await tx.insert(companies).values({ organisationId: ORG, code: `T-${uid()}`.slice(0, 20), name: `Prices Test ${uid()}`, type: 'business', status: 'approved', priceListId: listId }).returning();
       return { id, listId };
     }, ORG);
     const buyer = { accountType: 'business', companyId: company.id, priceListId: company.listId };
@@ -153,7 +153,7 @@ describe('delivery address and area at checkout', () => {
     await withOrg((tx) => tx.insert(deliveryZones).values({ organisationId: ORG, name: 'CF zone', areas: [area], feeCents: 300, freeFromCents: null }), ORG);
   });
   // The test zone doesn't stay in the checkout's area list
-  afterAll(() => withOrg((tx) => tx.update(deliveryZones).set({ active: false }).where(sql`json_contains(${deliveryZones.areas}, json_quote(${area}))`), ORG));
+  afterAll(() => withOrg((tx) => tx.update(deliveryZones).set({ active: false }).where(sql`${deliveryZones.areas} @> ${JSON.stringify([area])}::jsonb`), ORG));
   const checkout = (over: Partial<CheckoutInput> = {}): CheckoutInput => ({ clientId: randomUUID(), lines: [{ variantId: variantA, quantity: 1 }], fulfilment: 'delivery', paymentMethod: 'bank_transfer', name: 'Area Test', phone: phone(), email: `a-${uid()}@test.invalid`, ...over });
 
   it('refuses a delivery without an address or an area', async () => {
@@ -176,8 +176,8 @@ describe('delivery address and area at checkout', () => {
     const s = await signedIn();
     const other = await signedIn();
     const [{ id: mine }, { id: theirs }] = await withOrg(async (tx) => [
-      (await tx.insert(companyAddresses).values({ organisationId: ORG, accountId: s.account.id, label: 'Home', address: 'Rua Saved 7, Comoro', area }).$returningId())[0],
-      (await tx.insert(companyAddresses).values({ organisationId: ORG, accountId: other.account.id, label: 'Home', address: 'Rua Other 9, Becora', area }).$returningId())[0],
+      (await tx.insert(companyAddresses).values({ organisationId: ORG, accountId: s.account.id, label: 'Home', address: 'Rua Saved 7, Comoro', area }).returning())[0],
+      (await tx.insert(companyAddresses).values({ organisationId: ORG, accountId: other.account.id, label: 'Home', address: 'Rua Other 9, Becora', area }).returning())[0],
     ], ORG);
     await expect(placeOrder(s, checkout({ addressId: theirs }))).rejects.toThrow(/saved addresses/);
     const { order } = await placeOrder(s, checkout({ addressId: mine }));

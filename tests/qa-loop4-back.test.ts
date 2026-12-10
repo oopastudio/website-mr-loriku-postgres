@@ -80,7 +80,7 @@ async function specialAccount() {
   const [r] = await withOrg((tx) => tx.select({ p: products.id, v: variants.id, cents: variants.priceCents, dollars: variants.price }).from(variants).innerJoin(products, eq(products.id, variants.productId))
     .where(and(eq(products.status, 'active'), eq(variants.available, true), sql`coalesce(${variants.priceCents}, ${variants.price} * 100) >= 2000`)).limit(1).offset(5), ORG);
   const shop = r.cents ?? Math.round(Number(r.dollars) * 100);
-  const [{ id: companyId }] = await withOrg((tx) => tx.insert(companies).values({ organisationId: ORG, code: `Q4-${uid()}`.slice(0, 20), name: `QA4 special ${uid()}`, type: 'business', status: 'approved' }).$returningId(), ORG);
+  const [{ id: companyId }] = await withOrg((tx) => tx.insert(companies).values({ organisationId: ORG, code: `Q4-${uid()}`.slice(0, 20), name: `QA4 special ${uid()}`, type: 'business', status: 'approved' }).returning(), ORG);
   await proposeSpecialPrice(owner, { target: { companyId }, productId: r.p, priceCents: shop - 600, reason: 'QA4 yearly order' });
   return { variantId: r.v, shop, own: shop - 600, companyId };
 }
@@ -98,7 +98,7 @@ describe('quotes (B4-3, B4-4, B4-5)', () => {
 
   it('…and to the new account’s price when it moves to another account; a typed price stays', async () => {
     const a = await specialAccount();
-    const [{ id: other }] = await withOrg((tx) => tx.insert(companies).values({ organisationId: ORG, code: `Q4-${uid()}`.slice(0, 20), name: `QA4 plain ${uid()}`, type: 'business', status: 'approved' }).$returningId(), ORG);
+    const [{ id: other }] = await withOrg((tx) => tx.insert(companies).values({ organisationId: ORG, code: `Q4-${uid()}`.slice(0, 20), name: `QA4 plain ${uid()}`, type: 'business', status: 'approved' }).returning(), ORG);
     const q = await createQuote(manager, { companyId: a.companyId, lines: [{ variantId: a.variantId, title: 'x', quantity: 1, unitPriceCents: 0, priceFrom: 'auto' }] });
     const v = await reviseQuote(manager, q.id, { companyId: other, lines: [{ variantId: a.variantId, title: 'x', quantity: 1, unitPriceCents: a.own }] });
     expect(await linePrices(v.id)).toEqual([a.shop]);
@@ -156,7 +156,7 @@ describe('range checks (B4-7, B4-8, B4-10, B4-17, B4-20)', () => {
 
 describe('credit limit and terms (B4-11, B4-21)', () => {
   it('the Accountant sets them on their own; a Manager’s stale page says to reload', async () => {
-    const [{ id }] = await withOrg((tx) => tx.insert(companies).values({ organisationId: ORG, code: `Q4-${uid()}`.slice(0, 20), name: `QA4 credit ${uid()}`, type: 'business', status: 'approved' }).$returningId(), ORG);
+    const [{ id }] = await withOrg((tx) => tx.insert(companies).values({ organisationId: ORG, code: `Q4-${uid()}`.slice(0, 20), name: `QA4 credit ${uid()}`, type: 'business', status: 'approved' }).returning(), ORG);
     const c = await setCompanyCredit(accountant, id, { paymentTermsDays: 30, creditLimitCents: 50000 });
     expect([c.paymentTermsDays, c.creditLimitCents]).toEqual([30, 50000]);
     await expect(setCompanyCredit(accountant, id, { paymentTermsDays: 400, creditLimitCents: 50000 })).rejects.toThrow(/0 to 365/);

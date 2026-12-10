@@ -43,7 +43,7 @@ export async function accountWithPhone() {
     const [found] = await tx.select().from(customerAccounts).where(isNotNull(customerAccounts.phone)).limit(1);
     if (found) return found;
     const n = parseInt(uid(), 16) % 1_000_000;
-    const [{ id }] = await tx.insert(customerAccounts).values({ organisationId: ORG, code: `C-T${String(n).padStart(6, '0')}`, name: 'Test customer', phone: `+6707${String(n).padStart(7, '0')}` }).$returningId();
+    const [{ id }] = await tx.insert(customerAccounts).values({ organisationId: ORG, code: `C-T${String(n).padStart(6, '0')}`, name: 'Test customer', phone: `+6707${String(n).padStart(7, '0')}` }).returning();
     return (await tx.select().from(customerAccounts).where(eq(customerAccounts.id, id)))[0];
   }, ORG);
 }

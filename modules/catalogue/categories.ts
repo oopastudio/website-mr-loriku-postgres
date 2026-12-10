@@ -59,7 +59,7 @@ export async function createCategory(actor: Actor, input: { parentId: number | n
     const [res] = await tx.insert(categories).values({
       organisationId: actor.organisationId, parentId: parent?.id ?? null, code, path, depth: (parent?.depth ?? 0) + 1, nameEn: name, position,
       active: true, stockTracked: parent?.stockTracked ?? true, expiryRequired: parent?.expiryRequired ?? false,
-    }).$returningId();
+    }).returning();
     await writeAudit(tx, { organisationId: actor.organisationId, action: 'category.create', actorStaffId: actor.staffId, entityType: 'category', entityId: res.id, after: { path, name }, ip: ctx.ip });
     return { id: res.id, path };
   }, actor.organisationId);
@@ -79,8 +79,9 @@ export async function updateCategory(actor: Actor, id: number, input: { name: st
     await tx.update(categories).set(after).where(eq(categories.id, id));
     // Stock tracking follows the category for every product in it and below it (services aren't counted)
     if (cat.stockTracked !== input.stockTracked) {
-      await tx.execute(sql`update stock_items si join variants v on v.id = si.variant_id join products p on p.id = v.product_id join categories c on c.id = p.category_id
-        set si.tracked = ${input.stockTracked} where c.organisation_id = ${actor.organisationId} and (c.path = ${cat.path} or c.path like ${`${cat.path}-%`})`);
+      await tx.execute(sql`update stock_items si set tracked = ${input.stockTracked}
+        from variants v join products p on p.id = v.product_id join categories c on c.id = p.category_id
+        where v.id = si.variant_id and c.organisation_id = ${actor.organisationId} and (c.path = ${cat.path} or c.path like ${`${cat.path}-%`})`);
       await tx.update(categories).set({ stockTracked: input.stockTracked }).where(and(eq(categories.organisationId, actor.organisationId), sql`${categories.path} like ${`${cat.path}-%`}`));
     }
     await writeAudit(tx, { organisationId: actor.organisationId, action: 'category.update', actorStaffId: actor.staffId, entityType: 'category', entityId: id,
@@ -98,7 +99,7 @@ export async function categoryInUse(orgId: number, id: number): Promise<string |
     if (prod) return 'It holds products. Move them to another category first.';
     const [sold] = rowsOf<{ n: number }>(await tx.execute(sql`select count(*) as n from sales_daily where organisation_id = ${orgId} and category_id = ${id}`));
     if (Number(sold?.n) > 0) return 'It has sales history. Close it instead, so reports keep its name.';
-    const [promo] = rowsOf<{ n: number }>(await tx.execute(sql`select count(*) as n from promotions where organisation_id = ${orgId} and json_contains(json_extract(scope, '$.categoryIds'), ${String(id)})`));
+    const [promo] = rowsOf<{ n: number }>(await tx.execute(sql`select count(*) as n from promotions where organisation_id = ${orgId} and coalesce(scope -> 'categoryIds', '[]'::jsonb) @> ${JSON.stringify([id])}::jsonb`));
     if (Number(promo?.n) > 0) return 'A discount uses it. Take it out of the discount first.';
     return null;
   }, orgId);

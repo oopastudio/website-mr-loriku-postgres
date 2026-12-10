@@ -109,7 +109,7 @@ export async function requestApproval(tx: Tx, actor: Actor, input: RequestInput)
     organisationId: actor.organisationId, number, clientId: input.clientId ?? null, type: input.type, permission, requestedBy: actor.staffId,
     locationId: input.locationId ?? null, tillId: input.tillId ?? null, cashSessionId: input.cashSessionId ?? null, refType: input.refType, refId: input.refId,
     amountCents: input.amountCents ?? null, details: input.details, reason: input.reason, note: input.note?.trim() || null,
-  }).$returningId();
+  }).returning();
   const [req] = await tx.select().from(approvalRequests).where(eq(approvalRequests.id, newId));
   const approvers = (await staffWithRoles(tx, approverRoles(permission), input.locationId)).filter((id) => id !== actor.staffId);
   await notify(tx, actor.organisationId, approvers, {

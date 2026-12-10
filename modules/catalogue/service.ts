@@ -123,7 +123,9 @@ async function freeHandle(tx: Tx, title: string) {
 
 /** Product and variant ids are the Shopify ids for imported items; new ones continue above the highest. */
 async function nextIds(tx: Tx, table: 'products' | 'variants', n: number) {
-  const [row] = rowsOf<{ next: number | string }>(await tx.execute(sql`select coalesce(max(id), 0) + 1 as next from ${sql.raw(table)} for update`));
+  // Postgres can't lock rows for an aggregate: lock the table against other inserts until this transaction ends
+  await tx.execute(sql`lock table ${sql.raw(table)} in share row exclusive mode`);
+  const [row] = rowsOf<{ next: number | string }>(await tx.execute(sql`select coalesce(max(id), 0) + 1 as next from ${sql.raw(table)}`));
   const first = Number(row.next);
   return Array.from({ length: n }, (_, i) => first + i);
 }

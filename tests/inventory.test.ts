@@ -24,7 +24,7 @@ let items: number[] = [];
 
 beforeAll(async () => {
   // A location of its own per run, so tests never touch DIL-01 stock
-  [{ id: loc }] = await withOrg((tx) => tx.insert(locations).values({ organisationId: ORG, code: `T${uid().slice(0, 5).toUpperCase()}`, name: 'Test location', type: 'warehouse' }).$returningId());
+  [{ id: loc }] = await withOrg((tx) => tx.insert(locations).values({ organisationId: ORG, code: `T${uid().slice(0, 5).toUpperCase()}`, name: 'Test location', type: 'warehouse' }).returning());
   items = (await withOrg((tx) => tx.select({ id: stockItems.id }).from(stockItems).where(eq(stockItems.tracked, true)).limit(40))).map((r) => r.id);
   expect(items.length).toBeGreaterThan(10);
 });
@@ -126,14 +126,14 @@ describe('adjustments write ledger rows and keep levels equal to the ledger', ()
 });
 
 describe('the database enforces the ledger rule', () => {
-// Postgres-only guarantee (DB trigger/RLS); not in the MySQL showcase build
+// Needs a database trigger, which the current schema doesn't create (the app enforces this instead)
   it.skip('a stock level changed without ledger rows is rolled back at commit', async () => {
     const item = nextItem();
-    await expect(withOrg((tx) => tx.insert(stockLevels).values({ organisationId: ORG, stockItemId: item, locationId: loc, available: 99 }).onDuplicateKeyUpdate({ set: { available: 99 } }))).rejects.toThrow(/does not match the ledger/);
+    await expect(withOrg((tx) => tx.insert(stockLevels).values({ organisationId: ORG, stockItemId: item, locationId: loc, available: 99 }).onConflictDoUpdate({ target: [stockLevels.stockItemId, stockLevels.locationId], set: { available: 99 } }))).rejects.toThrow(/does not match the ledger/);
     expect((await level(item))?.available ?? 0).not.toBe(99);
   });
 
-// Postgres-only guarantee (DB trigger/RLS); not in the MySQL showcase build
+// Needs a database trigger, which the current schema doesn't create (the app enforces this instead)
   it.skip('a ledger row with a faked balance is corrected by the database', async () => {
     const item = nextItem();
     const lot = await freshLot(item);
@@ -147,7 +147,7 @@ describe('the database enforces the ledger rule', () => {
     expect((await level(item)).available).toBe(before);
   });
 
-// Postgres-only guarantee (DB trigger/RLS); not in the MySQL showcase build
+// Needs a database trigger, which the current schema doesn't create (the app enforces this instead)
   it.skip('ledger rows cannot be updated or deleted', async () => {
     const [row] = await withOrg((tx) => tx.select({ id: ledgerEntries.id }).from(ledgerEntries).limit(1));
     await expect(withOrg((tx) => tx.execute(sql`update ledger_entries set delta = 0 where id = ${row.id}`))).rejects.toThrow();

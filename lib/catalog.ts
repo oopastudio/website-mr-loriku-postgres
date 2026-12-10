@@ -4,7 +4,7 @@ import path from 'node:path';
 import { productType, productTypeParam } from './product-types';
 import type { Collection, Menu, Page, Product } from './types';
 
-// Catalogue data access. Products and collections come from the database (MySQL / MariaDB): the server
+// Catalogue data access. Products and collections come from the database (PostgreSQL): the server
 // loads them once at start-up (instrumentation.ts -> lib/db/load-catalog.ts) and they're served from
 // memory here, so these functions stay synchronous. Without a database (no DATABASE_URL, or it can't be
 // reached) they fall back to the JSON export in data/. Menus and pages still come from data/.

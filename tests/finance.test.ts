@@ -49,7 +49,7 @@ const sale = (o: Partial<Extract<TillOp, { kind: 'sale' }>> = {}): Extract<TillO
 beforeAll(async () => {
   const owner = await seededActor('owner');
   ownerId = owner.staffId;
-  const [{ id: locationId }] = await withOrg((tx) => tx.insert(locations).values({ organisationId: ORG, code: `F${uid().slice(0, 4).toUpperCase()}-01`, name: 'Finance test shop' }).$returningId());
+  const [{ id: locationId }] = await withOrg((tx) => tx.insert(locations).values({ organisationId: ORG, code: `F${uid().slice(0, 4).toUpperCase()}-01`, name: 'Finance test shop' }).returning());
   const { token } = await registerDevice(owner, { name: `Till ${uid()}`, type: 'till', locationId });
   ctx = (await resolveTill(token))!;
   const [row] = await withOrg((tx) => tx.select({ variantId: variants.id, stockItemId: stockItems.id, price: variants.priceCents }).from(variants).innerJoin(stockItems, eq(stockItems.variantId, variants.id))
@@ -75,7 +75,7 @@ describe('period lock', () => {
     await closePeriod(await seededActor('accountant'), period);
   });
 
-  // Postgres-only guarantee (DB trigger/RLS); not in the MySQL showcase build
+  // Needs a database trigger, which the current schema doesn't create (the app enforces this instead)
   it.skip('the database rejects anything dated in the closed month', async () => {
     const [anyOrder] = await withOrg((tx) => tx.select({ id: orders.id }).from(orders).limit(1));
     await expectClosed(withOrg((tx) => tx.insert(payments).values({ organisationId: ORG, orderId: anyOrder.id, method: 'cash', amountCents: 1, staffId: ownerId, createdAt: inPeriod })));
@@ -126,7 +126,7 @@ describe('reports match the ledger and the money', () => {
     expect(after.net - (before?.net ?? 0)).toBe(item.price * 4 - 150);
     // Cross-check against the order rows
     const [db] = await withOrg((tx) => tx.select({ n: sql<number>`coalesce(sum(${orders.totalCents}), 0)`.mapWith(Number) }).from(orders)
-      .where(and(eq(orders.locationId, ctx.till.locationId), eq(orders.training, false), sql`${orders.status} <> 'cancelled'`, sql`DATE(${orders.createdAt} + INTERVAL 9 HOUR) = ${today()}`)));
+      .where(and(eq(orders.locationId, ctx.till.locationId), eq(orders.training, false), sql`${orders.status} <> 'cancelled'`, sql`DATE(${orders.createdAt} + interval '9 hours') = ${today()}`)));
     expect(after.total).toBe(db.n);
     const tendersAfter = await withOrg((tx) => paymentsByTender(tx, { from: today(), to: today(), locationId: ctx.till.locationId }));
     const sum = (t: typeof tendersAfter) => t.reduce((n, x) => n + Number(x.amount), 0);

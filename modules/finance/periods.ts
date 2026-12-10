@@ -32,13 +32,13 @@ export async function olderMonthsWithPostings(tx: Tx, period: string): Promise<s
   const before = `${period}-01`;
   const rows = rowsOf<{ p: string }>(await tx.execute(sql`
     select distinct p from (
-      select date_format(${invoices.issuedOn}, '%Y-%m') as p from ${invoices} where ${invoices.issuedOn} < ${before}
-      union select date_format(${creditNotes.issuedOn}, '%Y-%m') from ${creditNotes} where ${creditNotes.issuedOn} < ${before}
-      union select date_format(${customerPayments.receivedOn}, '%Y-%m') from ${customerPayments} where ${customerPayments.receivedOn} < ${before}
-      union select date_format(${supplierBills.billDate}, '%Y-%m') from ${supplierBills} where ${supplierBills.billDate} < ${before}
-      union select date_format(${supplierPayments.paidOn}, '%Y-%m') from ${supplierPayments} where ${supplierPayments.paidOn} < ${before}
-      union select date_format(${orders.createdAt} + interval 9 hour, '%Y-%m') from ${orders} where ${orders.training} = false and ${orders.createdAt} + interval 9 hour < ${before}
-      union select date_format(${payments.createdAt} + interval 9 hour, '%Y-%m') from ${payments} where ${payments.createdAt} + interval 9 hour < ${before}
+      select to_char(${invoices.issuedOn}, 'YYYY-MM') as p from ${invoices} where ${invoices.issuedOn} < ${before}
+      union select to_char(${creditNotes.issuedOn}, 'YYYY-MM') from ${creditNotes} where ${creditNotes.issuedOn} < ${before}
+      union select to_char(${customerPayments.receivedOn}, 'YYYY-MM') from ${customerPayments} where ${customerPayments.receivedOn} < ${before}
+      union select to_char(${supplierBills.billDate}, 'YYYY-MM') from ${supplierBills} where ${supplierBills.billDate} < ${before}
+      union select to_char(${supplierPayments.paidOn}, 'YYYY-MM') from ${supplierPayments} where ${supplierPayments.paidOn} < ${before}
+      union select to_char(${orders.createdAt} + interval '9 hours', 'YYYY-MM') from ${orders} where ${orders.training} = false and ${orders.createdAt} + interval '9 hours' < ${before}
+      union select to_char(${payments.createdAt} + interval '9 hours', 'YYYY-MM') from ${payments} where ${payments.createdAt} + interval '9 hours' < ${before}
     ) m order by p desc`));
   return rows.map((r) => String(r.p)).filter((p) => /^\d{4}-\d{2}$/.test(p));
 }

@@ -51,7 +51,7 @@ beforeAll(async () => {
   [shopA, shopB] = await withOrg(async (tx) => (await tx.insert(locations).values([
     { organisationId: ORG, code: `P${code}-01`, name: 'Purchasing test shop', type: 'shop' },
     { organisationId: ORG, code: `P${code}-02`, name: 'Purchasing test warehouse', type: 'warehouse' },
-  ]).$returningId()).map((r) => r.id), ORG);
+  ]).returning()).map((r) => r.id), ORG);
   const [row] = await withOrg((tx) => tx.select({ id: stockItems.id }).from(stockItems).innerJoin(variants, eq(variants.id, stockItems.variantId)).where(eq(stockItems.tracked, true)).limit(1).offset(40), ORG);
   item = row.id;
   await setRate(accountant, { currency: 'AUD', rateDate: today, rate: AUD });

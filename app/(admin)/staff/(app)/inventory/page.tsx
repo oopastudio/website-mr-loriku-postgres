@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { variantIdFromCode } from '@/lib/barcode';
 import { staffTr } from '@/lib/i18n/server';
-import { and, asc, eq, like as likeOp, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, eq, ilike as likeOp, or, sql, type SQL } from 'drizzle-orm';
 import { requireStaff } from '@/lib/auth/staff';
 import { withOrg } from '@/lib/db/client';
 import { can } from '@/lib/permissions';

@@ -55,8 +55,8 @@ async function signedInIndividual(): Promise<CustomerSession> {
 beforeAll(async () => {
   [owner, manager, sales, logistics, cashier] = await Promise.all((['owner', 'manager', 'sales_staff', 'logistics', 'cashier'] as const).map(seededActor));
   shopCode = `O${uid().slice(0, 4).toUpperCase()}-01`;
-  [{ id: shop }] = await withOrg((tx) => tx.insert(locations).values({ organisationId: ORG, code: shopCode, name: 'Orders test shop', type: 'shop' }).$returningId(), ORG);
-  await withOrg((tx) => tx.insert(settings).values({ organisationId: ORG, key: 'portal_location_code', value: shopCode }).onDuplicateKeyUpdate({ set: { value: shopCode } }), ORG);
+  [{ id: shop }] = await withOrg((tx) => tx.insert(locations).values({ organisationId: ORG, code: shopCode, name: 'Orders test shop', type: 'shop' }).returning(), ORG);
+  await withOrg((tx) => tx.insert(settings).values({ organisationId: ORG, key: 'portal_location_code', value: shopCode }).onConflictDoUpdate({ target: [settings.organisationId, settings.key], set: { value: shopCode } }), ORG);
   const rows = await withOrg((tx) => tx.select({ v: variants.id, si: stockItems.id, price: variants.priceCents, dollars: variants.price }).from(variants).innerJoin(products, eq(products.id, variants.productId)).innerJoin(stockItems, eq(stockItems.variantId, variants.id))
     .where(and(eq(products.status, 'active'), eq(variants.available, true), eq(stockItems.tracked, true), sql`coalesce(${variants.priceCents}, 0) > 500`)).limit(2).offset(60), ORG);
   [{ v: variantA, si: itemA }, { v: variantB, si: itemB }] = rows;
@@ -176,7 +176,7 @@ describe('quote to order (acceptance)', () => {
     expect((await quoteByToken(link1.split('/').pop()!))?.superseded).toBe(true);
     const { path } = await sendQuote(sales, q2.id);
     const token = path.split('/').pop()!;
-    const sent = await withOrg(async (tx) => rowsOf<{ topic: string }>(await tx.execute(sql`select topic from outbox where JSON_UNQUOTE(JSON_EXTRACT(payload, '$.to')) = ${to}`)), ORG);
+    const sent = await withOrg(async (tx) => rowsOf<{ topic: string }>(await tx.execute(sql`select topic from outbox where (payload #>> '{to}') = ${to}`)), ORG);
     expect(sent.map((m) => m.topic)).toEqual(['email.send']);
     const view = await quoteByToken(token);
     expect(view?.acceptable).toBe(true);

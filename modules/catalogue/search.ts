@@ -4,7 +4,7 @@
 // Many variants share their product's SKU (the import carried Shopify's), so a SKU alone can't pick a size:
 // every word must match the SKU, the product or the variant ("A49022 navy M", "swindon polo green xl").
 
-import { and, eq, like, or, type AnyColumn } from 'drizzle-orm';
+import { and, eq, ilike as like, or, type AnyColumn } from 'drizzle-orm';
 import { variantIdFromCode } from '@/lib/barcode';
 import { products, variants } from './schema';
 
@@ -22,7 +22,7 @@ export function itemMatch(q: string, extra: AnyColumn[] = []) {
   const each = t.split(/\s+/).filter(Boolean).map((raw) => {
     const w = clean(raw);
     if (SIZES.includes(w.toLowerCase())) return or(like(variants.title, `%/ ${w}`), like(variants.title, w));
-    const pattern = `%${w}%`; // the default collation compares case-insensitively, as ilike did
+    const pattern = `%${w}%`; // ilike: case-insensitive
     return or(like(variants.sku, pattern), like(products.title, pattern), like(variants.title, pattern), ...extra.map((c) => like(c, pattern)));
   });
   const labelId = variantIdFromCode(t); // a printed internal label code (29 Nov test, R2-M13)

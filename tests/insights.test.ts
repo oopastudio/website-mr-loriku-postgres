@@ -21,13 +21,13 @@ async function sale(daysAgo: number, input: { qty: number; price: number; cost: 
   await withOrg(async (tx) => {
     const at = new Date(Date.now() - daysAgo * 86_400_000);
     const total = input.qty * input.price - (input.discount ?? 0);
-    const [o] = await tx.insert(orders).values({ organisationId: ORG, number: `IN-${uid()}`, clientId: randomUUID(), createdAt: at, channel: input.channel ?? 'till', locationId: shop, subtotalCents: total, totalCents: total, status: 'completed' }).$returningId();
+    const [o] = await tx.insert(orders).values({ organisationId: ORG, number: `IN-${uid()}`, clientId: randomUUID(), createdAt: at, channel: input.channel ?? 'till', locationId: shop, subtotalCents: total, totalCents: total, status: 'completed' }).returning();
     await tx.insert(orderLines).values({ organisationId: ORG, orderId: o.id, position: 1, variantId, stockItemId, title: 'Insights test', quantity: input.qty, unitPriceCents: input.price, discountCents: input.discount ?? 0, costCents: input.cost, totalCents: total });
   }, ORG);
 }
 
 beforeAll(async () => {
-  [{ id: shop }] = await withOrg((tx) => tx.insert(locations).values({ organisationId: ORG, code: `I${uid().slice(0, 4).toUpperCase()}-01`, name: 'Insights test shop', type: 'shop' }).$returningId(), ORG);
+  [{ id: shop }] = await withOrg((tx) => tx.insert(locations).values({ organisationId: ORG, code: `I${uid().slice(0, 4).toUpperCase()}-01`, name: 'Insights test shop', type: 'shop' }).returning(), ORG);
   [{ variantId, stockItemId }] = await withOrg((tx) => tx.select({ variantId: variants.id, stockItemId: stockItems.id }).from(stockItems).innerJoin(variants, eq(variants.id, stockItems.variantId)).limit(1).offset(70), ORG);
   await sale(3, { qty: 2, price: 1500, cost: 1600, discount: 200 }); // net 2800, cost 1600
   await sale(10, { qty: 1, price: 4000, cost: 0, channel: 'portal' }); // net 4000, no cost recorded

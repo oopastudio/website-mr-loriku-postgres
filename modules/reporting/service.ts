@@ -24,7 +24,7 @@ import { cashSessions, orders } from '@/modules/sales/schema';
 
 export type Range = { from: string; to: string; locationId?: number | null; staffId?: number | null; shiftId?: number | null };
 
-const DAY = sql`DATE(o.created_at + INTERVAL 9 HOUR)`;
+const DAY = sql`DATE(o.created_at + interval '9 hours')`;
 const isDay = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s);
 
 function orderFilter(r: Range): SQL {
@@ -64,7 +64,7 @@ export async function paymentsByTender(tx: Tx, r: Range & { sessionId?: number |
   return rowsOf<{ method: string; status: string; count: number; amount: number }>(await tx.execute(sql`
     select p.method, p.status, count(*) as count, sum(p.amount_cents) as amount
     from payments p join orders o on o.id = p.order_id
-    where o.training = false and DATE(p.created_at + INTERVAL 9 HOUR) between ${r.from} and ${r.to}
+    where o.training = false and DATE(p.created_at + interval '9 hours') between ${r.from} and ${r.to}
       ${r.locationId ? sql`and o.location_id = ${r.locationId}` : sql``} ${r.sessionId ? sql`and p.cash_session_id = ${r.sessionId}` : sql``}
     group by p.method, p.status, p.amount_cents > 0 order by p.method`)); // refunds and cancelled transfers in separate rows (QA loop 2026-12-03, L1 F-9)
 }
@@ -85,7 +85,7 @@ export async function stockValue(tx: Tx, locationId?: number | null) {
            sum((sl.available + sl.committed + sl.damaged + sl.on_hold) * si.avg_cost_cents) as value,
            sum(case when si.avg_cost_cents = 0 and (sl.available + sl.committed + sl.damaged + sl.on_hold) <> 0 then 1 else 0 end) as uncosted
     from stock_levels sl join stock_items si on si.id = sl.stock_item_id join variants v on v.id = si.variant_id join products p on p.id = v.product_id
-    left join categories c on c.id = p.category_id left join categories top on top.path = SUBSTRING_INDEX(c.path, '-', 1) and top.depth = 1
+    left join categories c on c.id = p.category_id left join categories top on top.path = split_part(c.path, '-', 1) and top.depth = 1
     where ${locationId ? sql`sl.location_id = ${locationId}` : sql`true`}
     group by top.name_en, top.path order by top.path is null, top.path`));
 }
@@ -104,14 +104,14 @@ export async function daySummary(tx: Tx, day: string, locationId?: number | null
   const r = { from: day, to: day, locationId };
   const [sales] = await salesByDay(tx, r);
   const tenders = await paymentsByTender(tx, r);
-  const sessions = await tx.select().from(cashSessions).where(and(eq(cashSessions.training, false), sql`DATE(${cashSessions.openedAt} + INTERVAL 9 HOUR) = ${day}`, locationId ? eq(cashSessions.locationId, locationId) : undefined));
+  const sessions = await tx.select().from(cashSessions).where(and(eq(cashSessions.training, false), sql`DATE(${cashSessions.openedAt} + interval '9 hours') = ${day}`, locationId ? eq(cashSessions.locationId, locationId) : undefined));
   const voids = (await tx.select({ n: sql<number>`count(*)`, amount: sql<number>`coalesce(sum(${orders.totalCents}), 0)` }).from(orders)
-    .where(and(eq(orders.status, 'cancelled'), eq(orders.training, false), sql`DATE(${orders.cancelledAt} + INTERVAL 9 HOUR) = ${day}`)))[0];
+    .where(and(eq(orders.status, 'cancelled'), eq(orders.training, false), sql`DATE(${orders.cancelledAt} + interval '9 hours') = ${day}`)))[0];
   const approvals = await tx.select({ type: approvalRequests.type, status: approvalRequests.status, n: sql<number>`count(*)` }).from(approvalRequests)
-    .where(sql`DATE(${approvalRequests.createdAt} + INTERVAL 9 HOUR) = ${day}`).groupBy(approvalRequests.type, approvalRequests.status);
+    .where(sql`DATE(${approvalRequests.createdAt} + interval '9 hours') = ${day}`).groupBy(approvalRequests.type, approvalRequests.status);
   const negative = (await tx.select({ n: sql<number>`count(*)` }).from(stockLevels).where(and(sql`${stockLevels.available} < 0`, locationId ? eq(stockLevels.locationId, locationId) : undefined)))[0].n;
   const expiring = (await tx.select({ n: sql<number>`count(distinct ${lots.id})` }).from(lots)
-    .where(sql`${lots.expiresOn} between ${day} and DATE_ADD(${day}, INTERVAL 30 DAY) and exists (select 1 from lot_levels ll where ll.lot_id = ${lots.id} and ll.available + ll.on_hold > 0)`))[0].n;
+    .where(sql`${lots.expiresOn} between ${day}::date and ${day}::date + 30 and exists (select 1 from lot_levels ll where ll.lot_id = ${lots.id} and ll.available + ll.on_hold > 0)`))[0].n;
   return {
     day,
     sales: sales ?? { day, orders: 0, gross: 0, discounts: 0, net: 0, tax: 0, total: 0, cost: 0, profit: 0, uncovered: 0 },
@@ -132,7 +132,7 @@ const dili = (d = new Date()) => {
 
 /** Claims today's run of a job; false if it already ran. */
 async function claim(tx: Tx, organisationId: number, job: string, day: string) {
-  return affectedRows(await tx.insert(dailyRuns).ignore().values({ organisationId, job, day })) > 0;
+  return affectedRows(await tx.insert(dailyRuns).values({ organisationId, job, day }).onConflictDoNothing()) > 0;
 }
 
 /**
@@ -161,9 +161,9 @@ export async function runDailyJobs(organisationId: number, now = new Date()) {
     if (await claim(tx, organisationId, 'alerts', day)) {
       // Lots expiring in exactly 90 or 30 days, still in stock (spec section 12)
       const expiring = rowsOf<{ code: string; expires: string; days: number; title: string }>(await tx.execute(sql`
-        select l.code, l.expires_on as expires, DATEDIFF(l.expires_on, ${day}) as days, p.title
+        select l.code, l.expires_on as expires, (l.expires_on - ${day}::date) as days, p.title
         from lots l join stock_items si on si.id = l.stock_item_id join variants v on v.id = si.variant_id join products p on p.id = v.product_id
-        where DATEDIFF(l.expires_on, ${day}) in (90, 30) and exists (select 1 from lot_levels ll where ll.lot_id = l.id and ll.available + ll.on_hold > 0)`));
+        where (l.expires_on - ${day}::date) in (90, 30) and exists (select 1 from lot_levels ll where ll.lot_id = l.id and ll.available + ll.on_hold > 0)`));
       if (expiring.length) {
         await notify(tx, organisationId, await staffWithRoles(tx, ['logistics', 'manager']), {
           type: 'lot.expiring', title: `${expiring.length} lot${expiring.length === 1 ? '' : 's'} expiring in 30 or 90 days`, body: expiring.slice(0, 5).map((e) => `${e.title} (${e.code}, ${e.expires})`).join('; '), href: '/staff/reports/stock',

@@ -155,7 +155,7 @@ async function writeVersion(tx: Tx, by: Author, number: string, version: number,
     await tx.update(quotes).set(values).where(eq(quotes.id, replaceId));
     await tx.delete(quoteLines).where(eq(quoteLines.quoteId, replaceId));
   } else {
-    [{ id: quoteId }] = await tx.insert(quotes).values({ organisationId: by.organisationId, number, version, ...values, accessToken: sha256(randomToken()), createdBy: by.staffId }).$returningId();
+    [{ id: quoteId }] = await tx.insert(quotes).values({ organisationId: by.organisationId, number, version, ...values, accessToken: sha256(randomToken()), createdBy: by.staffId }).returning();
   }
   const [q] = await tx.select().from(quotes).where(eq(quotes.id, quoteId));
   await tx.insert(quoteLines).values(lines.map((l, i) => ({ organisationId: by.organisationId, quoteId: q.id, position: i + 1, variantId: l.variantId ?? null, title: l.title.trim(), sku: l.sku ?? null, quantity: l.quantity, unitPriceCents: l.unitPriceCents, service: l.service ?? null, note: l.note?.trim() || null })));
@@ -426,7 +426,7 @@ async function convert(tx: Tx, q: Quote, who: { name: string; phone: string | nu
     organisationId: q.organisationId, clientId: randomUUID(), number, channel: 'staff', locationId, staffId, customerName: who.name || c?.name || null, customerPhone: who.phone ?? c?.phone ?? null, customerEmail: who.email ?? q.customerEmail ?? c?.email ?? null,
     accountId: q.accountId, companyId: q.companyId, quoteId: q.id, clientPo: who.clientPo, paymentMethod: terms ? 'terms' : 'bank_transfer', fulfilment: who.fulfilment, deliveryAddress: who.fulfilment === 'delivery' ? who.deliveryAddress : null, // a pickup keeps no address (29 Nov test, low)
     depositDueCents: q.depositDueCents, subtotalCents: q.subtotalCents, discountCents: q.discountCents, totalCents: q.totalCents, approval, createdAt: new Date(),
-  }).$returningId();
+  }).returning();
   const [order] = await tx.select().from(orders).where(eq(orders.id, orderId));
   const variantIds = lines.map((l) => l.variantId).filter((x): x is number => x != null);
   const sis = variantIds.length ? await tx.select().from(stockItems).where(sql`${stockItems.variantId} in (${sql.join(variantIds.map((v) => sql`${v}`), sql`, `)})`) : [];

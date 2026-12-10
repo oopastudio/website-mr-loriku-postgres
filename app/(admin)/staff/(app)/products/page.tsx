@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { staffTr } from '@/lib/i18n/server';
-import { and, asc, eq, gte, inArray, isNull, like as likeOp, lt, ne, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, eq, gte, inArray, isNull, ilike as likeOp, lt, ne, or, sql, type SQL } from 'drizzle-orm';
 import { requireStaff } from '@/lib/auth/staff';
 import { withOrg } from '@/lib/db/client';
 import { can } from '@/lib/permissions';
@@ -37,7 +37,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
   const where: SQL[] = [];
   if (sp.q) {
     const like = `%${sp.q.replace(/[%_]/g, '')}%`;
-    where.push(or(likeOp(products.title, like), likeOp(products.handle, like), sql`exists (select 1 from variants v where v.product_id = products.id and (v.sku like ${like} or v.barcode like ${like}))`)!);
+    where.push(or(likeOp(products.title, like), likeOp(products.handle, like), sql`exists (select 1 from variants v where v.product_id = products.id and (v.sku ilike ${like} or v.barcode ilike ${like}))`)!);
   }
   if (sp.category === 'none') where.push(isNull(products.categoryId), sql`${products.status} <> 'archived'`);
   else if (sp.category) {

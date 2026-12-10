@@ -47,7 +47,7 @@ const paysOf = (orderId: number) => withOrg((tx) => tx.select().from(payments).w
 beforeAll(async () => {
   const owner = await seededActor('owner');
   accountant = await seededActor('accountant');
-  const [{ id: locationId }] = await withOrg((tx) => tx.insert(locations).values({ organisationId: ORG, code: `D${uid().slice(0, 4).toUpperCase()}-01`, name: 'Till decisions test shop' }).$returningId());
+  const [{ id: locationId }] = await withOrg((tx) => tx.insert(locations).values({ organisationId: ORG, code: `D${uid().slice(0, 4).toUpperCase()}-01`, name: 'Till decisions test shop' }).returning());
   const { token } = await registerDevice(owner, { name: `Till ${uid()}`, type: 'till', locationId });
   ctx = (await resolveTill(token))!;
   ctx.till.allowOversell = true;

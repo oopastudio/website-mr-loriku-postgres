@@ -40,7 +40,7 @@ describe('audit rows for controlled actions', () => {
 
   it('a settings change records the old and new value', async () => {
     const owner = await seededActor('owner');
-    const before = await withOrg(async (tx) => rowsOf<{ value: number }>(await tx.execute(sql`select value from settings where \`key\` = 'pickup_slot_capacity'`)));
+    const before = await withOrg(async (tx) => rowsOf<{ value: number }>(await tx.execute(sql`select value from settings where "key" = 'pickup_slot_capacity'`)));
     const next = Number(before[0]?.value ?? 5) + 1;
     await updateSetting(owner, 'pickup_slot_capacity', String(next));
     expect(await lastAudit('setting', 'pickup_slot_capacity', 'settings.update')).toMatchObject({ after: next });
@@ -61,7 +61,7 @@ describe('audit rows for controlled actions', () => {
     expect(s.code).toMatch(/^EMP-\d{3,}$/);
   });
 
-// Postgres-only guarantee (DB trigger/RLS); not in the MySQL showcase build
+// Needs a database trigger, which the current schema doesn't create (the app enforces this instead)
   it.skip('audit rows cannot be edited or deleted', async () => {
     const [row] = await withOrg((tx) => tx.select({ id: auditEvents.id }).from(auditEvents).limit(1));
     await expect(withOrg((tx) => tx.execute(sql`update audit_events set action = 'x' where id = ${row.id}`))).rejects.toThrow();

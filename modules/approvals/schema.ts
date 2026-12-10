@@ -1,16 +1,15 @@
-import { sql } from 'drizzle-orm';
-import { bigint, boolean, datetime, index, json, mysqlTable, text, unique, varchar } from 'drizzle-orm/mysql-core';
+import { bigint, bigserial, boolean, timestamp, index, jsonb, pgTable, text, unique, varchar } from 'drizzle-orm/pg-core';
 
 // Approval requests and notifications (spec section 4). An approval is single-use, tied to one
 // reference (e.g. a parked cart) and amount, and expires after 30 minutes or at the end of the shift.
 
-const ts = (name: string) => datetime(name, { mode: 'date', fsp: 3 });
+const ts = (name: string) => timestamp(name, { mode: 'date', precision: 3, withTimezone: true });
 const orgId = () => bigint('organisation_id', { mode: 'number' }).notNull();
 
-export const approvalRequests = mysqlTable(
+export const approvalRequests = pgTable(
   'approval_requests',
   {
-    id: bigint('id', { mode: 'number' }).autoincrement().primaryKey(),
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
     organisationId: orgId(),
     number: varchar('number', { length: 20 }).notNull(), // APR-26-00310
     clientId: varchar('client_id', { length: 60 }), // the till's own id for the request (idempotent)
@@ -24,7 +23,7 @@ export const approvalRequests = mysqlTable(
     refId: varchar('ref_id', { length: 60 }).notNull(),
     amountCents: bigint('amount_cents', { mode: 'number' }), // what is asked for
     approvedAmountCents: bigint('approved_amount_cents', { mode: 'number' }), // what was allowed (may be lower)
-    details: json('details').notNull(),
+    details: jsonb('details').notNull(),
     reason: varchar('reason', { length: 60 }).notNull(),
     note: text('note'),
     status: varchar('status', { length: 24 }).notNull().default('pending'), // pending | approved | approved_with_changes | rejected | expired | cancelled | completed
@@ -35,7 +34,7 @@ export const approvalRequests = mysqlTable(
     expiresAt: ts('expires_at'),
     completedAt: ts('completed_at'),
     escalatedAt: ts('escalated_at'),
-    createdAt: ts('created_at').notNull().default(sql`CURRENT_TIMESTAMP(3)`),
+    createdAt: ts('created_at').notNull().defaultNow(),
   },
   (t) => [
     unique('approval_requests_number_unique').on(t.organisationId, t.number),
@@ -45,10 +44,10 @@ export const approvalRequests = mysqlTable(
   ],
 );
 
-export const notifications = mysqlTable(
+export const notifications = pgTable(
   'notifications',
   {
-    id: bigint('id', { mode: 'number' }).autoincrement().primaryKey(),
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
     organisationId: orgId(),
     recipientStaffId: bigint('recipient_staff_id', { mode: 'number' }).notNull(),
     type: varchar('type', { length: 40 }).notNull(),
@@ -58,7 +57,7 @@ export const notifications = mysqlTable(
     refType: varchar('ref_type', { length: 30 }),
     refId: varchar('ref_id', { length: 60 }),
     channel: varchar('channel', { length: 20 }).notNull().default('in_app'),
-    createdAt: ts('created_at').notNull().default(sql`CURRENT_TIMESTAMP(3)`),
+    createdAt: ts('created_at').notNull().defaultNow(),
     readAt: ts('read_at'),
   },
   (t) => [index('notifications_recipient_idx').on(t.recipientStaffId, t.readAt, t.createdAt)],

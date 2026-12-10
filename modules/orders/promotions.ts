@@ -174,7 +174,7 @@ export async function savePromotion(actor: Actor, input: PromotionInput, id?: nu
     }
     let pid = id;
     if (pid) await tx.update(promotions).set(values).where(eq(promotions.id, pid));
-    else [{ id: pid }] = await tx.insert(promotions).values({ organisationId: actor.organisationId, ...values, createdBy: actor.staffId }).$returningId();
+    else [{ id: pid }] = await tx.insert(promotions).values({ organisationId: actor.organisationId, ...values, createdBy: actor.staffId }).returning();
     const [p] = await tx.select().from(promotions).where(eq(promotions.id, pid!));
     await writeAudit(tx, { organisationId: actor.organisationId, action: id ? 'promotion.update' : 'promotion.create', actorStaffId: actor.staffId, entityType: 'promotion', entityId: p.id, after: values });
     return p;

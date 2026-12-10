@@ -51,7 +51,7 @@ export async function createCompany(actor: Actor, input: CompanyInput, ctx: { ip
     const [{ id }] = await tx.insert(companies).values({
       organisationId: actor.organisationId, code, name: input.name.trim(), type: input.type, phone: input.phone?.trim() || null, email: input.email?.trim() || null,
       address: input.address?.trim() || null, taxNumber: input.taxNumber?.trim() || null, paymentTermsDays: Math.max(0, Math.round(input.paymentTermsDays)), creditLimitCents: Math.max(0, Math.round(input.creditLimitCents)),
-    }).$returningId();
+    }).returning();
     const [c] = await tx.select().from(companies).where(eq(companies.id, id));
     await writeAudit(tx, { organisationId: actor.organisationId, action: 'company.create', actorStaffId: actor.staffId, entityType: 'company', entityId: c.id, after: c, ip: ctx.ip });
     return c;
@@ -117,7 +117,7 @@ export async function openOnAccountCents(tx: Tx, companyId: number) {
 export async function holdState(tx: Tx, c: Company, today = diliDay()) {
   if (c.holdOverrideUntil && c.holdOverrideUntil >= today) return { held: false, reason: null as string | null };
   const days = await settingNumber(tx, 'credit_hold_days_overdue', 30);
-  const [od] = await tx.select({ n: sql<number>`count(*)`.mapWith(Number), oldest: sql<string>`DATE_FORMAT(min(${invoices.dueOn}), '%Y-%m-%d')` }).from(invoices)
+  const [od] = await tx.select({ n: sql<number>`count(*)`.mapWith(Number), oldest: sql<string>`to_char(min(${invoices.dueOn}), 'YYYY-MM-DD')` }).from(invoices)
     .where(and(eq(invoices.companyId, c.id), inArray(invoices.status, ['open', 'part_paid']), sql`${invoices.dueOn} < ${addDays(today, -days)}`));
   if (Number(od.n)) return { held: true, reason: `${od.n} invoice${Number(od.n) === 1 ? '' : 's'} more than ${days} days overdue (oldest due ${od.oldest})` };
   if (c.creditLimitCents > 0) {
@@ -164,7 +164,7 @@ export async function createInvoice(actor: Actor, input: InvoiceInput, ctx: { ip
     const [{ id: invId }] = await tx.insert(invoices).values({
       organisationId: actor.organisationId, number, companyId: c.id, orderId: input.orderId ?? null, customerPo: input.customerPo?.trim() || null, issuedOn, dueOn: addDays(issuedOn, c.paymentTermsDays),
       subtotalCents: subtotal, taxCents: tax, totalCents: subtotal + tax, note: input.note?.trim() || null, createdBy: actor.staffId,
-    }).$returningId();
+    }).returning();
     const [inv] = await tx.select().from(invoices).where(eq(invoices.id, invId));
     await tx.insert(invoiceLines).values(lines.map((l) => ({ organisationId: actor.organisationId, invoiceId: inv.id, description: l.description.trim(), variantId: l.variantId ?? null, lotCode: l.lotCode?.trim() || null, quantity: l.quantity, unitPriceCents: l.unitPriceCents, totalCents: l.quantity * l.unitPriceCents })));
     await writeAudit(tx, { organisationId: actor.organisationId, action: 'invoice.create', actorStaffId: actor.staffId, entityType: 'invoice', entityId: inv.id, after: { number, company: c.code, total: inv.totalCents }, ip: ctx.ip });
@@ -230,7 +230,7 @@ export async function createCreditNote(actor: Actor, input: { companyId: number;
       if (input.amountCents > left) fail(`Only ${money(left / 100)} of ${inv.number} can still be credited. Credit that much at most.`);
     }
     const { number } = await allocate(tx, actor.organisationId, 'credit_note', { at: new Date(`${issuedOn}T12:00:00+09:00`) });
-    const [{ id: cnId }] = await tx.insert(creditNotes).values({ organisationId: actor.organisationId, number, companyId: c.id, invoiceId: input.invoiceId ?? null, issuedOn, amountCents: input.amountCents, reason: input.reason.trim(), createdBy: actor.staffId }).$returningId();
+    const [{ id: cnId }] = await tx.insert(creditNotes).values({ organisationId: actor.organisationId, number, companyId: c.id, invoiceId: input.invoiceId ?? null, issuedOn, amountCents: input.amountCents, reason: input.reason.trim(), createdBy: actor.staffId }).returning();
     const [cn] = await tx.select().from(creditNotes).where(eq(creditNotes.id, cnId));
     const used = input.invoiceId ? await allocateTo(tx, actor.organisationId, c.id, input.amountCents, { creditNoteId: cn.id }, [input.invoiceId]) : 0;
     if (used) await tx.update(creditNotes).set({ allocatedCents: used }).where(eq(creditNotes.id, cn.id));
@@ -267,7 +267,7 @@ async function recordPaymentTx(tx: Tx, actor: Actor, input: { companyId: number;
     if (dup) fail(`${dup.number} (${dup.on}) already has ${money(input.amountCents / 100)} with reference ${ref}. If this is a second payment, tick “It’s a separate payment” and save again.`);
   }
   const { number } = await allocate(tx, actor.organisationId, 'receipt', { at: new Date(`${receivedOn}T12:00:00+09:00`) });
-  const [{ id: payId }] = await tx.insert(customerPayments).values({ organisationId: actor.organisationId, number, companyId: c.id, receivedOn, method: input.method || 'bank_transfer', reference: input.reference?.trim() || null, amountCents: input.amountCents, createdBy: actor.staffId }).$returningId();
+  const [{ id: payId }] = await tx.insert(customerPayments).values({ organisationId: actor.organisationId, number, companyId: c.id, receivedOn, method: input.method || 'bank_transfer', reference: input.reference?.trim() || null, amountCents: input.amountCents, createdBy: actor.staffId }).returning();
   const [p] = await tx.select().from(customerPayments).where(eq(customerPayments.id, payId));
   const used = await allocateTo(tx, actor.organisationId, c.id, input.amountCents, { paymentId: p.id }, input.invoiceIds);
   await tx.update(customerPayments).set({ allocatedCents: used }).where(eq(customerPayments.id, p.id));
@@ -339,9 +339,9 @@ export type StatementRow = { date: string; type: 'invoice' | 'credit_note' | 'pa
 /** A customer statement: opening balance, every document in the range, running balance. */
 export async function statement(tx: Tx, companyId: number, from: string, to: string) {
   const docs = rowsOf<Omit<StatementRow, 'balance'>>(await tx.execute(sql`
-    select DATE_FORMAT(issued_on, '%Y-%m-%d') as date, 'invoice' as type, number, coalesce(customer_po, '') as detail, total_cents as debit, 0 as credit from invoices where company_id = ${companyId} and status <> 'void'
-    union all select DATE_FORMAT(issued_on, '%Y-%m-%d'), 'credit_note', number, reason, 0, amount_cents from credit_notes where company_id = ${companyId}
-    union all select DATE_FORMAT(received_on, '%Y-%m-%d'), 'payment', number, concat_ws(' ', method, reference), 0, amount_cents from customer_payments where company_id = ${companyId}
+    select to_char(issued_on, 'YYYY-MM-DD') as date, 'invoice' as type, number, coalesce(customer_po, '') as detail, total_cents as debit, 0 as credit from invoices where company_id = ${companyId} and status <> 'void'
+    union all select to_char(issued_on, 'YYYY-MM-DD'), 'credit_note', number, reason, 0, amount_cents from credit_notes where company_id = ${companyId}
+    union all select to_char(received_on, 'YYYY-MM-DD'), 'payment', number, concat_ws(' ', method, reference), 0, amount_cents from customer_payments where company_id = ${companyId}
     order by 1, 3`));
   let opening = 0;
   const rows: StatementRow[] = [];

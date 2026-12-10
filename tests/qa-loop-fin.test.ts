@@ -93,8 +93,8 @@ describe('F-2 to F-4 bank statement import', () => {
 
 describe('F-5 two tabs at once', () => {
   it('recognises a deadlock or lock wait, also when wrapped', () => {
-    expect(isLockConflict({ code: 'ER_LOCK_DEADLOCK', errno: 1213 })).toBe(true);
-    expect(isLockConflict(Object.assign(new Error('Failed query'), { cause: { errno: 1205 } }))).toBe(true);
+    expect(isLockConflict({ code: '40P01' })).toBe(true);
+    expect(isLockConflict(Object.assign(new Error('Failed query'), { cause: { code: '55P03' } }))).toBe(true);
     expect(isLockConflict(new Error('boom'))).toBe(false);
   });
 });

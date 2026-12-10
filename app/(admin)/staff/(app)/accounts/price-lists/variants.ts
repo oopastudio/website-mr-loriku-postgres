@@ -1,5 +1,5 @@
 import 'server-only';
-import { and, asc, eq, inArray, like as likeOp, ne, or } from 'drizzle-orm';
+import { and, asc, eq, inArray, ilike as likeOp, ne, or } from 'drizzle-orm';
 import { withOrg, type Tx } from '@/lib/db/client';
 import { products, variants } from '@/modules/catalogue/schema';
 

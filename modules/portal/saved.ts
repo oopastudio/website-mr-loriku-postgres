@@ -36,6 +36,6 @@ export async function getSaved(organisationId: number, accountId: number): Promi
 
 export async function putSaved(organisationId: number, accountId: number, input: unknown): Promise<SavedItem[]> {
   const items = cleanSaved(input);
-  await withOrg((tx) => tx.insert(savedLists).values({ organisationId, accountId, items }).onDuplicateKeyUpdate({ set: { items, updatedAt: new Date() } }), organisationId);
+  await withOrg((tx) => tx.insert(savedLists).values({ organisationId, accountId, items }).onConflictDoUpdate({ target: [savedLists.accountId], set: { items, updatedAt: new Date() } }), organisationId);
   return items;
 }

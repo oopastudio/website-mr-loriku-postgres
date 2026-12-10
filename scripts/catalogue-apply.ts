@@ -32,8 +32,8 @@ type Db = ReturnType<typeof connect>['db'];
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
 const rows = async <T>(tx: Tx, query: SQL) => rowsOf<T>(await tx.execute(query));
 const list = (ids: string[]) => sql.join(ids.map((id) => sql`${id}`), sql`, `);
-const json = (v: unknown) => (typeof v === 'string' ? JSON.parse(v) : v); // MariaDB keeps JSON as text
-const CAT_COLUMNS = sql`cast(id as char) as id, cast(parent_id as char) as parent_id, path, name_en, active, stock_tracked, expiry_required, position`;
+const json = (v: unknown) => (typeof v === 'string' ? JSON.parse(v) : v); // raw queries may return JSON as text
+const CAT_COLUMNS = sql`cast(id as text) as id, cast(parent_id as text) as parent_id, path, name_en, active, stock_tracked, expiry_required, position`;
 const toCat = (c: Cat): Cat => ({ ...c, active: Boolean(c.active), stock_tracked: Boolean(c.stock_tracked), expiry_required: Boolean(c.expiry_required) });
 
 const csv = (rows: (string | null)[][]) => '﻿' + rows.map((r) => r.map((c) => { const s = c ?? ''; return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; }).join(',')).join('\r\n') + '\r\n';
@@ -43,7 +43,7 @@ async function apply(db: Db) {
   const report: string[][] = [];
   await db.transaction(async (tx) => {
     const audit = (action: string, entityType: string, entityId: string | null, before: unknown, after: unknown) =>
-      tx.execute(sql`insert into audit_events (organisation_id, action, entity_type, entity_id, \`before\`, \`after\`) values (${ORG}, ${action}, ${entityType}, ${entityId}, ${before === null ? null : JSON.stringify(before)}, ${JSON.stringify(after)})`);
+      tx.execute(sql`insert into audit_events (organisation_id, action, entity_type, entity_id, "before", "after") values (${ORG}, ${action}, ${entityType}, ${entityId}, ${before === null ? null : JSON.stringify(before)}, ${JSON.stringify(after)})`);
     const cats = new Map((await rows<Cat>(tx, sql`select ${CAT_COLUMNS} from categories where organisation_id = ${ORG}`)).map((c) => [c.path, toCat(c)]));
 
     // 1. New categories, parents first (NEW_CATEGORIES lists them in that order)
@@ -80,10 +80,10 @@ async function apply(db: Db) {
     await audit('catalogue.cleanup_batch', 'batch', batch, null, { created, renamed, closed });
 
     // 3. Products
-    const products = await rows<Product>(tx, sql`select cast(p.id as char) as id, p.title, p.vendor, p.product_type, p.status, cast(p.category_id as char) as category_id, c.path
+    const products = await rows<Product>(tx, sql`select cast(p.id as text) as id, p.title, p.vendor, p.product_type, p.status, cast(p.category_id as text) as category_id, c.path
       from products p left join categories c on c.id = p.category_id where p.organisation_id = ${ORG} order by p.id`);
-    const colours = new Set((await rows<{ c: string }>(tx, sql`select distinct lower(trim(substring_index(title, ' / ', 1))) as c from variants where title like '% / %'`)).map((r) => r.c));
-    const onlyColour = new Map((await rows<{ id: string; c: string }>(tx, sql`select cast(o.product_id as char) as id, json_unquote(json_extract(o.\`values\`, '$[0]')) as c from product_options o where o.name in ('Color', 'Colour') and json_length(o.\`values\`) = 1`)).map((r) => [r.id, r.c]));
+    const colours = new Set((await rows<{ c: string }>(tx, sql`select distinct lower(trim(split_part(title, ' / ', 1))) as c from variants where title like '% / %'`)).map((r) => r.c));
+    const onlyColour = new Map((await rows<{ id: string; c: string }>(tx, sql`select cast(o.product_id as text) as id, (o."values" #>> '{0}') as c from product_options o where o.name in ('Color', 'Colour') and jsonb_array_length(o."values") = 1`)).map((r) => [r.id, r.c]));
     const plan = products.map((p) => {
       const cat = suggestCategory({ title: p.title, productType: p.product_type, vendor: p.vendor, currentPath: p.path });
       const archive = cat.path === '';
@@ -110,7 +110,7 @@ async function apply(db: Db) {
       let flipped: string[] = [];
       if (after.categoryId !== before.categoryId) {
         const tracked = cats.get(x.path!)!.stock_tracked;
-        flipped = (await rows<{ id: string }>(tx, sql`select cast(si.variant_id as char) as id from stock_items si join variants v on v.id = si.variant_id
+        flipped = (await rows<{ id: string }>(tx, sql`select cast(si.variant_id as text) as id from stock_items si join variants v on v.id = si.variant_id
           where v.product_id = ${x.p.id} and si.tracked <> ${tracked}`)).map((r) => r.id);
         if (flipped.length) await tx.execute(sql`update stock_items set tracked = ${tracked} where variant_id in (${list(flipped)})`);
       }
@@ -139,16 +139,16 @@ async function revert(db: Db, batch: string) {
     // Runs before batch names had milliseconds could share one: their category changes are added together
     type Head = { created: string[]; renamed: { id: string; name: string }[]; closed: string[] };
     const heads = (await rows<{ after: unknown }>(tx, sql`
-      select \`after\` from audit_events where action = 'catalogue.cleanup_batch' and entity_id = ${batch} order by id`)).map((h) => ({ after: json(h.after) as Head }));
+      select "after" from audit_events where action = 'catalogue.cleanup_batch' and entity_id = ${batch} order by id`)).map((h) => ({ after: json(h.after) as Head }));
     if (!heads.length) throw new Error(`No clean-up batch called ${batch}`);
     const head = { after: { created: heads.flatMap((h) => h.after.created), renamed: heads.flatMap((h) => h.after.renamed), closed: heads.flatMap((h) => h.after.closed) } };
     const [done] = await rows(tx, sql`select 1 from audit_events where action = 'catalogue.cleanup_undo' and entity_id = ${batch}`);
     if (done) throw new Error(`${batch} has already been undone`);
-    const changes = (await rows<{ entity_id: string; before: unknown; after: unknown }>(tx, sql`select entity_id, \`before\`, \`after\` from audit_events
-      where action = 'catalogue.cleanup' and json_unquote(json_extract(\`after\`, '$.batch')) = ${batch}`)).map((r) => ({ entity_id: r.entity_id, before: json(r.before) as Values, after: json(r.after) as Values }));
+    const changes = (await rows<{ entity_id: string; before: unknown; after: unknown }>(tx, sql`select entity_id, "before", "after" from audit_events
+      where action = 'catalogue.cleanup' and ("after" #>> '{batch}') = ${batch}`)).map((r) => ({ entity_id: r.entity_id, before: json(r.before) as Values, after: json(r.after) as Values }));
     const kept: string[] = [];
     for (const r of changes) {
-      const [now] = await rows<Values>(tx, sql`select title, vendor, cast(category_id as char) as categoryId, status from products where id = ${r.entity_id}`);
+      const [now] = await rows<Values>(tx, sql`select title, vendor, cast(category_id as text) as categoryId, status from products where id = ${r.entity_id}`);
       if (!now) continue;
       const keys = ['title', 'vendor', 'categoryId', 'status'] as const;
       const back = Object.fromEntries(keys.map((k) => [k, now[k] === r.after[k] ? r.before[k] : now[k]])) as Values;
@@ -165,7 +165,7 @@ async function revert(db: Db, batch: string) {
       if (used) await tx.execute(sql`update categories set active = false where id = ${id}`);
       else await tx.execute(sql`delete from categories where id = ${id}`);
     }
-    await tx.execute(sql`insert into audit_events (organisation_id, action, entity_type, entity_id, \`after\`) values (${ORG}, 'catalogue.cleanup_undo', 'batch', ${batch}, ${JSON.stringify({ products: changes.length, kept })})`);
+    await tx.execute(sql`insert into audit_events (organisation_id, action, entity_type, entity_id, "after") values (${ORG}, 'catalogue.cleanup_undo', 'batch', ${batch}, ${JSON.stringify({ products: changes.length, kept })})`);
     console.log(`Undid ${batch}: ${changes.length} products put back${kept.length ? `; ${kept.length} kept later edits (${kept.slice(0, 10).join(', ')}${kept.length > 10 ? '…' : ''})` : ''}`);
   });
 }

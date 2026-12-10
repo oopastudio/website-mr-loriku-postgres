@@ -31,7 +31,7 @@ const transfer = (reference?: string) => [{ method: 'bank_transfer' as const, am
 
 beforeAll(async () => {
   const owner = await seededActor('owner');
-  const [{ id: locationId }] = await withOrg((tx) => tx.insert(locations).values({ organisationId: ORG, code: `Q${uid().slice(0, 4).toUpperCase()}-01`, name: 'QA loop 3 till test shop' }).$returningId());
+  const [{ id: locationId }] = await withOrg((tx) => tx.insert(locations).values({ organisationId: ORG, code: `Q${uid().slice(0, 4).toUpperCase()}-01`, name: 'QA loop 3 till test shop' }).returning());
   const { token } = await registerDevice(owner, { name: `Till ${uid()}`, type: 'till', locationId });
   ctx = (await resolveTill(token))!;
   ctx.till.allowOversell = true;

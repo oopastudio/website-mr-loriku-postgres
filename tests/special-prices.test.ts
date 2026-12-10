@@ -27,7 +27,7 @@ beforeAll(async () => {
       .limit(1);
     if (!r) throw new Error('No single-size product priced $20+ in the test database');
     productId = r.p; variantId = r.v; retail = r.cents ?? Math.round(Number(r.dollars) * 100);
-    const [{ id }] = await tx.insert(companies).values({ organisationId: ORG, code: `T-${uid()}`.slice(0, 20), name: `Special Test ${uid()}`, type: 'business', status: 'approved' }).$returningId();
+    const [{ id }] = await tx.insert(companies).values({ organisationId: ORG, code: `T-${uid()}`.slice(0, 20), name: `Special Test ${uid()}`, type: 'business', status: 'approved' }).returning();
     companyId = id;
   });
 });

@@ -170,7 +170,7 @@ describe('purchasing (B5-4, B5-10)', () => {
 
 describe('the earliest exchange rate is checked against the next one (B5-7)', () => {
   it('refuses a typo before the first rate on file', async () => {
-    const [first] = await withOrg((tx) => tx.execute(sql`select min(rate_date) as d from exchange_rates where currency = 'AUD'`), ORG) as unknown as [{ d: string | Date }[]];
+    const first = await withOrg((tx) => tx.execute(sql`select min(rate_date) as d from exchange_rates where currency = 'AUD'`), ORG) as unknown as { d: string | Date }[];
     const d = first[0]?.d;
     expect(d).toBeTruthy();
     const earliest = (d instanceof Date ? d.toISOString() : String(d)).slice(0, 10);
@@ -194,7 +194,7 @@ describe('a mobile wallet payment with no reference isn’t money in (B5-5)', ()
   const one = async (op: TillOp) => (await syncOps(ctx, [op]))[0];
 
   beforeAll(async () => {
-    const [{ id: locationId }] = await withOrg((tx) => tx.insert(locations).values({ organisationId: ORG, code: `Q${uid().slice(0, 4).toUpperCase()}-01`, name: 'QA loop 5 till test shop' }).$returningId());
+    const [{ id: locationId }] = await withOrg((tx) => tx.insert(locations).values({ organisationId: ORG, code: `Q${uid().slice(0, 4).toUpperCase()}-01`, name: 'QA loop 5 till test shop' }).returning());
     const { token } = await registerDevice(owner, { name: `Till ${uid()}`, type: 'till', locationId });
     ctx = (await resolveTill(token))!;
     ctx.till.allowOversell = true;

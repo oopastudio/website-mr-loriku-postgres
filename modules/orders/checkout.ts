@@ -335,7 +335,7 @@ export async function placeOrder(session: CustomerSession | null, input: Checkou
       depositDueCents: deposit.cents, depositRuleId: deposit.ruleId, promotionCodes: promo.applied.filter((a) => a.code).map((a) => a.code!),
       subtotalCents: subtotal, discountCents: promo.discountCents, taxCents: tax, totalCents: total, note: input.note?.trim() || null, createdAt: new Date(),
       ...(total === 0 ? { paymentStatus: 'paid' } : {}), // nothing to pay is paid (QA loop 2026-12-03, B5-6)
-    }).$returningId();
+    }).returning();
     const [order] = await tx.select().from(orders).where(eq(orders.id, orderId));
 
     // Lines, with each promotion's discount spread over the lines it covers, in proportion to their value: a
@@ -349,7 +349,7 @@ export async function placeOrder(session: CustomerSession | null, input: Checkou
         unitPriceCents: p.unitPriceCents, listPriceCents: p.listPriceCents, discountCents: off, totalCents: value - off, costCents: p.avgCostCents,
         names: lines[i].names?.length ? lines[i].names : null, service: lines[i].names?.length ? p.service ?? 'embroidery' : null,
       };
-    })).$returningId();
+    })).returning();
     const inserted = await tx.select().from(orderLines).where(inArray(orderLines.id, lineIds.map((r) => r.id))).orderBy(asc(orderLines.id));
     // A personalised line is still a stock line: the garment is committed, the names make a job
 
@@ -361,7 +361,7 @@ export async function placeOrder(session: CustomerSession | null, input: Checkou
     if (named.length) {
       const { number: jobNo } = await allocate(tx, orgId, 'job');
       const service = priced[inserted.indexOf(named[0])].service ?? 'embroidery';
-      const [job] = await tx.insert(customisationJobs).values({ organisationId: orgId, number: jobNo, orderId: order.id, service, status: initialJobStatus({ names: true }), placement: 'Name', colours: null }).$returningId();
+      const [job] = await tx.insert(customisationJobs).values({ organisationId: orgId, number: jobNo, orderId: order.id, service, status: initialJobStatus({ names: true }), placement: 'Name', colours: null }).returning();
       await tx.update(orderLines).set({ jobId: job.id }).where(inArray(orderLines.id, named.map((l) => l.id)));
       await notify(tx, orgId, await staffWithRoles(tx, ['manager', 'logistics'], locationId), { type: 'job.new', title: `${jobNo}: names to ${service === 'printing' ? 'print' : 'embroider'} for ${number}`, href: `/staff/customisation`, refType: 'job', refId: job.id });
     }
@@ -554,11 +554,11 @@ export async function markSpecialOrder(actor: Actor, orderLineId: number) {
     let [po] = await tx.select().from(purchaseOrders).where(and(eq(purchaseOrders.supplierId, si.sup.id), eq(purchaseOrders.destinationId, o.locationId), eq(purchaseOrders.status, 'draft'))).orderBy(asc(purchaseOrders.id)).limit(1);
     if (!po) {
       const { number } = await allocate(tx, actor.organisationId, 'purchase_order');
-      const [{ id: poId }] = await tx.insert(purchaseOrders).values({ organisationId: actor.organisationId, number, supplierId: si.sup.id, destinationId: o.locationId, currency: si.s.currency ?? si.sup.defaultCurrency, termsDays: si.sup.termsDays, note: `Special orders`, createdBy: actor.staffId }).$returningId();
+      const [{ id: poId }] = await tx.insert(purchaseOrders).values({ organisationId: actor.organisationId, number, supplierId: si.sup.id, destinationId: o.locationId, currency: si.s.currency ?? si.sup.defaultCurrency, termsDays: si.sup.termsDays, note: `Special orders`, createdBy: actor.staffId }).returning();
       [po] = await tx.select().from(purchaseOrders).where(eq(purchaseOrders.id, poId));
     }
     const qty = Math.max(l.backordered, si.s.minOrder);
-    const [pl] = await tx.insert(poLines).values({ organisationId: actor.organisationId, poId: po.id, stockItemId: l.stockItemId, quantity: qty, unitCost: si.s.lastCost ?? 0 }).$returningId();
+    const [pl] = await tx.insert(poLines).values({ organisationId: actor.organisationId, poId: po.id, stockItemId: l.stockItemId, quantity: qty, unitCost: si.s.lastCost ?? 0 }).returning();
     await tx.update(purchaseOrders).set({ goodsTotal: sql`${purchaseOrders.goodsTotal} + ${qty * (si.s.lastCost ?? 0)}` }).where(eq(purchaseOrders.id, po.id));
     await tx.update(orderLines).set({ special: true, poLineId: pl.id }).where(eq(orderLines.id, l.id));
     await writeAudit(tx, { organisationId: actor.organisationId, action: 'order.special', actorStaffId: actor.staffId, entityType: 'order', entityId: o.id, after: { line: l.id, po: po.number, quantity: qty } });

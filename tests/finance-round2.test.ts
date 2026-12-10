@@ -53,7 +53,7 @@ async function transferSale(price = item.price) {
 beforeAll(async () => {
   const owner = await seededActor('owner');
   ownerId = owner.staffId;
-  const [{ id: locationId }] = await withOrg((tx) => tx.insert(locations).values({ organisationId: ORG, code: `R${uid().slice(0, 4).toUpperCase()}-01`, name: 'Finance round 2 shop' }).$returningId());
+  const [{ id: locationId }] = await withOrg((tx) => tx.insert(locations).values({ organisationId: ORG, code: `R${uid().slice(0, 4).toUpperCase()}-01`, name: 'Finance round 2 shop' }).returning());
   const { token } = await registerDevice(owner, { name: `Till ${uid()}`, type: 'till', locationId });
   ctx = (await resolveTill(token))!;
   const [row] = await withOrg((tx) => tx.select({ variantId: variants.id, stockItemId: stockItems.id, price: variants.priceCents }).from(variants).innerJoin(stockItems, eq(stockItems.variantId, variants.id))
@@ -105,7 +105,7 @@ describe('bank matching (R2-M7)', () => {
   it('one bank line pays two sales when the amounts add up; a reused reference needs confirming', async () => {
     const accountant = await seededActor('accountant');
     const s1 = await transferSale(), s2 = await transferSale(item.price + 100);
-    const [{ id: lineId }] = await withOrg((tx) => tx.insert(bankLines).values({ organisationId: ORG, importId: 0, account: 'BNCTL', lineHash: uid() + uid(), postedOn: today, description: 'Two orders', reference: null, amountCents: item.price * 2 + 100 }).$returningId());
+    const [{ id: lineId }] = await withOrg((tx) => tx.insert(bankLines).values({ organisationId: ORG, importId: 0, account: 'BNCTL', lineHash: uid() + uid(), postedOn: today, description: 'Two orders', reference: null, amountCents: item.price * 2 + 100 }).returning());
     await expect(matchLine(accountant, lineId, [s1.payment.id])).rejects.toThrow(/amounts differ/);
     await matchLineToSales(accountant, lineId, `${s1.order.number}, ${s2.order.number}`);
     const paid = await withOrg((tx) => tx.select().from(orders).where(sql`${orders.id} in (${s1.order.id}, ${s2.order.id})`));
@@ -129,7 +129,7 @@ describe('return refunds (R2-M1)', () => {
     const finish = async (orderId: number) => {
       const l = await lineOf(orderId);
       const r = await createReturn({ staff: owner, source: 'back_office' }, { orderId, lines: [{ orderLineId: l.id, quantity: 1, reason: 'faulty' }], refundTo: 'original' });
-      const [rl] = await withOrg((tx) => tx.execute(sql`select id from return_lines where return_id = ${r.id}`)).then((x) => (x as unknown as [{ id: number }[]])[0]);
+      const [rl] = await withOrg((tx) => tx.execute(sql`select id from return_lines where return_id = ${r.id}`)).then((x) => x as unknown as { id: number }[]);
       return { r, out: await completeReturn(owner, r.id, { dispositions: [{ returnLineId: rl.id, disposition: 'damaged' }] }) };
     };
     // Never paid: nothing goes back

@@ -39,9 +39,9 @@ const sign = (docketId: number) => recordDelivery(logistics, docketId, { clientI
 beforeAll(async () => {
   [owner, manager, logistics] = await Promise.all((['owner', 'manager', 'logistics'] as const).map(seededActor));
   const code = `U${uid().slice(0, 4).toUpperCase()}-01`;
-  [{ id: shop }] = await withOrg((tx) => tx.insert(locations).values({ organisationId: ORG, code, name: 'Unpaid dispatch shop', type: 'shop' }).$returningId(), ORG);
+  [{ id: shop }] = await withOrg((tx) => tx.insert(locations).values({ organisationId: ORG, code, name: 'Unpaid dispatch shop', type: 'shop' }).returning(), ORG);
   previousPortal = (await withOrg((tx) => tx.select().from(settings).where(eq(settings.key, 'portal_location_code')), ORG))[0]?.value;
-  await withOrg((tx) => tx.insert(settings).values({ organisationId: ORG, key: 'portal_location_code', value: code }).onDuplicateKeyUpdate({ set: { value: code } }), ORG);
+  await withOrg((tx) => tx.insert(settings).values({ organisationId: ORG, key: 'portal_location_code', value: code }).onConflictDoUpdate({ target: [settings.organisationId, settings.key], set: { value: code } }), ORG);
   const [row] = await withOrg((tx) => tx.select({ v: variants.id, si: stockItems.id, price: variants.priceCents, dollars: variants.price }).from(variants).innerJoin(products, eq(products.id, variants.productId)).innerJoin(stockItems, eq(stockItems.variantId, variants.id))
     .where(and(eq(products.status, 'active'), eq(stockItems.tracked, true), sql`coalesce(${variants.priceCents}, 0) > 500`)).limit(1).offset(71), ORG);
   ({ v: variantA, si: itemA } = row);
@@ -94,7 +94,7 @@ describe('unpaid orders don’t leave', () => {
 
   it('lets a business account on payment terms go out unpaid', async () => {
     const { o, l } = await unpaidOrder();
-    const [{ id: companyId }] = await withOrg((tx) => tx.insert(companies).values({ organisationId: ORG, code: `B-U${uid().slice(0, 5)}`, name: `Terms ${uid()}`, creditLimitCents: 1_000_000, paymentTermsDays: 30 }).$returningId(), ORG);
+    const [{ id: companyId }] = await withOrg((tx) => tx.insert(companies).values({ organisationId: ORG, code: `B-U${uid().slice(0, 5)}`, name: `Terms ${uid()}`, creditLimitCents: 1_000_000, paymentTermsDays: 30 }).returning(), ORG);
     await withOrg((tx) => tx.update(orders).set({ paymentMethod: 'terms', companyId }).where(eq(orders.id, o.id)), ORG);
     const d = await createDocket(logistics, { orderId: o.id, lines: [{ orderLineId: l.id, quantity: 1 }] });
     await dispatchDocket(logistics, d.id);

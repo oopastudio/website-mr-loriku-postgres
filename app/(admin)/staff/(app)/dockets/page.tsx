@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { phone as fmtPhone } from '@/lib/format';
-import { and, desc, eq, like as likeOp, or, type SQL } from 'drizzle-orm';
+import { and, desc, eq, ilike as likeOp, or, type SQL } from 'drizzle-orm';
 import { requireStaff } from '@/lib/auth/staff';
 import { withOrg } from '@/lib/db/client';
 import { companies } from '@/modules/customers/schema';

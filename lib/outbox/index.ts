@@ -19,7 +19,7 @@ export async function enqueue(
   const [row] = await tx
     .insert(outbox)
     .values({ organisationId, topic, payload: payload as object, runAfter: opts.runAfter ?? new Date(), maxAttempts: opts.maxAttempts ?? 8 })
-    .$returningId();
+    .returning();
   return row.id;
 }
 
@@ -34,7 +34,7 @@ type RunInOrg = <T>(fn: (tx: Tx) => Promise<T>) => Promise<T>;
  */
 export async function processBatch(runInOrg: RunInOrg, handlers: Record<string, Handler>, limit = 10): Promise<{ sent: number; retried: number; dead: number }> {
   const claimed = await runInOrg(async (tx) => {
-    // MySQL has no UPDATE ... RETURNING: lock the ready rows (skipping ones another worker holds), mark them, read them back
+    // Lock the ready rows (skipping ones another worker holds), mark them, read them back
     const now = new Date();
     const stale = new Date(now.getTime() - 10 * 60_000);
     const ready = await tx.select({ id: outbox.id }).from(outbox)

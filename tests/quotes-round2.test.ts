@@ -63,7 +63,7 @@ describe('expired quotes (R2-L3)', () => {
 describe('deposits on quotes', () => {
   it('the deposit rule is the default, and Sales Staff can’t go under it', async () => {
     // A rule only for very large individual orders, so other tests aren't affected
-    const [{ id: ruleId }] = await withOrg((tx) => tx.insert(depositRules).values({ organisationId: ORG, position: -999, accountType: 'individual', minCents: 98_765_400, kind: 'percent', value: 40 }).$returningId(), ORG);
+    const [{ id: ruleId }] = await withOrg((tx) => tx.insert(depositRules).values({ organisationId: ORG, position: -999, accountType: 'individual', minCents: 98_765_400, kind: 'percent', value: 40 }).returning(), ORG);
     try {
       const qty = Math.ceil(98_765_400 / priceA) + 1;
       const q = await createQuote(sales, { customerName: 'Deposit rule', lines: [line(qty)] });
@@ -97,7 +97,7 @@ describe('quote requests from the website (M1)', () => {
     expect(lines.map((l) => [l.title, l.quantity, l.unitPriceCents])).toEqual([['Polo shirt · Navy', 20, 0], ['Cap with logo', 5, 0]]);
     const notes = await withOrg((tx) => tx.select().from(notifications).where(and(eq(notifications.type, 'quote.requested'), eq(notifications.refId, String(r.id)))), ORG);
     expect(notes.length).toBeGreaterThan(0);
-    const mail = await withOrg(async (tx) => rowsOf<{ n: number }>(await tx.execute(sql`select count(*) as n from outbox where JSON_UNQUOTE(JSON_EXTRACT(payload, '$.template')) = 'quote_request' and JSON_UNQUOTE(JSON_EXTRACT(payload, '$.params.email')) = ${email}`)), ORG);
+    const mail = await withOrg(async (tx) => rowsOf<{ n: number }>(await tx.execute(sql`select count(*) as n from outbox where (payload #>> '{template}') = 'quote_request' and (payload #>> '{params,email}') = ${email}`)), ORG);
     expect(Number(mail[0].n)).toBe(1);
   });
 });

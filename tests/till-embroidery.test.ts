@@ -33,7 +33,7 @@ const transfer = (reference?: string) => [{ method: 'bank_transfer' as const, am
 
 beforeAll(async () => {
   const owner = await seededActor('owner');
-  const [{ id: locationId }] = await withOrg((tx) => tx.insert(locations).values({ organisationId: ORG, code: `Q${uid().slice(0, 4).toUpperCase()}-01`, name: 'Till embroidery test shop' }).$returningId());
+  const [{ id: locationId }] = await withOrg((tx) => tx.insert(locations).values({ organisationId: ORG, code: `Q${uid().slice(0, 4).toUpperCase()}-01`, name: 'Till embroidery test shop' }).returning());
   const { token } = await registerDevice(owner, { name: `Till ${uid()}`, type: 'till', locationId });
   ctx = (await resolveTill(token))!;
   ctx.till.allowOversell = true;
@@ -106,7 +106,7 @@ describe('saved logos at the till', () => {
   let newLogo = 0;
   beforeAll(async () => {
     phone = `+6707${String(Math.floor(Math.random() * 1e7)).padStart(7, '0')}`;
-    const [{ id: accountId }] = await withOrg((tx) => tx.insert(customerAccounts).values({ organisationId: ORG, code: `T-${uid()}`, name: 'Logo customer', phone }).$returningId());
+    const [{ id: accountId }] = await withOrg((tx) => tx.insert(customerAccounts).values({ organisationId: ORG, code: `T-${uid()}`, name: 'Logo customer', phone }).returning());
     setUpLogo = await withOrg((tx) => addLogo(tx, ORG, { accountId, companyId: null }, { name: 'Ready logo', file: `${randomUUID()}.png`, addedBy: 'staff', setUp: true }));
     newLogo = await withOrg((tx) => addLogo(tx, ORG, { accountId, companyId: null }, { name: 'New logo', file: `${randomUUID()}.png`, addedBy: 'customer' }));
   });

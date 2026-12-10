@@ -44,7 +44,7 @@ export async function addLogo(tx: Tx, orgId: number, o: LogoOwner, input: { name
   const [{ n }] = await tx.select({ n: sql<number>`count(*)` }).from(customerLogos).where(and(mine(o), isNull(customerLogos.removedAt)));
   if (Number(n) >= MAX_SAVED_LOGOS) throw new LogoError(`You can save up to ${MAX_SAVED_LOGOS} logos. Remove one first.`);
   const setUp = input.setUp ? { setUpAt: new Date(), setUpBy: input.staffId ?? null } : {};
-  const [{ id }] = await tx.insert(customerLogos).values({ organisationId: orgId, accountId: o.companyId ? null : o.accountId, companyId: o.companyId, name, file: input.file, addedBy: input.addedBy, staffId: input.staffId ?? null, ...setUp }).$returningId();
+  const [{ id }] = await tx.insert(customerLogos).values({ organisationId: orgId, accountId: o.companyId ? null : o.accountId, companyId: o.companyId, name, file: input.file, addedBy: input.addedBy, staffId: input.staffId ?? null, ...setUp }).returning();
   return id;
 }
 
@@ -103,7 +103,7 @@ export async function allLogos(tx: Tx, q = '', limit = 100): Promise<StaffLogoRo
     .from(customerLogos)
     .leftJoin(customerAccounts, eq(customerAccounts.id, customerLogos.accountId))
     .leftJoin(companies, eq(companies.id, customerLogos.companyId))
-    .where(and(isNull(customerLogos.removedAt), q.trim() ? or(sql`${customerLogos.name} like ${like}`, sql`${customerAccounts.name} like ${like}`, sql`${customerAccounts.code} like ${like}`, sql`${customerAccounts.email} like ${like}`, sql`${companies.name} like ${like}`, sql`${companies.code} like ${like}`) : undefined))
+    .where(and(isNull(customerLogos.removedAt), q.trim() ? or(sql`${customerLogos.name} ilike ${like}`, sql`${customerAccounts.name} ilike ${like}`, sql`${customerAccounts.code} ilike ${like}`, sql`${customerAccounts.email} ilike ${like}`, sql`${companies.name} ilike ${like}`, sql`${companies.code} ilike ${like}`) : undefined))
     .orderBy(desc(customerLogos.createdAt)).limit(limit);
   return rows.map((r) => ({
     ...shape(r.l),

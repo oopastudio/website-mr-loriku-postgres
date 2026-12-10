@@ -53,18 +53,18 @@ export async function journal(tx: Tx, from: string, to: string): Promise<Journal
 
   // Till: sales and payments per location and day
   const sales = await q<{ day: string; loc: string; net: number; tax: number }>(tx, sql`
-    select DATE_FORMAT(o.created_at + INTERVAL 9 HOUR, '%Y-%m-%d') as day, l.code as loc, sum(ol.unit_price_cents * ol.quantity - ol.discount_cents) as net, sum(ol.tax_cents) as tax
+    select to_char(o.created_at + interval '9 hours', 'YYYY-MM-DD') as day, l.code as loc, sum(ol.unit_price_cents * ol.quantity - ol.discount_cents) as net, sum(ol.tax_cents) as tax
     from orders o join order_lines ol on ol.order_id = o.id join locations l on l.id = o.location_id
-    where o.training = false and o.status <> 'cancelled' and not ${onAccount} and DATE(o.created_at + INTERVAL 9 HOUR) ${range} group by 1, 2`);
+    where o.training = false and o.status <> 'cancelled' and not ${onAccount} and DATE(o.created_at + interval '9 hours') ${range} group by 1, 2`);
   // Delivery fees sit on the order, not its lines, so they are summed separately (29 Nov test, H5)
   const fees = await q<{ day: string; loc: string; fee: number }>(tx, sql`
-    select DATE_FORMAT(o.created_at + INTERVAL 9 HOUR, '%Y-%m-%d') as day, l.code as loc, sum(o.delivery_fee_cents) as fee
+    select to_char(o.created_at + interval '9 hours', 'YYYY-MM-DD') as day, l.code as loc, sum(o.delivery_fee_cents) as fee
     from orders o join locations l on l.id = o.location_id
-    where o.training = false and o.status <> 'cancelled' and not ${onAccount} and o.delivery_fee_cents <> 0 and DATE(o.created_at + INTERVAL 9 HOUR) ${range} group by 1, 2`);
+    where o.training = false and o.status <> 'cancelled' and not ${onAccount} and o.delivery_fee_cents <> 0 and DATE(o.created_at + interval '9 hours') ${range} group by 1, 2`);
   const pays = await q<{ day: string; loc: string; method: string; amount: number }>(tx, sql`
-    select DATE_FORMAT(p.created_at + INTERVAL 9 HOUR, '%Y-%m-%d') as day, l.code as loc, p.method, sum(p.amount_cents) as amount
+    select to_char(p.created_at + interval '9 hours', 'YYYY-MM-DD') as day, l.code as loc, p.method, sum(p.amount_cents) as amount
     from payments p join orders o on o.id = p.order_id join locations l on l.id = o.location_id
-    where o.training = false and not ${onAccount} and (p.status = 'captured' or (p.status = 'refunded' and p.amount_cents < 0)) and DATE(p.created_at + INTERVAL 9 HOUR) ${range} group by 1, 2, 3`);
+    where o.training = false and not ${onAccount} and (p.status = 'captured' or (p.status = 'refunded' and p.amount_cents < 0)) and DATE(p.created_at + interval '9 hours') ${range} group by 1, 2, 3`);
   const keys = new Set([...sales, ...fees, ...pays].map((r) => `${r.day}|${r.loc}`));
   for (const k of [...keys].sort()) {
     const [day, loc] = k.split('|');
@@ -81,27 +81,27 @@ export async function journal(tx: Tx, from: string, to: string): Promise<Journal
     ]);
   }
   for (const c of await q<{ day: string; number: string; d: number }>(tx, sql`
-    select DATE_FORMAT(closed_at + INTERVAL 9 HOUR, '%Y-%m-%d') as day, number, discrepancy_cents as d from cash_sessions
-    where training = false and discrepancy_cents <> 0 and DATE(closed_at + INTERVAL 9 HOUR) ${range}`)) {
+    select to_char(closed_at + interval '9 hours', 'YYYY-MM-DD') as day, number, discrepancy_cents as d from cash_sessions
+    where training = false and discrepancy_cents <> 0 and DATE(closed_at + interval '9 hours') ${range}`)) {
     const d = Number(c.d);
     add(c.day, 'till', c.number, d < 0 ? 'Cash short' : 'Cash over', [['cash', d], ['cash_over_short', -d]]);
   }
 
   // Cost of goods sold, per month at the cost recorded on each line
   for (const m of await q<{ month: string; last: string; cost: number }>(tx, sql`
-    select DATE_FORMAT(o.created_at + INTERVAL 9 HOUR, '%Y-%m') as month, DATE_FORMAT(LEAST(max(DATE(o.created_at + INTERVAL 9 HOUR)), ${to}), '%Y-%m-%d') as last, sum(ol.cost_cents) as cost
-    from orders o join order_lines ol on ol.order_id = o.id where o.training = false and o.status <> 'cancelled' and DATE(o.created_at + INTERVAL 9 HOUR) ${range} group by 1`)) {
+    select to_char(o.created_at + interval '9 hours', 'YYYY-MM') as month, to_char(LEAST(max(DATE(o.created_at + interval '9 hours')), ${to}), 'YYYY-MM-DD') as last, sum(ol.cost_cents) as cost
+    from orders o join order_lines ol on ol.order_id = o.id where o.training = false and o.status <> 'cancelled' and DATE(o.created_at + interval '9 hours') ${range} group by 1`)) {
     add(m.last, 'cogs', `COGS-${m.month}`, `Cost of goods sold ${m.month}`, [['cogs', Number(m.cost)], ['inventory', 0, Number(m.cost)]]);
   }
 
   // Customer returns, on the day they close. On account the credit note reverses the sale, so only the goods move here.
   // The money is what the return actually paid back (capped by what was paid), not the value of its lines (29 Nov test, R2-M1).
   for (const r of await q<{ day: string; number: string; refund_to: string; on_account: boolean; refund: number; tax: number; cost: number }>(tx, sql`
-    select DATE_FORMAT(r.closed_at + INTERVAL 9 HOUR, '%Y-%m-%d') as day, r.number, r.refund_to, max(${onAccount}) as on_account, max(r.refund_cents) as refund,
+    select to_char(r.closed_at + interval '9 hours', 'YYYY-MM-DD') as day, r.number, r.refund_to, bool_or(${onAccount}) as on_account, max(r.refund_cents) as refund,
       sum(round(ol.tax_cents * rl.quantity / ol.quantity)) as tax,
       sum(case when rl.disposition in ('restocked', 'damaged') then round(ol.cost_cents * rl.quantity / ol.quantity) else 0 end) as cost
     from returns r join return_lines rl on rl.return_id = r.id join order_lines ol on ol.id = rl.order_line_id join orders o on o.id = r.order_id
-    where r.status = 'closed' and o.training = false and DATE(r.closed_at + INTERVAL 9 HOUR) ${range} group by r.id, 1, 2, 3`)) {
+    where r.status = 'closed' and o.training = false and DATE(r.closed_at + interval '9 hours') ${range} group by r.id, 1, 2, 3`)) {
     const refund = r.on_account ? 0 : Number(r.refund), tax = refund ? Math.min(Number(r.tax), refund) : 0;
     add(r.day, 'return', r.number, `Customer return ${r.number}`, [
       ['sales', refund - tax], ['tax', tax], [r.refund_to === 'store_credit' ? 'store_credit' : 'receivables', 0, refund],
@@ -117,13 +117,13 @@ export async function journal(tx: Tx, from: string, to: string): Promise<Journal
     add(r.day, 'receipt', `${r.number}/${r.ref}`, `Goods received ${r.number}`, [['inventory', Number(r.value)], ['grni', 0, Number(r.value)]]);
   }
   for (const a of await q<{ day: string; number: string; in_stock: number; sold: number }>(tx, sql`
-    select DATE_FORMAT(ca.created_at + INTERVAL 9 HOUR, '%Y-%m-%d') as day, po.number, sum(ca.in_stock_usd_cents) as in_stock, sum(ca.sold_usd_cents) as sold
-    from cost_adjustments ca join purchase_orders po on po.id = ca.po_id where DATE(ca.created_at + INTERVAL 9 HOUR) ${range} group by ca.extra_cost_id, 1, 2`)) {
+    select to_char(ca.created_at + interval '9 hours', 'YYYY-MM-DD') as day, po.number, sum(ca.in_stock_usd_cents) as in_stock, sum(ca.sold_usd_cents) as sold
+    from cost_adjustments ca join purchase_orders po on po.id = ca.po_id where DATE(ca.created_at + interval '9 hours') ${range} group by ca.extra_cost_id, 1, 2`)) {
     add(a.day, 'landed', a.number, `Landed cost adjustment ${a.number}`, [['inventory', Number(a.in_stock)], ['cogs', Number(a.sold)], ['grni', 0, Number(a.in_stock) + Number(a.sold)]]);
   }
   for (const r of await q<{ day: string; number: string; value: number }>(tx, sql`
-    select DATE_FORMAT(r.sent_at + INTERVAL 9 HOUR, '%Y-%m-%d') as day, r.number, sum(l.quantity * coalesce(l.unit_cost_usd_cents, 0)) as value
-    from returns_to_supplier r join rts_lines l on l.rts_id = r.id where r.sent_at is not null and DATE(r.sent_at + INTERVAL 9 HOUR) ${range} group by r.id, 1, 2`)) {
+    select to_char(r.sent_at + interval '9 hours', 'YYYY-MM-DD') as day, r.number, sum(l.quantity * coalesce(l.unit_cost_usd_cents, 0)) as value
+    from returns_to_supplier r join rts_lines l on l.rts_id = r.id where r.sent_at is not null and DATE(r.sent_at + interval '9 hours') ${range} group by r.id, 1, 2`)) {
     add(r.day, 'rts', r.number, `Returned to supplier ${r.number}`, [['grni', Number(r.value)], ['inventory', 0, Number(r.value)]]);
   }
   for (const b of await q<{ day: string; number: string; kind: string; ref: string; supplier: string; currency: string; total: number; usd: number }>(tx, sql`
@@ -140,9 +140,9 @@ export async function journal(tx: Tx, from: string, to: string): Promise<Journal
     add(p.day, 'supplier_payment', p.number, `Supplier payment ${p.number}`, [['payables', Number(p.costed), 0, p.currency, Number(p.amount)], ['bank', 0, Number(p.usd)], ['fx', 0, Number(p.fx)]]);
   }
   for (const a of await q<{ day: string; number: string; fx: number }>(tx, sql`
-    select DATE_FORMAT(a.created_at + INTERVAL 9 HOUR, '%Y-%m-%d') as day, c.number, sum(a.fx_gain_cents) as fx
+    select to_char(a.created_at + interval '9 hours', 'YYYY-MM-DD') as day, c.number, sum(a.fx_gain_cents) as fx
     from supplier_allocations a join supplier_bills c on c.id = a.credit_id join supplier_bills b on b.id = a.bill_id
-    where b.kind = 'bill' and a.fx_gain_cents <> 0 and DATE(a.created_at + INTERVAL 9 HOUR) ${range} group by 1, 2`)) {
+    where b.kind = 'bill' and a.fx_gain_cents <> 0 and DATE(a.created_at + interval '9 hours') ${range} group by 1, 2`)) {
     add(a.day, 'bill', `${a.number}/fx`, 'Exchange difference on supplier credit applied', [['payables', Number(a.fx)], ['fx', 0, Number(a.fx)]]);
   }
 

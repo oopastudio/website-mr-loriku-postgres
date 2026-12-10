@@ -1,16 +1,15 @@
-import { sql } from 'drizzle-orm';
-import { bigint, boolean, datetime, index, json, mysqlTable, primaryKey, text, unique, varchar } from 'drizzle-orm/mysql-core';
+import { bigint, bigserial, boolean, timestamp, index, jsonb, pgTable, primaryKey, text, unique, varchar } from 'drizzle-orm/pg-core';
 
 // Identity and access: staff, roles, the permission matrix as data, staff role assignments per location,
 // sessions, devices and sign-in attempts (for rate limiting and lockout). Spec sections 4 and 12.
 
-const ts = (name: string) => datetime(name, { mode: 'date', fsp: 3 });
+const ts = (name: string) => timestamp(name, { mode: 'date', precision: 3, withTimezone: true });
 const orgId = () => bigint('organisation_id', { mode: 'number' }).notNull();
 
-export const staff = mysqlTable(
+export const staff = pgTable(
   'staff',
   {
-    id: bigint('id', { mode: 'number' }).autoincrement().primaryKey(),
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
     organisationId: orgId(),
     code: varchar('code', { length: 20 }).notNull(), // EMP-{3 digits}
     name: varchar('name', { length: 255 }).notNull(),
@@ -22,20 +21,20 @@ export const staff = mysqlTable(
     // HMAC of the PIN under APP_SECRET: keeps PINs unique and lets the till find who typed it
     pinLookup: varchar('pin_lookup', { length: 64 }),
     // PBKDF2 copy the till keeps for offline unlock and offline approval (spec section 12, "Offline approval")
-    pinOffline: json('pin_offline').$type<{ salt: string; iterations: number; hash: string }>(),
+    pinOffline: jsonb('pin_offline').$type<{ salt: string; iterations: number; hash: string }>(),
     status: varchar('status', { length: 20 }).notNull().default('active'), // active | deactivated
     deactivatedAt: ts('deactivated_at'),
     lastLoginAt: ts('last_login_at'),
-    createdAt: ts('created_at').notNull().default(sql`CURRENT_TIMESTAMP(3)`),
-    updatedAt: ts('updated_at').notNull().default(sql`CURRENT_TIMESTAMP(3)`),
+    createdAt: ts('created_at').notNull().defaultNow(),
+    updatedAt: ts('updated_at').notNull().defaultNow(),
   },
   (t) => [unique('staff_org_code_unique').on(t.organisationId, t.code), unique('staff_org_email_unique').on(t.organisationId, t.email), unique('staff_org_pin_unique').on(t.organisationId, t.pinLookup)],
 );
 
-export const roles = mysqlTable(
+export const roles = pgTable(
   'roles',
   {
-    id: bigint('id', { mode: 'number' }).autoincrement().primaryKey(),
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
     organisationId: orgId(),
     key: varchar('key', { length: 40 }).notNull(), // owner | manager | cashier | sales_staff | logistics | accountant
     nameEn: varchar('name_en', { length: 100 }).notNull(),
@@ -48,23 +47,23 @@ export const roles = mysqlTable(
  * effect: allow | approval | limited. "limited" means allowed within the constraint in `rule`
  * (for example a Manager's purchase-order limit, or the roles a Manager may manage). No row = denied.
  */
-export const rolePermissions = mysqlTable(
+export const rolePermissions = pgTable(
   'role_permissions',
   {
     organisationId: orgId(),
     roleId: bigint('role_id', { mode: 'number' }).notNull(),
     permission: varchar('permission', { length: 60 }).notNull(),
     effect: varchar('effect', { length: 20 }).notNull(),
-    rule: json('rule'),
+    rule: jsonb('rule'),
   },
   (t) => [primaryKey({ columns: [t.roleId, t.permission] })],
 );
 
 /** A staff member holds roles, each bound to one location or (location_id null) to every location. */
-export const staffRoles = mysqlTable(
+export const staffRoles = pgTable(
   'staff_roles',
   {
-    id: bigint('id', { mode: 'number' }).autoincrement().primaryKey(),
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
     organisationId: orgId(),
     staffId: bigint('staff_id', { mode: 'number' }).notNull(),
     roleId: bigint('role_id', { mode: 'number' }).notNull(),
@@ -74,10 +73,10 @@ export const staffRoles = mysqlTable(
 );
 
 /** Back-office sessions. Only a SHA-256 of the cookie token is stored. */
-export const staffSessions = mysqlTable(
+export const staffSessions = pgTable(
   'staff_sessions',
   {
-    id: bigint('id', { mode: 'number' }).autoincrement().primaryKey(),
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
     organisationId: orgId(),
     staffId: bigint('staff_id', { mode: 'number' }).notNull(),
     tokenHash: varchar('token_hash', { length: 64 }).notNull().unique(),
@@ -85,17 +84,17 @@ export const staffSessions = mysqlTable(
     deviceId: bigint('device_id', { mode: 'number' }),
     ip: varchar('ip', { length: 64 }),
     userAgent: text('user_agent'),
-    createdAt: ts('created_at').notNull().default(sql`CURRENT_TIMESTAMP(3)`),
-    lastSeenAt: ts('last_seen_at').notNull().default(sql`CURRENT_TIMESTAMP(3)`),
+    createdAt: ts('created_at').notNull().defaultNow(),
+    lastSeenAt: ts('last_seen_at').notNull().defaultNow(),
     revokedAt: ts('revoked_at'),
   },
   (t) => [index('staff_sessions_staff_idx').on(t.staffId)],
 );
 
-export const devices = mysqlTable(
+export const devices = pgTable(
   'devices',
   {
-    id: bigint('id', { mode: 'number' }).autoincrement().primaryKey(),
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
     organisationId: orgId(),
     code: varchar('code', { length: 20 }).notNull(), // DEV-{3 digits}
     name: varchar('name', { length: 255 }).notNull(),
@@ -104,7 +103,7 @@ export const devices = mysqlTable(
     status: varchar('status', { length: 20 }).notNull().default('active'), // active | revoked
     tokenHash: varchar('token_hash', { length: 64 }).unique(),
     registeredBy: bigint('registered_by', { mode: 'number' }),
-    registeredAt: ts('registered_at').notNull().default(sql`CURRENT_TIMESTAMP(3)`),
+    registeredAt: ts('registered_at').notNull().defaultNow(),
     revokedAt: ts('revoked_at'),
     lastSeenAt: ts('last_seen_at'),
   },
@@ -112,16 +111,16 @@ export const devices = mysqlTable(
 );
 
 /** Every sign-in, two-factor and PIN attempt, for rate limiting, lockout and alerts on repeated failures. */
-export const loginAttempts = mysqlTable(
+export const loginAttempts = pgTable(
   'login_attempts',
   {
-    id: bigint('id', { mode: 'number' }).autoincrement().primaryKey(),
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
     organisationId: orgId(),
     kind: varchar('kind', { length: 20 }).notNull(), // password | totp | pin
     identifier: varchar('identifier', { length: 255 }).notNull(), // email or staff id
     ip: varchar('ip', { length: 64 }),
     success: boolean('success').notNull(),
-    createdAt: ts('created_at').notNull().default(sql`CURRENT_TIMESTAMP(3)`),
+    createdAt: ts('created_at').notNull().defaultNow(),
   },
   (t) => [index('login_attempts_lookup_idx').on(t.organisationId, t.kind, t.identifier, t.createdAt)],
 );

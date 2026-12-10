@@ -40,7 +40,7 @@ async function insertTransfer(tx: Tx, actor: Actor, input: Parameters<typeof cre
     if (locs.length !== 2) fail('Location not found.');
     const lotRows = await tx.select().from(lots).where(inArray(lots.id, lines.map((l) => l.lotId)));
     const { number } = await allocate(tx, actor.organisationId, 'transfer');
-    const [{ id: trId }] = await tx.insert(transfers).values({ organisationId: actor.organisationId, number, originId: input.originId, destinationId: input.destinationId, status: 'draft', note: input.note?.trim() || null, createdBy: actor.staffId }).$returningId();
+    const [{ id: trId }] = await tx.insert(transfers).values({ organisationId: actor.organisationId, number, originId: input.originId, destinationId: input.destinationId, status: 'draft', note: input.note?.trim() || null, createdBy: actor.staffId }).returning();
     const [tr] = await tx.select().from(transfers).where(eq(transfers.id, trId));
     await tx.insert(transferLines).values(lines.map((l) => ({ organisationId: actor.organisationId, transferId: tr.id, stockItemId: (lotRows.find((x) => x.id === l.lotId) ?? fail('Lot not found.')).stockItemId, lotId: l.lotId, quantity: l.quantity })));
     await writeAudit(tx, { organisationId: actor.organisationId, action: 'transfer.create', actorStaffId: actor.staffId, locationId: input.originId, entityType: 'transfer', entityId: tr.id, after: { number, lines }, ip: ctx.ip });
@@ -141,7 +141,7 @@ export async function setStockRule(actor: Actor, input: { stockItemId: number; l
   if (!Number.isInteger(input.minQty) || !Number.isInteger(input.maxQty) || input.minQty < 0 || input.maxQty < input.minQty) fail('Minimum is 0 or more and maximum at least the minimum.');
   return withOrg(async (tx) => {
     if (input.maxQty === 0) return tx.delete(stockRules).where(and(eq(stockRules.stockItemId, input.stockItemId), eq(stockRules.locationId, input.locationId)));
-    await tx.insert(stockRules).values({ organisationId: actor.organisationId, ...input }).onDuplicateKeyUpdate({ set: { minQty: input.minQty, maxQty: input.maxQty, updatedAt: new Date() } });
+    await tx.insert(stockRules).values({ organisationId: actor.organisationId, ...input }).onConflictDoUpdate({ target: [stockRules.stockItemId, stockRules.locationId], set: { minQty: input.minQty, maxQty: input.maxQty, updatedAt: new Date() } });
   }, actor.organisationId);
 }
 

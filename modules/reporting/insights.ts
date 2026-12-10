@@ -10,7 +10,7 @@ import { addDays } from '@/modules/platform/fx';
 export type Range = { from: string; to: string; locationId?: number | null };
 const rows = async <T>(tx: Tx, q: ReturnType<typeof sql>) => rowsOf<T>(await tx.execute(q));
 const loc = (r: Range, col: string) => (r.locationId ? sql`and ${sql.raw(col)} = ${r.locationId}` : sql``);
-const orderDay = sql`DATE(o.created_at + INTERVAL 9 HOUR)`;
+const orderDay = sql`DATE(o.created_at + interval '9 hours')`;
 const liveOrders = (r: Range) => sql`o.training = false and o.status <> 'cancelled' and ${orderDay} between ${r.from} and ${r.to} ${loc(r, 'o.location_id')}`;
 
 export type Totals = { net: number; cost: number; uncovered: number; profit: number; margin: number | null; orders: number; units: number; aov: number };
@@ -30,9 +30,9 @@ export async function totals(tx: Tx, r: Range): Promise<Totals> {
 export async function salesSeries(tx: Tx, r: Range) {
   const days = (Date.parse(r.to) - Date.parse(r.from)) / 86_400_000 + 1;
   const unit = days <= 35 ? 'day' : 'week';
-  // The buckets are built here (MySQL has no generate_series); weeks start on Monday
+  // The buckets are built here, so empty ones are included; weeks start on Monday
   const step = unit === 'day' ? 1 : 7;
-  const bucket = unit === 'day' ? sql`day` : sql`DATE_SUB(day, INTERVAL WEEKDAY(day) DAY)`;
+  const bucket = unit === 'day' ? sql`day` : sql`date_trunc('week', day)::date`;
   const start = unit === 'day' ? r.from : addDays(r.from, -((new Date(`${r.from}T00:00:00Z`).getUTCDay() + 6) % 7));
   const list = await rows<{ bucket: string; net: number }>(tx, sql`
     select ${bucket} as bucket, sum(gross_cents - discount_cents) as net from sales_daily where day between ${r.from} and ${r.to} ${loc(r, 'location_id')} group by 1`);
@@ -78,7 +78,7 @@ export async function slowMovers(tx: Tx, r: Range & { days: number }, limit = 12
     )
     select p.title, v.title as variant, v.sku, st.on_hand, (st.on_hand * st.avg_cost_cents) as value, last_sale.day as last_sold
     from stock st join variants v on v.id = st.variant_id join products p on p.id = v.product_id left join last_sale on last_sale.stock_item_id = st.id
-    where last_sale.day is null or last_sale.day < DATE_SUB(${r.to}, INTERVAL ${r.days} DAY)
+    where last_sale.day is null or last_sale.day < ${r.to}::date - ${r.days}::int
     order by value desc, st.on_hand desc limit ${limit}`)).map((x) => ({ ...x, value: Number(x.value) }));
 }
 
@@ -86,7 +86,7 @@ export async function slowMovers(tx: Tx, r: Range & { days: number }, limit = 12
 export async function categoryCover(tx: Tx, r: Range) {
   const days = (Date.parse(r.to) - Date.parse(r.from)) / 86_400_000 + 1;
   const list = await rows<{ category: string; sold: number; on_hand: number; value: number }>(tx, sql`
-    with top as (select c.id, coalesce(t.name_en, c.name_en) as name from categories c left join categories t on t.path = SUBSTRING_INDEX(c.path, '-', 1) and t.depth = 1),
+    with top as (select c.id, coalesce(t.name_en, c.name_en) as name from categories c left join categories t on t.path = split_part(c.path, '-', 1) and t.depth = 1),
     sold as (
       select coalesce(top.name, 'No category') as category, sum(ol.quantity - ol.returned) as units
       from orders o join order_lines ol on ol.order_id = o.id join variants v on v.id = ol.variant_id join products p on p.id = v.product_id left join top on top.id = p.category_id
@@ -99,7 +99,7 @@ export async function categoryCover(tx: Tx, r: Range) {
     )
     select k.category, coalesce(s.units, 0) as sold, coalesce(st.units, 0) as on_hand, coalesce(st.value, 0) as value
     from (select category from sold union select category from stock) k left join sold s on s.category = k.category left join stock st on st.category = k.category
-    order by 2 desc, 4 desc`); // MySQL has no FULL JOIN
+    order by 2 desc, 4 desc`); 
   for (const x of list) { x.sold = Number(x.sold); x.on_hand = Number(x.on_hand); }
   return list.map((x) => {
     const perDay = x.sold / days;

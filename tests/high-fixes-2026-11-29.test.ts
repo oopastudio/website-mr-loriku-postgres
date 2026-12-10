@@ -32,7 +32,7 @@ const available = () => withOrg(async (tx) => Number((await tx.select({ n: stock
 
 beforeAll(async () => {
   const owner = await seededActor('owner');
-  const [{ id: locationId }] = await withOrg((tx) => tx.insert(locations).values({ organisationId: ORG, code: `H${uid().slice(0, 4).toUpperCase()}-01`, name: 'High fixes test shop' }).$returningId());
+  const [{ id: locationId }] = await withOrg((tx) => tx.insert(locations).values({ organisationId: ORG, code: `H${uid().slice(0, 4).toUpperCase()}-01`, name: 'High fixes test shop' }).returning());
   const { token } = await registerDevice(owner, { name: `Till ${uid()}`, type: 'till', locationId });
   ctx = (await resolveTill(token))!;
   ctx.till.allowOversell = false;

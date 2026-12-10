@@ -30,7 +30,7 @@ beforeAll(async () => {
   shopCode = `S${uid().slice(0, 4).toUpperCase()}-01`;
   await withOrg((tx) => tx.insert(locations).values({ organisationId: ORG, code: shopCode, name: 'QA loop 3 shop', type: 'shop' }), ORG);
   previousPortal = (await withOrg((tx) => tx.select().from(settings).where(eq(settings.key, 'portal_location_code')), ORG))[0]?.value;
-  await withOrg((tx) => tx.insert(settings).values({ organisationId: ORG, key: 'portal_location_code', value: shopCode }).onDuplicateKeyUpdate({ set: { value: shopCode } }), ORG);
+  await withOrg((tx) => tx.insert(settings).values({ organisationId: ORG, key: 'portal_location_code', value: shopCode }).onConflictDoUpdate({ target: [settings.organisationId, settings.key], set: { value: shopCode } }), ORG);
 });
 
 afterAll(async () => {
@@ -80,7 +80,7 @@ async function specialAccount() {
   const [r] = await withOrg((tx) => tx.select({ p: products.id, v: variants.id, cents: variants.priceCents, dollars: variants.price }).from(variants).innerJoin(products, eq(products.id, variants.productId))
     .where(and(eq(products.status, 'active'), eq(variants.available, true), sql`coalesce(${variants.priceCents}, ${variants.price} * 100) >= 2000`)).limit(1).offset(5), ORG);
   const shop = r.cents ?? Math.round(Number(r.dollars) * 100);
-  const [{ id: companyId }] = await withOrg((tx) => tx.insert(companies).values({ organisationId: ORG, code: `Q3-${uid()}`.slice(0, 20), name: `QA3 special ${uid()}`, type: 'business', status: 'approved' }).$returningId(), ORG);
+  const [{ id: companyId }] = await withOrg((tx) => tx.insert(companies).values({ organisationId: ORG, code: `Q3-${uid()}`.slice(0, 20), name: `QA3 special ${uid()}`, type: 'business', status: 'approved' }).returning(), ORG);
   await proposeSpecialPrice(owner, { target: { companyId }, productId: r.p, priceCents: shop - 600, reason: 'QA3 yearly order' });
   return { variantId: r.v, shop, own: shop - 600, companyId };
 }
@@ -172,7 +172,7 @@ describe('accepting a quote (SO3-4, SO3-22, SO3-26)', () => {
 
   it('doesn’t put a company’s quote on the account of someone outside the company', async () => {
     const [acct] = await withOrg((tx) => tx.select({ id: customerAccounts.id }).from(customerAccounts).limit(1), ORG);
-    const [{ id: companyId }] = await withOrg((tx) => tx.insert(companies).values({ organisationId: ORG, code: `Q3-${uid()}`.slice(0, 20), name: `QA3 Lda ${uid()}`, type: 'business', status: 'approved' }).$returningId(), ORG);
+    const [{ id: companyId }] = await withOrg((tx) => tx.insert(companies).values({ organisationId: ORG, code: `Q3-${uid()}`.slice(0, 20), name: `QA3 Lda ${uid()}`, type: 'business', status: 'approved' }).returning(), ORG);
     const { token } = await sentQuote(companyId);
     const page = await quoteByToken(token);
     expect(page?.companyName).toMatch(/^QA3 Lda/);
@@ -188,7 +188,7 @@ describe('proof links (SO3-10)', () => {
     const q = await createQuote(manager, { customerName: `QA3 ${uid()}`, lines: [{ variantId: null, title: 'QA3 item', quantity: 1, unitPriceCents: 1000 }] });
     await sendQuote(manager, q.id);
     const { id: orderId } = await convertQuote(manager, q.id, { fulfilment: 'pickup' });
-    const [{ id }] = await withOrg((tx) => tx.insert(customisationJobs).values({ organisationId: ORG, number: `JOB-QA3-${uid()}`, orderId, service: 'embroidery', status: 'awaiting_artwork', artwork }).$returningId(), ORG);
+    const [{ id }] = await withOrg((tx) => tx.insert(customisationJobs).values({ organisationId: ORG, number: `JOB-QA3-${uid()}`, orderId, service: 'embroidery', status: 'awaiting_artwork', artwork }).returning(), ORG);
     const logo = [...serviceVariants().logo][0];
     if (logo) await withOrg((tx) => tx.insert(orderLines).values(Array.from({ length: logos }, (_, k) => ({ organisationId: ORG, orderId, position: 100 + k, variantId: logo, title: `Embroidery – logo · Logo ${k + 1}`, quantity: 1, unitPriceCents: 0, totalCents: 0, service: 'embroidery', jobId: id }))), ORG);
     return logo ? id : null;

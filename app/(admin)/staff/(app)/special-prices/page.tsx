@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { and, asc, eq, like, ne, or } from 'drizzle-orm';
+import { and, asc, eq, ilike as like, ne, or } from 'drizzle-orm';
 import { requireStaff } from '@/lib/auth/staff';
 import { withOrg } from '@/lib/db/client';
 import { can, decide } from '@/lib/permissions';

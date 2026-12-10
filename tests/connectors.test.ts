@@ -44,7 +44,7 @@ const send = async () => syncEntry({ organisationId: ORG, payload: { connectorId
 async function sale(cents: number) {
   await withOrg(async (tx) => {
     const at = new Date(Date.now() - 86_400_000);
-    const [o] = await tx.insert(orders).values({ organisationId: ORG, number: `XT-${uid()}`, clientId: randomUUID(), createdAt: at, channel: 'till', locationId: shop, subtotalCents: cents, totalCents: cents, paidCents: cents, status: 'completed' }).$returningId();
+    const [o] = await tx.insert(orders).values({ organisationId: ORG, number: `XT-${uid()}`, clientId: randomUUID(), createdAt: at, channel: 'till', locationId: shop, subtotalCents: cents, totalCents: cents, paidCents: cents, status: 'completed' }).returning();
     await tx.insert(orderLines).values({ organisationId: ORG, orderId: o.id, position: 1, title: 'Connector test', quantity: 1, unitPriceCents: cents, totalCents: cents });
     await tx.insert(payments).values({ organisationId: ORG, orderId: o.id, method: 'cash', amountCents: cents, status: 'captured', createdAt: at });
   }, ORG);
@@ -56,7 +56,7 @@ beforeAll(async () => {
   process.env.XERO_REDIRECT_URI = 'http://localhost/admin/settings/accounting/callback';
   [owner, accountant, cashier] = await Promise.all((['owner', 'accountant', 'cashier'] as const).map(seededActor));
   code = `X${uid().slice(0, 4).toUpperCase()}-01`;
-  [{ id: shop }] = await withOrg((tx) => tx.insert(locations).values({ organisationId: ORG, code, name: 'Connector test shop', type: 'shop' }).$returningId(), ORG);
+  [{ id: shop }] = await withOrg((tx) => tx.insert(locations).values({ organisationId: ORG, code, name: 'Connector test shop', type: 'shop' }).returning(), ORG);
   reference = `till:TILL-${code}-${yesterday}`;
   await sale(2500);
 });
@@ -86,7 +86,7 @@ describe('sending', () => {
     await expect(syncNow(cashier)).rejects.toBeInstanceOf(PermissionDenied);
     expect(await syncNow(accountant)).toBeGreaterThan(0);
     expect(await log()).toMatchObject({ status: 'queued', journal: 'till', day: yesterday, debitCents: 2500 });
-    const [msg] = rowsOf<{ n: number }>(await withOrg((tx) => tx.execute(sql`select count(*) as n from outbox where topic = 'accounting.sync' and JSON_UNQUOTE(JSON_EXTRACT(payload, '$.reference')) = ${reference}`), ORG));
+    const [msg] = rowsOf<{ n: number }>(await withOrg((tx) => tx.execute(sql`select count(*) as n from outbox where topic = 'accounting.sync' and (payload #>> '{reference}') = ${reference}`), ORG));
     expect(msg.n).toBe(1);
   });
 

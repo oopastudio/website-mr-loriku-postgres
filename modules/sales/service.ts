@@ -50,7 +50,7 @@ export async function createTillForDevice(tx: Tx, organisationId: number, device
   // Serialises till numbering (was a Postgres advisory lock): lock the organisation row
   await tx.select({ id: organisations.id }).from(organisations).where(eq(organisations.id, organisationId)).for('update');
   const [{ n }] = await tx.select({ n: sql<number>`count(*)`.mapWith(Number) }).from(tills);
-  const [{ id }] = await tx.insert(tills).values({ organisationId, locationId, deviceId, code: `${loc.code}-T${n + 1}`, name }).$returningId();
+  const [{ id }] = await tx.insert(tills).values({ organisationId, locationId, deviceId, code: `${loc.code}-T${n + 1}`, name }).returning();
   const [till] = await tx.select().from(tills).where(eq(tills.id, id));
   return till;
 }
@@ -375,7 +375,7 @@ async function openSession(tx: Tx, ctx: TillContext, op: z.infer<typeof OpenSess
   // The series pads the day's count (CS-T2-261103-01), as since 3 Nov (29 Nov test, R2-L8)
   const { number: allocated } = await allocate(tx, ctx.organisationId, 'cash_session', { at, till: ctx.till.code });
   const number = `${op.training ? 'TRN-' : ''}${allocated}`;
-  const [s] = await tx.insert(cashSessions).values({ organisationId: ctx.organisationId, clientId: op.id, number, tillId: ctx.till.id, locationId: ctx.till.locationId, training: op.training, openedBy: op.staffId, openedAt: at, openingFloatCents: op.floatCents }).$returningId();
+  const [s] = await tx.insert(cashSessions).values({ organisationId: ctx.organisationId, clientId: op.id, number, tillId: ctx.till.id, locationId: ctx.till.locationId, training: op.training, openedBy: op.staffId, openedAt: at, openingFloatCents: op.floatCents }).returning();
   await writeAudit(tx, { organisationId: ctx.organisationId, action: 'cash_session.open', actorStaffId: op.staffId, locationId: ctx.till.locationId, deviceId: ctx.deviceId, entityType: 'cash_session', entityId: s.id, after: { number, floatCents: op.floatCents, training: op.training, ...(verified ? {} : { staffUnverified: true }) } });
   return { number };
 }
@@ -404,7 +404,7 @@ async function cashMove(tx: Tx, ctx: TillContext, op: z.infer<typeof CashMove>, 
   if (outcome === 'approval' && !s.training) {
     approvalId = (await settleApproval(tx, ctx, actor, { type: 'cash_movement', refType: 'cash_movement', refId: op.id, amountCents: op.amountCents, details: { direction: op.direction, note: op.note }, cashSessionId: s.id }, op.approvalId, op.offlineApproval, op.offline)).id;
   }
-  const [m] = await tx.insert(cashMovements).values({ organisationId: ctx.organisationId, clientId: op.id, cashSessionId: s.id, kind: op.direction, amountCents: op.amountCents, note: op.note, staffId: op.staffId, approvalId, createdAt: new Date(op.at) }).$returningId();
+  const [m] = await tx.insert(cashMovements).values({ organisationId: ctx.organisationId, clientId: op.id, cashSessionId: s.id, kind: op.direction, amountCents: op.amountCents, note: op.note, staffId: op.staffId, approvalId, createdAt: new Date(op.at) }).returning();
   await writeAudit(tx, { organisationId: ctx.organisationId, action: `cash.${op.direction}`, actorStaffId: op.staffId, locationId: ctx.till.locationId, deviceId: ctx.deviceId, entityType: 'cash_session', entityId: s.id, after: { amountCents: op.amountCents, note: op.note, approvalId, ...(verified ? {} : { staffUnverified: true }) } });
   return { movementId: m.id };
 }
@@ -602,7 +602,7 @@ async function recordSale(tx: Tx, ctx: TillContext, op: z.infer<typeof Sale>, ve
     accountId: creditAccount?.id ?? null, customerName: op.customer?.name?.trim() || null, customerPhone: op.customer?.phone?.trim() || null, status: paid >= total && !embroidered.size ? 'completed' : 'open',
     paymentStatus: captured >= total ? 'paid' : captured > 0 ? 'partially_paid' : 'unpaid', fulfilmentStatus: embroidered.size ? (embroidered.size === lines.length ? 'unfulfilled' : 'partially_fulfilled') : 'fulfilled', subtotalCents: subtotal, discountCents: discount, taxCents: tax, totalCents: total, paidCents: captured,
     training: op.training, offline: op.offline, createdAt: at, completedAt: paid >= total && !embroidered.size ? at : null,
-  }).$returningId();
+  }).returning();
   const order = { id: orderId, number: op.number };
 
   // Stock: earliest-expiry lot first; a sale already made offline is recorded even if stock runs short, and flagged
@@ -633,7 +633,7 @@ async function recordSale(tx: Tx, ctx: TillContext, op: z.infer<typeof Sale>, ve
       custom: l.custom, lots: lotsUsed, fulfilled: embroidered.has(i) ? 0 : l.quantity, // handed over at the till; embroidered items once they're done
     });
   }
-  const lineIds = (await tx.insert(orderLines).values(lineRows).$returningId()).map((r) => r.id);
+  const lineIds = (await tx.insert(orderLines).values(lineRows).returning()).map((r) => r.id);
   if (embGroups.length && !op.training) await createEmbroideryJobs(tx, { orgId: ctx.organisationId, orderId: order.id, number: op.number, locationId: loc, note: null }, embGroups, lineIds);
   if (moves.length) {
     await applyMovement(tx, { organisationId: ctx.organisationId, reason: 'sale', staffId: op.staffId, deviceId: ctx.deviceId, refType: 'order', refId: op.number, allowNegative: true }, moves);
@@ -649,7 +649,7 @@ async function recordSale(tx: Tx, ctx: TillContext, op: z.infer<typeof Sale>, ve
     const [row] = await tx.insert(payments).values({
       organisationId: ctx.organisationId, orderId: order.id, method: p.method, tender: p.tender ?? null, amountCents: p.amountCents, tenderedCents: p.tenderedCents ?? null, reference: p.reference ?? null,
       status: awaiting(p) ? 'awaiting' : 'captured', cashSessionId: s.id, staffId: op.staffId, createdAt: at,
-    }).$returningId();
+    }).returning();
     if (p.photo && p.method !== 'cash') await tx.insert(paymentPhotos).values({ organisationId: ctx.organisationId, paymentId: row.id, photo: p.photo, createdAt: at });
   }
   if (creditAccount && !op.training) await spendStoreCredit(tx, ctx.organisationId, creditAccount.id, creditCents, { type: 'order', id: op.number }, op.staffId);
@@ -723,7 +723,7 @@ async function pickLots(tx: Tx, ctx: TillContext, stockItemId: number, quantity:
     if (!lotId) {
       // No lot yet (no opening stock): a placeholder lot, so the shortage is visible and countable
       const code = `UNCOUNTED-${dateParts(at).yymmdd}`;
-      await tx.insert(lots).ignore().values({ organisationId: ctx.organisationId, stockItemId, code, note: 'Created by a sale with no stock on record' });
+      await tx.insert(lots).values({ organisationId: ctx.organisationId, stockItemId, code, note: 'Created by a sale with no stock on record' }).onConflictDoNothing();
       [{ id: lotId }] = await tx.select({ id: lots.id }).from(lots).where(and(eq(lots.stockItemId, stockItemId), eq(lots.code, code)));
     }
     const existing = used.find((u) => u.lotId === lotId);

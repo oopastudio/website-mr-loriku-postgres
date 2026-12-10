@@ -243,7 +243,7 @@ export async function createEmbroideryJobs(tx: Tx, o: { orgId: number; orderId: 
     const [job] = await tx.insert(customisationJobs).values({
       organisationId: o.orgId, number: jobNo, orderId: o.orderId, service: 'embroidery',
       status: initialJobStatus({ names: j.texts.length > 0, artwork: j.logos.length > 0 }), artwork, placement: jobPlacement || null, colours: null,
-    }).$returningId();
+    }).returning();
     await tx.update(orderLines).set({ jobId: job.id, service: 'embroidery' }).where(inArray(orderLines.id, g.lineIdx.map((i) => lineIds[i])));
     // Service lines get the same plain titles as in the cart, with the logo number and positions, instead of the
     // catalogue's staff shorthand ("Embroidery - Logo – Logo Small"), so the order page and staff tell them apart

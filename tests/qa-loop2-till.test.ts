@@ -49,7 +49,7 @@ beforeAll(async () => {
   const owner = await seededActor('owner');
   manager = await seededActor('manager');
   accountant = await seededActor('accountant');
-  const [{ id: locationId }] = await withOrg((tx) => tx.insert(locations).values({ organisationId: ORG, code: `R${uid().slice(0, 4).toUpperCase()}-01`, name: 'QA loop 2 till test shop' }).$returningId());
+  const [{ id: locationId }] = await withOrg((tx) => tx.insert(locations).values({ organisationId: ORG, code: `R${uid().slice(0, 4).toUpperCase()}-01`, name: 'QA loop 2 till test shop' }).returning());
   const { token } = await registerDevice(owner, { name: `Till ${uid()}`, type: 'till', locationId });
   deviceKey = token;
   ctx = (await resolveTill(token))!;

@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { and, desc, eq, gte, like as likeOp, lt, or, sql, type SQL } from 'drizzle-orm';
+import { and, desc, eq, gte, ilike as likeOp, lt, or, sql, type SQL } from 'drizzle-orm';
 import { requireStaff } from '@/lib/auth/staff';
 import { withOrg } from '@/lib/db/client';
 import { can, contactFields } from '@/lib/permissions';
@@ -38,7 +38,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
   if (sp.channel && CHANNELS[sp.channel]) where.push(eq(orders.channel, sp.channel));
   if (sp.q) {
     const n = normaliseNumber(sp.q);
-    where.push(or(sql`regexp_replace(upper(${orders.number}), '[^A-Z0-9]', '') like ${`%${n}%`}`, likeOp(orders.customerPhone, `%${sp.q.replace(/[%_]/g, '')}%`), likeOp(orders.customerName, `%${sp.q.replace(/[%_]/g, '')}%`))!);
+    where.push(or(sql`regexp_replace(upper(${orders.number}), '[^A-Z0-9]', '', 'g') like ${`%${n}%`}`, likeOp(orders.customerPhone, `%${sp.q.replace(/[%_]/g, '')}%`), likeOp(orders.customerName, `%${sp.q.replace(/[%_]/g, '')}%`))!);
   }
   const items = sql<number>`(select coalesce(sum(ol.quantity), 0) from order_lines ol where ol.order_id = ${orders.id})`;
   const rows = await withOrg((tx) => tx.select({ o: orders, till: tills.code, items }).from(orders).leftJoin(tills, eq(tills.id, orders.tillId))

@@ -50,7 +50,7 @@ async function handedOverOrder(qty = 3) {
 }
 
 async function jobOn(orderId: number, artwork: string | null, logos = 0) {
-  const [{ id }] = await withOrg((tx) => tx.insert(customisationJobs).values({ organisationId: ORG, number: `JOB-QA2-${uid()}`, orderId, service: 'embroidery', status: 'awaiting_artwork', artwork }).$returningId(), ORG);
+  const [{ id }] = await withOrg((tx) => tx.insert(customisationJobs).values({ organisationId: ORG, number: `JOB-QA2-${uid()}`, orderId, service: 'embroidery', status: 'awaiting_artwork', artwork }).returning(), ORG);
   const logo = [...serviceVariants().logo][0];
   if (logos && logo) {
     await withOrg((tx) => tx.insert(orderLines).values(Array.from({ length: logos }, (_, k) => ({ organisationId: ORG, orderId, position: 100 + k, variantId: logo, title: `Embroidery – logo · Logo ${k + 1}`, quantity: 1, unitPriceCents: 0, totalCents: 0, service: 'embroidery', jobId: id }))), ORG);
@@ -64,9 +64,9 @@ beforeAll(async () => {
   [shop, shop2] = await withOrg(async (tx) => (await tx.insert(locations).values([
     { organisationId: ORG, code: shopCode, name: 'QA loop 2 ops shop', type: 'shop' },
     { organisationId: ORG, code: `${shopCode.slice(0, 5)}-02`, name: 'QA loop 2 ops store', type: 'warehouse' },
-  ]).$returningId()).map((r) => r.id), ORG);
+  ]).returning()).map((r) => r.id), ORG);
   previousPortal = (await withOrg((tx) => tx.select().from(settings).where(eq(settings.key, 'portal_location_code')), ORG))[0]?.value;
-  await withOrg((tx) => tx.insert(settings).values({ organisationId: ORG, key: 'portal_location_code', value: shopCode }).onDuplicateKeyUpdate({ set: { value: shopCode } }), ORG);
+  await withOrg((tx) => tx.insert(settings).values({ organisationId: ORG, key: 'portal_location_code', value: shopCode }).onConflictDoUpdate({ target: [settings.organisationId, settings.key], set: { value: shopCode } }), ORG);
   const [row] = await withOrg((tx) => tx.select({ v: variants.id, si: stockItems.id, price: variants.priceCents, dollars: variants.price }).from(variants).innerJoin(products, eq(products.id, variants.productId)).innerJoin(stockItems, eq(stockItems.variantId, variants.id))
     .where(and(eq(products.status, 'active'), eq(stockItems.tracked, true), sql`coalesce(${variants.priceCents}, 0) > 500`)).limit(1).offset(71), ORG);
   ({ v: variantA, si: itemA } = row);
@@ -185,7 +185,7 @@ describe('quotes (O2-14, S2-1, S2-5)', () => {
     const [r] = await withOrg((tx) => tx.select({ p: products.id, v: variants.id, cents: variants.priceCents, dollars: variants.price }).from(variants).innerJoin(products, eq(products.id, variants.productId))
       .where(and(eq(products.status, 'active'), eq(variants.available, true), sql`coalesce(${variants.priceCents}, ${variants.price} * 100) >= 2000`)).limit(1).offset(3), ORG);
     const shopPrice = r.cents ?? Math.round(Number(r.dollars) * 100);
-    const [{ id: companyId }] = await withOrg((tx) => tx.insert(companies).values({ organisationId: ORG, code: `Q2-${uid()}`.slice(0, 20), name: `QA2 special ${uid()}`, type: 'business', status: 'approved' }).$returningId(), ORG);
+    const [{ id: companyId }] = await withOrg((tx) => tx.insert(companies).values({ organisationId: ORG, code: `Q2-${uid()}`.slice(0, 20), name: `QA2 special ${uid()}`, type: 'business', status: 'approved' }).returning(), ORG);
     const sp = await proposeSpecialPrice(owner, { target: { companyId }, productId: r.p, priceCents: shopPrice - 500, reason: 'QA2 yearly order' });
     expect(sp.applied).toBe(true);
     expect((await withOrg((tx) => accountPrices(tx, companyId, [{ variantId: r.v, quantity: 1 }]), ORG)).get(r.v)).toEqual({ shop: shopPrice, own: shopPrice - 500 });

@@ -16,7 +16,7 @@ let savedRules: (typeof depositRules.$inferSelect)[] = [];
 
 beforeAll(async () => {
   [owner, cashier] = await Promise.all([seededActor('owner'), seededActor('cashier')]);
-  [{ id: shop }] = await withOrg((tx) => tx.insert(locations).values({ organisationId: ORG, code: `S${uid().slice(0, 4).toUpperCase()}-01`, name: 'Setup test shop', type: 'shop' }).$returningId(), ORG);
+  [{ id: shop }] = await withOrg((tx) => tx.insert(locations).values({ organisationId: ORG, code: `S${uid().slice(0, 4).toUpperCase()}-01`, name: 'Setup test shop', type: 'shop' }).returning(), ORG);
   savedRules = await withOrg((tx) => tx.select().from(depositRules).orderBy(asc(depositRules.position)), ORG);
 });
 

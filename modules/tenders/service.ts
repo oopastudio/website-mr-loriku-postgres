@@ -43,7 +43,7 @@ export async function createTender(actor: Actor, input: TenderInput) {
   checkAmounts(input);
   return withOrg(async (tx) => {
     const { number } = await allocate(tx, actor.organisationId, 'tender');
-    const [{ id: tenderId }] = await tx.insert(tenders).values({ organisationId: actor.organisationId, number, reference: input.reference.trim(), title: input.title.trim(), issuerId: input.issuerId ?? null, type: input.type ?? 'tender', salesOfficerId: input.salesOfficerId, backupId: input.backupId ?? null, deadline: input.deadline, valueCents: Math.max(0, input.valueCents ?? 0), bidSecurityCents: input.bidSecurityCents ?? null }).$returningId();
+    const [{ id: tenderId }] = await tx.insert(tenders).values({ organisationId: actor.organisationId, number, reference: input.reference.trim(), title: input.title.trim(), issuerId: input.issuerId ?? null, type: input.type ?? 'tender', salesOfficerId: input.salesOfficerId, backupId: input.backupId ?? null, deadline: input.deadline, valueCents: Math.max(0, input.valueCents ?? 0), bidSecurityCents: input.bidSecurityCents ?? null }).returning();
     const [t] = await tx.select().from(tenders).where(eq(tenders.id, tenderId));
     const docs = (input.documents ?? []).filter((d) => d.name.trim());
     if (docs.length) await tx.insert(tenderDocuments).values(docs.map((d, i) => ({ organisationId: actor.organisationId, tenderId: t.id, position: i + 1, name: d.name.trim(), required: d.required ?? true, libraryDocumentId: d.libraryDocumentId ?? null, status: d.libraryDocumentId ? 'ready' : 'missing' })));
@@ -94,7 +94,7 @@ export async function setTenderDocument(actor: Actor, tenderId: number, input: {
       if (!d) return fail('Document not found.');
     } else {
       const [{ pos }] = await tx.select({ pos: max(tenderDocuments.position) }).from(tenderDocuments).where(eq(tenderDocuments.tenderId, tenderId));
-      const [{ id }] = await tx.insert(tenderDocuments).values({ organisationId: actor.organisationId, tenderId, position: (pos ?? 0) + 1, ...values }).$returningId();
+      const [{ id }] = await tx.insert(tenderDocuments).values({ organisationId: actor.organisationId, tenderId, position: (pos ?? 0) + 1, ...values }).returning();
       [d] = await tx.select().from(tenderDocuments).where(eq(tenderDocuments.id, id));
     }
     await writeAudit(tx, { organisationId: actor.organisationId, action: 'tender.document', actorStaffId: actor.staffId, entityType: 'tender', entityId: tenderId, after: { documentId: d.id, ...values } });
@@ -110,7 +110,7 @@ export async function saveLibraryDocument(actor: Actor, input: { id?: number; na
     const values = { name: input.name.trim(), file: input.file ?? null, expiresOn: input.expiresOn || null, warnedAt: null };
     let id = input.id;
     if (id) await tx.update(companyDocuments).set(values).where(eq(companyDocuments.id, id));
-    else [{ id }] = await tx.insert(companyDocuments).values({ organisationId: actor.organisationId, ...values }).$returningId();
+    else [{ id }] = await tx.insert(companyDocuments).values({ organisationId: actor.organisationId, ...values }).returning();
     const [d] = await tx.select().from(companyDocuments).where(eq(companyDocuments.id, id));
     await writeAudit(tx, { organisationId: actor.organisationId, action: 'company_document.save', actorStaffId: actor.staffId, entityType: 'company_document', entityId: d.id, after: values });
     return d;
@@ -123,7 +123,7 @@ export async function addMilestone(actor: Actor, tenderId: number, input: { kind
   return withOrg(async (tx) => {
     const [t] = await tx.select().from(tenders).where(eq(tenders.id, tenderId));
     if (!t || !['won', 'delivering'].includes(t.status)) return fail('Milestones are for won tenders.');
-    const [{ id }] = await tx.insert(contractMilestones).values({ organisationId: actor.organisationId, tenderId, kind: input.kind, description: input.description.trim(), dueOn: input.dueOn, amountCents: input.amountCents ?? null }).$returningId();
+    const [{ id }] = await tx.insert(contractMilestones).values({ organisationId: actor.organisationId, tenderId, kind: input.kind, description: input.description.trim(), dueOn: input.dueOn, amountCents: input.amountCents ?? null }).returning();
     const [m] = await tx.select().from(contractMilestones).where(eq(contractMilestones.id, id));
     await writeAudit(tx, { organisationId: actor.organisationId, action: 'tender.milestone_add', actorStaffId: actor.staffId, entityType: 'tender', entityId: tenderId, after: { milestoneId: m.id, ...input } });
     return m;
@@ -151,7 +151,7 @@ export async function createShipment(actor: Actor, input: ShipmentInput) {
   if (input.eta && !isDay(input.eta)) fail('Enter the expected arrival date.');
   return withOrg(async (tx) => {
     const { number } = await allocate(tx, actor.organisationId, 'shipment');
-    const [{ id: shipmentId }] = await tx.insert(shipments).values({ organisationId: actor.organisationId, number, tenderId: input.tenderId ?? null, poId: input.poId ?? null, supplierId: input.supplierId ?? null, origin: input.origin?.toUpperCase().slice(0, 2) || null, method: input.method ?? 'sea', carrier: input.carrier?.trim() || null, reference: input.reference?.trim() || null, container: input.container?.trim() || null, eta: input.eta || null, dates: { ordered: diliDay() } }).$returningId();
+    const [{ id: shipmentId }] = await tx.insert(shipments).values({ organisationId: actor.organisationId, number, tenderId: input.tenderId ?? null, poId: input.poId ?? null, supplierId: input.supplierId ?? null, origin: input.origin?.toUpperCase().slice(0, 2) || null, method: input.method ?? 'sea', carrier: input.carrier?.trim() || null, reference: input.reference?.trim() || null, container: input.container?.trim() || null, eta: input.eta || null, dates: { ordered: diliDay() } }).returning();
     const [s] = await tx.select().from(shipments).where(eq(shipments.id, shipmentId));
     const lines = (input.lines ?? []).filter((l) => l.quantity > 0);
     if (lines.length) await tx.insert(shipmentLines).values(lines.map((l) => ({ organisationId: actor.organisationId, shipmentId: s.id, poLineId: l.poLineId ?? null, variantId: l.variantId ?? null, description: l.description?.trim() || null, quantity: l.quantity })));

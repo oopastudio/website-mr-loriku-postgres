@@ -80,7 +80,7 @@ export async function createStaff(actor: Actor, input: NewStaff, ctx: { ip?: str
     if (dupe) throw new InputError('A staff member already uses that email.');
     if (pin.pinLookup) await assertPinFree(tx, pin.pinLookup);
     const { number: code } = await allocate(tx, actor.organisationId, 'staff');
-    const [{ id: newId }] = await tx.insert(staff).values({ organisationId: actor.organisationId, code, name: input.name.trim(), email, passwordHash, ...pin }).$returningId();
+    const [{ id: newId }] = await tx.insert(staff).values({ organisationId: actor.organisationId, code, name: input.name.trim(), email, passwordHash, ...pin }).returning();
     const [s] = await tx.select().from(staff).where(eq(staff.id, newId));
     await tx.insert(staffRoles).values({ organisationId: actor.organisationId, staffId: s.id, roleId: await roleId(tx, input.role), locationId: input.locationId });
     await writeAudit(tx, { organisationId: actor.organisationId, action: 'staff.create', actorStaffId: actor.staffId, entityType: 'staff', entityId: s.id, after: { code, name: s.name, email, role: input.role, locationId: input.locationId }, ip: ctx.ip });
@@ -96,7 +96,7 @@ export async function assignRole(actor: Actor, staffId: number, role: RoleKey, l
     // The unique key doesn't stop a second "all locations" row (NULL), so check first (QA loop 2026-12-03, L1 F-15)
     const [same] = await tx.select({ id: staffRoles.id }).from(staffRoles).where(and(eq(staffRoles.staffId, staffId), eq(staffRoles.roleId, id), locationId == null ? isNull(staffRoles.locationId) : eq(staffRoles.locationId, locationId))).limit(1);
     if (same) throw new InputError('They already have that role there.');
-    const inserted = affectedRows(await tx.insert(staffRoles).ignore().values({ organisationId: actor.organisationId, staffId, roleId: id, locationId }));
+    const inserted = affectedRows(await tx.insert(staffRoles).values({ organisationId: actor.organisationId, staffId, roleId: id, locationId }).onConflictDoNothing());
     if (inserted) await writeAudit(tx, { organisationId: actor.organisationId, action: 'role.assign', actorStaffId: actor.staffId, entityType: 'staff', entityId: staffId, after: { role, locationId }, ip: ctx.ip });
   }, actor.organisationId);
 }
@@ -165,7 +165,7 @@ export async function registerDevice(actor: Actor, input: { name: string; type: 
   const token = randomToken();
   return withOrg(async (tx) => {
     const { number: code } = await allocate(tx, actor.organisationId, 'device');
-    const [{ id: devId }] = await tx.insert(devices).values({ organisationId: actor.organisationId, code, name: input.name.trim(), type: input.type, locationId: input.locationId, tokenHash: sha256(token), registeredBy: actor.staffId }).$returningId();
+    const [{ id: devId }] = await tx.insert(devices).values({ organisationId: actor.organisationId, code, name: input.name.trim(), type: input.type, locationId: input.locationId, tokenHash: sha256(token), registeredBy: actor.staffId }).returning();
     const [dev] = await tx.select().from(devices).where(eq(devices.id, devId));
     if (input.type === 'till') {
       if (!input.locationId) throw new InputError('A till belongs to one location.');
@@ -220,7 +220,7 @@ export async function updateSetting(actor: Actor, key: SettingKey, raw: string, 
     // A setting never saved is at its default: saving the default unchanged isn't a change (29 Nov test, Low)
     if (JSON.stringify(before ? before.value : def.default) === JSON.stringify(value)) return;
     await tx.insert(settings).values({ organisationId: actor.organisationId, key, value: value as object, updatedBy: actor.staffId })
-      .onDuplicateKeyUpdate({ set: { value: value as object, updatedBy: actor.staffId, updatedAt: new Date() } });
+      .onConflictDoUpdate({ target: [settings.organisationId, settings.key], set: { value: value as object, updatedBy: actor.staffId, updatedAt: new Date() } });
     await writeAudit(tx, { organisationId: actor.organisationId, action: 'settings.update', actorStaffId: actor.staffId, entityType: 'setting', entityId: key, before: before?.value ?? null, after: value, ip: ctx.ip });
   }, actor.organisationId);
 }

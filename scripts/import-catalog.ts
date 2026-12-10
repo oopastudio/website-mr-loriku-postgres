@@ -23,7 +23,7 @@ async function insertChunked<T>(rows: T[], insert: (chunk: T[]) => Promise<unkno
 }
 
 async function main() {
-  // Every row gets the site's organisation (MySQL showcase build: one database user, no row-level security).
+  // Every row gets the site's organisation (one database login, no row-level security).
   const organisationId = Number(process.env.ORGANISATION_ID ?? 1);
   const products = read<Product[]>('products.json');
   const collections = read<Collection[]>('collections.json');

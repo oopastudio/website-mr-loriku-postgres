@@ -76,7 +76,7 @@ export async function invoiceOrder(tx: Tx, order: Order, staffId: number, docket
   const [{ id: invId }] = await tx.insert(invoices).values({
     organisationId: order.organisationId, number, companyId: order.companyId, orderId: order.id, docketIds, customerPo: order.clientPo, issuedOn, dueOn: addDays(issuedOn, c.paymentTermsDays),
     subtotalCents: subtotal, taxCents: tax, totalCents: subtotal + tax, createdBy: staffId,
-  }).$returningId();
+  }).returning();
   const [inv] = await tx.select().from(invoices).where(eq(invoices.id, invId));
   await tx.insert(invoiceLines).values(rows.map((r) => ({ organisationId: order.organisationId, invoiceId: inv.id, ...r })));
   if (c.email) await enqueue(tx, order.organisationId, 'email.send', { to: c.email, template: 'invoice_issued', params: { number, order: order.number, total: ((subtotal + tax) / 100).toFixed(2), due: inv.dueOn } });
@@ -123,7 +123,7 @@ async function insertDocket(tx: Tx, actor: Actor, input: DocketInput, want: Dock
     const [{ id: docketId }] = await tx.insert(deliveryDockets).values({
       organisationId: actor.organisationId, number, orderId: o.id, companyId: o.companyId, addressId: o.addressId, deliveryAddress: input.deliveryAddress?.trim() || o.deliveryAddress, clientPo: o.clientPo, tenderId: o.tenderId,
       packages: Math.max(1, input.packages ?? 1), createdBy: actor.staffId,
-    }).$returningId();
+    }).returning();
     const [d] = await tx.select().from(deliveryDockets).where(eq(deliveryDockets.id, docketId));
     await tx.insert(docketLines).values(want.map((w) => ({ organisationId: actor.organisationId, docketId: d.id, orderLineId: w.orderLineId, quantity: w.quantity })));
     await writeAudit(tx, { organisationId: actor.organisationId, action: 'docket.create', actorStaffId: actor.staffId, entityType: 'docket', entityId: d.id, after: { number, order: o.number, lines: want } });
@@ -218,7 +218,7 @@ export async function recordDelivery(actor: Actor, docketId: number, input: Deli
     let returnId: number | null = null;
     if (ex.length) {
       const { number } = await allocate(tx, actor.organisationId, 'return');
-      const [r] = await tx.insert(returns).values({ organisationId: actor.organisationId, number, orderId: o.id, locationId: o.locationId, status: 'open', source: 'docket', refundTo: 'original', docketId: d.id, note: `From ${d.number} at delivery`, requestedBy: actor.staffId, accountId: o.accountId }).$returningId();
+      const [r] = await tx.insert(returns).values({ organisationId: actor.organisationId, number, orderId: o.id, locationId: o.locationId, status: 'open', source: 'docket', refundTo: 'original', docketId: d.id, note: `From ${d.number} at delivery`, requestedBy: actor.staffId, accountId: o.accountId }).returning();
       returnId = r.id;
       // On account nothing is paid back: the invoice covers only what was accepted
       const onAccount = o.paymentMethod === 'terms' && !!o.companyId;

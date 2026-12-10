@@ -40,7 +40,7 @@ const askDiscount = (cartId: string, amountCents: number, clientId: string) => p
 beforeAll(async () => {
   const owner = await seededActor('owner');
   manager = await seededActor('manager');
-  const [{ id: locationId }] = await withOrg((tx) => tx.insert(locations).values({ organisationId: ORG, code: `Q${uid().slice(0, 4).toUpperCase()}-01`, name: 'QA loop till test shop' }).$returningId());
+  const [{ id: locationId }] = await withOrg((tx) => tx.insert(locations).values({ organisationId: ORG, code: `Q${uid().slice(0, 4).toUpperCase()}-01`, name: 'QA loop till test shop' }).returning());
   const { token } = await registerDevice(owner, { name: `Till ${uid()}`, type: 'till', locationId });
   deviceKey = token;
   ctx = (await resolveTill(token))!;
@@ -113,7 +113,7 @@ describe('QA loop 2026-12-03: refused till work and part payment', () => {
     expect(managerNotes).toHaveLength(1);
     expect(managerNotes[0].title).toContain(op.number);
     expect(managerNotes[0].body).toMatch(/Paid \$/);
-    const audits = await withOrg((tx) => tx.select().from(auditEvents).where(and(eq(auditEvents.action, 'till.refused'), sql`json_unquote(json_extract(${auditEvents.after}, '$.op.id')) = ${op.id}`)));
+    const audits = await withOrg((tx) => tx.select().from(auditEvents).where(and(eq(auditEvents.action, 'till.refused'), sql`(${auditEvents.after} #>> '{op,id}') = ${op.id}`)));
     expect(audits.length).toBeGreaterThan(0);
     expect(JSON.stringify(audits[0].after)).not.toContain(cashier.token);
   });

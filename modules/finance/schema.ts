@@ -1,29 +1,28 @@
-import { sql } from 'drizzle-orm';
-import { bigint, boolean, date, datetime, index, int, mysqlTable, primaryKey, text, unique, varchar } from 'drizzle-orm/mysql-core';
+import { bigint, bigserial, boolean, date, timestamp, index, integer, pgTable, primaryKey, text, unique, varchar } from 'drizzle-orm/pg-core';
 
 // Finance, phase 1 (spec section 12): bank transfer matching and the period lock. Plus a record of the
 // end-of-day summaries sent, so each day is sent once.
 
-const ts = (name: string) => datetime(name, { mode: 'date', fsp: 3 });
+const ts = (name: string) => timestamp(name, { mode: 'date', precision: 3, withTimezone: true });
 const orgId = () => bigint('organisation_id', { mode: 'number' }).notNull();
 
-export const bankImports = mysqlTable('bank_imports', {
-  id: bigint('id', { mode: 'number' }).autoincrement().primaryKey(),
+export const bankImports = pgTable('bank_imports', {
+  id: bigserial('id', { mode: 'number' }).primaryKey(),
   organisationId: orgId(),
   account: varchar('account', { length: 60 }).notNull(), // e.g. BNCTL, Mandiri
   fileName: varchar('file_name', { length: 255 }).notNull(),
-  lines: int('lines').notNull(),
-  newLines: int('new_lines').notNull(),
-  matched: int('matched').notNull().default(0),
+  lines: integer('lines').notNull(),
+  newLines: integer('new_lines').notNull(),
+  matched: integer('matched').notNull().default(0),
   importedBy: bigint('imported_by', { mode: 'number' }).notNull(),
-  importedAt: ts('imported_at').notNull().default(sql`CURRENT_TIMESTAMP(3)`),
+  importedAt: ts('imported_at').notNull().defaultNow(),
 });
 
 /** One credit on the bank statement. The same line imported twice is recognised by its hash. */
-export const bankLines = mysqlTable(
+export const bankLines = pgTable(
   'bank_lines',
   {
-    id: bigint('id', { mode: 'number' }).autoincrement().primaryKey(),
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
     organisationId: orgId(),
     importId: bigint('import_id', { mode: 'number' }).notNull(),
     account: varchar('account', { length: 60 }).notNull(),
@@ -31,7 +30,7 @@ export const bankLines = mysqlTable(
     postedOn: date('posted_on', { mode: 'string' }).notNull(),
     description: text('description').notNull(),
     reference: varchar('reference', { length: 200 }),
-    amountCents: int('amount_cents').notNull(),
+    amountCents: integer('amount_cents').notNull(),
     status: varchar('status', { length: 12 }).notNull().default('unmatched'), // unmatched | matched | ignored
     paymentId: bigint('payment_id', { mode: 'number' }),
     matchedBy: bigint('matched_by', { mode: 'number' }), // null when matched automatically
@@ -42,14 +41,14 @@ export const bankLines = mysqlTable(
 );
 
 /** A closed month: nothing dated in it can be written or changed (enforced by the database). */
-export const periodLocks = mysqlTable(
+export const periodLocks = pgTable(
   'period_locks',
   {
     organisationId: orgId(),
     period: varchar('period', { length: 7 }).notNull(), // YYYY-MM, in Dili time
     status: varchar('status', { length: 10 }).notNull().default('closed'), // closed | reopened
     closedBy: bigint('closed_by', { mode: 'number' }).notNull(),
-    closedAt: ts('closed_at').notNull().default(sql`CURRENT_TIMESTAMP(3)`),
+    closedAt: ts('closed_at').notNull().defaultNow(),
     reopenedBy: bigint('reopened_by', { mode: 'number' }),
     reopenedAt: ts('reopened_at'),
     reopenReason: text('reopen_reason'),
@@ -57,13 +56,13 @@ export const periodLocks = mysqlTable(
   (t) => [primaryKey({ columns: [t.organisationId, t.period] })],
 );
 
-export const dailyRuns = mysqlTable(
+export const dailyRuns = pgTable(
   'daily_runs',
   {
     organisationId: orgId(),
     job: varchar('job', { length: 30 }).notNull(), // end_of_day | alerts
     day: date('day', { mode: 'string' }).notNull(),
-    ranAt: ts('ran_at').notNull().default(sql`CURRENT_TIMESTAMP(3)`),
+    ranAt: ts('ran_at').notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.organisationId, t.job, t.day] })],
 );
@@ -71,10 +70,10 @@ export const dailyRuns = mysqlTable(
 // ---- Phase 4: direct accounting connectors (spec section 8, phase 4) ----
 
 /** One per accounting system. Tokens are encrypted (lib/crypto, APP_SECRET) before they’re stored. */
-export const accountingConnectors = mysqlTable(
+export const accountingConnectors = pgTable(
   'accounting_connectors',
   {
-    id: bigint('id', { mode: 'number' }).autoincrement().primaryKey(),
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
     organisationId: orgId(),
     provider: varchar('provider', { length: 20 }).notNull(), // xero
     status: varchar('status', { length: 16 }).notNull().default('disconnected'), // disconnected | connected | error
@@ -89,7 +88,7 @@ export const accountingConnectors = mysqlTable(
     lastError: text('last_error'),
     connectedBy: bigint('connected_by', { mode: 'number' }),
     connectedAt: ts('connected_at'),
-    updatedAt: ts('updated_at').notNull().default(sql`CURRENT_TIMESTAMP(3)`),
+    updatedAt: ts('updated_at').notNull().defaultNow(),
   },
   (t) => [unique('accounting_connectors_provider_unique').on(t.organisationId, t.provider)],
 );
@@ -99,10 +98,10 @@ export const accountingConnectors = mysqlTable(
  * re-sending updates the same entry in the accounting system instead of adding a second one. `hash` is
  * the content last sent: a back-dated change in an open period makes it differ and the entry is resent.
  */
-export const connectorSyncLog = mysqlTable(
+export const connectorSyncLog = pgTable(
   'connector_sync_log',
   {
-    id: bigint('id', { mode: 'number' }).autoincrement().primaryKey(),
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
     organisationId: orgId(),
     connectorId: bigint('connector_id', { mode: 'number' }).notNull(),
     reference: varchar('reference', { length: 120 }).notNull(),
@@ -112,11 +111,11 @@ export const connectorSyncLog = mysqlTable(
     hash: varchar('hash', { length: 64 }),
     externalId: varchar('external_id', { length: 80 }),
     debitCents: bigint('debit_cents', { mode: 'number' }).notNull().default(0),
-    attempts: int('attempts').notNull().default(0),
+    attempts: integer('attempts').notNull().default(0),
     lastError: text('last_error'),
     sentAt: ts('sent_at'),
-    createdAt: ts('created_at').notNull().default(sql`CURRENT_TIMESTAMP(3)`),
-    updatedAt: ts('updated_at').notNull().default(sql`CURRENT_TIMESTAMP(3)`),
+    createdAt: ts('created_at').notNull().defaultNow(),
+    updatedAt: ts('updated_at').notNull().defaultNow(),
   },
   (t) => [unique('connector_sync_log_reference_unique').on(t.connectorId, t.reference), index('connector_sync_log_status_idx').on(t.connectorId, t.status)],
 );
