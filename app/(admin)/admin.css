@@ -628,6 +628,20 @@ a.adm-stat-card:hover { border-color: var(--line-ctl); }
 .adm-cat-list { display: grid; gap: var(--s4); margin-bottom: var(--s6); }
 .adm-cat { background: var(--surface-1); border: 1px solid var(--line); border-radius: var(--r-card); overflow: hidden; }
 .adm-cat > summary, .adm-cat-row { display: grid; grid-template-columns: minmax(0, 1fr) 152px 144px; align-items: center; gap: var(--s4); }
+.adm-cat:has(.adm-cat-edit) > summary, .adm-cat:has(.adm-cat-edit) .adm-cat-row { grid-template-columns: minmax(0, 1fr) 152px 144px 48px; }
+.adm-cat-edit { justify-self: end; font-size: var(--t-meta); color: var(--ink-2); text-decoration: none; padding: var(--s1) 0; }
+.adm-cat-edit:hover { color: var(--accent); }
+/* Add / edit form above the tree */
+.adm-cat-form { margin: 0 0 var(--s5); }
+.adm-cat-form h2 { margin-top: 0; display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--s2); }
+.adm-cat-form h2 code { font-size: var(--t-small); font-weight: 400; padding: 2px var(--s2); border-radius: 6px; background: var(--surface-2); color: var(--ink-2); }
+.adm-cat-form-fields { display: grid; grid-template-columns: minmax(0, 420px) 120px; gap: var(--s4); margin-bottom: var(--s2); }
+.adm-cat-form-fields label { display: grid; gap: var(--s2); font-weight: 600; }
+.adm-cat-form-checks { display: grid; gap: var(--s2); margin: var(--s3) 0 var(--s4); }
+.adm-cat-form-checks label { display: flex; align-items: center; gap: var(--s2); }
+.adm-cat-form-checks input { width: auto; }
+.adm-cat-form-delete { margin-top: var(--s4); padding-top: var(--s4); border-top: 1px solid var(--line); }
+.adm-cat-form-delete p { margin: 0; }
 .adm-cat > summary { position: relative; list-style: none; cursor: pointer; min-height: 64px; padding: var(--s3) var(--s5) var(--s3) calc(var(--s5) + var(--s5)); background: var(--surface-2); }
 .adm-cat > summary::-webkit-details-marker { display: none; }
 .adm-cat > summary .adm-cat-name a { font-size: var(--t-h3); font-weight: 700; }
@@ -660,6 +674,9 @@ a.adm-stat-card:hover { border-color: var(--line-ctl); }
 .is-closed .adm-cat-name a { color: var(--ink-2); }
 @media (max-width: 767px) {
   .adm-cat > summary, .adm-cat-row { grid-template-columns: minmax(0, 1fr) auto; row-gap: var(--s1); }
+  .adm-cat:has(.adm-cat-edit) > summary, .adm-cat:has(.adm-cat-edit) .adm-cat-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .adm-cat-edit { grid-column: 2; grid-row: 2; }
+  .adm-cat-form-fields { grid-template-columns: 1fr; }
   .adm-cat > summary, .adm-cat-row, .adm-cat-attrs { padding-left: calc(var(--s4) + var(--s5)); padding-right: var(--s4); }
   .adm-cat > summary::before { left: var(--s4); }
   .adm-cat-row.l3 { padding-left: calc(var(--s4) + var(--s5) + var(--s5)); }
