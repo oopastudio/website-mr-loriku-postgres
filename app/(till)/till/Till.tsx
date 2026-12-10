@@ -1567,18 +1567,47 @@ function Menu({ boot, user, online, live, queue, problems, recent, session, last
   );
 }
 
+// Sends the receipt to the till's printer, sized to the roll (58 or 80 mm). With Chrome started with --kiosk-printing
+// and the receipt printer set as the computer's default, it prints straight away with no print dialog.
+function printReceipt(width: string) {
+  const id = 'receipt-page-size';
+  document.getElementById(id)?.remove();
+  const st = document.createElement('style');
+  st.id = id;
+  st.textContent = `@media print { @page { margin: 0; size: ${width === '58' ? '58mm' : '80mm'} auto; } }`;
+  document.head.appendChild(st);
+  window.print();
+}
+
 function ReceiptView({ r, boot, reprint, onClose }: { r: Receipt; boot: Boot; reprint?: boolean; onClose: () => void }) {
   const tr = useTr();
+  // A finished sale prints its receipt by itself; a reprint from Recent sales waits for the button
+  const printed = useRef(false);
+  useEffect(() => {
+    if (reprint || printed.current) return;
+    printed.current = true;
+    const t = setTimeout(() => printReceipt(boot.settings.receiptWidth), 300); // let the logo load first
+    return () => clearTimeout(t);
+  }, [reprint, boot.settings.receiptWidth]);
   return (
     <Modal title={reprint ? tr('Receipt {number}', { number: r.number }) : tr('Sale complete')} onClose={onClose}>
       <div className={`till-receipt w${boot.settings.receiptWidth}`} id="receipt">
         <img src="/assets/ml-logo-wide-dark.png" alt="Mr. Loriku" />
         <p className="c">Mr. Loriku · {boot.till.locationCode}</p>
         {r.training && <p className="c"><b>TRAINING: NOT A SALE</b></p>}
-        <p>{r.number}<br />{new Date(r.at).toLocaleString('en-AU', { timeZone: 'Asia/Dili' })}<br />Served by {r.staff}{r.customer && <><br />Customer: {r.customer}</>}</p>
         <hr />
+        <div className="rl"><span>Receipt</span><span>{r.number}</span></div>
+        <div className="rl"><span>Date</span><span>{new Date(r.at).toLocaleString('en-AU', { timeZone: 'Asia/Dili', day: '2-digit', month: '2-digit', year: 'numeric', hour: 'numeric', minute: '2-digit' })}</span></div>
+        <div className="rl"><span>Served by</span><span>{r.staff}</span></div>
+        {r.customer && <div className="rl"><span>Customer</span><span>{r.customer}</span></div>}
+        <hr />
+        {/* Item name on its own line, then quantity × unit price with the line total on the right, so long names never push the price out of line */}
         {r.lines.map((l) => (
-          <div key={l.key} className="rl"><span>{l.quantity} × {l.title}</span><span>{money(l.unitPriceCents * l.quantity - l.discountCents)}</span></div>
+          <div key={l.key} className="ri">
+            <div className="ri-t">{l.title}</div>
+            <div className="rl"><span>{l.quantity} × {money(l.unitPriceCents)}</span><span>{money(l.unitPriceCents * l.quantity - l.discountCents)}</span></div>
+            {l.discountCents > 0 && <div className="rl ri-d"><span>Discount</span><span>−{money(l.discountCents)}</span></div>}
+          </div>
         ))}
         <hr />
         <div className="rl"><span>Subtotal</span><span>{money(r.subtotal)}</span></div>
@@ -1594,7 +1623,7 @@ function ReceiptView({ r, boot, reprint, onClose }: { r: Receipt; boot: Boot; re
       </div>
       {r.change > 0 && !reprint && <p className="till-change">{tr('Give change: {amount}', { amount: money(r.change) })}</p>}
       <div className="till-row">
-        <button className="till-btn" onClick={() => window.print()}><Printer size={18} /> {tr('Print receipt')}</button>
+        <button className="till-btn" onClick={() => printReceipt(boot.settings.receiptWidth)}><Printer size={18} /> {tr('Print receipt')}</button>
         <button className="till-btn primary" onClick={onClose} autoFocus>{reprint ? tr('Close') : tr('Next customer')}</button>
       </div>
     </Modal>
