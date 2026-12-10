@@ -7,7 +7,9 @@ import { X } from 'lucide-react';
  * A submit button that asks first. Clicking it checks the form, then opens a pop-up with a summary built
  * from the form's current values; "Confirm" submits. Used for every special-price change (Han, 30 Nov 2026).
  */
-export function ConfirmButton({ label, title, confirm, cancel, close, summary, tone }: {
+export function ConfirmButton({ label, title, confirm, cancel, close, summary, tone, id }: {
+  /** A fixed id for the dialog title, for pages where useId differs between server and browser. */
+  id?: string;
   label: string; title: string; confirm: string; cancel: string; close: string;
   /** Lines for the pop-up; {field} is replaced with the form's value for that field (a select shows its option text). */
   summary: string[]; tone?: 'ghost' | 'danger';
@@ -15,7 +17,8 @@ export function ConfirmButton({ label, title, confirm, cancel, close, summary, t
   const btn = useRef<HTMLButtonElement>(null);
   const dlg = useRef<HTMLDialogElement>(null);
   const [lines, setLines] = useState<string[]>([]);
-  const hid = useId();
+  const auto = useId();
+  const hid = id ?? auto;
   const fill = (form: HTMLFormElement, s: string) =>
     s.replace(/\{(\w+)\}/g, (_, k: string) => {
       const el = form.elements.namedItem(k);
@@ -44,7 +47,7 @@ export function ConfirmButton({ label, title, confirm, cancel, close, summary, t
         <div className="adm-confirm-body">{lines.map((l, i) => <p key={i}>{l}</p>)}</div>
         <footer>
           <button type="button" className="adm-btn ghost" onClick={() => dlg.current?.close()}>{cancel}</button>
-          <button type="button" className="adm-btn" onClick={go} autoFocus>{confirm}</button>
+          <button type="button" className={`adm-btn${tone === 'danger' ? ' danger' : ''}`} onClick={go} autoFocus>{confirm}</button>
         </footer>
       </dialog>
     </>

@@ -53,6 +53,8 @@ export const MATRIX = {
   'order.pick_pack_dispatch': { owner: A, manager: A, logistics: A },
   'delivery.record': { owner: A, manager: A, logistics: A },
   'product.edit': { owner: A, manager: A },
+  // Adding, editing and removing categories: Owner only (Han, 10 Dec 2026)
+  'category.manage': { owner: A },
   'product.price.edit': { owner: A },
   'cost.view': { owner: A, manager: A, sales_staff: L({ context: 'purchase_orders' }), accountant: A },
   'cost.edit': { owner: A, accountant: A },

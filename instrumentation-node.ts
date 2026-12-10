@@ -5,7 +5,7 @@ import { cell, effectOf, ROLES } from './lib/permissions/matrix';
 
 // Permissions added after the first deploy. Granted from the matrix once, when no role has them yet, so a role
 // change made later on the Roles page is never undone.
-const NEW_PERMISSIONS = ['price.special.propose', 'price.special.approve'] as const;
+const NEW_PERMISSIONS = ['price.special.propose', 'price.special.approve', 'category.manage'] as const;
 
 // Fills in base data a MySQL database set up before 30 Nov can be missing: the organisation row, and prices in
 // cents (the back office, till and checkout read price_cents; the catalogue import used to leave it empty).

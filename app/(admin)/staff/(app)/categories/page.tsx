@@ -7,6 +7,7 @@ import { can } from '@/lib/permissions';
 import { attributeDefinitions, categoryAttributes, products } from '@/modules/catalogue/schema';
 import { categoryIndex } from '../inventory/queries';
 import { NotAllowed } from '../NotAllowed';
+import { ConfirmButton } from '../special-prices/ConfirmButton.client';
 import { Flash } from '../Flash';
 import { categoryInUse } from '@/modules/catalogue/categories';
 import { createCategoryAction, deleteCategoryAction, updateCategoryAction } from './actions';
@@ -24,7 +25,7 @@ export default async function CategoriesPage({ searchParams }: { searchParams: S
   const tr = await staffTr();
   const orgId = s.actor.organisationId;
   const sp = await searchParams;
-  const canEdit = can(s.actor, 'product.edit');
+  const canEdit = can(s.actor, 'category.manage');
   const [cats, counts, attrs, links] = await Promise.all([
     categoryIndex(orgId),
     withOrg((tx) => tx.select({ id: products.categoryId, n: sql<number>`count(*)`.mapWith(Number) }).from(products).groupBy(products.categoryId), orgId),
@@ -73,7 +74,8 @@ export default async function CategoriesPage({ searchParams }: { searchParams: S
           </div>
           <p className="adm-sub">{addTo === 'top' ? tr('3 letters, used at the start of SKUs. Leave blank to make one from the name. It can’t be changed later.') : tr('3 letters, added after {path} in SKUs. Leave blank to make one from the name. It can’t be changed later.', { path: addTo.path })}</p>
           <div className="adm-row">
-            <button className="adm-btn">{tr('Add category')}</button>
+            <ConfirmButton id="cat-add-title" label={tr('Add category')} title={tr('Add this category?')} confirm={tr('Add category')} cancel={tr('Cancel')} close={tr('Close')}
+              summary={[`${tr('Name')}: {name}`, `${tr('Code')}: {code}`, addTo === 'top' ? tr('It will be a top-level category.') : tr('It will go under {name}.', { name: cats.label(addTo.id) }), tr('The code can’t be changed later.')]} />
             <a className="adm-btn ghost" href="/staff/categories">{tr('Cancel')}</a>
           </div>
         </form>
@@ -93,14 +95,16 @@ export default async function CategoriesPage({ searchParams }: { searchParams: S
               <label><input type="checkbox" name="expiryRequired" defaultChecked={editing.expiryRequired} /> {tr('Expiry date required when receiving stock')}</label>
             </div>
             <div className="adm-row">
-              <button className="adm-btn">{tr('Save')}</button>
+              <ConfirmButton id="cat-save-title" label={tr('Save')} title={tr('Save changes to {name}?', { name: editing.nameEn })} confirm={tr('Save')} cancel={tr('Cancel')} close={tr('Close')}
+                summary={[`${tr('Name')}: {name}`, tr('Products in this category keep their SKUs.')]} />
               {editing.depth < 3 && !direct.get(editing.id) && <a className="adm-btn ghost" href={`/staff/categories?add=${editing.id}#form`}>{tr('Add a sub-category')}</a>}
               <a className="adm-btn ghost" href="/staff/categories">{tr('Cancel')}</a>
             </div>
           </form>
           <form action={deleteCategoryAction} className="adm-cat-form-delete">
             <input type="hidden" name="id" value={editing.id} />
-            {blocked ? <p className="adm-sub">{tr('Can’t be removed:')} {tr.msg(blocked)}</p> : <button className="adm-btn danger">{tr('Remove category')}</button>}
+            {blocked ? <p className="adm-sub">{tr('Can’t be removed:')} {tr.msg(blocked)}</p> : <ConfirmButton id="cat-remove-title" tone="danger" label={tr('Remove category')} title={tr('Remove {name}?', { name: cats.label(editing.id) })} confirm={tr('Remove')} cancel={tr('Cancel')} close={tr('Close')}
+              summary={[tr('{path} will be deleted. This can’t be undone.', { path: editing.path })]} />}
           </form>
         </div>
       )}

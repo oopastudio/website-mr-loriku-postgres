@@ -35,7 +35,7 @@ function suggestCode(name: string, taken: Set<string>): string {
 }
 
 export async function createCategory(actor: Actor, input: { parentId: number | null; name: string; code?: string }, ctx: { ip?: string | null } = {}) {
-  requirePermission(actor, 'product.edit');
+  requirePermission(actor, 'category.manage');
   const name = input.name.trim();
   if (!name) throw new CatalogueError('Type a name for the category.');
   if (name.length > 120) throw new CatalogueError('Keep the name under 120 characters.');
@@ -66,7 +66,7 @@ export async function createCategory(actor: Actor, input: { parentId: number | n
 }
 
 export async function updateCategory(actor: Actor, id: number, input: { name: string; active: boolean; stockTracked: boolean; expiryRequired: boolean }, ctx: { ip?: string | null } = {}) {
-  requirePermission(actor, 'product.edit');
+  requirePermission(actor, 'category.manage');
   const name = input.name.trim();
   if (!name) throw new CatalogueError('Type a name for the category.');
   if (name.length > 120) throw new CatalogueError('Keep the name under 120 characters.');
@@ -105,7 +105,7 @@ export async function categoryInUse(orgId: number, id: number): Promise<string |
 }
 
 export async function deleteCategory(actor: Actor, id: number, ctx: { ip?: string | null } = {}) {
-  requirePermission(actor, 'product.edit');
+  requirePermission(actor, 'category.manage');
   const why = await categoryInUse(actor.organisationId, id);
   if (why) throw new CatalogueError(why);
   return withOrg(async (tx) => {
