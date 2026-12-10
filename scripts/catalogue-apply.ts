@@ -55,8 +55,8 @@ async function apply(db: Db) {
       if (parts.length > 1 && !parent) throw new Error(`Parent of ${n.path} is missing`);
       const siblings = [...cats.values()].filter((c) => c.parent_id === (parent?.id ?? null));
       const tracked = n.path === 'SRV-SUP' ? true : parent?.stock_tracked ?? true; // supplies are goods, unlike the other services
-      await tx.execute(sql`insert into categories (organisation_id, parent_id, code, path, depth, name_en, name_tet, position, stock_tracked, expiry_required)
-        values (${ORG}, ${parent?.id ?? null}, ${parts.at(-1)!}, ${n.path}, ${parts.length}, ${n.name}, ${n.name}, ${Math.max(-1, ...siblings.map((s) => s.position)) + 1}, ${tracked}, ${parent?.expiry_required ?? false})`);
+      await tx.execute(sql`insert into categories (organisation_id, parent_id, code, path, depth, name_en, position, stock_tracked, expiry_required)
+        values (${ORG}, ${parent?.id ?? null}, ${parts.at(-1)!}, ${n.path}, ${parts.length}, ${n.name}, ${Math.max(-1, ...siblings.map((s) => s.position)) + 1}, ${tracked}, ${parent?.expiry_required ?? false})`);
       const [row] = (await rows<Cat>(tx, sql`select ${CAT_COLUMNS} from categories where organisation_id = ${ORG} and path = ${n.path}`)).map(toCat);
       cats.set(n.path, row);
       created.push(row.id);
@@ -67,7 +67,7 @@ async function apply(db: Db) {
       const from = cats.get(c.from);
       if (!from) continue;
       if (c.from === c.to && from.name_en !== c.name) {
-        await tx.execute(sql`update categories set name_en = ${c.name}, name_tet = ${c.name} where id = ${from.id}`);
+        await tx.execute(sql`update categories set name_en = ${c.name} where id = ${from.id}`);
         renamed.push({ id: from.id, name: from.name_en });
       }
       if (c.from !== c.to && from.active) { await tx.execute(sql`update categories set active = false where id = ${from.id}`); closed.push(from.id); }
@@ -157,7 +157,7 @@ async function revert(db: Db, batch: string) {
       const flipped = (r.before as Values & { flipped?: string[] }).flipped ?? [];
       if (flipped.length && back.categoryId === r.before.categoryId) await tx.execute(sql`update stock_items set tracked = not tracked where variant_id in (${list(flipped)})`);
     }
-    for (const r of head.after.renamed) await tx.execute(sql`update categories set name_en = ${r.name}, name_tet = ${r.name} where id = ${r.id}`);
+    for (const r of head.after.renamed) await tx.execute(sql`update categories set name_en = ${r.name} where id = ${r.id}`);
     if (head.after.closed.length) await tx.execute(sql`update categories set active = true where id in (${list(head.after.closed)})`);
     // Children before parents; a category something now uses stays, closed
     for (const id of [...head.after.created].reverse()) {

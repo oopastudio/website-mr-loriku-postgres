@@ -66,7 +66,7 @@ export default async function AccountsPage({ searchParams }: { searchParams: Fla
                     <td style={{ maxWidth: 260, overflowWrap: 'anywhere' }}>{contact ?? '—'}<div className="adm-sub">{[contactEmail ?? c.email, fmtPhone(c.phone)].filter(Boolean).join(' · ')}</div></td>
                     <td>{c.taxNumber ?? '—'}</td>
                     <td style={{ maxWidth: 200, overflowWrap: 'anywhere' }}>{c.expectedVolume ?? '—'}</td>
-                    <td style={{ whiteSpace: 'nowrap' }}>{fmtDate(c.createdAt, tr.lang)}</td>
+                    <td style={{ whiteSpace: 'nowrap' }}>{fmtDate(c.createdAt)}</td>
                     {canApprove && (
                       <td>
                         <div className="adm-row" style={{ flexWrap: 'wrap', gap: 8 }}>

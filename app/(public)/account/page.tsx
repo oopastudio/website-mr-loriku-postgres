@@ -1,5 +1,5 @@
 import { requireCustomer } from '@/lib/auth/customer';
-import { portalLang, portalTr, sessionLang } from '@/lib/i18n/portal';
+import { portalTr } from '@/lib/i18n/portal';
 import { randomUUID } from 'node:crypto';
 import { buyerOf } from '@/modules/orders/checkout';
 import { customerQuotes } from '@/modules/orders/quotes';
@@ -22,8 +22,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
   const s = await requireCustomer();
   const sp = await searchParams;
   const a = s.account;
-  // In the company's or account's language (29 Nov round 2, R2-L7)
-  const tr = portalTr(await portalLang(sessionLang(s)));
+  const tr = portalTr();
   const [list, addresses, quotes, logos] = await Promise.all([customerOrders(s), s.company ? companyAddressList(s.company.id) : Promise.resolve([]),
     customerQuotes({ accountId: a.id, email: a.email, companyId: s.companyUser && s.company ? s.company.id : null }),
     withOrg((tx) => savedLogos(tx, ownerOf(s)))]); // (Han, 3 Dec 2026)
@@ -32,7 +31,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
   const backordered = await ordersWaitingStock(list.filter((o) => o.status === 'open').map((o) => o.id)); // (QA loop 2026-12-03, W5-11)
 
   return (
-    <div className="ml-portal" lang={tr.lang}>
+    <div className="ml-portal">
       <div className="ml-portal__head">
         <div>
           <h1 className="ml-portal__title">{a.name === a.phone || a.name === a.email ? tr('Your account') : a.name}</h1>

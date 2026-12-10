@@ -1,11 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { Lang } from '@/lib/i18n';
-import { common } from '@/lib/i18n/tet/common';
-import { inventory } from '@/lib/i18n/tet/inventory';
-import { sales } from '@/lib/i18n/tet/sales';
-import { makeTrFrom } from '@/lib/i18n/tr-core';
+import { makeTr } from '@/lib/i18n/tr-core';
 import { phone as fmtPhone } from '@/lib/format';
 
 // Proof of delivery on the driver's phone. A signed record goes into a queue kept on the phone
@@ -87,9 +83,8 @@ async function shrinkPhoto(file: File): Promise<string> {
   }
 }
 
-export function SignDelivery({ docket, lines, lang, unpaid = null }: { docket: Docket; lines: Line[]; lang: Lang; unpaid?: string | null }) {
-  // Messages are kept in English (they can come from the server) and translated where they are shown
-  const tr = useMemo(() => makeTrFrom(lang, { ...common, ...sales, ...inventory }), [lang]);
+export function SignDelivery({ docket, lines, unpaid = null }: { docket: Docket; lines: Line[]; unpaid?: string | null }) {
+  const tr = useMemo(() => makeTr(), []);
   const [name, setName] = useState('');
   const [notes, setNotes] = useState('');
   const [photos, setPhotos] = useState<string[]>([]);

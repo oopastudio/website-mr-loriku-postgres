@@ -40,7 +40,7 @@ export async function createStaffAction(f: FormData) {
   const { actor } = await requireStaff();
   let id: number;
   try {
-    const s = await createStaff(actor, { name: str(f, 'name'), email: str(f, 'email'), password: String(f.get('password') ?? ''), language: 'en', role: role(f), locationId: loc(f) }, { ip: await clientIp() });
+    const s = await createStaff(actor, { name: str(f, 'name'), email: str(f, 'email'), password: String(f.get('password') ?? ''), role: role(f), locationId: loc(f) }, { ip: await clientIp() });
     id = s.id;
   } catch (e) {
     if (e instanceof PermissionDenied) redirect('/staff/staff/new?error=not_allowed');

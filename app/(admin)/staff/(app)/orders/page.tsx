@@ -1,26 +1,28 @@
 import type { Metadata } from 'next';
-import { and, desc, eq, like as likeOp, or, sql, type SQL } from 'drizzle-orm';
+import { and, desc, eq, gte, like as likeOp, lt, or, sql, type SQL } from 'drizzle-orm';
 import { requireStaff } from '@/lib/auth/staff';
 import { withOrg } from '@/lib/db/client';
 import { can, contactFields } from '@/lib/permissions';
 import { normaliseNumber } from '@/lib/numbering';
-import { staff } from '@/modules/identity/schema';
 import { orders, tills } from '@/modules/sales/schema';
 import { NotAllowed } from '../NotAllowed';
 import { Pager, withParams } from '../Pager';
-import { fmtDate } from '../data';
+import { fmtWhen } from '../data';
+import { change, periodOf } from '../periods';
+import { PeriodStrip } from '../PeriodStrip';
 import { staffTr } from '@/lib/i18n/server';
 import { EmptyRows } from '../EmptyRows';
 import { statusLabel } from '../labels';
 
 export async function generateMetadata(): Promise<Metadata> { return { title: (await staffTr())('Orders') }; }
-const money = (c: number) => `$${(c / 100).toFixed(2)}`;
+const money = (c: number) => `$${(c / 100).toLocaleString('en-AU', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const PAGE = 50;
 const CHANNELS: Record<string, string> = { till: 'Till', portal: 'Portal', staff: 'Staff', exchange: 'Exchange' };
 const FULFIL: Record<string, string> = { unfulfilled: 'Not sent yet', ready: 'Ready to collect', partially_fulfilled: 'Partly sent', fulfilled: 'Sent' };
+const METHOD: Record<string, string> = { delivery: 'Delivery', pickup: 'Pickup', counter: 'In store' };
 const FULFIL_PILL: Record<string, string> = { unfulfilled: 'warn', ready: 'lim', partially_fulfilled: 'lim', fulfilled: 'ok' };
 
-export default async function OrdersPage({ searchParams }: { searchParams: Promise<{ q?: string; training?: string; channel?: string; page?: string }> }) {
+export default async function OrdersPage({ searchParams }: { searchParams: Promise<{ q?: string; training?: string; channel?: string; page?: string; period?: string }> }) {
   const s = await requireStaff();
   const contact = contactFields(s.actor);
   if (!can(s.actor, 'sale.create') && !can(s.actor, 'report.view') && !can(s.actor, 'order.pick_pack_dispatch')) return <NotAllowed />;
@@ -38,12 +40,40 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
     const n = normaliseNumber(sp.q);
     where.push(or(sql`regexp_replace(upper(${orders.number}), '[^A-Z0-9]', '') like ${`%${n}%`}`, likeOp(orders.customerPhone, `%${sp.q.replace(/[%_]/g, '')}%`), likeOp(orders.customerName, `%${sp.q.replace(/[%_]/g, '')}%`))!);
   }
-  const rows = await withOrg((tx) => tx.select({ o: orders, by: staff.name, till: tills.code }).from(orders).leftJoin(staff, eq(staff.id, orders.staffId)).leftJoin(tills, eq(tills.id, orders.tillId))
+  const items = sql<number>`(select coalesce(sum(ol.quantity), 0) from order_lines ol where ol.order_id = ${orders.id})`;
+  const rows = await withOrg((tx) => tx.select({ o: orders, till: tills.code, items }).from(orders).leftJoin(tills, eq(tills.id, orders.tillId))
     .where(and(...where)).orderBy(desc(orders.createdAt)).limit(PAGE + 1).offset((page - 1) * PAGE), s.actor.organisationId);
   const list = rows.slice(0, PAGE);
+  // The strip above the list, like Shopify's: today, the last 7 or 30 days, each compared with the period before.
+  // Same scope as the list (own sales for cashiers, real or training); the search and channel don't change it.
+  const { period, from, to, prevFrom, prevTo } = periodOf(sp.period);
+  const totals = async (start: Date, end: Date) => {
+    const scope: SQL[] = [eq(orders.training, sp.training === '1'), gte(orders.createdAt, start), lt(orders.createdAt, end)];
+    if (own) scope.push(eq(orders.staffId, s.staff.id));
+    const [t] = await withOrg((tx) => tx.select({
+      orders: sql<number>`count(*)`,
+      items: sql<number>`coalesce(sum(case when ${orders.status} <> 'cancelled' then ${items} end), 0)`,
+      sales: sql<number>`coalesce(sum(case when ${orders.status} <> 'cancelled' then ${orders.totalCents} end), 0)`,
+      waiting: sql<number>`coalesce(sum(case when ${orders.status} <> 'cancelled' and ${orders.channel} <> 'till' and ${orders.fulfilmentStatus} <> 'fulfilled' then 1 end), 0)`,
+    }).from(orders).where(and(...scope)), s.actor.organisationId);
+    return { orders: Number(t?.orders ?? 0), items: Number(t?.items ?? 0), sales: Number(t?.sales ?? 0), waiting: Number(t?.waiting ?? 0) };
+  };
+  const [cur, prev] = await Promise.all([totals(from, to), totals(prevFrom, prevTo)]);
+  const strip = [
+    { label: tr('Orders'), value: cur.orders.toLocaleString('en-AU'), change: change(cur.orders, prev.orders) },
+    { label: tr('Items ordered'), value: cur.items.toLocaleString('en-AU'), change: change(cur.items, prev.items) },
+    ...(seesMoney ? [{ label: tr('Sales'), value: money(cur.sales), change: change(cur.sales, prev.sales) }] : []),
+    { label: tr('Waiting to send'), value: cur.waiting.toLocaleString('en-AU'), change: null },
+  ];
+  const keep = { q: sp.q, training: sp.training, channel: sp.channel };
+  const cols = seesMoney ? 9 : 7;
   return (
     <>
-      <h1>{tr('Orders')}</h1>
+      <div className="adm-between">
+        <h1>{tr('Orders')}</h1>
+        {can(s.actor, 'quote.create') && <a className="adm-btn" href="/staff/quotes/new">{tr('Create order')}</a>}
+      </div>
+      <PeriodStrip tr={tr} period={period} path="/staff/orders" keep={keep} items={strip} />
       <form className="adm-filters">
         <input className="grow" name="q" placeholder={tr('Sale number (with or without prefix), customer name or phone')} defaultValue={sp.q} />
         <select name="training" defaultValue={sp.training ?? ''} aria-label={tr('Kind')}><option value="">{tr('Real sales')}</option><option value="1">{tr('Training sales')}</option></select>
@@ -51,23 +81,30 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
         <button className="adm-btn ghost">{tr('Search')}</button>
       </form>
       <div className="adm-table-wrap">
-        <table className="adm-table">
-          <thead><tr><th>{tr('Number')}</th><th>{tr('When')}</th><th>{tr('Till or channel')}</th><th>{tr('Customer')}</th>{seesMoney && <><th className="adm-num">{tr('Total')}</th><th>{tr('Payment')}</th></>}<th>{tr('Fulfilment')}</th><th>{tr('Status')}</th></tr></thead>
+        <table className="adm-table adm-list">
+          <thead><tr><th>{tr('Order')}</th><th>{tr('Date')}</th><th>{tr('Customer')}</th><th>{tr('Channel')}</th>{seesMoney && <><th className="adm-num">{tr('Total')}</th><th>{tr('Payment status')}</th></>}<th>{tr('Fulfilment status')}</th><th className="adm-num">{tr('Items')}</th><th>{tr('Delivery method')}</th></tr></thead>
           <tbody>
-            {list.map(({ o, by, till }) => (
-              <tr key={o.id}>
-                <td style={{ whiteSpace: 'nowrap' }}><a href={`/staff/orders/${o.id}`}>{o.number}</a>{o.flags.length > 0 && <div className="adm-flags">{o.flags.map((f) => <span key={f} className="adm-pill bad">{statusLabel(tr, f)}</span>)}</div>}</td>
-                <td style={{ whiteSpace: 'nowrap' }}>{fmtDate(o.createdAt, tr.lang)}{o.offline && <div className="adm-sub">{tr('made offline')}</div>}</td>
-                <td>{o.channel === 'till' ? till : (CHANNELS[o.channel] ? tr.msg(CHANNELS[o.channel]) : o.channel)}{by && <div className="adm-sub">{by}</div>}</td><td>{o.customerName ?? (contact.phone ? o.customerPhone : null) ?? <span className="adm-muted">{tr('Walk-in')}</span>}</td>
-                {seesMoney && <>
-                  <td className="adm-num">{money(o.totalCents)}</td>
-                  <td><span className={`adm-pill ${o.paymentStatus === 'paid' ? 'ok' : o.paymentStatus.includes('refund') ? '' : 'warn'}`}>{statusLabel(tr, o.paymentStatus)}</span></td>
-                </>}
-                <td>{o.channel === 'till' ? <span className="adm-muted">{tr('At the till')}</span> : <><span className={`adm-pill ${FULFIL_PILL[o.fulfilmentStatus] ?? ''}`}>{FULFIL[o.fulfilmentStatus] ? tr.msg(FULFIL[o.fulfilmentStatus]) : statusLabel(tr, o.fulfilmentStatus)}</span><div className="adm-sub">{o.fulfilment === 'delivery' ? tr('Delivery') : tr('Pickup')}{o.approval === 'staff' || o.approval === 'buyer' ? ` · ${tr('waiting for approval')}` : ''}</div></>}</td>
-                <td>{o.status === 'cancelled' ? <span className="adm-pill bad">{tr('voided')}</span> : tr.msg(o.status)}</td>
-              </tr>
-            ))}
-            {!list.length && <EmptyRows cols={seesMoney ? 8 : 6}>{tr('No sales yet. They appear here as tills sync.')}</EmptyRows>}
+            {list.map(({ o, till, items: n }) => {
+              const voided = o.status === 'cancelled';
+              const atTill = o.channel === 'till';
+              return (
+                <tr key={o.id} className={voided ? 'adm-voided' : undefined}>
+                  <td><a href={`/staff/orders/${o.id}`}>{o.number}</a>{voided && <> <span className="adm-pill bad">{tr('voided')}</span></>}{o.flags.map((f) => <span key={f}> <span className="adm-pill bad">{statusLabel(tr, f)}</span></span>)}</td>
+                  <td>{fmtWhen(o.createdAt)}{o.offline && <span className="adm-muted"> · {tr('made offline')}</span>}</td>
+                  <td className="adm-clip">{o.customerName ?? (contact.phone ? o.customerPhone : null) ?? <span className="adm-muted">{tr('Walk-in')}</span>}</td>
+                  <td title={atTill && till ? till : undefined}>{atTill ? tr('Till') : (CHANNELS[o.channel] ? tr.msg(CHANNELS[o.channel]) : o.channel)}</td>
+                  {seesMoney && <>
+                    <td className="adm-num">{money(o.totalCents)}</td>
+                    <td><span className={`adm-pill dot ${o.paymentStatus === 'paid' ? 'ok' : o.paymentStatus.includes('refund') ? '' : 'warn'}`}>{statusLabel(tr, o.paymentStatus)}</span></td>
+                  </>}
+                  <td>{atTill ? <span className="adm-pill dot ok">{tr('Fulfilled')}</span>
+                    : <><span className={`adm-pill dot ${FULFIL_PILL[o.fulfilmentStatus] ?? ''}`}>{FULFIL[o.fulfilmentStatus] ? tr.msg(FULFIL[o.fulfilmentStatus]) : statusLabel(tr, o.fulfilmentStatus)}</span>{(o.approval === 'staff' || o.approval === 'buyer') && <span className="adm-muted"> · {tr('waiting for approval')}</span>}</>}</td>
+                  <td className="adm-num">{tr(Number(n) === 1 ? '{n} item' : '{n} items', { n: Number(n) })}</td>
+                  <td>{atTill ? tr('In store') : tr.msg(METHOD[o.fulfilment] ?? 'Pickup')}</td>
+                </tr>
+              );
+            })}
+            {!list.length && <EmptyRows cols={cols}>{tr('No sales yet. They appear here as tills sync.')}</EmptyRows>}
           </tbody>
         </table>
       </div>

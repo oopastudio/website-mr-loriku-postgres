@@ -1,9 +1,5 @@
-import { eq } from 'drizzle-orm';
-import { withOrg } from '@/lib/db/client';
-import { portalLang, portalTr } from '@/lib/i18n/portal';
+import { portalTr } from '@/lib/i18n/portal';
 import { isLink, jobByProofToken } from '@/modules/orders/jobs';
-import { recordLanguage } from '@/modules/orders/storefront';
-import { orders } from '@/modules/sales/schema';
 import { approveProofAction, decideProofAction, rejectProofAction } from './actions';
 
 export const metadata = { title: 'Check your design', robots: { index: false } };
@@ -20,9 +16,9 @@ export default async function ProofPage({ params, searchParams }: { params: Prom
   const r = await jobByProofToken(token);
   // A link replaced by a newer proof (or mistyped) says so, instead of the shop's "page not found" (QA loop 2026-12-03, O2-20)
   if (!r) {
-    const tr0 = portalTr(await portalLang());
+    const tr0 = portalTr();
     return (
-      <div className="ml-portal" lang={tr0.lang}>
+      <div className="ml-portal">
         <div className="ml-portal__head"><h1 className="ml-portal__title">{tr0('Check your design')}</h1></div>
         <p className="ml-portal__msg">{tr0('This proof link is out of date: we may have sent a newer proof. Open the link in our latest email, or contact us and we’ll send it again.')}</p>
       </div>
@@ -30,10 +26,9 @@ export default async function ProofPage({ params, searchParams }: { params: Prom
   }
   const sp = await searchParams;
   const j = r.job;
-  // The customer's language (29 Nov round 2, R2-L7)
-  const tr = portalTr(await portalLang(await withOrg(async (tx) => { const [o] = await tx.select({ companyId: orders.companyId, accountId: orders.accountId }).from(orders).where(eq(orders.id, j.orderId)); return o ? recordLanguage(tx, o) : null; })));
+  const tr = portalTr();
   return (
-    <div className="ml-portal" lang={tr.lang}>
+    <div className="ml-portal">
       <div className="ml-portal__head">
         <div>
           <h1 className="ml-portal__title">{tr('Check your design')}</h1>

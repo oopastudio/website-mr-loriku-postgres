@@ -41,7 +41,7 @@ export default async function PromotionPage({ params, searchParams }: { params: 
     <>
       <p><a className="adm-back" href="/staff/promotions">{tr('Back')}</a></p>
       <h1>{p.name}</h1>
-      <p className="adm-sub">{n === 1 ? tr('Used {n} time', { n }) : tr('Used {n} times', { n })} · {tr('{amount} given', { amount: money(off) })} · {tr('added {date}', { date: fmtDate(p.createdAt, tr.lang) })}</p>
+      <p className="adm-sub">{n === 1 ? tr('Used {n} time', { n }) : tr('Used {n} times', { n })} · {tr('{amount} given', { amount: money(off) })} · {tr('added {date}', { date: fmtDate(p.createdAt) })}</p>
       <Flash {...await searchParams} />
       <div className="adm-two">
         <section className="adm-card"><PromotionForm p={p} cats={cats} cols={cols} /></section>
@@ -49,7 +49,7 @@ export default async function PromotionPage({ params, searchParams }: { params: 
           <h2 style={{ marginTop: 0 }}>{tr('Recent uses')}</h2>
           {recent.map(({ r, order }) => (
             <div key={r.id} className="adm-between" style={{ marginBottom: 8 }}>
-              <span><a href={`/staff/orders/${r.orderId}`}>{order}</a><span className="adm-sub"> · {fmtDate(r.createdAt, tr.lang)}</span></span>
+              <span><a href={`/staff/orders/${r.orderId}`}>{order}</a><span className="adm-sub"> · {fmtDate(r.createdAt)}</span></span>
               <b>{money(r.discountCents)}</b>
             </div>
           ))}

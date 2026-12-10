@@ -2,12 +2,10 @@ import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import QRCode from 'qrcode';
 import { getStaffSession } from '@/lib/auth/staff';
-import { isLang, translator } from '@/lib/i18n';
-import { trFor } from '@/lib/i18n/tr';
-import { cookies } from 'next/headers';
+import { translator } from '@/lib/i18n';
+import { makeTr } from '@/lib/i18n/tr';
 import { startEnrollment } from '@/modules/identity/service';
 import { signOutAction, twoFactorAction } from '../auth-actions';
-import { loginLang } from '../lang';
 import { AuthCard } from '../AuthCard';
 
 export const metadata: Metadata = { title: 'Two-factor' };
@@ -17,17 +15,15 @@ export default async function TwoFactorPage({ searchParams }: { searchParams: Pr
   if (!s) redirect('/staff/login');
   if (s.twoFactorPassed) redirect('/staff');
   const { error } = await searchParams;
-  // A language picked on these screens wins; otherwise the staff member's own
-  const lang = (await cookies()).has('ml_lang') ? await loginLang() : isLang(s.staff.language) ? s.staff.language : await loginLang();
-  const t = translator(lang);
-  const tr = trFor(lang);
+  const t = translator();
+  const tr = makeTr();
 
   const enrolling = !s.staff.totpEnabledAt;
   const enrol = enrolling ? await startEnrollment(s) : null;
   const qr = enrol ? await QRCode.toDataURL(enrol.uri, { margin: 1, width: 400 }) : null;
 
   return (
-    <AuthCard lang={lang} back="/staff/two-factor">
+    <AuthCard back="/staff/two-factor">
       <h1>{enrolling ? t('auth.enroll_title') : t('auth.verify_title')}</h1>
       <p className="adm-muted">{enrolling ? t('auth.enroll_help') : t('auth.verify_help')}</p>
       {qr && (

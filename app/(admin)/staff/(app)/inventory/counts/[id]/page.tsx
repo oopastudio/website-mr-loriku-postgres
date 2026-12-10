@@ -72,11 +72,11 @@ export default async function CountPage({ params, searchParams }: { params: Prom
         <span className={`adm-pill ${PILL[c.status]}`}>{tr.msg(c.status)}</span>
       </div>
       <Flash ok={sp.ok} error={sp.error} />
-      {c.status === 'submitted' && <p className="adm-msg info">{tr('Submitted by {name} on {date}.', { name: count.by ?? '', date: fmtDate(c.submittedAt, tr.lang) })} {canApprove ? tr('Check the differences, then approve or reject.') : c.submittedBy === s.staff.id ? tr('A Manager or the Owner approves it; nobody approves their own count.') : tr('Waiting for a Manager or the Owner.')}</p>}
-      {c.status === 'approved' && <p className="adm-msg ok">{tr('Approved by {name} on {date}.', { name: count.decider ?? '', date: fmtDate(c.decidedAt, tr.lang) })} {c.ledgerGroupId ? <>{tr('Differences posted to')} <a href={`/staff/inventory/ledger?location=${c.locationId}&reason=count`}>{tr('stock history')}</a>.</> : tr('No differences.')}</p>}
-      {c.status === 'discarded' && <p className="adm-msg info">{tr('Discarded on {date}. Stock was not changed.', { date: fmtDate(c.decidedAt, tr.lang) })}</p>}
+      {c.status === 'submitted' && <p className="adm-msg info">{tr('Submitted by {name} on {date}.', { name: count.by ?? '', date: fmtDate(c.submittedAt) })} {canApprove ? tr('Check the differences, then approve or reject.') : c.submittedBy === s.staff.id ? tr('A Manager or the Owner approves it; nobody approves their own count.') : tr('Waiting for a Manager or the Owner.')}</p>}
+      {c.status === 'approved' && <p className="adm-msg ok">{tr('Approved by {name} on {date}.', { name: count.decider ?? '', date: fmtDate(c.decidedAt) })} {c.ledgerGroupId ? <>{tr('Differences posted to')} <a href={`/staff/inventory/ledger?location=${c.locationId}&reason=count`}>{tr('stock history')}</a>.</> : tr('No differences.')}</p>}
+      {c.status === 'discarded' && <p className="adm-msg info">{tr('Discarded on {date}. Stock was not changed.', { date: fmtDate(c.decidedAt) })}</p>}
       {c.status !== 'open' && c.status !== 'rejected' && c.status !== 'discarded' && <p className="adm-sub">{tr('Only the difference is posted: sales and other moves after an item was counted are kept, so “Now” can differ from “Counted”.')}</p>}
-      {c.status === 'rejected' && <p className="adm-msg bad">{tr('Rejected by {name} on {date}', { name: count.decider ?? '', date: fmtDate(c.decidedAt, tr.lang) })}{c.decisionNote && `: ${c.decisionNote}`}. {tr('Stock was not changed.')}</p>}
+      {c.status === 'rejected' && <p className="adm-msg bad">{tr('Rejected by {name} on {date}', { name: count.decider ?? '', date: fmtDate(c.decidedAt) })}{c.decisionNote && `: ${c.decisionNote}`}. {tr('Stock was not changed.')}</p>}
 
       <div className="adm-table-wrap">
         <table className="adm-table">
@@ -123,7 +123,7 @@ export default async function CountPage({ params, searchParams }: { params: Prom
               <input type="hidden" name="stockItemId" value={f.id} />
               <div className="grow"><b>{f.product}</b><div className="adm-sub">{f.variant} · {f.sku}</div></div>
               <select name="lotId" defaultValue={foundLots.find((l) => l.item === f.id)?.id ?? 'new'} aria-label={tr('Lot')}>
-                {foundLots.filter((l) => l.item === f.id).map((l) => <option key={l.id} value={l.id}>{l.code}{l.expires ? ` · ${tr('exp {date}', { date: fmtDay(l.expires, tr.lang) })}` : ''}</option>)}
+                {foundLots.filter((l) => l.item === f.id).map((l) => <option key={l.id} value={l.id}>{l.code}{l.expires ? ` · ${tr('exp {date}', { date: fmtDay(l.expires) })}` : ''}</option>)}
                 <option value="new">{tr('New lot')}</option>
               </select>
               <input name="lotCode" placeholder={tr('New lot code (optional)')} style={{ minWidth: 150 }} aria-label={tr('New lot code')} />

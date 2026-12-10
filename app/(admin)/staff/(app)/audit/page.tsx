@@ -47,7 +47,7 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
             {rows.map(({ e, actor }) => (
               <tr key={e.id}>
                 <td>{e.id}</td>
-                <td style={{ whiteSpace: 'nowrap' }}>{fmtDate(e.createdAt, tr.lang)}</td>
+                <td style={{ whiteSpace: 'nowrap' }}>{fmtDate(e.createdAt)}</td>
                 <td><code>{e.action}</code></td>
                 <td>{actor ?? '—'}{e.approverStaffId && approvers.has(e.approverStaffId) && <div className="adm-sub">{e.action === 'approval.reject' ? tr('Declined by {name}', { name: approvers.get(e.approverStaffId)! }) : tr('Approved by {name}', { name: approvers.get(e.approverStaffId)! })}</div>}</td>
                 <td>{e.entityType} {e.entityId}</td>

@@ -94,7 +94,7 @@ export default async function ShipmentPage({ params, searchParams }: { params: P
               {SHIPMENT_STATUSES.map((st, i) => (
                 <li key={st} className={i > at ? 'adm-muted' : undefined}>
                   {i === at ? <b>{tr.msg(SHIPMENT_LABELS[st])}</b> : tr.msg(SHIPMENT_LABELS[st])}
-                  {x.dates[st] ? <span className="adm-sub"> · {fmtDay(x.dates[st], tr.lang)}</span> : i < at ? <span className="adm-sub"> · {tr('skipped')}</span> : null}
+                  {x.dates[st] ? <span className="adm-sub"> · {fmtDay(x.dates[st])}</span> : i < at ? <span className="adm-sub"> · {tr('skipped')}</span> : null}
                 </li>
               ))}
             </ol>
@@ -111,11 +111,11 @@ export default async function ShipmentPage({ params, searchParams }: { params: P
         <aside style={{ display: 'grid', gap: 24, gridTemplateColumns: 'minmax(0, 1fr)' }}>
           <section className="adm-card">
             <h2 style={{ marginTop: 0 }}>{tr('Details')}</h2>
-            <p style={{ margin: '0 0 4px' }}>{tr('Expected arrival:')} <b>{fmtDay(x.eta, tr.lang)}</b></p>
+            <p style={{ margin: '0 0 4px' }}>{tr('Expected arrival:')} <b>{fmtDay(x.eta)}</b></p>
             {tender && x.tenderId && <p style={{ margin: '0 0 4px' }}>{tr('Tender:')} {canTenders(s.actor) ? <a href={`/staff/tenders/${x.tenderId}`}>{tender}</a> : tender} <span className="adm-sub">{tenderTitle}</span></p>}
             {po && x.poId && <p style={{ margin: '0 0 4px' }}>{tr('Purchase order:')} <a href={`/staff/purchasing/orders/${x.poId}`}>{po}</a></p>}
             {supplier && x.supplierId && <p style={{ margin: '0 0 4px' }}>{tr('Supplier:')} <a href={`/staff/purchasing/suppliers/${x.supplierId}`}>{supplier}</a></p>}
-            <p className="adm-sub" style={{ margin: 0 }}>{tr('Added {date}', { date: fmtDate(x.createdAt, tr.lang) })}</p>
+            <p className="adm-sub" style={{ margin: 0 }}>{tr('Added {date}', { date: fmtDate(x.createdAt) })}</p>
           </section>
 
           <section className="adm-card">

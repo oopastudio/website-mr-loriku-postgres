@@ -6,10 +6,7 @@ import { get, pinMatches, set, wipe } from '@/lib/till/local';
 import { shrinkSlipPhoto } from '@/lib/till/photo';
 import { variantIdFromCode } from '@/lib/barcode';
 import { NOTE_MAX, TEXT_MAX, type EmbJob, type EmbPrices } from '@/lib/embroidery-shared';
-import { makeTrFrom, type Tr } from '@/lib/i18n/tr-core';
-import { common } from '@/lib/i18n/tet/common';
-import { till as tillDict } from '@/lib/i18n/tet/till';
-import { messages } from '@/lib/i18n/tet/messages';
+import { makeTr, type Tr } from '@/lib/i18n/tr-core';
 
 // The till (spec section 6): PIN unlock, cash session, cart, discounts with approval, split tenders,
 // receipts, offline queue. Everything it does is an operation queued locally and synced in order; the
@@ -18,7 +15,7 @@ import { messages } from '@/lib/i18n/tet/messages';
 type Perm = 'allow' | 'approval' | 'limited' | 'deny';
 type Perms = Record<string, Perm>;
 type Item = [number, string, string, string, string, number, boolean, number]; // id, product, variant, sku, barcode, price, tracked, available
-type StaffOff = { id: number; name: string; code: string; language: string; roles: string[]; permissions: Perms; pinOffline: { salt: string; iterations: number; hash: string } };
+type StaffOff = { id: number; name: string; code: string; roles: string[]; permissions: Perms; pinOffline: { salt: string; iterations: number; hash: string } };
 type Boot = {
   till: { id: number; code: string; short: string; name: string; locationCode: string; allowOversell: boolean; lastSaleSeq: number };
   settings: { taxPercent: number; tenders: string[]; offlineLimitHours: number; discountFreePercent: number; idleLockSeconds: number; discrepancyThreshold: number; receiptWidth: string; receiptFooter: string };
@@ -28,7 +25,7 @@ type Boot = {
   serverTime: string;
   embroidery?: TillEmb;
 };
-type User = { id: number; name: string; language?: string; permissions: Perms; token?: string };
+type User = { id: number; name: string; permissions: Perms; token?: string };
 type Line = { key: string; variantId: number | null; title: string; sku: string; unitPriceCents: number; listPriceCents: number | null; quantity: number; discountCents: number;
   /** Embroidery (Han, 9 Dec 2026): the spec on the item's line, the group reference on it and its service lines */
   embSpec?: EmbSpec; emb?: EmbRef; embParent?: string };
@@ -90,15 +87,14 @@ const DISCOUNT_REASONS = ['Loyal customer', 'Bulk purchase', 'Damaged packaging'
 const CUSTOM_REASONS = ['Item not in system', 'Special price agreed', 'Price error on label', 'Other'];
 const CASH_REASONS = ['Change float top-up', 'Banking', 'Petty cash purchase', 'Other'];
 const VOID_REASONS = ['Wrong items', 'Customer changed mind', 'Payment problem', 'Duplicate sale'];
-// Plain names for queued work and a 24-hour clock in both languages (QA loop 2026-12-03, TF2-12)
+// Plain names for queued work and a 24-hour clock (QA loop 2026-12-03, TF2-12)
 const KIND_LABEL: Record<string, string> = { sale: 'Sale', open_session: 'Open session', close_session: 'Close session', cash_move: 'Cash in or out', void: 'Void' };
 const clock = (t: number | string) => new Date(t).toLocaleTimeString('en-GB', { timeZone: 'Asia/Dili', hour: '2-digit', minute: '2-digit', second: '2-digit' });
 const TENDER_LABEL: Record<string, string> = { cash: 'Cash', bank_transfer: 'Bank transfer', store_credit: 'Store credit', wallet: 'Mobile wallet' };
 
-// Till text in the signed-in staff member's language; Tetun before anyone signs in
-const DICT = { ...common, ...tillDict, ...messages };
-const trFor = (language?: string) => makeTrFrom((void language, 'en'), DICT);
-const TrContext = createContext<Tr>(trFor());
+// Till text, English only
+const TR = makeTr();
+const TrContext = createContext<Tr>(TR);
 const useTr = () => useContext(TrContext);
 
 // ---- Embroidery on a store item (Han, 9 Dec 2026) ----
@@ -214,7 +210,7 @@ export function Till() {
   const closingRef = useRef<Session | null>(null);
   queueRef.current = queue;
   closingRef.current = closing;
-  const tr = useMemo(() => trFor(user?.language), [user?.language]);
+  const tr = TR;
 
   const flash = useCallback((m: string, ms = 3500) => { setToast(m); setTimeout(() => setToast((cur) => (cur === m ? null : cur)), ms); }, []);
   // The server's time against this till's, half the round trip taken off; the last one is kept for offline work
@@ -814,13 +810,13 @@ function Lock({ boot, online, deviceKey, notice, onUnlock }: { boot: Boot; onlin
     try {
       if (online) {
         const r = await api('/api/v1/till/unlock', deviceKey, { method: 'POST', body: JSON.stringify({ pin }) }).catch(() => null);
-        if (r?.ok) return onUnlock({ id: r.body.staff.id, name: r.body.staff.name, language: r.body.staff.language, permissions: r.body.permissions, token: r.body.token });
+        if (r?.ok) return onUnlock({ id: r.body.staff.id, name: r.body.staff.name, permissions: r.body.permissions, token: r.body.token });
         if (r) { setError(r.status === 429 ? tr('Too many tries. Wait 15 minutes.') : tr('That PIN didn’t work.')); return; }
       }
       // Offline: check against the cached copies, with the same lockout locally
       if (fails.current >= 5) { setError(tr('Too many tries. Wait for a Manager.')); return; }
       const s = await offlineMatch(boot.staff, pin);
-      if (s) { fails.current = 0; return onUnlock({ id: s.id, name: s.name, language: s.language, permissions: s.permissions }); }
+      if (s) { fails.current = 0; return onUnlock({ id: s.id, name: s.name, permissions: s.permissions }); }
       fails.current++;
       setError(tr('That PIN didn’t work.'));
     } finally {

@@ -5,9 +5,7 @@ import { arrangeLines, studioEmbroidery, studioSticker, useCart } from '@/lib/ca
 import { placeOrderAction, previewTotalsAction, type PreviewResult } from '@/app/(public)/checkout/actions';
 
 const CHECKOUT_ID = 'ml-checkout-id';
-import type { Lang } from '@/lib/i18n';
-import { portal } from '@/lib/i18n/tet/portal';
-import { makeTrFrom } from '@/lib/i18n/tr-core';
+import { makeTr } from '@/lib/i18n/tr-core';
 
 // Checkout: who is ordering, pickup or delivery, how they pay, a promotion code. Prices here are the
 // cart's display prices; the server prices the order again (account prices, promotions, delivery fee)
@@ -31,9 +29,8 @@ const slotLabel = (s: { startsAt: string; endsAt: string }) => {
 };
 const namesOf = (p?: Record<string, string>) => (p?.Names ?? p?.names ?? '').split(/[,\n]/).map((n) => n.trim()).filter(Boolean);
 
-/** `lang`: the customer's language (29 Nov round 2, R2-L7). */
-export function Checkout({ options, customer, lang = 'en' }: { options: Options; customer: Customer; lang?: Lang }) {
-  const tr = useMemo(() => makeTrFrom(lang, portal), [lang]);
+export function Checkout({ options, customer }: { options: Options; customer: Customer }) {
+  const tr = useMemo(() => makeTr(), []);
   const { lines, subtotal, note, removeOrdered } = useCart();
   const [fulfilment, setFulfilment] = useState<'pickup' | 'delivery'>('pickup');
   const [area, setArea] = useState('');
@@ -83,7 +80,7 @@ export function Checkout({ options, customer, lang = 'en' }: { options: Options;
 
   if (!lines.length) {
     return (
-      <div className="ml-co ml-co--empty" lang={tr.lang}>
+      <div className="ml-co ml-co--empty">
         <h1 className="ml-co__title">{tr('Your cart is empty')}</h1>
         <p><a className="ml-acct__submit ml-co__inline" href="/collections/all">{tr('Browse the shop')}</a></p>
       </div>
@@ -142,7 +139,7 @@ export function Checkout({ options, customer, lang = 'en' }: { options: Options;
   const aria = (k: string) => (errors[k] ? { 'aria-invalid': true as const, 'aria-describedby': `${id}-${k}` } : {});
 
   return (
-    <div className="ml-co" lang={tr.lang}>
+    <div className="ml-co">
       <h1 className="ml-co__title">{tr('Checkout')}</h1>
       <form className="ml-co__grid" onSubmit={submit} noValidate>
         <div className="ml-co__main">

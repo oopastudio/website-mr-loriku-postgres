@@ -49,7 +49,7 @@ export default async function StaffDetail({ params, searchParams }: { params: Pr
       <p><a className="adm-back" href="/staff/staff">{tr('Back')}</a></p>
       <div className="adm-between">
         <h1>{p.name} <span className="adm-muted" style={{ fontWeight: 400 }}>{p.code}</span></h1>
-        {active ? <span className="adm-pill ok">{tr('Active')}</span> : <span className="adm-pill bad">{tr('Deactivated {date}', { date: fmtDate(p.deactivatedAt, tr.lang) })}</span>}
+        {active ? <span className="adm-pill ok">{tr('Active')}</span> : <span className="adm-pill bad">{tr('Deactivated {date}', { date: fmtDate(p.deactivatedAt) })}</span>}
       </div>
       <Flash {...await searchParams} />
       {!canEdit && <p className="adm-msg info">{tr('This person holds a role you can’t manage, so you can view but not change them.')}</p>}
@@ -58,8 +58,8 @@ export default async function StaffDetail({ params, searchParams }: { params: Pr
         <div className="adm-card">
           <h2 style={{ marginTop: 0 }}>{tr('Details')}</h2>
           <p>{p.email}<br />
-            {tr('Two-factor:')} {p.totpEnabledAt ? tr('on since {date}', { date: fmtDate(p.totpEnabledAt, tr.lang) }) : tr('not set up yet')}<br />
-            {tr('Till PIN:')} {p.pinHash ? tr('set') : tr('not set')}<br />{tr('Last sign-in:')} {fmtDate(p.lastLoginAt, tr.lang)}</p>
+            {tr('Two-factor:')} {p.totpEnabledAt ? tr('on since {date}', { date: fmtDate(p.totpEnabledAt) }) : tr('not set up yet')}<br />
+            {tr('Till PIN:')} {p.pinHash ? tr('set') : tr('not set')}<br />{tr('Last sign-in:')} {fmtDate(p.lastLoginAt)}</p>
         </div>
 
         <div className="adm-card">
@@ -68,7 +68,7 @@ export default async function StaffDetail({ params, searchParams }: { params: Pr
             <tbody>
               {assignments.map((a) => (
                 <tr key={a.id} className="adm-mid">
-                  <td>{roleName(a.role, s.staff.language)}</td>
+                  <td>{roleName(a.role)}</td>
                   <td>{a.locationId ? locCode.get(a.locationId) : tr('All locations')}</td>
                   <td style={{ textAlign: 'right' }}>
                     {canEdit && active && (
@@ -87,7 +87,7 @@ export default async function StaffDetail({ params, searchParams }: { params: Pr
           {canEdit && active && (
             <form className="adm-form" action={assignRoleAction}>
               <input type="hidden" name="staffId" value={p.id} />
-              <RoleFields roles={manageable} locations={locations} language={s.staff.language} tr={tr} />
+              <RoleFields roles={manageable} locations={locations} tr={tr} />
               <div><button className="adm-btn ghost">{tr('Add role')}</button></div>
             </form>
           )}
@@ -96,7 +96,7 @@ export default async function StaffDetail({ params, searchParams }: { params: Pr
         {canEdit && active && (
           <div className="adm-card">
             <h2 style={{ marginTop: 0 }}>{tr('Sign-in')}</h2>
-            <ResetCredentialsForm staffId={p.id} lang={tr.lang} />
+            <ResetCredentialsForm staffId={p.id} />
             {p.id !== s.staff.id && (
               <form action={deactivateStaffAction} style={{ marginTop: 16, borderTop: '1px solid var(--line)', paddingTop: 16 }}>
                 <input type="hidden" name="staffId" value={p.id} />
@@ -117,7 +117,7 @@ export default async function StaffDetail({ params, searchParams }: { params: Pr
               <tbody>
                 {history.map((e) => (
                   <tr key={e.id}>
-                    <td>{fmtDate(e.createdAt, tr.lang)}</td>
+                    <td>{fmtDate(e.createdAt)}</td>
                     <td><code>{e.action}</code></td>
                     <td>{e.actorStaffId != null ? (actorNames.get(e.actorStaffId) ?? `#${e.actorStaffId}`) : '—'}</td>
                     <td><code className="adm-json">{e.after ? JSON.stringify(e.after) : e.before ? JSON.stringify(e.before) : ''}</code></td>

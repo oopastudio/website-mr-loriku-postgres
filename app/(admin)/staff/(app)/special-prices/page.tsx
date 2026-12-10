@@ -107,7 +107,7 @@ export default async function SpecialPricesPage({ searchParams }: { searchParams
                   <td className="adm-num">{range(r)}</td>
                   <td className="adm-num">{change(r)}</td>
                   <td>{r.reason ?? '—'}</td>
-                  <td>{r.proposedByName ?? '—'}<div className="adm-sub">{fmtDate(r.proposedAt, tr.lang)}</div></td>
+                  <td>{r.proposedByName ?? '—'}<div className="adm-sub">{fmtDate(r.proposedAt)}</div></td>
                   <td>
                     {approver && r.proposedBy !== actor.staffId ? (
                       <div className="adm-row" style={{ alignItems: 'flex-end' }}>
@@ -200,7 +200,7 @@ export default async function SpecialPricesPage({ searchParams }: { searchParams
                   <td className="adm-num">{range(r)}</td>
                   <td className="adm-num"><strong>{money(r.priceCents ?? 0)}</strong></td>
                   <td>{r.decidedByName ?? '—'}{r.proposedByName && r.proposedBy !== r.decidedBy && <div className="adm-sub">{tr('proposed by {name}', { name: r.proposedByName })}</div>}</td>
-                  <td>{fmtDate(r.decidedAt, tr.lang)}</td>
+                  <td>{fmtDate(r.decidedAt)}</td>
                   <td>
                     <form action={proposeSpecialPriceAction} className="adm-row" style={{ alignItems: 'flex-end' }}>
                       <input type="hidden" name="productId" value={r.productId} />
@@ -229,12 +229,12 @@ export default async function SpecialPricesPage({ searchParams }: { searchParams
             <tbody>
               {log.map((r) => (
                 <tr key={r.id}>
-                  <td>{fmtDate(r.decidedAt ?? r.proposedAt, tr.lang)}</td>
+                  <td>{fmtDate(r.decidedAt ?? r.proposedAt)}</td>
                   <td>{r.product}</td>
                   <td>{r.target}</td>
                   <td className="adm-num">{change(r)}</td>
                   <td><span className={`adm-pill ${STATUS_PILL[r.status] ?? ''}`}>{tr.msg(r.status)}</span></td>
-                  <td>{r.proposedByName ?? '—'}<div className="adm-sub">{fmtDate(r.proposedAt, tr.lang)}</div></td>
+                  <td>{r.proposedByName ?? '—'}<div className="adm-sub">{fmtDate(r.proposedAt)}</div></td>
                   <td>{r.decidedByName ?? '—'}</td>
                   <td>{r.reason ?? ''}{r.note && <div className="adm-sub">{r.note}</div>}</td>
                 </tr>

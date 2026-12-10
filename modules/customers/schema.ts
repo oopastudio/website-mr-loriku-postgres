@@ -34,7 +34,6 @@ export const companies = mysqlTable(
     showPricesOnDockets: boolean('show_prices_on_dockets').notNull().default(false),
     invoicePer: varchar('invoice_per', { length: 8 }).notNull().default('order'), // order | docket
     joinCode: varchar('join_code', { length: 20 }), // unused since the school storefront was removed; dropped by a later migration
-    language: varchar('language', { length: 3 }).notNull().default('tet'),
     expectedVolume: varchar('expected_volume', { length: 100 }), // from the application
     createdAt: ts('created_at').notNull().default(sql`CURRENT_TIMESTAMP(3)`),
   },

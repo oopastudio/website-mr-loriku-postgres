@@ -23,7 +23,7 @@ import { phone } from '@/lib/format';
 import { staffTr } from '@/lib/i18n/server';
 import { statusLabel } from '../../labels';
 
-export async function generateMetadata(): Promise<Metadata> { return { title: (await staffTr())('Quote') }; }
+export async function generateMetadata(): Promise<Metadata> { return { title: (await staffTr())('Draft order') }; }
 
 export default async function QuotePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ find?: string; company?: string; ok?: string; error?: string }> }) {
   const s = await requireStaff();
@@ -79,7 +79,7 @@ export default async function QuotePage({ params, searchParams }: { params: Prom
       <div className="adm-between">
         <div>
           <h1 style={{ margin: 0 }}>{q.number} <span className="adm-muted">{tr('version {n}', { n: q.version })}</span></h1>
-          <div className="adm-sub">{tr('Created {when} by {name}', { when: fmtDate(q.createdAt, tr.lang), name: data.by ?? '' })}{q.sentAt && ` · ${tr('sent {when}', { when: fmtDate(q.sentAt, tr.lang) })}`}{q.decidedAt && ` · ${tr('decided {when}', { when: fmtDate(q.decidedAt, tr.lang) })}`}</div>
+          <div className="adm-sub">{tr('Created {when} by {name}', { when: fmtDate(q.createdAt), name: data.by ?? '' })}{q.sentAt && ` · ${tr('sent {when}', { when: fmtDate(q.sentAt) })}`}{q.decidedAt && ` · ${tr('decided {when}', { when: fmtDate(q.decidedAt) })}`}</div>
         </div>
         <div className="adm-row">
           <a className="adm-btn ghost small" href={`/staff/quotes/${q.id}/pdf`} target="_blank" rel="noopener">{tr('Quote PDF')}</a>
@@ -95,7 +95,7 @@ export default async function QuotePage({ params, searchParams }: { params: Prom
         </div>
       )}
       {!isLatest && <p className="adm-msg info">{tr('This is an older version.')} <a href={`/staff/quotes/${latest.id}`}>{tr('Open version {n}', { n: latest.version })}</a> {tr('to change or send it.')}</p>}
-      {['draft', 'sent'].includes(q.status) && isLatest && expired && <p className="adm-msg info">{tr('This quote passed its date on {date}. Save a new version with a later date to send it again.', { date: fmtDay(q.validUntil, tr.lang) })}</p>}
+      {['draft', 'sent'].includes(q.status) && isLatest && expired && <p className="adm-msg info">{tr('This draft order passed its date on {date}. Save a new version with a later date to send it again.', { date: fmtDay(q.validUntil) })}</p>}
       {q.orderId && <p className="adm-msg ok">{tr('Converted to order')} <a href={`/staff/orders/${q.orderId}`}>{data.order}</a>.</p>}
 
       <div className="adm-two">
@@ -120,7 +120,7 @@ export default async function QuotePage({ params, searchParams }: { params: Prom
           <h2 style={{ marginTop: 0 }}>{tr('Customer')}</h2>
           <p>{data.company && <>{data.company}<br /></>}{q.customerName}{q.customerName && <br />}{phone(q.customerPhone ?? data.companyPhone)}{(q.customerPhone ?? data.companyPhone) && <br />}{q.customerEmail ?? data.companyEmail ?? <span className="adm-muted">{tr('No email: the link can’t be sent')}</span>}</p>
           <h2>{tr('Terms')}</h2>
-          <p>{q.termsDays ? tr('{n} days on account', { n: q.termsDays }) : tr('Pay on order')}<br />{tr('Valid until {date}', { date: fmtDay(q.validUntil, tr.lang) })}</p>
+          <p>{q.termsDays ? tr('{n} days on account', { n: q.termsDays }) : tr('Pay on order')}<br />{tr('Valid until {date}', { date: fmtDay(q.validUntil) })}</p>
           {q.note && <p className="adm-sub" style={{ whiteSpace: 'pre-line' }}>{q.note}</p>}
           {canSend && data.approval && <ApprovalBox a={data.approval} id={q.id} tr={tr} />}
           {canSend && (!data.approval || data.approval.state === 'ready') && (
@@ -135,7 +135,7 @@ export default async function QuotePage({ params, searchParams }: { params: Prom
               {versions.map((v) => (
                 <p key={v.id} style={{ margin: '0 0 4px' }}>
                   {v.id === q.id ? <b>{tr('Version {n}', { n: v.version })}</b> : <a href={`/staff/quotes/${v.id}`}>{tr('Version {n}', { n: v.version })}</a>}
-                  <span className="adm-sub"> · {statusLabel(tr, v.status)} · {money(v.totalCents)} · {fmtDate(v.sentAt ?? v.createdAt, tr.lang)}</span>
+                  <span className="adm-sub"> · {statusLabel(tr, v.status)} · {money(v.totalCents)} · {fmtDate(v.sentAt ?? v.createdAt)}</span>
                 </p>
               ))}
             </>
@@ -146,7 +146,7 @@ export default async function QuotePage({ params, searchParams }: { params: Prom
       {canConvert && (
         <section className="adm-card" style={{ marginTop: 24 }}>
           <h2 style={{ marginTop: 0 }}>{tr('Turn into an order')}</h2>
-          <p className="adm-sub">{tr('When the customer accepted by phone or in person. The order uses the quoted prices and sets the stock aside.')}</p>
+          <p className="adm-sub">{tr('When the customer accepted by phone or in person. The order uses the draft order’s prices and sets the stock aside.')}</p>
           <form action={convertQuoteAction} className="adm-filters" style={{ marginBottom: 0 }}>
             <input type="hidden" name="quoteId" value={q.id} /><input type="hidden" name="key" value={randomUUID()} />{/* a double-click makes one order (QA loop 2026-12-03, L1 O-11) */}
             <label>{tr('Fulfilment')} <select name="fulfilment" defaultValue="pickup"><option value="pickup">{tr('Pickup')}</option><option value="delivery">{tr('Delivery')}</option></select></label>
@@ -161,7 +161,7 @@ export default async function QuotePage({ params, searchParams }: { params: Prom
         <section style={{ marginTop: 24 }}><h2>{tr('Edit draft')}</h2>{editor}</section>
       ) : (
         <details style={{ marginTop: 24 }} open={!!sp.find}>
-          <summary><b>{tr('Change the quote')}</b> <span className="adm-sub">{tr('(saves version {n} as a draft; this version stays as sent)', { n: q.version + 1 })}</span></summary>
+          <summary><b>{tr('Change the draft order')}</b> <span className="adm-sub">{tr('(saves version {n} as a draft; this version stays as sent)', { n: q.version + 1 })}</span></summary>
           <div style={{ marginTop: 12 }}>{editor}</div>
         </details>
       ))}
@@ -186,8 +186,8 @@ function ApprovalBox({ a, id, tr }: { a: Approval; id: number; tr: Awaited<Retur
       <button className="adm-btn">{tr('Apply the approved amount')}</button>
     </form>
   );
-  const last = a.state === 'changed' ? tr('The quote changed after it was approved, so it needs a new approval.')
-    : a.state === 'expired' ? tr('The approval expired before the quote was sent.')
+  const last = a.state === 'changed' ? tr('The draft order changed after it was approved, so it needs a new approval.')
+    : a.state === 'expired' ? tr('The approval expired before the draft order was sent.')
     : a.state === 'none' ? '' : tr('The last request was {status}.', { status: tr.msg(label(a.state)) });
   return (
     <form action={requestQuoteApprovalAction} className="adm-form">
@@ -197,8 +197,8 @@ function ApprovalBox({ a, id, tr }: { a: Approval; id: number; tr: Awaited<Retur
         {last && <>{last} </>}
         {g.customLines > 0 && <>{tr('It has {n} free-text items worth {amount}.', { n: String(g.customLines), amount: money(g.custom) })} </>}
         {g.total > 0
-          ? <>{tr('This quote gives {amount} off the list price', { amount: money(g.total) })}{g.below > 0 && g.discount > 0 ? ` ${tr('(discount and prices under list)')}` : g.below > 0 ? ` ${tr('(prices under list)')}` : ''}{tr(', so a Manager approves it before it is sent.')}</>
-          : tr('A Manager approves free-text items before the quote is sent.')}
+          ? <>{tr('This draft order gives {amount} off the list price', { amount: money(g.total) })}{g.below > 0 && g.discount > 0 ? ` ${tr('(discount and prices under list)')}` : g.below > 0 ? ` ${tr('(prices under list)')}` : ''}{tr(', so a Manager approves it before it is sent.')}</>
+          : tr('A Manager approves free-text items before the draft order is sent.')}
       </p>
       {/* Free-text items only: nothing is discounted, so no discount reason to pick (QA loop 2026-12-03, L1 O-12) */}
       {g.total > 0

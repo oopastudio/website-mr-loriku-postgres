@@ -108,7 +108,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
         <div>
           <h1 style={{ margin: 0 }}>{o.number}</h1>
           <div className="adm-sub">
-            {fmtDate(o.createdAt, tr.lang)}
+            {fmtDate(o.createdAt)}
             {o.channel === 'till' ? <> · {data.till} · {tr('session {n}', { n: data.session ?? '' })} · {data.by}</> : <> · {CHANNEL[o.channel] ? tr.msg(CHANNEL[o.channel]) : o.channel}{o.quoteId && ` ${tr('from a quote')}`}{data.by && ` · ${tr('taken by {name}', { name: data.by })}`} · {o.fulfilment === 'delivery' ? tr('delivery') : tr('pickup')}</>}
             {o.offline && ` · ${tr('made offline')}`}{o.training && ` · ${tr('training')}`}
           </div>
@@ -269,7 +269,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
                           <tr key={d.id}>
                             <td>{canDockets(s.actor) ? <a href={`/staff/dockets/${d.id}`}>{d.number}</a> : d.number}{d.vehicle && <div className="adm-sub">{d.vehicle}</div>}</td>
                             <td className="adm-num">{d.packages}</td>
-                            <td>{d.dispatchedAt ? fmtDate(d.dispatchedAt, tr.lang) : <span className="adm-muted">{tr('Not yet')}</span>}</td>
+                            <td>{d.dispatchedAt ? fmtDate(d.dispatchedAt) : <span className="adm-muted">{tr('Not yet')}</span>}</td>
                             <td><span className={`adm-pill ${DOCKET_PILL[d.status] ?? ''}`}>{tr.msg(DOCKET_STATUS[d.status] ?? label(d.status))}</span>{d.receivedByName && <div className="adm-sub">{tr('Signed by {name}', { name: d.receivedByName })}</div>}</td>
                           </tr>
                         ))}
@@ -313,7 +313,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
                 <div className="adm-between"><h2 style={{ margin: 0 }}>{tr('Customisation')}</h2>{can(s.actor, 'customisation.view') && <a href="/staff/customisation">{tr('All jobs')}</a>}</div>
                 {x.view.jobs.map((j) => (
                   <div key={j.id} className="adm-between" style={{ marginTop: 8 }}>
-                    <span>{j.number} <span className="adm-sub">{statusLabel(tr, j.service)}{j.dueOn && ` · ${tr('due {date}', { date: fmtDay(j.dueOn, tr.lang) })}`}</span></span>
+                    <span>{j.number} <span className="adm-sub">{statusLabel(tr, j.service)}{j.dueOn && ` · ${tr('due {date}', { date: fmtDay(j.dueOn) })}`}</span></span>
                     <span className={`adm-pill ${JOB_PILL[j.status] ?? 'lim'}`}>{statusLabel(tr, j.status)}</span>
                   </div>
                 ))}
@@ -325,7 +325,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
                 <h2 style={{ marginTop: 0 }}>{tr('Returns')}</h2>
                 {x.view.returns.map((r) => (
                   <div key={r.id} className="adm-between" style={{ marginTop: 8 }}>
-                    <span>{canReturns(s.actor) ? <a href={`/staff/customer-returns/${r.id}`}>{r.number}</a> : r.number} <span className="adm-sub">{fmtDate(r.createdAt, tr.lang)}{r.source === 'docket' && ` · ${tr('at delivery')}`}{seesMoney && r.refundCents ? ` · ${tr('refund {amount}', { amount: money(r.refundCents) })}` : ''}</span></span>
+                    <span>{canReturns(s.actor) ? <a href={`/staff/customer-returns/${r.id}`}>{r.number}</a> : r.number} <span className="adm-sub">{fmtDate(r.createdAt)}{r.source === 'docket' && ` · ${tr('at delivery')}`}{seesMoney && r.refundCents ? ` · ${tr('refund {amount}', { amount: money(r.refundCents) })}` : ''}</span></span>
                     <span className={`adm-pill ${RETURN_PILL[r.status] ?? ''}`}>{statusLabel(tr, r.status)}</span>
                   </div>
                 ))}
@@ -337,7 +337,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
             {o.fulfilment === 'pickup' && open && approved && (
               <section className="adm-card" style={{ marginBottom: 24 }}>
                 <h2 style={{ marginTop: 0 }}>{tr('Pickup')}</h2>
-                {x.view.slot && <p>{tr('Booked for {when}', { when: fmtDate(x.view.slot.startsAt, tr.lang) })}</p>}
+                {x.view.slot && <p>{tr('Booked for {when}', { when: fmtDate(x.view.slot.startsAt) })}</p>}
                 {o.fulfilmentStatus !== 'ready' ? (
                   // Not offered while something still has to happen first (QA loop 2026-12-03, L1 O-19 and O-33)
                   backordered.length > 0 ? <p className="adm-muted">{tr('Waiting for back-ordered stock. It can be packed when everything is in.')}</p>

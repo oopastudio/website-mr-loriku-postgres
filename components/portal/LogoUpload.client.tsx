@@ -19,6 +19,7 @@ export function LogoUpload({ action, submit, ownerField, setUpField, admin }: Pr
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [preview, setPreview] = useState<string | null>(null);
+  const [fileName, setFileName] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
 
   const onSubmit = async (e: FormEvent<HTMLFormElement>) => {
@@ -53,11 +54,19 @@ export function LogoUpload({ action, submit, ownerField, setUpField, admin }: Pr
     <form className={admin ? 'adm-form ml-logo-up' : 'ml-portal__form ml-co ml-logo-up'} style={admin ? { marginTop: 16 } : undefined} onSubmit={onSubmit} noValidate>
       {ownerField && <label className={field}>Customer email or code<input name="owner" autoComplete="off" maxLength={200} placeholder="C-000123 or name@company.tl" /></label>}
       <label className={field}>Logo name<input name="name" maxLength={80} autoComplete="off" placeholder="Company logo" /></label>
-      <div className="ml-logo-up__file" style={{ display: 'flex', gap: 16, alignItems: 'flex-end' }}>
-        {preview && <img src={preview} alt="" width={72} height={72} style={{ width: 72, height: 72, objectFit: 'contain', flex: 'none', borderRadius: 8, background: '#fafafa' }} />}
-        <label className={field} style={{ flex: 1 }}>Logo file (PNG, up to 15 MB)
-          <input ref={fileRef} name="file" type="file" accept="image/png,.png" onChange={(e) => { const f = e.target.files?.[0]; setPreview(f ? URL.createObjectURL(f) : null); }} />
+      <div className="ml-logo-up__file">
+        <label className={field}>Logo file (PNG, up to 15 MB)
+          <input ref={fileRef} name="file" type="file" accept="image/png,.png" hidden={!!preview} onChange={(e) => { const f = e.target.files?.[0]; setPreview(f ? URL.createObjectURL(f) : null); setFileName(f?.name ?? ''); }} />
         </label>
+        {preview && (
+          <div className="ml-logo-up__preview">
+            <img src={preview} alt="Chosen logo" width={96} height={96} />
+            <button type="button" className="ml-logo-up__clear" aria-label="Remove this file" onClick={() => { if (fileRef.current) fileRef.current.value = ''; setPreview(null); setFileName(''); }}>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
+            </button>
+            {fileName && <p className="ml-logo-up__name" title={fileName}>{fileName}</p>}
+          </div>
+        )}
       </div>
       {setUpField && <label className={admin ? 'adm-check' : 'ml-acct__check'}><input type="checkbox" name="setUp" value="yes" defaultChecked /><span>Already set up (digitised), so orders pay no setup fee</span></label>}
       {error && <p className={admin ? 'adm-msg bad' : 'ml-portal__msg ml-portal__msg--bad'} role="alert">{error}</p>}

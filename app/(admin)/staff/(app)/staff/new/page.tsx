@@ -35,7 +35,7 @@ export default async function NewStaff({ searchParams }: { searchParams: FlashPa
         </label>
         {/* No PIN here: the system picks one on their page and shows it once (QA loop 2026-12-03, B4-2) */}
         <p className="adm-muted" style={{ margin: 0 }}>{tr('To give them a till PIN, open their page after adding them.')}</p>
-        <RoleFields roles={roles} locations={locations} language={s.staff.language} tr={tr} />
+        <RoleFields roles={roles} locations={locations} tr={tr} />
         <div><button className="adm-btn">{tr('Add staff member')}</button></div>
       </form>
     </>

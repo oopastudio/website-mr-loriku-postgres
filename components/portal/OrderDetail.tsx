@@ -1,6 +1,6 @@
 import { ORDER_STATE } from '@/modules/orders/storefront';
 import type { orderView } from '@/modules/orders/storefront';
-import { makeTrFrom, type Tr } from '@/lib/i18n/tr-core';
+import { makeTr, type Tr } from '@/lib/i18n/tr-core';
 
 // One order as the customer sees it: status, what to do next (pay, collect), items, delivery and returns.
 // Used by the signed-in order page and the guest order link.
@@ -11,12 +11,12 @@ const when = (d: Date) => d.toLocaleString('en-AU', { timeZone: 'Asia/Dili', dat
 const JOB = { awaiting_artwork: 'Waiting for your artwork', proof_sent: 'Proof sent: check your email', approved: 'Approved', scheduled: 'Scheduled', in_production: 'Being made', quality_check: 'Being checked', done: 'Done', cancelled: 'Cancelled' } as const;
 const RET = { requested: 'Requested', open: 'Accepted: bring the items in', closed: 'Done', declined: 'Declined', cancelled: 'Cancelled' } as const;
 
-/** `tr` gives the customer's language (29 Nov round 2, R2-L7); without it the page is in English. */
+/** `tr` is the page's translator; without it a plain English one is used. */
 // Every logo of the job is in: uploaded (a staff path) or already on file; none still to be sent by the customer
 const logoReceived = (artwork: string | null | undefined) =>
   !!artwork?.includes('/staff/') && artwork.split('\n').every((l) => l.includes('/staff/') || /on file/i.test(l));
 
-export function OrderDetail({ v, children, tr = makeTrFrom('en', {}) }: { v: View; children?: React.ReactNode; tr?: Tr }) {
+export function OrderDetail({ v, children, tr = makeTr() }: { v: View; children?: React.ReactNode; tr?: Tr }) {
   const o = v.order;
   // Everything still on back order: say so instead of "Being prepared" (QA loop 2026-12-03, L1 S-3)
   const waitingStock = v.lines.length > 0 && v.lines.every((l) => l.backordered >= l.quantity);
@@ -29,7 +29,7 @@ export function OrderDetail({ v, children, tr = makeTrFrom('en', {}) }: { v: Vie
   const creditCents = v.returns.filter((r) => r.status === 'closed' && r.refundTo === 'store_credit').reduce((n, r) => n + r.refundCents, 0);
   const waitingTransfer = o.status === 'open' && o.paymentMethod === 'bank_transfer' && o.paidCents < (o.depositDueCents || o.totalCents);
   return (
-    <div className="ml-portal" lang={tr.lang}>
+    <div className="ml-portal">
       <div className="ml-portal__head">
         <div>
           <h1 className="ml-portal__title">{tr('Order {number}', { number: o.number })}</h1>

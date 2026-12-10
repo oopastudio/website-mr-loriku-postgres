@@ -106,7 +106,7 @@ export default async function TenderPage({ params, searchParams }: { params: Pro
                               {(['missing', 'in_progress', 'ready'] as const).map((st) => <option key={st} value={st}>{tr.msg(DOC_LABELS[st])}</option>)}
                             </select>
                           )}
-                          {d.submittedAt && <div className="adm-sub">{fmtDate(d.submittedAt, tr.lang)}</div>}
+                          {d.submittedAt && <div className="adm-sub">{fmtDate(d.submittedAt)}</div>}
                         </td>
                         <td>
                           <select form={f} name="responsibleId" defaultValue={d.responsibleId ?? ''} aria-label={tr('Responsible')} disabled={locked}>
@@ -117,9 +117,9 @@ export default async function TenderPage({ params, searchParams }: { params: Pro
                         <td>
                           <select form={f} name="libraryDocumentId" defaultValue={d.libraryDocumentId ?? ''} aria-label={tr('Library document')} disabled={locked}>
                             <option value="">{tr('Not from the library')}</option>
-                            {library.map((x) => <option key={x.id} value={x.id}>{x.name}{x.expiresOn ? ` · ${x.expiresOn < today ? tr('expired {date}', { date: fmtDay(x.expiresOn, tr.lang) }) : tr('expires {date}', { date: fmtDay(x.expiresOn, tr.lang) })}` : ''}</option>)}
+                            {library.map((x) => <option key={x.id} value={x.id}>{x.name}{x.expiresOn ? ` · ${x.expiresOn < today ? tr('expired {date}', { date: fmtDay(x.expiresOn) }) : tr('expires {date}', { date: fmtDay(x.expiresOn) })}` : ''}</option>)}
                           </select>
-                          {linked?.expiresOn && linked.expiresOn < today && <div><span className="adm-pill bad">{tr('Library copy expired {date}', { date: fmtDay(linked.expiresOn, tr.lang) })}</span></div>}
+                          {linked?.expiresOn && linked.expiresOn < today && <div><span className="adm-pill bad">{tr('Library copy expired {date}', { date: fmtDay(linked.expiresOn) })}</span></div>}
                           <input form={f} name="file" defaultValue={d.file ?? ''} placeholder={tr('Link to the file')} aria-label={tr('File link')} disabled={locked} style={{ marginTop: 4 }} />
                           {d.file && <div className="adm-sub"><a href={d.file}>{tr('Open file')}</a></div>}
                           {linked?.file && <div className="adm-sub"><a href={linked.file}>{tr('Open library copy')}</a></div>}
@@ -166,11 +166,11 @@ export default async function TenderPage({ params, searchParams }: { params: Pro
                     return (
                       <tr key={m.id}>
                         <td className="adm-wrap">{m.description}<div className="adm-sub">{m.kind === 'invoice' ? tr('Invoice') : tr('Delivery')}</div></td>
-                        <td style={{ whiteSpace: 'nowrap' }}>{fmtDay(m.dueOn, tr.lang)}{late && <div><span className="adm-pill bad">{tr('Overdue')}</span></div>}</td>
+                        <td style={{ whiteSpace: 'nowrap' }}>{fmtDay(m.dueOn)}{late && <div><span className="adm-pill bad">{tr('Overdue')}</span></div>}</td>
                         <td className="adm-num">{m.amountCents != null ? money(m.amountCents) : ''}</td>
                         <td>
                           {m.doneOn ? (
-                            <><span className="adm-pill ok">{tr('Done {date}', { date: fmtDay(m.doneOn, tr.lang) })}</span>
+                            <><span className="adm-pill ok">{tr('Done {date}', { date: fmtDay(m.doneOn) })}</span>
                               {m.docketId && <div className="adm-sub">{tr('Docket {number}', { number: docNum.get(m.docketId) ?? m.docketId })}</div>}
                               {m.invoiceId && <div className="adm-sub">{tr('Invoice {number}', { number: invNum.get(m.invoiceId) ?? m.invoiceId })}</div>}</>
                           ) : (
@@ -219,7 +219,7 @@ export default async function TenderPage({ params, searchParams }: { params: Pro
                       <tr key={x.id}>
                         <td><a href={`/staff/shipments/${x.id}`}>{x.number}</a>{x.reference && <div className="adm-sub">{x.reference}</div>}</td>
                         <td>{x.method}{x.carrier && <div className="adm-sub">{x.carrier}</div>}</td>
-                        <td>{fmtDay(x.eta, tr.lang)}{late && <div><span className="adm-pill bad">{tr('Late')}</span></div>}</td>
+                        <td>{fmtDay(x.eta)}{late && <div><span className="adm-pill bad">{tr('Late')}</span></div>}</td>
                         <td><span className="adm-pill">{tr.msg(SHIPMENT_LABELS[x.status as ShipmentStatus] ?? x.status)}</span></td>
                       </tr>
                     );
@@ -234,12 +234,12 @@ export default async function TenderPage({ params, searchParams }: { params: Pro
         <aside style={{ display: 'grid', gap: 24, gridTemplateColumns: 'minmax(0, 1fr)' }}>
           <section className="adm-card">
             <h2 style={{ marginTop: 0 }}>{tr('Facts')}</h2>
-            <p style={{ margin: '0 0 4px' }}>{tr('Deadline:')} <b>{fmtDate(t.deadline, tr.lang)}</b></p>
+            <p style={{ margin: '0 0 4px' }}>{tr('Deadline:')} <b>{fmtDate(t.deadline)}</b></p>
             <p style={{ margin: '0 0 4px' }}>{tr('Sales officer:')} {names.get(t.salesOfficerId)}{t.backupId && ` · ${tr('backup {name}', { name: names.get(t.backupId) ?? '' })}`}</p>
             <p style={{ margin: '0 0 4px' }}>{tr('Value:')} {t.valueCents ? money(t.valueCents) : '—'}</p>
-            <p style={{ margin: '0 0 4px' }}>{tr('Bid security:')} {t.bidSecurityCents != null ? money(t.bidSecurityCents) : '—'}{t.bidSecurityReturnedOn && ` · ${tr('returned {date}', { date: fmtDay(t.bidSecurityReturnedOn, tr.lang) })}`}</p>
-            <p style={{ margin: '0 0 4px' }}>{tr('Performance guarantee expires:')} {fmtDay(t.guaranteeExpiresOn, tr.lang)}</p>
-            <p className="adm-sub" style={{ margin: 0 }}>{tr('Added {date}', { date: fmtDate(t.createdAt, tr.lang) })}</p>
+            <p style={{ margin: '0 0 4px' }}>{tr('Bid security:')} {t.bidSecurityCents != null ? money(t.bidSecurityCents) : '—'}{t.bidSecurityReturnedOn && ` · ${tr('returned {date}', { date: fmtDay(t.bidSecurityReturnedOn) })}`}</p>
+            <p style={{ margin: '0 0 4px' }}>{tr('Performance guarantee expires:')} {fmtDay(t.guaranteeExpiresOn)}</p>
+            <p className="adm-sub" style={{ margin: 0 }}>{tr('Added {date}', { date: fmtDate(t.createdAt) })}</p>
           </section>
 
           {next.length > 0 && (

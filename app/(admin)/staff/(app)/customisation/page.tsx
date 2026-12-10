@@ -8,13 +8,12 @@ import { diliDay } from '@/modules/platform/fx';
 import { Flash, type FlashParams } from '../Flash';
 import { NotAllowed } from '../NotAllowed';
 import { money } from '../purchasing/data';
-import { fmtDay as fmtFullDay } from '../data';
 import { staffTr } from '@/lib/i18n/server';
 import { EmptyTable } from '../EmptyRows';
 
 export async function generateMetadata(): Promise<Metadata> { return { title: (await staffTr())('Customisation') }; }
 const SERVICE: Record<string, string> = { embroidery: 'Embroidery', printing: 'Printing' };
-const fmtDay = (d: string, lang?: string) => (lang === 'tet' ? fmtFullDay(d, lang).replace(/ \d{4}$/, '') : new Date(`${d}T00:00:00Z`).toLocaleDateString('en-AU', { timeZone: 'UTC', day: 'numeric', month: 'short' }));
+const fmtDay = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString('en-AU', { timeZone: 'UTC', day: 'numeric', month: 'short' });
 
 export default async function CustomisationPage({ searchParams }: { searchParams: FlashParams }) {
   const s = await requireStaff();
@@ -51,7 +50,7 @@ export default async function CustomisationPage({ searchParams }: { searchParams
                     <article key={j.id} className="adm-card">
                       <div className="adm-between">
                         <a href={`/staff/customisation/${j.id}`}><b>{j.number}</b></a>
-                        {j.dueOn && <span className={`adm-pill ${late ? 'bad' : ''}`}>{late ? tr('Late: {date}', { date: fmtDay(j.dueOn, tr.lang) }) : tr('Due {date}', { date: fmtDay(j.dueOn, tr.lang) })}</span>}
+                        {j.dueOn && <span className={`adm-pill ${late ? 'bad' : ''}`}>{late ? tr('Late: {date}', { date: fmtDay(j.dueOn) }) : tr('Due {date}', { date: fmtDay(j.dueOn) })}</span>}
                       </div>
                       <div className="adm-sub">{SERVICE[j.service] ? tr.msg(SERVICE[j.service]) : j.service} · <a href={`/staff/orders/${j.orderId}`}>{number}</a>{customer && ` · ${customer}`}</div>
                       {lines.map((l, i) => <div key={i} className="adm-sub">{l.quantity} × {l.title}</div>)}
@@ -62,7 +61,7 @@ export default async function CustomisationPage({ searchParams }: { searchParams
                       )}
                       {j.proofDecision === 'rejected' && st === 'awaiting_artwork' && <div style={{ marginTop: 4 }}><span className="adm-pill warn">{tr('Changes asked')}</span>{j.proofNote && <div className="adm-sub">“{j.proofNote}”</div>}</div>}
                       <div className="adm-sub" style={{ marginTop: 4 }}>
-                        {[j.machine, j.operatorId ? names.get(j.operatorId) : null, j.scheduledOn ? tr('on {date}', { date: fmtDay(j.scheduledOn, tr.lang) }) : null].filter(Boolean).join(' · ') || tr('No machine or operator yet')}
+                        {[j.machine, j.operatorId ? names.get(j.operatorId) : null, j.scheduledOn ? tr('on {date}', { date: fmtDay(j.scheduledOn) }) : null].filter(Boolean).join(' · ') || tr('No machine or operator yet')}
                       </div>
                       {seesCost && costCents > 0 && <div className="adm-sub">{tr('Cost {amount}', { amount: money(costCents) })}</div>}
                     </article>

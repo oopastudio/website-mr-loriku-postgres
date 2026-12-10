@@ -63,7 +63,7 @@ async function roleId(tx: Tx, key: string): Promise<number> {
   return r.id;
 }
 
-export type NewStaff = { name: string; email: string; password: string; pin?: string; language?: 'tet' | 'en'; role: RoleKey; locationId: number | null };
+export type NewStaff = { name: string; email: string; password: string; pin?: string; role: RoleKey; locationId: number | null };
 
 export async function createStaff(actor: Actor, input: NewStaff, ctx: { ip?: string | null } = {}) {
   const d = requirePermission(actor, 'staff.manage');
@@ -80,7 +80,7 @@ export async function createStaff(actor: Actor, input: NewStaff, ctx: { ip?: str
     if (dupe) throw new InputError('A staff member already uses that email.');
     if (pin.pinLookup) await assertPinFree(tx, pin.pinLookup);
     const { number: code } = await allocate(tx, actor.organisationId, 'staff');
-    const [{ id: newId }] = await tx.insert(staff).values({ organisationId: actor.organisationId, code, name: input.name.trim(), email, passwordHash, ...pin, language: input.language ?? 'en' }).$returningId();
+    const [{ id: newId }] = await tx.insert(staff).values({ organisationId: actor.organisationId, code, name: input.name.trim(), email, passwordHash, ...pin }).$returningId();
     const [s] = await tx.select().from(staff).where(eq(staff.id, newId));
     await tx.insert(staffRoles).values({ organisationId: actor.organisationId, staffId: s.id, roleId: await roleId(tx, input.role), locationId: input.locationId });
     await writeAudit(tx, { organisationId: actor.organisationId, action: 'staff.create', actorStaffId: actor.staffId, entityType: 'staff', entityId: s.id, after: { code, name: s.name, email, role: input.role, locationId: input.locationId }, ip: ctx.ip });
@@ -223,8 +223,4 @@ export async function updateSetting(actor: Actor, key: SettingKey, raw: string, 
       .onDuplicateKeyUpdate({ set: { value: value as object, updatedBy: actor.staffId, updatedAt: new Date() } });
     await writeAudit(tx, { organisationId: actor.organisationId, action: 'settings.update', actorStaffId: actor.staffId, entityType: 'setting', entityId: key, before: before?.value ?? null, after: value, ip: ctx.ip });
   }, actor.organisationId);
-}
-
-export async function setLanguage(actor: Actor, lang: 'tet' | 'en') {
-  await withOrg((tx) => tx.update(staff).set({ language: lang }).where(eq(staff.id, actor.staffId)), actor.organisationId);
 }

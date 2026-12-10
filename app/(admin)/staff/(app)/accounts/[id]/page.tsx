@@ -54,7 +54,7 @@ export default async function AccountPage({ params, searchParams }: { params: Pr
       </div>
       <Flash ok={sp.ok} error={sp.error} />
       {hold.held && <p className="adm-msg bad">{tr('On hold: {reason}. New invoices on terms are refused.', { reason: tr.msg(hold.reason ?? '') })}</p>}
-      {!hold.held && c.holdOverrideUntil && c.holdOverrideUntil >= today && <p className="adm-msg info">{tr('Hold released until {date}.', { date: fmtDay(c.holdOverrideUntil, tr.lang) })}</p>}
+      {!hold.held && c.holdOverrideUntil && c.holdOverrideUntil >= today && <p className="adm-msg info">{tr('Hold released until {date}.', { date: fmtDay(c.holdOverrideUntil) })}</p>}
       {hold.held && can(s.actor, 'credit.release') && (
         <form action={releaseHoldAction} className="adm-row" style={{ marginBottom: 16 }}>
           <input type="hidden" name="companyId" value={id} />
@@ -70,8 +70,8 @@ export default async function AccountPage({ params, searchParams }: { params: Pr
           <tbody>
             {invoices.map((i) => (
               <tr key={i.id}>
-                <td>{i.number} <a href={`/staff/invoices/${i.id}/pdf`} target="_blank" rel="noopener" className="adm-sub">PDF</a></td><td>{fmtDay(i.issuedOn, tr.lang)}</td>
-                <td className={i.dueOn < today && ['open', 'part_paid'].includes(i.status) ? 'adm-neg' : ''}>{fmtDay(i.dueOn, tr.lang)}</td>
+                <td>{i.number} <a href={`/staff/invoices/${i.id}/pdf`} target="_blank" rel="noopener" className="adm-sub">PDF</a></td><td>{fmtDay(i.issuedOn)}</td>
+                <td className={i.dueOn < today && ['open', 'part_paid'].includes(i.status) ? 'adm-neg' : ''}>{fmtDay(i.dueOn)}</td>
                 <td>{i.customerPo}</td>
                 <td className="adm-num">{money(i.totalCents)}</td>
                 <td className="adm-num">{i.status === 'void' ? '' : money(i.totalCents - i.paidCents)}</td>
@@ -159,15 +159,15 @@ export default async function AccountPage({ params, searchParams }: { params: Pr
         <table className="adm-table">
           <thead><tr><th>{tr('Date')}</th><th>{tr('Document')}</th><th>{tr('Detail')}</th><th className="adm-num">{tr('Charged')}</th><th className="adm-num">{tr('Paid or credited')}</th><th className="adm-num">{tr('Balance')}</th></tr></thead>
           <tbody>
-            <tr><td>{fmtDay(from, tr.lang)}</td><td colSpan={4}>{tr('Opening balance')}</td><td className="adm-num">{money(st.opening)}</td></tr>
+            <tr><td>{fmtDay(from)}</td><td colSpan={4}>{tr('Opening balance')}</td><td className="adm-num">{money(st.opening)}</td></tr>
             {st.rows.map((r) => (
               <tr key={`${r.type}${r.number}`}>
-                <td>{fmtDay(r.date, tr.lang)}</td><td>{r.number}<div className="adm-sub">{tr.msg(label(r.type))}</div></td><td>{label(r.detail)}</td>
+                <td>{fmtDay(r.date)}</td><td>{r.number}<div className="adm-sub">{tr.msg(label(r.type))}</div></td><td>{label(r.detail)}</td>
                 <td className="adm-num">{r.debit ? money(r.debit) : ''}</td><td className="adm-num">{r.credit ? money(r.credit) : ''}</td><td className="adm-num">{money(r.balance)}</td>
               </tr>
             ))}
           </tbody>
-          <tfoot><tr><td>{fmtDay(to, tr.lang)}</td><td colSpan={4}><b>{tr('Closing balance')}</b></td><td className="adm-num"><b>{money(st.closing)}</b></td></tr></tfoot>
+          <tfoot><tr><td>{fmtDay(to)}</td><td colSpan={4}><b>{tr('Closing balance')}</b></td><td className="adm-num"><b>{money(st.closing)}</b></td></tr></tfoot>
         </table>
       </div>
 

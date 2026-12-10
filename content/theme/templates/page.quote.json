@@ -1,168 +1,145 @@
 {
- "sections": {
-  "ml_quote": {
-   "type": "ml-quote",
-   "blocks": {
-    "name": {
-     "type": "field",
-     "settings": {
-      "label": "Name",
-      "field_type": "text",
-      "required": true,
-      "width": "half",
-      "autocomplete": "name"
-     }
-    },
-    "organisation": {
-     "type": "field",
-     "settings": {
-      "label": "Organisation",
-      "field_type": "text",
-      "width": "half",
-      "autocomplete": "organization"
-     }
-    },
-    "email": {
-     "type": "field",
-     "settings": {
-      "label": "Email",
-      "field_type": "email",
-      "required": true,
-      "width": "half"
-     }
-    },
-    "phone": {
-     "type": "field",
-     "settings": {
-      "label": "Phone / WhatsApp",
-      "field_type": "tel",
-      "required": true,
-      "width": "half"
-     }
-    },
-    "notes": {
-     "type": "field",
-     "settings": {
-      "label": "Notes",
-      "field_type": "textarea",
-      "placeholder": "Branding, a deadline or anything else we should know"
-     }
+  "sections": {
+    "ml_quote": {
+      "type": "ml-quote",
+      "blocks": {
+        "name": {
+          "type": "field",
+          "settings": {
+            "label": "Name",
+            "field_type": "text",
+            "required": true,
+            "width": "half",
+            "autocomplete": "name"
+          }
+        },
+        "organisation": {
+          "type": "field",
+          "settings": {
+            "label": "Organisation",
+            "field_type": "text",
+            "width": "half",
+            "autocomplete": "organization"
+          }
+        },
+        "email": {
+          "type": "field",
+          "settings": {
+            "label": "Email",
+            "field_type": "email",
+            "required": true,
+            "width": "half"
+          }
+        },
+        "phone": {
+          "type": "field",
+          "settings": {
+            "label": "Phone / WhatsApp",
+            "field_type": "tel",
+            "required": true,
+            "width": "half"
+          }
+        },
+        "notes": {
+          "type": "field",
+          "settings": {
+            "label": "Notes",
+            "field_type": "textarea",
+            "placeholder": "Branding, a deadline or anything else we should know"
+          }
+        },
+        "step_1": {
+          "type": "step",
+          "settings": {
+            "title": "Send your request",
+            "text": "Share the list of items and quantities you require."
+          }
+        },
+        "step_2": {
+          "type": "step",
+          "settings": {
+            "title": "We check stock",
+            "text": "We check our warehouse and confirm availability."
+          }
+        },
+        "step_3": {
+          "type": "step",
+          "settings": {
+            "title": "Quote and approval",
+            "text": "You receive a proforma invoice and ETA, then approve."
+          }
+        },
+        "step_4": {
+          "type": "step",
+          "settings": {
+            "title": "Items collected",
+            "text": "We gather your items and check them in at our shop."
+          }
+        },
+        "step_5": {
+          "type": "step",
+          "settings": {
+            "title": "Branding applied",
+            "text": "We apply your logos and labels to each product."
+          }
+        },
+        "step_6": {
+          "type": "step",
+          "settings": {
+            "title": "Payment and handover",
+            "text": "Settle the final invoice and collect your order."
+          }
+        }
+      },
+      "block_order": [
+        "name",
+        "organisation",
+        "email",
+        "phone",
+        "notes",
+        "step_1",
+        "step_2",
+        "step_3",
+        "step_4",
+        "step_5",
+        "step_6"
+      ],
+      "settings": {
+        "eyebrow": "",
+        "heading": "Request a quote",
+        "heading_tag": "h1",
+        "text": "<p>Add the products your team needs, with sizes and quantities. Can't find something? Add it with a photo or a link. We check stock in Dili and reply with a proforma invoice and ETA.</p>",
+        "contact_heading": "Prefer to talk?",
+        "phone": "+670 7407 7799",
+        "phone_label": "Call",
+        "whatsapp": "",
+        "whatsapp_label": "WhatsApp",
+        "email": "sales@mrloriku.com",
+        "email_label": "Email",
+        "products_heading": "What do you need?",
+        "products_text": "Search our products and enter a quantity for each size.",
+        "search_label": "Search our products",
+        "search_placeholder": "Name, brand or SKU",
+        "empty_text": "No items yet. Search above, or add an item we don't stock.",
+        "custom_button": "Add an item we don't stock",
+        "custom_help": "Give it a name, then add a photo or a link so we can find it.",
+        "upload_product": "quote-photo",
+        "fallback_label": "Items and quantities",
+        "details_heading": "Your details",
+        "required_note": "* Required",
+        "form_name": "Quote request",
+        "privacy_text": "We use these details only to prepare your quote.",
+        "button_label": "Send request",
+        "accent": "#111111",
+        "success_heading": "Thanks, your request is in.",
+        "success_text": "<p>We'll check stock and reply with a quote and ETA.</p>",
+        "again_label": "Send another request",
+        "anchor": "quote",
+        "steps_heading": "How it works"
+      }
     }
-   },
-   "block_order": [
-    "name",
-    "organisation",
-    "email",
-    "phone",
-    "notes"
-   ],
-   "settings": {
-    "eyebrow": "",
-    "heading": "Tell us what your team needs.",
-    "heading_tag": "h1",
-    "text": "<p>Add the products you need, with sizes and quantities. Can't find something? Add it with a photo or a link. We check stock in Dili and reply with a proforma invoice and ETA.</p>",
-    "contact_heading": "Prefer to talk?",
-    "phone": "+670 7407 7799",
-    "phone_label": "Call",
-    "whatsapp": "",
-    "whatsapp_label": "WhatsApp",
-    "email": "sales@mrloriku.com",
-    "email_label": "Email",
-    "products_heading": "What do you need?",
-    "products_text": "Search our products and enter a quantity for each size.",
-    "search_label": "Search our products",
-    "search_placeholder": "Name, brand or SKU",
-    "empty_text": "No items yet. Search above, or add an item we don't stock.",
-    "custom_button": "Add an item we don't stock",
-    "custom_help": "Give it a name, then add a photo or a link so we can find it.",
-    "upload_product": "quote-photo",
-    "fallback_label": "Items and quantities",
-    "details_heading": "Your details",
-    "required_note": "* Required",
-    "form_name": "Quote request",
-    "privacy_text": "We use these details only to prepare your quote.",
-    "button_label": "Send request",
-    "accent": "#111111",
-    "success_heading": "Thanks, your request is in.",
-    "success_text": "<p>We'll check stock and reply with a quote and ETA.</p>",
-    "again_label": "Send another request",
-    "anchor": "quote"
-   }
   },
-  "ml_next": {
-   "type": "ml-cards",
-   "blocks": {
-    "step_1": {
-     "type": "card",
-     "settings": {
-      "label": "01",
-      "title": "Send your request",
-      "text": "Share the list of items and quantities you require."
-     }
-    },
-    "step_2": {
-     "type": "card",
-     "settings": {
-      "label": "02",
-      "title": "We check stock",
-      "text": "We check our warehouse and confirm availability."
-     }
-    },
-    "step_3": {
-     "type": "card",
-     "settings": {
-      "label": "03",
-      "title": "Quote and approval",
-      "text": "You receive a proforma invoice and ETA, then approve."
-     }
-    },
-    "step_4": {
-     "type": "card",
-     "settings": {
-      "label": "04",
-      "title": "Items collected",
-      "text": "We gather your items and check them in at our shop."
-     }
-    },
-    "step_5": {
-     "type": "card",
-     "settings": {
-      "label": "05",
-      "title": "Branding applied",
-      "text": "We apply your logos and labels to each product."
-     }
-    },
-    "step_6": {
-     "type": "card",
-     "settings": {
-      "label": "06",
-      "title": "Payment and handover",
-      "text": "Settle the final invoice and collect your order."
-     }
-    }
-   },
-   "block_order": [
-    "step_1",
-    "step_2",
-    "step_3",
-    "step_4",
-    "step_5",
-    "step_6"
-   ],
-   "settings": {
-    "eyebrow": "",
-    "heading": "One list in, one delivery out.",
-    "heading_tag": "h2",
-    "subheading": "We handle every step in between.",
-    "heading_alignment": "left",
-    "columns": 3,
-    "style": "list",
-    "anchor": "next-steps"
-   }
-  }
- },
- "order": [
-  "ml_quote",
-  "ml_next"
- ]
+  "order": [
+    "ml_quote"
+  ]
 }

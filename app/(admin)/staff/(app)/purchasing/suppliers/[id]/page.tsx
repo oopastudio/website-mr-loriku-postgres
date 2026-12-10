@@ -114,7 +114,7 @@ export default async function SupplierPage({ params, searchParams }: { params: P
             {pos.map((p) => (
               <tr key={p.id}>
                 <td><a href={`/staff/purchasing/orders/${p.id}`}>{p.number}</a></td>
-                <td>{fmtDay(p.expectedOn, tr.lang)}</td>
+                <td>{fmtDay(p.expectedOn)}</td>
                 {cost && <td className="adm-num">{money(p.goodsTotal, p.currency)}</td>}
                 <td><span className={`adm-pill ${PO_PILL[p.status] ?? ''}`}>{statusLabel(tr, p.status)}</span></td>
               </tr>

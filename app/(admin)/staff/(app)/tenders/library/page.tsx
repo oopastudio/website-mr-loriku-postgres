@@ -41,11 +41,11 @@ export default async function LibraryPage({ searchParams }: { searchParams: Flas
               const expiring = !expired && d.expiresOn && d.expiresOn <= soon;
               return (
                 <tr key={d.id}>
-                  <td><input form={f} name="name" required defaultValue={d.name} aria-label={tr('Document name')} style={{ minWidth: 200 }} /><div className="adm-sub">{tr('Added {date}', { date: fmtDate(d.createdAt, tr.lang) })}</div></td>
+                  <td><input form={f} name="name" required defaultValue={d.name} aria-label={tr('Document name')} style={{ minWidth: 200 }} /><div className="adm-sub">{tr('Added {date}', { date: fmtDate(d.createdAt) })}</div></td>
                   <td><input form={f} name="file" defaultValue={d.file ?? ''} placeholder={tr('Link to the file')} aria-label={tr('File link')} style={{ minWidth: 200 }} />{d.file && <div className="adm-sub"><a href={d.file}>{tr('Open file')}</a></div>}</td>
                   <td style={{ whiteSpace: 'nowrap' }}>
                     <input form={f} name="expiresOn" type="date" defaultValue={d.expiresOn ?? ''} aria-label={tr('Expires on')} style={{ width: 170 }} />
-                    {expired && <div><span className="adm-pill bad">{tr('Expired {date}', { date: fmtDay(d.expiresOn, tr.lang) })}</span></div>}
+                    {expired && <div><span className="adm-pill bad">{tr('Expired {date}', { date: fmtDay(d.expiresOn) })}</span></div>}
                     {expiring && <div><span className="adm-pill warn">{tr('Expires soon')}</span></div>}
                     {!d.expiresOn && <div className="adm-sub">{tr('Doesn’t expire')}</div>}
                   </td>

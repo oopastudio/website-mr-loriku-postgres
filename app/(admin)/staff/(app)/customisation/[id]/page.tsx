@@ -24,7 +24,7 @@ export async function generateMetadata(): Promise<Metadata> { return { title: (a
 const SERVICE: Record<string, string> = { embroidery: 'Embroidery', printing: 'Printing' };
 const PILL: Partial<Record<JobStatus, string>> = { awaiting_artwork: 'warn', proof_sent: 'lim', approved: 'ok', scheduled: 'lim', in_production: 'lim', quality_check: 'warn', done: 'ok', cancelled: 'bad' };
 const MOVE: Partial<Record<JobStatus, string>> = { awaiting_artwork: 'Back to waiting for artwork', approved: 'Back to approved', scheduled: 'Schedule', in_production: 'Start production', quality_check: 'Send to quality check', done: 'Mark as done', cancelled: 'Cancel job' };
-const fmtDay = (d: string | null, lang?: string) => fmtShared(d, lang);
+const fmtDay = (d: string | null) => fmtShared(d);
 
 export default async function JobPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; error?: string }> }) {
   const s = await requireStaff();
@@ -65,7 +65,7 @@ export default async function JobPage({ params, searchParams }: { params: Promis
     const host = h.get('x-forwarded-host') ?? h.get('host');
     proofLink = host ? `${h.get('x-forwarded-proto') ?? 'https'}://${host}${sentProof}` : sentProof;
   }
-  // The artwork's placeholder lines in the reader's language (QA loop 2026-12-03, L1 O-18)
+  // The artwork's placeholder lines (QA loop 2026-12-03, L1 O-18)
   const artLine = (l: string) => l.replace(LOGO_TO_FOLLOW, tr('Customer will send the logo')).replace(LOGO_ON_FILE, tr('Logo on file from an earlier order'));
   const late = j.dueOn && j.dueOn < diliDay() && status !== 'done' && status !== 'cancelled';
 
@@ -121,7 +121,7 @@ export default async function JobPage({ params, searchParams }: { params: Promis
             <p className="adm-sub" style={{ margin: '0 0 12px' }}>{[j.placement && tr('Placement: {text}', { text: j.placement }), j.colours && tr('Colours: {text}', { text: j.colours }), j.stitchCount != null && tr('{n} stitches', { n: j.stitchCount.toLocaleString('en-AU') })].filter(Boolean).join(' · ') || tr('No placement, colours or stitch count yet.')}</p>
             {j.proofDecision ? (
               <p className={`adm-msg ${j.proofDecision === 'approved' ? 'ok' : 'bad'}`} style={{ margin: 0 }}>
-                {j.proofDecision === 'approved' ? tr('The customer approved the proof on {when}.', { when: fmtDate(j.proofDecidedAt, tr.lang) }) : tr('The customer asked for changes on {when}.', { when: fmtDate(j.proofDecidedAt, tr.lang) })}
+                {j.proofDecision === 'approved' ? tr('The customer approved the proof on {when}.', { when: fmtDate(j.proofDecidedAt) }) : tr('The customer asked for changes on {when}.', { when: fmtDate(j.proofDecidedAt) })}
                 {j.proofNote && <><br />{tr('Their note: “{note}”', { note: j.proofNote })}</>}
               </p>
             ) : status === 'proof_sent' ? <p className="adm-muted" style={{ margin: 0 }}>{tr('Waiting for the customer to answer.')}</p> : null}
@@ -145,8 +145,8 @@ export default async function JobPage({ params, searchParams }: { params: Promis
         <aside style={{ display: 'grid', gap: 24, gridTemplateColumns: 'minmax(0, 1fr)' }}>
           <section className="adm-card">
             <h2 style={{ marginTop: 0 }}>{tr('Production')}</h2>
-            <p style={{ margin: '0 0 4px' }}>{tr('Due: {date}', { date: fmtDay(j.dueOn, tr.lang) })}</p>
-            <p style={{ margin: '0 0 4px' }}>{tr('Scheduled: {date}', { date: fmtDay(j.scheduledOn, tr.lang) })}</p>
+            <p style={{ margin: '0 0 4px' }}>{tr('Due: {date}', { date: fmtDay(j.dueOn) })}</p>
+            <p style={{ margin: '0 0 4px' }}>{tr('Scheduled: {date}', { date: fmtDay(j.scheduledOn) })}</p>
             <p style={{ margin: '0 0 4px' }}>{tr('Machine: {machine}', { machine: j.machine ?? '—' })} · {tr('Operator: {name}', { name: operator ?? '—' })}</p>
             {seesCost ? (
               <>
@@ -154,7 +154,7 @@ export default async function JobPage({ params, searchParams }: { params: Promis
                 <p className="adm-sub" style={{ margin: 0 }}>{tr('{n} min at {rate} an hour, plus {materials} materials', { n: j.machineMinutes, rate: money(rate), materials: money(j.materialsCents) })}</p>
               </>
             ) : <p style={{ margin: '0 0 4px' }}>{tr('Machine time: {n} min', { n: j.machineMinutes })}</p>}
-            {j.doneAt && <p className="adm-sub">{tr('Done {when}', { when: fmtDate(j.doneAt, tr.lang) })}</p>}
+            {j.doneAt && <p className="adm-sub">{tr('Done {when}', { when: fmtDate(j.doneAt) })}</p>}
           </section>
 
           {canChange && next.length > 0 && (

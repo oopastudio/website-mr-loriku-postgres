@@ -1,4 +1,4 @@
-import { portalLang, portalTr } from '@/lib/i18n/portal';
+import { portalTr } from '@/lib/i18n/portal';
 import { findQuoteAction } from './actions';
 
 export const metadata = { title: 'Find my quote', robots: { index: false } };
@@ -7,9 +7,9 @@ export const dynamic = 'force-dynamic';
 /** "Find my quote" (Han, 3 Dec 2026): a customer who lost the quote email gets the link sent again. */
 export default async function FindQuotePage({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string }> }) {
   const sp = await searchParams;
-  const tr = portalTr(await portalLang());
+  const tr = portalTr();
   return (
-    <div className="ml-portal" lang={tr.lang}>
+    <div className="ml-portal">
       <div className="ml-portal__head">
         <div>
           <h1 className="ml-portal__title">{tr('Find my quote')}</h1>

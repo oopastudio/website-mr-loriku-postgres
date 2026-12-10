@@ -24,11 +24,9 @@ export default async function SignDocketPage({ params }: { params: Promise<{ id:
   }, s.actor.organisationId);
   if (!data) notFound();
   const { docket: d, order: o, company } = data;
-  const tr = await staffTr();
   return (
     <SignDelivery
       docket={{ id: d.id, number: d.number, status: d.status, orderNumber: o.number, customer: company?.name ?? o.customerName ?? o.customerPhone ?? '', phone: o.customerPhone, address: d.deliveryAddress, packages: d.packages, receivedByName: d.receivedByName }}
-      lang={tr.lang}
       unpaid={data.unpaid}
       lines={data.lines.map(({ dl, l }) => ({ id: dl.id, title: l.title, sku: l.sku, quantity: dl.quantity }))}
     />

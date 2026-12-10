@@ -4,7 +4,6 @@ import { getStaffSession } from '@/lib/auth/staff';
 import { translator } from '@/lib/i18n';
 import { AuthCard } from '../AuthCard';
 import { PasswordInput } from '../PasswordInput';
-import { loginLang } from '../lang';
 import { signInAction } from '../auth-actions';
 
 export const metadata: Metadata = { title: 'Sign in' };
@@ -13,10 +12,9 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const s = await getStaffSession();
   if (s?.twoFactorPassed) redirect('/staff');
   const { error } = await searchParams;
-  const lang = await loginLang();
-  const t = translator(lang);
+  const t = translator();
   return (
-    <AuthCard lang={lang} back="/staff/login">
+    <AuthCard back="/staff/login">
       <h1>{t('auth.sign_in')}</h1>
       <p className="adm-muted">{t('auth.sign_in_help')}</p>
       {error === 'invalid' && <p className="adm-msg bad">{t('auth.invalid')}</p>}

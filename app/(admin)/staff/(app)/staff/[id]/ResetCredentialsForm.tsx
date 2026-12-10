@@ -1,18 +1,14 @@
 'use client';
 
 import { useActionState } from 'react';
-import type { Lang } from '@/lib/i18n';
-import { makeTrFrom } from '@/lib/i18n/tr-core';
-import { common } from '@/lib/i18n/tet/common';
-import { messages } from '@/lib/i18n/tet/messages';
-import { system } from '@/lib/i18n/tet/system';
+import { makeTr } from '@/lib/i18n/tr-core';
 import { resetCredentialsAction, type ResetCredentialsState } from '../../actions';
 
 /** Password, PIN and two-factor reset. A Manager no longer types a PIN: the system picks an unused one and it
  *  is shown here once, never put in a URL or the audit log (QA loop 2026-12-03, B4-2). */
-export function ResetCredentialsForm({ staffId, lang }: { staffId: number; lang: Lang }) {
+export function ResetCredentialsForm({ staffId }: { staffId: number }) {
   const [state, action, pending] = useActionState<ResetCredentialsState, FormData>(resetCredentialsAction, null);
-  const tr = makeTrFrom(lang, { ...common, ...system, ...messages });
+  const tr = makeTr();
   return (
     <>
       {state?.error && <p className="adm-msg bad">{tr.msg(state.error)}</p>}

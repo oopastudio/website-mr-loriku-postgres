@@ -65,7 +65,7 @@ export default async function ShipmentsPage({ searchParams }: { searchParams: Pr
               const late = x.eta && x.eta < today && !DONE.includes(x.status);
               return (
                 <tr key={x.id}>
-                  <td style={{ whiteSpace: 'nowrap' }}><a href={`/staff/shipments/${x.id}`}>{x.number}</a><div className="adm-sub">{lines === 1 ? tr('{n} line', { n: 1 }) : tr('{n} lines', { n: lines })} · {tr('added {date}', { date: fmtDate(x.createdAt, tr.lang) })}</div></td>
+                  <td style={{ whiteSpace: 'nowrap' }}><a href={`/staff/shipments/${x.id}`}>{x.number}</a><div className="adm-sub">{lines === 1 ? tr('{n} line', { n: 1 }) : tr('{n} lines', { n: lines })} · {tr('added {date}', { date: fmtDate(x.createdAt) })}</div></td>
                   <td>{tr.msg(METHOD[x.method] ?? x.method)}{(x.carrier || x.reference) && <div className="adm-sub">{[x.carrier, x.reference, x.container].filter(Boolean).join(' · ')}</div>}</td>
                   <td>
                     {tender && x.tenderId && <div>{canTenders(s.actor) ? <a href={`/staff/tenders/${x.tenderId}`}>{tender}</a> : tender}</div>}
@@ -73,7 +73,7 @@ export default async function ShipmentsPage({ searchParams }: { searchParams: Pr
                     {!tender && !po && <span className="adm-muted">{tr('Stock')}</span>}
                   </td>
                   <td>{supplier ?? <span className="adm-muted">—</span>}{x.origin && <div className="adm-sub">{tr('from {origin}', { origin: x.origin })}</div>}</td>
-                  <td style={{ whiteSpace: 'nowrap' }}>{fmtDay(x.eta, tr.lang)}{late && <div><span className="adm-pill bad">{tr('Late')}</span></div>}{x.delayNote && <div className="adm-sub">{x.delayNote}</div>}</td>
+                  <td style={{ whiteSpace: 'nowrap' }}>{fmtDay(x.eta)}{late && <div><span className="adm-pill bad">{tr('Late')}</span></div>}{x.delayNote && <div className="adm-sub">{x.delayNote}</div>}</td>
                   <td><span className={`adm-pill ${SHIP_PILL[x.status] ?? ''}`}>{tr.msg(SHIPMENT_LABELS[x.status as ShipmentStatus] ?? x.status)}</span></td>
                 </tr>
               );

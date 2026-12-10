@@ -36,6 +36,13 @@
       "when": 1796803538134,
       "tag": "0004_payment_photos",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "5",
+      "when": 1796865586488,
+      "tag": "0005_drop_tetun",
+      "breakpoints": true
     }
   ]
 }

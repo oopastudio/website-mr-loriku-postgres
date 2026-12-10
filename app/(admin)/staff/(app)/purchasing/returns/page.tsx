@@ -64,7 +64,7 @@ export default async function ReturnsPage({ searchParams }: { searchParams: Prom
                 <td>{loc.get(r.locationId)}</td>
                 <td>{lines.filter((x) => x.l.rtsId === r.id).map(({ l, lot }) => { const n = names.get(l.stockItemId); return <div key={l.id}>{l.quantity} × {n?.product} <span className="adm-sub">{n?.variant} · {lot}</span></div>; })}</td>
                 <td className="adm-wrap">{tr.msg(RTS_REASONS[r.reason as keyof typeof RTS_REASONS] ?? r.reason)}{r.note && <div className="adm-sub">{r.note}</div>}</td>
-                <td>{fmtDate(r.createdAt, tr.lang)}</td>
+                <td>{fmtDate(r.createdAt)}</td>
                 <td><span className={`adm-pill ${PILL[r.status] ?? ''}`}>{statusLabel(tr, r.status)}</span>{credit && r.creditBillId && <div className="adm-sub">{canBills(s.actor) ? <a href={`/staff/purchasing/bills/${r.creditBillId}`}>{credit}</a> : credit}</div>}</td>
                 <td>
                   {r.status === 'on_hold' && canMove && (
@@ -115,7 +115,7 @@ export default async function ReturnsPage({ searchParams }: { searchParams: Prom
                     {found.map((f) => (
                       <tr key={f.lotId}>
                         <td>{f.product}<div className="adm-sub">{f.variant} · {f.sku}</div><input type="hidden" name="lotId" value={f.lotId} /></td>
-                        <td><code>{f.code}</code>{f.expires && <div className="adm-sub">{tr('exp {date}', { date: fmtDay(f.expires, tr.lang) })}</div>}</td>
+                        <td><code>{f.code}</code>{f.expires && <div className="adm-sub">{tr('exp {date}', { date: fmtDay(f.expires) })}</div>}</td>
                         <td>{f.available > 0 ? <input name={`qty_${f.lotId}`} type="number" min={0} max={f.available} defaultValue={0} aria-label={tr('Quantity to return from available')} style={{ width: 90 }} /> : <span className="adm-muted">—</span>}<div className="adm-sub">{tr('{n} available', { n: f.available })}</div></td>
                         <td>{f.damaged > 0 ? <input name={`dmg_${f.lotId}`} type="number" min={0} max={f.damaged} defaultValue={f.available > 0 ? 0 : f.damaged} aria-label={tr('Damaged quantity to return')} style={{ width: 90 }} /> : <span className="adm-muted">—</span>}<div className="adm-sub">{tr('{n} damaged', { n: f.damaged })}</div></td>
                       </tr>

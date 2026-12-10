@@ -71,7 +71,7 @@ export default async function OutboxPage({ searchParams }: { searchParams: Promi
                 <td><span className={`adm-pill ${PILL[r.status] ?? ''}`}>{statusLabel(tr, r.status)}</span></td>
                 <td className="adm-num">{r.attempts} / {r.maxAttempts}</td>
                 <td className="adm-wrap adm-sub">{r.lastError ? (r.lastError.length > 120 ? `${r.lastError.slice(0, 120)}…` : r.lastError) : ''}</td>
-                <td>{fmtDate(r.createdAt, tr.lang)}</td>
+                <td>{fmtDate(r.createdAt)}</td>
               </tr>
             ))}
             {!rows.length && <EmptyRows cols={8}>{tr('No messages match.')}</EmptyRows>}

@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation';
 import { requireCustomer } from '@/lib/auth/customer';
-import { portalLang, portalTr, sessionLang } from '@/lib/i18n/portal';
+import { portalTr } from '@/lib/i18n/portal';
 import { buyerOf } from '@/modules/orders/checkout';
 import { mySpecialPrices } from '@/modules/portal/special-prices';
 
@@ -15,11 +15,11 @@ export default async function MyPricesPage() {
   const s = await requireCustomer('/account/prices');
   const buyer = buyerOf(s);
   if (buyer.accountType !== 'business' && buyer.accountType !== 'reseller') redirect('/account');
-  const tr = portalTr(await portalLang(sessionLang(s)));
+  const tr = portalTr();
   const rows = await mySpecialPrices(buyer);
   const link = (r: (typeof rows)[number]) => `/products/${r.handle}${r.variantId ? `?variant=${r.variantId}` : ''}`;
   return (
-    <div className="ml-portal" lang={tr.lang}>
+    <div className="ml-portal">
       <div className="ml-portal__head">
         <div>
           <h1 className="ml-portal__title">{tr('My special prices')}</h1>

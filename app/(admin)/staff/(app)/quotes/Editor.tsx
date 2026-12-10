@@ -150,7 +150,7 @@ export async function Editor({ action, hidden, companies, values, lines, found, 
         {/* Labels on one line, help under the field, the note full width (Han, 9 Dec 2026) */}
         <div className="adm-qgrid adm-qgrid-4">
           <label>{tr('Discount ($)')} <input name="discount" inputMode="decimal" defaultValue={plain(values?.discountCents || null)} placeholder="0.00" /></label>
-          <label>{tr('Deposit due ($)')} <input name="deposit" inputMode="decimal" defaultValue={plain(values?.depositDueCents || null)} placeholder="0.00" aria-describedby="q-deposit-help" /><small id="q-deposit-help">{tr('Blank: the deposit rule for pay-on-order quotes.')}</small></label>
+          <label>{tr('Deposit due ($)')} <input name="deposit" inputMode="decimal" defaultValue={plain(values?.depositDueCents || null)} placeholder="0.00" aria-describedby="q-deposit-help" /><small id="q-deposit-help">{tr('Blank: the deposit rule for pay-on-order draft orders.')}</small></label>
           <label>{tr('Payment terms (days)')} <input name="termsDays" type="number" min={0} defaultValue={values?.termsDays ?? ''} placeholder={tr('Pay on order')} aria-describedby="q-terms-help" /><small id="q-terms-help">{tr('Blank: pay on order. Only accounts with a credit limit can have terms.')}</small></label>
           <label>{tr('Valid until')} <input name="validUntil" type="date" min={diliDay()} defaultValue={values?.validUntil && values.validUntil >= diliDay() ? values.validUntil : ''} aria-describedby="q-valid-help" /><small id="q-valid-help">{tr('Blank: the standard validity.')}</small></label>
           {/* Several lines, so a website request's note keeps its line breaks; the staff part is named (QA loop 2026-12-03, SO3-8) */}

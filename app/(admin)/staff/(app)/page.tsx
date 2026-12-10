@@ -42,7 +42,7 @@ type TenderRow = { id: number; number: string; title: string; status: string; de
 
 export default async function Dashboard() {
   const s = await requireStaff();
-  const t = translator('en');
+  const t = translator();
   const tr = await staffTr();
   const TENDER_STATUS: Record<string, string> = { open: tr('Open'), preparing: tr('Preparing'), submitted: tr('Submitted'), won: tr('Won'), delivering: tr('Delivering') };
   const has = (...r: string[]) => s.actor.roles.some((x) => r.includes(x.role));
@@ -134,7 +134,7 @@ export default async function Dashboard() {
           { label: tr('Overdue invoices'), value: money(overdue.sum), note: `${overdue.count === 1 ? tr('{n} invoice', { n: overdue.count }) : tr('{n} invoices', { n: overdue.count })}${held ? ` · ${held === 1 ? tr('{n} account on hold', { n: held }) : tr('{n} accounts on hold', { n: held })}` : ''}`, href: '/staff/accounts', bad: overdue.count > 0 },
           { label: tr('Supplier bills due in 7 days'), value: String(billsDue), note: variances ? tr('{n} don’t match their order', { n: variances }) : undefined, href: '/staff/purchasing/bills', bad: variances > 0 },
           ...(toApprove ? [{ label: tr('Purchase orders to approve'), value: String(toApprove), href: '/staff/purchasing/orders?status=submitted', bad: true }] : []),
-          { label: tr('Last month closed'), value: lastClosed?.p ? fmtDay(lastClosed.p + '-01', tr.lang).replace(/^1\u00a0/, '') : tr('None yet'), href: '/staff/finance/periods' } /* a month, not 1998-08 (29 Nov test, R2-L6) */,
+          { label: tr('Last month closed'), value: lastClosed?.p ? fmtDay(lastClosed.p + '-01').replace(/^1\u00a0/, '') : tr('None yet'), href: '/staff/finance/periods' } /* a month, not 1998-08 (29 Nov test, R2-L6) */,
           { label: tr('Messages and exports that failed'), value: String(failed), note: tr('After every retry'), href: can(s.actor, 'settings.manage') ? '/staff/outbox?status=dead' : undefined, bad: failed > 0 },
         ],
       });
@@ -194,8 +194,7 @@ export default async function Dashboard() {
     : null;
   const now = new Date();
   const part = (o: Intl.DateTimeFormatOptions) => now.toLocaleDateString('en-GB', { timeZone: 'Asia/Dili', ...o });
-  // In Tetun: "Tersa, 3 Novembru"; the weekday and month names come from the dictionary
-  const todayLabel = tr.lang === 'en' ? part({ weekday: 'long', day: 'numeric', month: 'long' }) : `${tr.msg(part({ weekday: 'long' }))}, ${part({ day: 'numeric' })} ${tr.msg(part({ month: 'long' }))}`;
+  const todayLabel = part({ weekday: 'long', day: 'numeric', month: 'long' });
   const attention = sections.flatMap((sec) => sec.stats.filter((st) => st.bad).map((st) => ({ ...st, section: sec.title })));
 
   // Progress of every live tender: documents while preparing, milestones and shipments once won
@@ -247,7 +246,7 @@ export default async function Dashboard() {
                 <tr key={r.id}>
                   <td><a href={`/staff/tenders/${r.id}`}>{r.number}</a><div className="adm-sub">{r.title}</div></td>
                   <td>{TENDER_STATUS[r.status] ?? r.status}</td>
-                  <td style={{ whiteSpace: 'nowrap' }}>{fmtDate(r.deadline, tr.lang)}{preparing && <div className="adm-sub">{left < 0 ? tr('Passed') : left === 0 ? tr('Today') : left === 1 ? tr('{n} day left', { n: left }) : tr('{n} days left', { n: left })}</div>}</td>
+                  <td style={{ whiteSpace: 'nowrap' }}>{fmtDate(r.deadline)}{preparing && <div className="adm-sub">{left < 0 ? tr('Passed') : left === 0 ? tr('Today') : left === 1 ? tr('{n} day left', { n: left }) : tr('{n} days left', { n: left })}</div>}</td>
                   <td style={{ minWidth: 180 }}>
                     {total ? (
                       <>
@@ -323,7 +322,7 @@ export default async function Dashboard() {
               <thead><tr><th>{tr('When')}</th><th>{tr('Action')}</th><th>{tr('By')}</th><th>{tr('Entity')}</th></tr></thead>
               <tbody>
                 {recent.map(({ e, actor }) => (
-                  <tr key={e.id}><td>{fmtDate(e.createdAt, tr.lang)}</td><td><code>{e.action}</code></td><td>{actor ?? '—'}</td><td>{e.entityType} {e.entityId}</td></tr>
+                  <tr key={e.id}><td>{fmtDate(e.createdAt)}</td><td><code>{e.action}</code></td><td>{actor ?? '—'}</td><td>{e.entityType} {e.entityId}</td></tr>
                 ))}
               </tbody>
             </table>

@@ -91,7 +91,7 @@ export default async function StockItemPage({ params, searchParams }: { params: 
                 {lotRows.map(({ lot, ll }) => (
                   <tr key={lot.id}>
                     <td><code>{lot.code}</code>{lot.supplierLot && <div className="adm-sub">{tr('Supplier {lot}', { lot: lot.supplierLot })}</div>}</td>
-                    <td>{lot.expiresOn ? <span className={lot.expiresOn < today ? 'adm-neg' : undefined}>{fmtDay(lot.expiresOn, tr.lang)}</span> : '—'}</td>
+                    <td>{lot.expiresOn ? <span className={lot.expiresOn < today ? 'adm-neg' : undefined}>{fmtDay(lot.expiresOn)}</span> : '—'}</td>
                     <td className="adm-num">{ll?.available ?? 0}</td><td className="adm-num">{ll?.committed ?? 0}</td><td className="adm-num">{ll?.damaged ?? 0}</td><td className="adm-num">{ll?.onHold ?? 0}</td>
                     <td><a href={`/staff/labels?item=${id}&lot=${lot.id}&qty=${Math.max(1, ll?.available ?? 1)}`} target="_blank" rel="noopener">{tr('Labels')}</a></td>
                   </tr>
@@ -108,7 +108,7 @@ export default async function StockItemPage({ params, searchParams }: { params: 
               <tbody>
                 {history.map(({ e, who, lot }) => (
                   <tr key={e.id}>
-                    <td className="adm-when"><span className="adm-nowrap">{fmtDate(e.createdAt, tr.lang)}</span><div className="adm-sub">{[locCode.get(e.locationId), who].filter(Boolean).join(' · ')}</div></td>
+                    <td className="adm-when"><span className="adm-nowrap">{fmtDate(e.createdAt)}</span><div className="adm-sub">{[locCode.get(e.locationId), who].filter(Boolean).join(' · ')}</div></td>
                     <td><code>{e.reason}</code><span className="adm-sub"> · {statusLabel(tr, e.state)}</span>{e.refId && <div className="adm-sub adm-nowrap">{e.refId}</div>}{e.note && <div className="adm-sub">{e.note}</div>}</td>
                     <td className={`adm-num ${e.delta < 0 ? 'adm-neg' : 'adm-pos'}`}>{e.delta > 0 ? '+' : ''}{e.delta}</td>
                     <td className="adm-num">{e.qtyAfter}</td>
@@ -160,7 +160,7 @@ export default async function StockItemPage({ params, searchParams }: { params: 
               </label>
               <label>{tr('Lot')}
                 <select name="lotId" defaultValue={lotRows[0]?.lot.id ?? 'new'}>
-                  {lotRows.map(({ lot, ll }) => <option key={lot.id} value={lot.id}>{lot.code}{lot.expiresOn ? ` · ${tr('exp {date}', { date: fmtDay(lot.expiresOn, tr.lang) })}` : ''} · {tr('{n} available', { n: ll?.available ?? 0 })}</option>)}
+                  {lotRows.map(({ lot, ll }) => <option key={lot.id} value={lot.id}>{lot.code}{lot.expiresOn ? ` · ${tr('exp {date}', { date: fmtDay(lot.expiresOn) })}` : ''} · {tr('{n} available', { n: ll?.available ?? 0 })}</option>)}
                   <option value="new">{tr('New lot (adding stock)')}</option>
                 </select>
               </label>

@@ -72,7 +72,7 @@ export default async function CustomerReturnPage({ params, searchParams }: { par
       <div className="adm-between">
         <div>
           <h1 style={{ margin: 0 }}>{r.number}</h1>
-          <div className="adm-sub">{fmtDate(r.createdAt, tr.lang)} · {SOURCES[r.source] ? tr.msg(SOURCES[r.source]) : r.source}{data.by && ` · ${data.by}`}{r.closedAt && ` · ${tr('closed {when}', { when: fmtDate(r.closedAt, tr.lang) })}`}{data.decidedBy && ` ${tr('by {name}', { name: data.decidedBy })}`}</div>
+          <div className="adm-sub">{fmtDate(r.createdAt)} · {SOURCES[r.source] ? tr.msg(SOURCES[r.source]) : r.source}{data.by && ` · ${data.by}`}{r.closedAt && ` · ${tr('closed {when}', { when: fmtDate(r.closedAt) })}`}{data.decidedBy && ` ${tr('by {name}', { name: data.decidedBy })}`}</div>
         </div>
         <span className={`adm-pill ${RETURN_PILL[r.status] ?? ''}`}>{tr.msg(label(r.status))}</span>
       </div>

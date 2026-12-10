@@ -75,7 +75,7 @@ export default async function BillsPage({ searchParams }: { searchParams: FlashP
                 <td><a href={`/staff/purchasing/bills/${b.id}`}>{b.number}</a>{b.kind === 'credit' && <div className="adm-sub">{tr('credit note')}</div>}</td>
                 <td>{supplier}</td>
                 <td>{b.supplierRef}</td>
-                <td>{fmtDay(b.billDate, tr.lang)}</td>
+                <td>{fmtDay(b.billDate)}</td>
                 <td>{b.kind === 'bill' ? b.dueDate : ''}</td>
                 <td className="adm-num">{money(b.kind === 'credit' ? -b.total : b.total, b.currency)}</td>
                 <td className="adm-num">{b.status === 'void' ? '' : money(b.total - b.paid, b.currency)}</td>

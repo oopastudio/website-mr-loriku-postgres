@@ -79,7 +79,7 @@ export default async function NewReturnPage({ searchParams }: { searchParams: Pr
       <div className="adm-card" style={{ marginBottom: 16 }}>
         <div className="adm-between">
           <div>
-            <b><a href={`/staff/orders/${o.id}`}>{o.number}</a></b> <span className="adm-sub">· {fmtDate(o.completedAt ?? o.createdAt, tr.lang)} · {tr.msg(label(o.status))}</span>
+            <b><a href={`/staff/orders/${o.id}`}>{o.number}</a></b> <span className="adm-sub">· {fmtDate(o.completedAt ?? o.createdAt)} · {tr.msg(label(o.status))}</span>
             <div className="adm-sub">{o.customerName ?? tr('Walk-in')}{o.customerPhone && ` · ${phone(o.customerPhone)}`}{o.accountId ? ` · ${tr('has a customer account')}` : ''}</div>
           </div>
           <b>{money(o.totalCents)}</b>

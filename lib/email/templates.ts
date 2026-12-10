@@ -1,7 +1,7 @@
 // The emails the outbox sends (topic email.send): one entry per template name used with enqueue(). Each
 // returns a subject, plain-text lines and an optional button; layout() wraps them as HTML and text, so every
 // email looks the same and reads well without HTML. Pure functions: links arrive absolute in `ctx`.
-// English only for now; Tetun versions follow once the wording is approved.
+// English only.
 
 export type EmailParams = Record<string, unknown>;
 export type EmailCtx = { site: string; orderUrl?: string; owner?: boolean };

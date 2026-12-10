@@ -1,7 +1,7 @@
 import { notFound } from 'next/navigation';
 import { OrderDetail } from '@/components/portal/OrderDetail';
 import { requireCustomer } from '@/lib/auth/customer';
-import { portalLang, portalTr, sessionLang } from '@/lib/i18n/portal';
+import { portalTr } from '@/lib/i18n/portal';
 import { withOrg } from '@/lib/db/client';
 import { RETURN_REASONS } from '@/modules/orders/returns';
 import { canSeeOrder, orderView } from '@/modules/orders/storefront';
@@ -17,14 +17,14 @@ export default async function AccountOrderPage({ params, searchParams }: { param
   const v = await withOrg((tx) => orderView(tx, id));
   if (!v || !canSeeOrder(s, v.order)) notFound();
   const sp = await searchParams;
-  const tr = portalTr(await portalLang(sessionLang(s))); // the customer's language (29 Nov round 2, R2-L7)
+  const tr = portalTr();
   const o = v.order;
   const canCancel = o.status === 'open' && o.accountId === s.account.id && !['ready', 'partially_fulfilled', 'fulfilled'].includes(o.fulfilmentStatus);
   const returnable = v.lines.filter((l) => l.fulfilled - l.returned > 0);
   const pendingReturn = v.returns.some((r) => ['requested', 'open'].includes(r.status));
   return (
     <>
-      <div className="ml-portal" style={{ paddingBottom: 0 }} lang={tr.lang}>
+      <div className="ml-portal" style={{ paddingBottom: 0 }}>
         <div className="ml-portal__actions" style={{ justifyContent: 'space-between' }}><a href="/account">← {tr('Your account')}</a></div>
         {sp.ok && <p className="ml-portal__msg" role="status">{tr.msg(sp.ok)}</p>}
         {sp.error && <p className="ml-portal__msg ml-portal__msg--bad" role="alert">{tr.msg(sp.error)}</p>}

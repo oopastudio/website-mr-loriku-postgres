@@ -51,8 +51,8 @@ export default async function ApprovalPage({ params, searchParams }: { params: P
       <p><a className="adm-back" href="/staff/approvals">{tr('Back')}</a></p>
       <div className="adm-between">
         <div>
-          <h1 style={{ margin: 0 }}>{head.kind === 'free_text' ? tr('Quote free-text items') : tr.msg(TYPES[r.type as keyof typeof TYPES]?.label ?? r.type)} · {r.number}</h1>
-          <div className="adm-sub">{tr('Asked by {name}', { name: data.by ?? '' })} {data.till && tr('on {till}', { till: data.till })} · {fmtDate(r.createdAt, tr.lang)}</div>
+          <h1 style={{ margin: 0 }}>{head.kind === 'free_text' ? tr('Draft order free-text items') : tr.msg(TYPES[r.type as keyof typeof TYPES]?.label ?? r.type)} · {r.number}</h1>
+          <div className="adm-sub">{tr('Asked by {name}', { name: data.by ?? '' })} {data.till && tr('on {till}', { till: data.till })} · {fmtDate(r.createdAt)}</div>
         </div>
         <span className={`adm-pill ${PILL[status] ?? ''}`}>{statusLabel(tr, status)}</span>
       </div>
@@ -65,8 +65,8 @@ export default async function ApprovalPage({ params, searchParams }: { params: P
           {head.kind === 'free_text' && <p className="adm-sub" style={{ marginTop: 0 }}>{tr('Value of free-text items. Nothing is taken off the list price.')}</p>}
           {data.voided !== undefined ? <VoidWhat sale={data.voided} number={String(details.number ?? r.refId)} tr={tr} /> : <What r={r} details={details} facts={data.facts} tr={tr} n={n} />}
           <p><b>{tr('Reason:')}</b> {tr.msg(r.reason)}{r.note && <><br /><b>{tr('Note:')}</b> {r.note}</>}</p>
-          {r.decidedAt && <p><b>{r.status === 'rejected' ? tr('Rejected') : tr('Approved')}</b> {tr('by {name}', { name: data.decider ?? '' })} {r.decidedOnTill && tr('on the till with their PIN')} · {fmtDate(r.decidedAt, tr.lang)}{r.approvedAmountCents != null && r.approvedAmountCents !== r.amountCents && <> · {tr('for {amount}', { amount: money(r.approvedAmountCents) })}</>}{r.decisionNote && <><br />{r.decisionNote}</>}</p>}
-          {r.expiresAt && ['approved', 'approved_with_changes'].includes(r.status) && <p className="adm-sub">{status === 'expired' ? tr('This approval expired unused on {date}.', { date: fmtDate(r.expiresAt, tr.lang) }) : tr('Unused approvals expire {date}.', { date: fmtDate(r.expiresAt, tr.lang) })}</p>}
+          {r.decidedAt && <p><b>{r.status === 'rejected' ? tr('Rejected') : tr('Approved')}</b> {tr('by {name}', { name: data.decider ?? '' })} {r.decidedOnTill && tr('on the till with their PIN')} · {fmtDate(r.decidedAt)}{r.approvedAmountCents != null && r.approvedAmountCents !== r.amountCents && <> · {tr('for {amount}', { amount: money(r.approvedAmountCents) })}</>}{r.decisionNote && <><br />{r.decisionNote}</>}</p>}
+          {r.expiresAt && ['approved', 'approved_with_changes'].includes(r.status) && <p className="adm-sub">{status === 'expired' ? tr('This approval expired unused on {date}.', { date: fmtDate(r.expiresAt) }) : tr('Unused approvals expire {date}.', { date: fmtDate(r.expiresAt) })}</p>}
         </div>
         <aside className="adm-card">
           {r.status === 'pending' && approver ? (
@@ -84,7 +84,7 @@ export default async function ApprovalPage({ params, searchParams }: { params: P
             </>
           ) : <p className="adm-muted">{r.status === 'pending' ? tr('Waiting for a Manager or the Owner.') : tr('Decided.')}</p>}
           <h2>{tr('{name}’s recent requests', { name: data.by ?? '' })}</h2>
-          {data.recent.map((x) => <div key={x.id} className="adm-between" style={{ marginBottom: 4 }}><a href={`/staff/approvals/${x.id}`}>{x.number}</a><span className="adm-sub">{(() => { const h = headline(x); return <>{h.kind === 'free_text' ? tr('Quote free-text items') : tr.msg(TYPES[x.type as keyof typeof TYPES]?.label ?? x.type)}{h.kind === 'rows' ? '' : ` · ${money(h.cents)}`}</>; })()} · {statusLabel(tr, shownStatus(x))}</span>{/* not $0.00 for free-text items (QA loop 2026-12-03, L1 O-12) */}</div>)}
+          {data.recent.map((x) => <div key={x.id} className="adm-between" style={{ marginBottom: 4 }}><a href={`/staff/approvals/${x.id}`}>{x.number}</a><span className="adm-sub">{(() => { const h = headline(x); return <>{h.kind === 'free_text' ? tr('Draft order free-text items') : tr.msg(TYPES[x.type as keyof typeof TYPES]?.label ?? x.type)}{h.kind === 'rows' ? '' : ` · ${money(h.cents)}`}</>; })()} · {statusLabel(tr, shownStatus(x))}</span>{/* not $0.00 for free-text items (QA loop 2026-12-03, L1 O-12) */}</div>)}
           {!data.recent.length && <p className="adm-muted">{tr('None before this.')}</p>}
         </aside>
       </div>
@@ -154,7 +154,7 @@ function What({ r, details, facts: f, tr, n }: { r: { type: string; refType: str
   if (r.type === 'discount' && r.refType === 'quote') return (
     <>
     <table className="adm-table" style={{ margin: '8px 0 12px' }}><tbody>
-      <tr><th scope="row" style={{ textAlign: 'left', width: '40%' }}>{tr('Quote')}</th><td><a href={`/staff/quotes/${r.refId}`}>{String(details.number ?? r.refId)}</a></td></tr>
+      <tr><th scope="row" style={{ textAlign: 'left', width: '40%' }}>{tr('Draft order')}</th><td><a href={`/staff/quotes/${r.refId}`}>{String(details.number ?? r.refId)}</a></td></tr>
       {n('subtotalCents') != null && <><tr><th scope="row" style={{ textAlign: 'left', width: '40%' }}>{tr('Subtotal')}</th><td>{money(n('subtotalCents'))}</td></tr></>}
       <tr><th scope="row" style={{ textAlign: 'left', width: '40%' }}>{tr('Discount')}</th><td>{money(n('discountCents') ?? 0)}</td></tr>
       <tr><th scope="row" style={{ textAlign: 'left', width: '40%' }}>{tr('Prices under list')}</th><td>{money(n('belowListCents') ?? 0)}</td></tr>
@@ -164,7 +164,7 @@ function What({ r, details, facts: f, tr, n }: { r: { type: string; refType: str
     {!!f.quoteLines?.length && (
       <div className="adm-table-wrap" style={{ marginBottom: 12 }}>
         <table className="adm-table">
-          <thead><tr><th>{tr('Lines on the quote now')}</th><th className="adm-num">{tr('Qty')}</th><th className="adm-num">{tr('Price')}</th><th className="adm-num">{tr('List price')}</th></tr></thead>
+          <thead><tr><th>{tr('Lines on the draft order now')}</th><th className="adm-num">{tr('Qty')}</th><th className="adm-num">{tr('Price')}</th><th className="adm-num">{tr('List price')}</th></tr></thead>
           <tbody>{f.quoteLines.map((l, i) => <tr key={i}><td className="adm-wrap">{l.title}<div className="adm-sub">{l.freeText ? tr('free-text item') : l.sku}</div></td><td className="adm-num">{l.quantity}</td><td className="adm-num">{money(l.unitPriceCents)}</td><td className="adm-num">{l.listCents == null ? '—' : money(l.listCents)}</td></tr>)}</tbody>
         </table>
       </div>

@@ -21,7 +21,6 @@ export const products = mysqlTable(
     // M2: one home in the category tree (a lowest-level category). Null only for imported products
     // still waiting to be placed; the back office lists them under "Needs a category".
     categoryId: bigint('category_id', { mode: 'number' }),
-    titleTet: varchar('title_tet', { length: 500 }),
     publishedAt: ts('published_at'),
     createdAt: ts('created_at').notNull(),
     updatedAt: ts('updated_at').notNull(),
@@ -127,7 +126,6 @@ export const categories = mysqlTable(
     path: varchar('path', { length: 20 }).notNull(), // codes joined with hyphens, e.g. PPE-HND-CUT
     depth: int('depth').notNull(), // 1..3
     nameEn: varchar('name_en', { length: 120 }).notNull(),
-    nameTet: varchar('name_tet', { length: 120 }).notNull(),
     position: int('position').notNull().default(0),
     active: boolean('active').notNull().default(true),
     stockTracked: boolean('stock_tracked').notNull().default(true), // false for Services
@@ -143,9 +141,8 @@ export const attributeDefinitions = mysqlTable(
     organisationId: orgId(),
     code: varchar('code', { length: 40 }).notNull(),
     nameEn: varchar('name_en', { length: 120 }).notNull(),
-    nameTet: varchar('name_tet', { length: 120 }).notNull(),
     type: varchar('type', { length: 20 }).notNull(), // list | text | boolean | number
-    allowedValues: json('allowed_values').$type<{ code: string; en: string; tet: string }[]>(),
+    allowedValues: json('allowed_values').$type<{ code: string; en: string }[]>(),
     variantAxis: boolean('variant_axis').notNull().default(false),
     filterable: boolean('filterable').notNull().default(true),
   },

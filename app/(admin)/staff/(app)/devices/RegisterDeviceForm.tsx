@@ -1,15 +1,12 @@
 'use client';
 
 import { useActionState } from 'react';
-import type { Lang } from '@/lib/i18n';
-import { makeTrFrom } from '@/lib/i18n/tr-core';
-import { common } from '@/lib/i18n/tet/common';
-import { system } from '@/lib/i18n/tet/system';
+import { makeTr } from '@/lib/i18n/tr-core';
 import { registerDeviceAction, type RegisterDeviceState } from '../actions';
 
-export function RegisterDeviceForm({ locations, lang }: { locations: { id: number; label: string }[]; lang: Lang }) {
+export function RegisterDeviceForm({ locations }: { locations: { id: number; label: string }[] }) {
   const [state, action, pending] = useActionState<RegisterDeviceState, FormData>(registerDeviceAction, null);
-  const tr = makeTrFrom(lang, { ...common, ...system });
+  const tr = makeTr();
   return (
     <>
       {state?.error && <p className="adm-msg bad">{tr.msg(state.error)}</p>}

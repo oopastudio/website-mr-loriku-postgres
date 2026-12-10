@@ -81,7 +81,7 @@ export default async function LedgerPage({ searchParams }: { searchParams: Promi
           <tbody>
             {rows.map(({ e, sku, variant, product, who, lot }) => (
               <tr key={e.id}>
-                <td style={{ whiteSpace: 'nowrap' }}>{fmtDate(e.createdAt, tr.lang)}</td>
+                <td style={{ whiteSpace: 'nowrap' }}>{fmtDate(e.createdAt)}</td>
                 <td><a href={`/staff/inventory/${e.stockItemId}?location=${e.locationId}`}>{product}</a><div className="adm-sub">{variant} · {sku}</div></td>
                 <td><code>{e.reason}</code>{e.refId && <div className="adm-sub">{e.refId}</div>}{e.note && <div className="adm-sub">{e.note}</div>}</td>
                 <td>{statusLabel(tr, e.state)}</td>

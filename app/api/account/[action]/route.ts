@@ -40,7 +40,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ action:
         return NextResponse.json({ ok: true, email, ...(DEV ? { devCode: code } : {}) });
       }
       case 'verify': {
-        const r = await verifyCode(str(body.email), str(body.code), { name: str(body.name), language: str(body.language), emailOptIn: body.emailOptIn === true || body.emailOptIn === 'yes' }, await ctx());
+        const r = await verifyCode(str(body.email), str(body.code), { name: str(body.name), emailOptIn: body.emailOptIn === true || body.emailOptIn === 'yes' }, await ctx());
         if (!r.ok) return bad({ code: 'That code isn’t right. Check the email and try again.' });
         await setCustomerCookie(r.token);
         await setBusinessHint(r.account.type);
@@ -60,7 +60,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ action:
         const type = str(body.type) === 'reseller' ? 'reseller' : 'business';
         // The form asks for the password twice; check it here too
         if (str(body.password) !== str(body.confirmPassword)) return bad({ confirmPassword: 'The passwords don’t match.' });
-        await applyForAccount({ type, companyName: str(body.companyName), taxNumber: str(body.taxNumber), contactName: [str(body.firstName), str(body.lastName)].map((x) => x.trim()).filter(Boolean).join(' ') || str(body.contactName), email: str(body.email), phone: str(body.phone), password: str(body.password), address: str(body.address), expectedVolume: str(body.expectedVolume), language: str(body.language) }, await ctx());
+        await applyForAccount({ type, companyName: str(body.companyName), taxNumber: str(body.taxNumber), contactName: [str(body.firstName), str(body.lastName)].map((x) => x.trim()).filter(Boolean).join(' ') || str(body.contactName), email: str(body.email), phone: str(body.phone), password: str(body.password), address: str(body.address), expectedVolume: str(body.expectedVolume) }, await ctx());
         return NextResponse.json({ ok: true, notice: 'Thank you. We check new accounts within one working day and will email you when yours is ready.' });
       }
       case 'reset': {

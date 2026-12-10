@@ -3,7 +3,7 @@ import { requireStaff } from '@/lib/auth/staff';
 import { can, type Actor } from '@/lib/permissions';
 import { ROLE_NAMES } from '@/lib/permissions/matrix';
 import { translator, type Key } from '@/lib/i18n';
-import { trFor } from '@/lib/i18n/tr';
+import { makeTr } from '@/lib/i18n/tr';
 import type { Permission } from '@/lib/permissions/matrix';
 import { signOutAction } from '../auth-actions';
 import { canAccounts, canBills, canCounts, canDockets, canInsights, canReorder, canReplenishment, canRoles, canTransfers } from './access';
@@ -100,9 +100,8 @@ const BOTTOM: Entry[] = [
 
 export default async function AdminAppLayout({ children }: { children: React.ReactNode }) {
   const s = await requireStaff();
-  const lang = 'en' as const; // English only (Han, 4 Dec 2026)
-  const t = translator(lang);
-  const tr = trFor(lang);
+  const t = translator();
+  const tr = makeTr();
   const path = (await headers()).get('x-pathname') ?? '/staff';
   // Read on the server so a page loads with the sidebar already in the size the user left it
   const collapsed = (await cookies()).get('adm-collapsed')?.value === '1';
@@ -128,7 +127,7 @@ export default async function AdminAppLayout({ children }: { children: React.Rea
     const own = !(sec.key === 'nav.sec.customers' && head?.href !== '/staff/accounts');
     return head ? [{ ...head, label: sec.key && own ? t(sec.key) : head.label, icon: own ? sec.icon : head.icon, items: rest }] : [];
   });
-  const roleNames = [...new Set(s.actor.roles.map((r) => ROLE_NAMES[r.role]?.[lang] ?? r.role))];
+  const roleNames = [...new Set(s.actor.roles.map((r) => ROLE_NAMES[r.role] ?? r.role))];
   const initials = s.staff.name.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
 
   return (
@@ -138,7 +137,7 @@ export default async function AdminAppLayout({ children }: { children: React.Rea
       path={path}
       initialCollapsed={collapsed}
       user={{ name: s.staff.name, initials, role: roleNames.join(', ') || s.staff.code, unread }}
-      labels={{ notifications: t('nav.notifications'), website: t('nav.website'), signOut: t('auth.sign_out'), language: t('lang.switch_long'), menu: t('nav.menu'), collapse: t('nav.collapse'), close: tr('Close'), nav: tr('Back office'), home: tr('Mr. Loriku back office'), newCount: tr('{n} new'), unreadCount: tr('{n} unread'), skip: tr('Skip to content'), signOutTitle: tr('Sign out?'), signOutBody: tr('You will need your password and code to sign back in.'), cancel: tr('Cancel') }}
+      labels={{ notifications: t('nav.notifications'), website: t('nav.website'), signOut: t('auth.sign_out'), menu: t('nav.menu'), collapse: t('nav.collapse'), close: tr('Close'), nav: tr('Back office'), home: tr('Mr. Loriku back office'), newCount: tr('{n} new'), unreadCount: tr('{n} unread'), skip: tr('Skip to content'), signOutTitle: tr('Sign out?'), signOutBody: tr('You will need your password and code to sign back in.'), cancel: tr('Cancel') }}
       signOut={signOutAction}
     >
       {children}

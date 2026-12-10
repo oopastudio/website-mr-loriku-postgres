@@ -60,7 +60,7 @@ export default async function TendersPage({ searchParams }: { searchParams: Prom
                   <td>{t.issuerId ? issuerName.get(t.issuerId) : <span className="adm-muted">—</span>}</td>
                   <td>{names.get(t.salesOfficerId)}{t.backupId && <div className="adm-sub">{tr('Backup: {name}', { name: names.get(t.backupId) ?? '' })}</div>}</td>
                   <td style={{ whiteSpace: 'nowrap' }}>
-                    {fmtDate(t.deadline, tr.lang)}
+                    {fmtDate(t.deadline)}
                     {open && days < 0 && <div><span className="adm-pill bad">{tr('Deadline passed')}</span></div>}
                     {open && days >= 0 && days <= 3 && <div><span className="adm-pill warn">{days === 0 ? tr('Due today') : days === 1 ? tr('{n} day left', { n: 1 }) : tr('{n} days left', { n: days })}</span></div>}
                   </td>

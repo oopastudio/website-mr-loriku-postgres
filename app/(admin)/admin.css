@@ -808,3 +808,51 @@ a.adm-stat-card:hover { border-color: var(--line-ctl); }
 .adm-set-help { display: grid; gap: var(--s1); margin-top: var(--s2); font-weight: 400; }
 .adm-table td.adm-when { white-space: normal; }
 .adm-table td.adm-when .adm-sub { max-width: 200px; }
+
+/* Shopify-style lists (Orders, Products; 10 Dec 2026): a "today" strip, then compact one-line rows */
+.adm-strip { display: flex; align-items: stretch; flex-wrap: wrap; gap: 0; margin-bottom: var(--s4); background: var(--surface-1); border: 1px solid var(--line); border-radius: var(--r-card); overflow: hidden; }
+.adm-strip > * { padding: var(--s3) var(--s5); border-right: 1px solid var(--line); }
+.adm-strip > :last-child { border-right: 0; }
+.adm-strip .adm-strip-when { display: flex; align-items: center; font-weight: 700; color: var(--ink-2); font-size: var(--t-small); }
+.adm-strip div span { display: block; font-size: var(--t-small); color: var(--ink-2); }
+.adm-strip div b { font-size: var(--t-h3, 20px); font-variant-numeric: tabular-nums; }
+.adm-table.adm-list td { padding-block: var(--s2); white-space: nowrap; vertical-align: middle; }
+.adm-table.adm-list td a { font-weight: 700; }
+.adm-table.adm-list tbody tr:hover td { background: var(--hover); }
+.adm-table.adm-list tr.adm-voided td { color: var(--ink-2); }
+.adm-pill.dot { padding-left: 20px; background-image: radial-gradient(circle at 11px 50%, currentColor 3.5px, transparent 4px); } /* a dot, not ::before, so ::first-letter still capitalises */
+.adm-table.adm-list td.adm-wrap { white-space: normal; min-width: 240px; }
+.adm-table.adm-list th, .adm-table.adm-list td { padding-inline: var(--s3); }
+.adm-table.adm-list td.adm-clip { max-width: 200px; overflow: hidden; text-overflow: ellipsis; }
+/* When a window is too narrow and the list scrolls sideways, the first column stays put (like Shopify) */
+.adm-table.adm-list th:first-child, .adm-table.adm-list td:first-child { position: sticky; left: 0; z-index: 1; background: var(--surface-1); }
+.adm-table.adm-list th:first-child { z-index: 2; background: var(--surface-2); }
+.adm-table.adm-list tbody tr:hover td:first-child { background: var(--hover); }
+.adm-strip > div { flex: 1 1 0; min-width: 140px; } /* the figures share the width evenly */
+/* Period picker in the strip (Today / Last 7 days / Last 30 days), like Shopify's */
+.adm-strip { overflow: visible; }
+.adm-period { position: relative; display: flex; padding: 0; }
+.adm-period > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: var(--s2); padding: var(--s3) var(--s5); border-radius: var(--r-card) 0 0 var(--r-card); }
+.adm-period > summary::-webkit-details-marker { display: none; }
+.adm-period > summary:hover, .adm-period[open] > summary { background: var(--hover); }
+.adm-period-menu { position: absolute; top: calc(100% + 4px); left: 0; z-index: 20; min-width: 300px; padding: var(--s1); background: var(--surface-1); border: 1px solid var(--line); border-radius: var(--r-menu); box-shadow: 0 8px 24px rgba(0, 0, 0, .12); display: grid; gap: 2px; }
+.adm-period-menu a { display: grid; grid-template-columns: 16px 1fr; column-gap: var(--s3); padding: var(--s2) var(--s3); border-radius: var(--r-item); color: var(--ink); text-decoration: none; }
+.adm-period-menu a::before { content: ''; grid-row: span 2; align-self: start; margin-top: 3px; width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid var(--ink-2); box-sizing: border-box; }
+.adm-period-menu a.on::before { border: 4.5px solid var(--ink); }
+.adm-period-menu a:hover { background: var(--hover); }
+.adm-period-menu a span { font-size: var(--t-small); color: var(--ink-2); }
+.adm-strip div small { margin-left: var(--s2); font-size: var(--t-small); font-weight: 700; }
+.adm-strip div small.up { color: var(--ok); }
+.adm-strip div small.down { color: var(--bad); }
+.adm-strip .adm-period-menu a b { font-size: var(--t-body); font-weight: 600; }
+.adm-table.adm-list td.adm-prod-name { white-space: nowrap; } /* one line, like Shopify: name then the variants toggle */
+.adm-table.adm-list td.adm-prod-name label.adm-expand { margin: 0 0 0 var(--s2); min-height: 0; vertical-align: middle; }
+/* Chosen logo shows under the button, with an × to clear it */
+.ml-logo-up__preview { position: relative; align-self: flex-start; }
+.ml-logo-up__preview img { display: block; width: 96px; height: 96px; object-fit: contain; padding: 6px; border: 1px solid #e6e6e6; border-radius: 8px; background: #fafafa; }
+.ml-logo-up__clear { position: absolute; top: -10px; right: -10px; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 1px solid #111; border-radius: 50%; background: #fff; color: #111; cursor: pointer; }
+.ml-logo-up__clear:hover { background: #111; color: #fff; }
+.adm-form .ml-logo-up__file { display: flex; flex-direction: column; gap: 12px; }
+.ml-logo-up__name { max-width: 240px; margin: 8px 0 0; overflow: hidden; color: #555; font-size: 0.8125rem; white-space: nowrap; text-overflow: ellipsis; }
+.ml-logo-up input[type="file"][hidden] { display: none; }
+.ml-logo-up__clear { left: 82px; right: auto; }

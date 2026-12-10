@@ -62,8 +62,8 @@ async function main() {
 
     // Roles, then the matrix re-synced for each role
     for (const key of ROLES) {
-      await tx.insert(roles).values({ organisationId, key, nameEn: ROLE_NAMES[key].en, nameTet: ROLE_NAMES[key].tet })
-        .onDuplicateKeyUpdate({ set: { nameEn: ROLE_NAMES[key].en, nameTet: ROLE_NAMES[key].tet } });
+      await tx.insert(roles).values({ organisationId, key, nameEn: ROLE_NAMES[key] })
+        .onDuplicateKeyUpdate({ set: { nameEn: ROLE_NAMES[key] } });
     }
     const roleRows = await tx.select().from(roles).where(and(eq(roles.organisationId, organisationId), inArray(roles.key, [...ROLES])));
     const roleId = new Map(roleRows.map((r) => [r.key as RoleKey, r.id]));
@@ -83,12 +83,12 @@ async function main() {
     const idByPath = new Map<string, number>();
     for (const n of categoryTree()) {
       const parentId = n.parentPath ? idByPath.get(n.parentPath)! : null;
-      await tx.insert(categories).values({ organisationId, parentId, code: n.code, path: n.path, depth: n.depth, nameEn: n.nameEn, nameTet: n.nameTet, position: n.position, stockTracked: n.stockTracked, expiryRequired: n.expiryRequired }).onDuplicateKeyUpdate({ set: { path: sql`${categories.path}` } });
+      await tx.insert(categories).values({ organisationId, parentId, code: n.code, path: n.path, depth: n.depth, nameEn: n.nameEn, position: n.position, stockTracked: n.stockTracked, expiryRequired: n.expiryRequired }).onDuplicateKeyUpdate({ set: { path: sql`${categories.path}` } });
       const [row] = await tx.select({ id: categories.id }).from(categories).where(and(eq(categories.organisationId, organisationId), eq(categories.path, n.path)));
       idByPath.set(n.path, row.id);
     }
     for (const a of ATTRIBUTES) {
-      await tx.insert(attributeDefinitions).values({ organisationId, code: a.code, nameEn: a.nameEn, nameTet: a.nameTet, type: a.type, allowedValues: a.values ?? null, variantAxis: a.variantAxis }).onDuplicateKeyUpdate({ set: { code: sql`${attributeDefinitions.code}` } });
+      await tx.insert(attributeDefinitions).values({ organisationId, code: a.code, nameEn: a.nameEn, type: a.type, allowedValues: a.values ?? null, variantAxis: a.variantAxis }).onDuplicateKeyUpdate({ set: { code: sql`${attributeDefinitions.code}` } });
       const [row] = await tx.select({ id: attributeDefinitions.id }).from(attributeDefinitions).where(and(eq(attributeDefinitions.organisationId, organisationId), eq(attributeDefinitions.code, a.code)));
       for (const path of a.categories) if (idByPath.has(path)) await tx.insert(categoryAttributes).values({ organisationId, categoryId: idByPath.get(path)!, attributeId: row.id }).onDuplicateKeyUpdate({ set: { categoryId: sql`${categoryAttributes.categoryId}` } });
     }
@@ -127,7 +127,7 @@ async function main() {
         }
         const { number: code } = await allocate(tx, organisationId, 'staff');
         const [s] = await tx.insert(staff).values({
-          organisationId, code, name: t.name, email: t.email, language: 'en',
+          organisationId, code, name: t.name, email: t.email,
           passwordHash: await hashSecret(t.password), ...(await pinFields(t.pin, organisationId)),
           totpSecret: encrypt(newTotpSecret()), totpEnabledAt: new Date(),
         }).$returningId();

@@ -1,10 +1,5 @@
-// Translation scaffolding (brief M1: i18n). Tetun is the default language (brief A7), English one tap away.
-// Every user-facing string in the back office goes through t(); add a key to both dictionaries.
-// The Tetun strings are first drafts and need a check by a Tetun speaker before launch (NOTES.md).
-
-export const LANGS = ['tet', 'en'] as const;
-export type Lang = (typeof LANGS)[number];
-export const DEFAULT_LANG: Lang = 'en'; // English only (Han, 4 Dec 2026)
+// Fixed labels for the back-office navigation and the sign-in screens, by key: t('nav.orders').
+// English only; a second language can be added later as another dictionary keyed the same way.
 
 const en = {
   'nav.dashboard': 'Home',
@@ -30,7 +25,7 @@ const en = {
   'nav.bills': 'Supplier bills',
   'nav.returns': 'Returns to supplier',
   'nav.customer_returns': 'Customer returns',
-  'nav.quotes': 'Quotes',
+  'nav.quotes': 'Drafts',
   'nav.promotions': 'Promotions',
   'nav.special_prices': 'Special prices',
   'nav.dockets': 'Delivery dockets',
@@ -84,96 +79,9 @@ const en = {
   'common.save': 'Save',
   'common.saved': 'Saved.',
   'common.not_allowed': 'Your role doesn’t allow that.',
-  'lang.switch': 'Tetun',
-  'lang.switch_long': 'Switch to Tetun',
 } as const;
 
 export type Key = keyof typeof en;
 
-const tet: Record<Key, string> = {
-  'nav.dashboard': 'Uma',
-  'nav.sec.orders': 'Orden',
-  'nav.sec.products': 'Produtu',
-  'nav.sec.customers': 'Kliente',
-  'nav.sec.discounts': 'Deskontu',
-  'nav.sec.analytics': 'Analítika',
-  'nav.sec.staff': 'Funsionáriu',
-  'nav.staff': 'Funsionáriu',
-  'nav.roles': 'Knaar no permisaun',
-  'nav.devices': 'Ekipamentu',
-  'nav.outbox': 'Caixa saída',
-  'nav.settings': 'Konfigurasaun',
-  'nav.audit': 'Rejistu auditoria',
-  'nav.website': 'Haree website',
-  'nav.sec.finance': 'Finansas',
-  'nav.reports': 'Relatóriu',
-  'nav.bank': 'Transferénsia banku',
-  'nav.periods': 'Taka fulan',
-  'nav.suppliers': 'Fornesedór',
-  'nav.purchase_orders': 'Orden sosa',
-  'nav.bills': 'Fatura fornesedór',
-  'nav.returns': 'Fila ba fornesedór',
-  'nav.customer_returns': 'Fila husi kliente',
-  'nav.quotes': 'Orsamentu',
-  'nav.promotions': 'Promosaun',
-  'nav.special_prices': 'Presu espesiál',
-  'nav.dockets': 'Dokumentu entrega',
-  'nav.customisation': 'Personalizasaun',
-  'nav.tenders': 'Konkursu',
-  'nav.shipments': 'Karga',
-  'nav.fulfilment': 'Foti no entrega',
-  'nav.transfers': 'Transferénsia stok',
-  'nav.replenishment': 'Hatama stok',
-  'nav.reorder': 'Sujestaun atu orden fali',
-  'nav.accounting': 'Sinkronizasaun Xero',
-  'nav.insights': 'Analiza',
-  'nav.accounts': 'Konta kliente',
-  'nav.rates': 'Taxa kámbiu',
-  'nav.export': 'Esporta kontabilidade',
-  'nav.approvals': 'Aprovasaun',
-  'nav.notifications': 'Notifikasaun',
-  'nav.orders': 'Orden',
-  'nav.cash': 'Sesaun osan',
-  'nav.products': 'Produtu',
-  'nav.categories': 'Kategoria',
-  'nav.stock': 'Inventáriu',
-  'nav.counts': 'Konta stok',
-  'nav.ledger': 'Istória stok',
-  'nav.menu': 'Menu',
-  'nav.collapse': 'Hamenus menu sorin',
-  'dash.welcome': 'Bemvindu',
-  'dash.subtitle': 'Númeru sira hatudu de’it informasaun ne’ebé rejistu ona iha sistema.',
-  'dash.people': 'Ema no asesu',
-  'dash.system': 'Sistema',
-  'dash.activity': 'Atividade foin lalais',
-  'auth.sign_in': 'Tama',
-  'auth.sign_out': 'Sai',
-  'auth.email': 'Email',
-  'auth.password': 'Liafuan-xave',
-  'auth.code': 'Kódigu númeru neen',
-  'auth.verify': 'Verifika',
-  'auth.sign_in_help': 'Ba funsionáriu Mr. Loriku. Uza ita-nia email serbisu.',
-  'auth.show': 'Hatudu',
-  'auth.hide': 'Subar',
-  'auth.use_other_account': 'Tama ho konta seluk',
-  'auth.back_to_site': 'Fila ba website',
-  'auth.staff_only': 'Funsionáriu de’it. Kliente sira tama iha website.',
-  'auth.invalid': 'Email no liafuan-xave la loos.',
-  'auth.locked': 'Koko barak liu ona. Koko fali iha minutu 15.',
-  'auth.code_invalid': 'Kódigu la loos. Haree fali ita-nia aplikasaun autentikadór.',
-  'auth.enroll_title': 'Prepara tama ho pasu rua',
-  'auth.enroll_help': 'Eskaneia kódigu ida-ne’e ho aplikasaun autentikadór, depois hatama kódigu númeru neen ne’ebé nia hatudu.',
-  'auth.verify_title': 'Verifikasaun pasu rua',
-  'auth.verify_help': 'Hatama kódigu númeru neen husi ita-nia aplikasaun autentikadór.',
-  'common.save': 'Rai',
-  'common.saved': 'Rai ona.',
-  'common.not_allowed': 'Ita-nia knaar la permite ida-ne’e.',
-  'lang.switch': 'English',
-  'lang.switch_long': 'Muda ba English',
-};
-
-const DICTS: Record<Lang, Record<Key, string>> = { en, tet };
-
-export const isLang = (v: unknown): v is Lang => LANGS.includes(v as Lang);
-export const t = (lang: Lang, key: Key) => { void DICTS; void lang; return en[key]; }; // English only (Han, 4 Dec 2026)
-export const translator = (lang: Lang) => (key: Key) => t(lang, key);
+export const t = (key: Key) => en[key];
+export const translator = () => t;

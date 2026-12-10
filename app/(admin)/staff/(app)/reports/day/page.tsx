@@ -5,7 +5,6 @@ import { withOrg } from '@/lib/db/client';
 import { daySummary } from '@/modules/reporting/service';
 import { NotAllowed } from '../../NotAllowed';
 import { reportAccess } from '../access';
-import { fmtDay } from '../../data';
 import { statusLabel } from '../../labels';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -33,7 +32,7 @@ export default async function DayPage({ searchParams }: { searchParams: Promise<
         <h1 style={{ margin: 0 }}>{tr('End of day')}</h1>
         <form className="adm-row"><input type="date" name="date" defaultValue={day} aria-label={tr('Day')} /><button className="adm-btn ghost small">{tr('Show')}</button></form>
       </div>
-      <p className="adm-muted">{tr.lang === 'tet' ? fmtDay(day, tr.lang) : new Date(`${day}T00:00:00Z`).toLocaleDateString('en-AU', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })}. {tr('Sent to the Owner each evening at closing time.')}</p>
+      <p className="adm-muted">{new Date(`${day}T00:00:00Z`).toLocaleDateString('en-AU', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })}. {tr('Sent to the Owner each evening at closing time.')}</p>
       <div className="adm-stats" style={{ marginBottom: 24 }}>
         {card(tr('Sales'), money(d.sales.total), `${d.sales.orders === 1 ? tr('{n} sale', { n: d.sales.orders }) : tr('{n} sales', { n: d.sales.orders })} · ${tr('net {amount}', { amount: money(d.sales.net) })}`)}
         {card(tr('Discounts'), money(d.sales.discounts))}

@@ -15,7 +15,6 @@ import { staffTr } from '@/lib/i18n/server';
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await staffTr())('Closing months') };
 }
-const TET_MONTHS = ['Janeiru', 'Fevereiru', 'Marsu', 'Abríl', 'Maiu', 'Juñu', 'Jullu', 'Agostu', 'Setembru', 'Outubru', 'Novembru', 'Dezembru'];
 
 export default async function PeriodsPage({ searchParams }: { searchParams: Promise<Awaited<FlashParams> & { confirm?: string }> }) {
   const s = await requireStaff();
@@ -30,7 +29,7 @@ export default async function PeriodsPage({ searchParams }: { searchParams: Prom
   const months = [...recent, ...[...new Set([...older, ...oldLocked])].sort().reverse()];
   const owner = s.actor.roles.some((r) => r.role === 'owner');
   const tr = await staffTr();
-  const label = (p: string) => tr.lang === 'tet' ? `${TET_MONTHS[Number(p.slice(5, 7)) - 1]} ${p.slice(0, 4)}` : new Date(`${p}-01T00:00:00Z`).toLocaleDateString('en-AU', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+  const label = (p: string) => new Date(`${p}-01T00:00:00Z`).toLocaleDateString('en-AU', { month: 'long', year: 'numeric', timeZone: 'UTC' });
   // Closing a month is one click that only the Owner can undo, so it asks first and lists the till sessions opened
   // in or before that month that are still open (QA loop 2026-12-03, B5-9)
   const sp = await searchParams;
@@ -54,7 +53,7 @@ export default async function PeriodsPage({ searchParams }: { searchParams: Prom
           {openSessions.length ? (
             <>
               <p className="adm-sub">{tr('These till sessions opened in or before this month are still open. Close them at the till first, or close the month anyway.')}</p>
-              <ul>{openSessions.map((o) => <li key={o.number}>{o.number} · {o.till} · {fmtDate(o.openedAt, tr.lang)}</li>)}</ul>
+              <ul>{openSessions.map((o) => <li key={o.number}>{o.number} · {o.till} · {fmtDate(o.openedAt)}</li>)}</ul>
             </>
           ) : <p className="adm-sub">{tr('No till sessions from this month are still open.')}</p>}
           <div className="adm-row">
@@ -73,7 +72,7 @@ export default async function PeriodsPage({ searchParams }: { searchParams: Prom
               return (
                 <tr key={p} className="adm-mid">
                   <td>{label(p)}</td>
-                  <td>{closed ? <><span className="adm-pill ok">{tr('Closed')}</span> <span className="adm-sub">{fmtDate(r!.closedAt, tr.lang)}</span></> : r?.status === 'reopened' ? <><span className="adm-pill warn">{tr('Reopened')}</span> <span className="adm-sub">{r.reopenReason}</span></> : <span className="adm-pill">{tr('Open')}</span>}</td>
+                  <td>{closed ? <><span className="adm-pill ok">{tr('Closed')}</span> <span className="adm-sub">{fmtDate(r!.closedAt)}</span></> : r?.status === 'reopened' ? <><span className="adm-pill warn">{tr('Reopened')}</span> <span className="adm-sub">{r.reopenReason}</span></> : <span className="adm-pill">{tr('Open')}</span>}</td>
                   <td style={{ textAlign: 'right' }}>
                     {!closed && <a className="adm-btn" href={`/staff/finance/periods?confirm=${p}`} aria-label={tr('Close {month}', { month: label(p) })}>{tr('Close month')}</a>}
                     {closed && owner && (

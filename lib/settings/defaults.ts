@@ -9,7 +9,6 @@ export type SettingDef =
   | { type: 'list'; label: string; help?: string; default: string[] };
 
 export const SETTINGS = {
-  default_language: { type: 'text', label: 'Default website language', default: 'tet', options: ['tet', 'en'] },
   base_currency: { type: 'text', label: 'Base currency', default: 'USD', options: ['USD'] },
   sales_tax_rate_percent: { type: 'number', label: 'Sales tax rate (%)', help: 'Shown on receipts only when above 0.', default: 0, min: 0, max: 100, decimal: true },
   tenders: { type: 'list', label: 'Payment methods', help: 'Comma separated. Mobile wallets are added as named payment methods.', default: ['cash', 'bank_transfer', 'store_credit'] },

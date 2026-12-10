@@ -67,7 +67,7 @@ export default async function InsightsPage({ searchParams }: { searchParams: Pro
   return (
     <>
       <h1>{tr('Insights')}</h1>
-      <p className="adm-muted">{tr('{from} to {to}, compared with the {n} days before. Complete days only; today joins tomorrow.', { from: fmtDay(from, tr.lang), to: fmtDay(to, tr.lang), n: days })}</p>
+      <p className="adm-muted">{tr('{from} to {to}, compared with the {n} days before. Complete days only; today joins tomorrow.', { from: fmtDay(from), to: fmtDay(to), n: days })}</p>
       <form className="adm-filters">
         <select name="period" defaultValue={period} aria-label={tr('Period')}>{Object.entries(PERIODS).map(([k, v]) => <option key={k} value={k}>{tr.msg(v)}</option>)}</select>
         <select name="location" defaultValue={locationId ?? ''} aria-label={tr('Location')}>
@@ -150,7 +150,7 @@ export default async function InsightsPage({ searchParams }: { searchParams: Pro
             <thead><tr><th>{tr('Item')}</th><th className="adm-num">{tr('On hand')}</th><th className="adm-num">{tr('Value at cost')}</th><th>{tr('Last sold')}</th></tr></thead>
             <tbody>
               {data.slow.map((x, i) => (
-                <tr key={i}><td>{x.title}<div className="adm-sub">{x.variant}{x.sku ? ` · ${x.sku}` : ''}</div></td><td className="adm-num">{x.on_hand}</td><td className="adm-num">{money(x.value)}</td><td>{x.last_sold ? fmtDay(x.last_sold, tr.lang) : <span className="adm-muted">{tr('Never')}</span>}</td></tr>
+                <tr key={i}><td>{x.title}<div className="adm-sub">{x.variant}{x.sku ? ` · ${x.sku}` : ''}</div></td><td className="adm-num">{x.on_hand}</td><td className="adm-num">{money(x.value)}</td><td>{x.last_sold ? fmtDay(x.last_sold) : <span className="adm-muted">{tr('Never')}</span>}</td></tr>
               ))}
               {!data.slow.length && <EmptyRows cols={4}>{tr('Everything in stock has sold recently.')}</EmptyRows>}
             </tbody>

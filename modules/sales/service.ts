@@ -109,7 +109,7 @@ export async function unlockWithPin(ctx: TillContext, pin: string, ip?: string |
     if (!good) return { ok: false as const, reason: 'invalid' as const };
     const actor = await loadActor(tx, s);
     // A signed token for this staff member on this device: online work carries it (29 Nov test, R2-H7)
-    return { ok: true as const, staff: { id: s.id, name: s.name, code: s.code, language: s.language }, permissions: tillPermissions(actor, ctx.till.locationId), token: signStaffToken(ctx, s.id) };
+    return { ok: true as const, staff: { id: s.id, name: s.name, code: s.code }, permissions: tillPermissions(actor, ctx.till.locationId), token: signStaffToken(ctx, s.id) };
   }, ctx.organisationId);
 }
 
@@ -124,7 +124,7 @@ export async function bootstrap(ctx: TillContext) {
       }).from(variants).innerJoin(products, eq(products.id, variants.productId)).leftJoin(stockItems, eq(stockItems.variantId, variants.id))
         .leftJoin(stockLevels, and(eq(stockLevels.stockItemId, stockItems.id), eq(stockLevels.locationId, ctx.till.locationId)))
         .where(eq(products.status, 'active')).orderBy(asc(products.title), asc(variants.position)),
-      tx.select({ id: staff.id, name: staff.name, code: staff.code, language: staff.language, pinOffline: staff.pinOffline }).from(staff).where(eq(staff.status, 'active')),
+      tx.select({ id: staff.id, name: staff.name, code: staff.code, pinOffline: staff.pinOffline }).from(staff).where(eq(staff.status, 'active')),
       tx.select().from(cashSessions).where(and(eq(cashSessions.tillId, ctx.till.id), eq(cashSessions.status, 'open'))).limit(1),
     ]);
     // Each staff member's till permissions, so the till can decide offline what needs approval

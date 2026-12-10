@@ -50,7 +50,7 @@ export default async function TransfersPage({ searchParams }: { searchParams: Pr
                 <td>{loc.get(t.originId ?? 0)}</td>
                 <td>{loc.get(t.destinationId ?? 0)}</td>
                 <td className="adm-wrap">{t.note}</td>
-                <td>{fmtDate(t.createdAt, tr.lang)}</td>
+                <td>{fmtDate(t.createdAt)}</td>
                 <td><span className={`adm-pill ${TR_PILL[t.status] ?? ''}`}>{tr.msg(label(t.status))}</span></td>
               </tr>
             ))}

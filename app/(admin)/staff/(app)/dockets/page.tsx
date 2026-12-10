@@ -56,7 +56,7 @@ export default async function DocketsPage({ searchParams }: { searchParams: Prom
                 <td>{company ?? customer ?? fmtPhone(phone)}{company && customer && <div className="adm-sub">{customer}</div>}</td>
                 <td style={{ whiteSpace: 'pre-line' }}>{d.deliveryAddress ?? <span className="adm-muted">{tr('No address')}</span>}</td>
                 <td className="adm-num">{d.packages}</td>
-                <td style={{ whiteSpace: 'nowrap' }}>{fmtDate(d.createdAt, tr.lang)}{d.dispatchedAt && <div className="adm-sub">{tr('out {when}', { when: fmtDate(d.dispatchedAt, tr.lang) })}</div>}</td>
+                <td style={{ whiteSpace: 'nowrap' }}>{fmtDate(d.createdAt)}{d.dispatchedAt && <div className="adm-sub">{tr('out {when}', { when: fmtDate(d.dispatchedAt) })}</div>}</td>
                 <td><span className={`adm-pill ${DOCKET_PILL[d.status] ?? ''}`}>{DOCKET_STATUS[d.status] ? tr.msg(DOCKET_STATUS[d.status]) : d.status}</span>{d.receivedByName && <div className="adm-sub">{tr('Signed by {name}', { name: d.receivedByName })}</div>}</td>
               </tr>
             ))}

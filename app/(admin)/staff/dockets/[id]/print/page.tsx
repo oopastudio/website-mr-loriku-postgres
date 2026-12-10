@@ -15,9 +15,7 @@ export async function generateMetadata(): Promise<Metadata> { return { title: (a
 const money = (c: number) => `$${(c / 100).toFixed(2)}`;
 
 // A printable delivery docket, A4 portrait. Outside the back-office shell so only the docket prints.
-// Prices show only when the company's account asks for them. The docket goes to the customer, so its body
-// is in the order's language (Tetun unless the customer chose English); the toolbar follows the staff
-// member's language (29 Nov test, R2-L7).
+// Prices show only when the company's account asks for them.
 export default async function PrintDocketPage({ params }: { params: Promise<{ id: string }> }) {
   const s = await requireStaff();
   if (!can(s.actor, 'order.pick_pack_dispatch') && !can(s.actor, 'delivery.record')) notFound();
@@ -32,8 +30,8 @@ export default async function PrintDocketPage({ params }: { params: Promise<{ id
   if (!data) notFound();
   const { docket: d, order: o, company, showPrices, from } = data;
   const tr = await staffTr();
-  const dt = makeTr(o.language === 'en' ? 'en' : 'tet'); // the customer's language, for the docket body
-  const day = (d: Date | null | undefined) => (d ? d.toLocaleDateString(dt.lang === 'en' ? 'en-AU' : 'pt-PT', { timeZone: 'Asia/Dili', dateStyle: 'medium' }) : '');
+  const dt = makeTr(); // the docket body, which goes to the customer
+  const day = (d: Date | null | undefined) => (d ? d.toLocaleDateString('en-AU', { timeZone: 'Asia/Dili', dateStyle: 'medium' }) : '');
   const total = data.lines.reduce((n, { dl, l }) => n + Math.round((l.totalCents * dl.quantity) / l.quantity), 0);
 
   return (

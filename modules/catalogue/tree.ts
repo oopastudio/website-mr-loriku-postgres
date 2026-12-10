@@ -1,11 +1,10 @@
 // The category tree and attribute definitions from spec section 2, as seed data. The tree is read from
 // the storefront's own catalogue list (components/layout/catalogue.ts), so the menu and the back office
 // agree. Codes the spec doesn't give are derived from the name once and then fixed in the database.
-// Tetun names start equal to the English ones and are flagged for translation (NOTES.md).
 
 import { catalogue } from '@/components/layout/catalogue';
 
-export type TreeNode = { path: string; code: string; depth: number; nameEn: string; nameTet: string; position: number; parentPath: string | null; collectionHandles: string[]; stockTracked: boolean; expiryRequired: boolean };
+export type TreeNode = { path: string; code: string; depth: number; nameEn: string; position: number; parentPath: string | null; collectionHandles: string[]; stockTracked: boolean; expiryRequired: boolean };
 
 // Categories whose items expire, so every lot needs an expiry date (spec section 12)
 const EXPIRY = new Set(['PPE-RSP', 'SAF-FAD', 'SAF-FIR', 'PPE-HED']);
@@ -28,39 +27,39 @@ export function categoryTree(): TreeNode[] {
     const topCode = top.code || codeFor(top.title, topCodes);
     topCodes.add(topCode);
     const srv = topCode === 'SRV';
-    out.push({ path: topCode, code: topCode, depth: 1, nameEn: top.title, nameTet: top.title, position: i, parentPath: null, collectionHandles: [], stockTracked: !srv, expiryRequired: false });
+    out.push({ path: topCode, code: topCode, depth: 1, nameEn: top.title, position: i, parentPath: null, collectionHandles: [], stockTracked: !srv, expiryRequired: false });
     const groupCodes = new Set<string>();
     top.groups.forEach((g, j) => {
       const gCode = g.code || codeFor(g.title, groupCodes);
       groupCodes.add(gCode);
       const gPath = `${topCode}-${gCode}`;
       const own = handleOf(g.link);
-      out.push({ path: gPath, code: gCode, depth: 2, nameEn: g.title, nameTet: g.title, position: j, parentPath: topCode, collectionHandles: g.links.length ? [] : own ? [own] : [], stockTracked: !srv, expiryRequired: EXPIRY.has(gPath) });
+      out.push({ path: gPath, code: gCode, depth: 2, nameEn: g.title, position: j, parentPath: topCode, collectionHandles: g.links.length ? [] : own ? [own] : [], stockTracked: !srv, expiryRequired: EXPIRY.has(gPath) });
       const leafCodes = new Set<string>();
       g.links.forEach((l, k) => {
         const lCode = codeFor(l.title, leafCodes);
         const h = handleOf(l.link);
-        out.push({ path: `${gPath}-${lCode}`, code: lCode, depth: 3, nameEn: l.title, nameTet: l.title, position: k, parentPath: gPath, collectionHandles: h ? [h] : [], stockTracked: !srv, expiryRequired: EXPIRY.has(gPath) });
+        out.push({ path: `${gPath}-${lCode}`, code: lCode, depth: 3, nameEn: l.title, position: k, parentPath: gPath, collectionHandles: h ? [h] : [], stockTracked: !srv, expiryRequired: EXPIRY.has(gPath) });
       });
     });
   });
   return out;
 }
 
-type Val = { code: string; en: string; tet: string };
-const v = (...xs: string[]): Val[] => xs.map((x) => ({ code: x.toLowerCase().replace(/[^a-z0-9]+/g, '_'), en: x, tet: x }));
+type Val = { code: string; en: string };
+const v = (...xs: string[]): Val[] => xs.map((x) => ({ code: x.toLowerCase().replace(/[^a-z0-9]+/g, '_'), en: x }));
 
-export const ATTRIBUTES: { code: string; nameEn: string; nameTet: string; type: 'list' | 'text' | 'boolean'; values?: Val[]; variantAxis: boolean; categories: string[] }[] = [
-  { code: 'size', nameEn: 'Size', nameTet: 'Medida', type: 'list', variantAxis: true, categories: ['WRK', 'UNI', 'PPE-HND', 'PPE-FOT', 'PPE-BOD', 'ACC'],
+export const ATTRIBUTES: { code: string; nameEn: string; type: 'list' | 'text' | 'boolean'; values?: Val[]; variantAxis: boolean; categories: string[] }[] = [
+  { code: 'size', nameEn: 'Size', type: 'list', variantAxis: true, categories: ['WRK', 'UNI', 'PPE-HND', 'PPE-FOT', 'PPE-BOD', 'ACC'],
     values: v('XS', 'S', 'M', 'L', 'XL', '2XL', '3XL', '4XL', '5XL', 'W28', 'W30', 'W32', 'W34', 'W36', 'W38', 'W40', 'K4', 'K6', 'K8', 'K10', 'K12', 'K14', 'K16', 'EU38', 'EU39', 'EU40', 'EU41', 'EU42', 'EU43', 'EU44', 'EU45', 'EU46', 'EU47', 'OS') },
-  { code: 'colour', nameEn: 'Colour', nameTet: 'Kór', type: 'list', variantAxis: true, categories: ['WRK', 'UNI', 'PPE', 'ACC'],
-    values: [['BLK', 'Black', 'Metan'], ['WHT', 'White', 'Mutin'], ['NVY', 'Navy', 'Azúl-marina'], ['GRY', 'Grey', 'Sinzentu'], ['ORG', 'Hi-vis orange', 'Laranja hi-vis'], ['YEL', 'Hi-vis yellow', 'Kinur hi-vis'], ['RED', 'Red', 'Mean'], ['BLU', 'Blue', 'Azúl'], ['GRN', 'Green', 'Matak'], ['KHK', 'Khaki', 'Kaki']].map(([code, en, tet]) => ({ code, en, tet })) },
-  { code: 'fit', nameEn: 'Fit', nameTet: 'Modelu', type: 'list', variantAxis: true, categories: ['WRK', 'UNI'], values: v('Men', 'Women', 'Unisex', 'Kids') },
-  { code: 'brand', nameEn: 'Brand', nameTet: 'Marka', type: 'text', variantAxis: false, categories: ['WRK', 'UNI', 'PPE', 'SAF', 'ACC'] },
-  { code: 'material', nameEn: 'Material', nameTet: 'Materiál', type: 'list', variantAxis: false, categories: ['WRK', 'UNI', 'PPE-HND'], values: v('Cotton', 'Poly-cotton', 'Polyester', 'Nitrile', 'Leather', 'Latex', 'PVC') },
-  { code: 'safety_standard', nameEn: 'Safety standard', nameTet: 'Padraun seguransa', type: 'text', variantAxis: false, categories: ['PPE'] },
-  { code: 'protection_rating', nameEn: 'Protection rating', nameTet: 'Nivel protesaun', type: 'text', variantAxis: false, categories: ['PPE'] },
-  { code: 'hi_vis', nameEn: 'Hi-vis', nameTet: 'Hi-vis', type: 'list', variantAxis: false, categories: ['WRK', 'PPE-BOD'], values: v('No', 'Class D', 'Class N', 'Class D/N') },
-  { code: 'customisable', nameEn: 'Customisable', nameTet: 'Bele personaliza', type: 'list', variantAxis: false, categories: ['WRK', 'UNI', 'ACC'], values: v('Embroidery', 'Printing', 'None') },
-  { code: 'pack_size', nameEn: 'Pack size', nameTet: 'Tamañu pakote', type: 'list', variantAxis: true, categories: ['PPE-RSP', 'PPE-EAR', 'PPE-HND', 'SAF-FAD'], values: v('Single', 'Box of 10', 'Box of 50', 'Box of 100', 'Carton') },
+  { code: 'colour', nameEn: 'Colour', type: 'list', variantAxis: true, categories: ['WRK', 'UNI', 'PPE', 'ACC'],
+    values: [['BLK', 'Black'], ['WHT', 'White'], ['NVY', 'Navy'], ['GRY', 'Grey'], ['ORG', 'Hi-vis orange'], ['YEL', 'Hi-vis yellow'], ['RED', 'Red'], ['BLU', 'Blue'], ['GRN', 'Green'], ['KHK', 'Khaki']].map(([code, en]) => ({ code, en })) },
+  { code: 'fit', nameEn: 'Fit', type: 'list', variantAxis: true, categories: ['WRK', 'UNI'], values: v('Men', 'Women', 'Unisex', 'Kids') },
+  { code: 'brand', nameEn: 'Brand', type: 'text', variantAxis: false, categories: ['WRK', 'UNI', 'PPE', 'SAF', 'ACC'] },
+  { code: 'material', nameEn: 'Material', type: 'list', variantAxis: false, categories: ['WRK', 'UNI', 'PPE-HND'], values: v('Cotton', 'Poly-cotton', 'Polyester', 'Nitrile', 'Leather', 'Latex', 'PVC') },
+  { code: 'safety_standard', nameEn: 'Safety standard', type: 'text', variantAxis: false, categories: ['PPE'] },
+  { code: 'protection_rating', nameEn: 'Protection rating', type: 'text', variantAxis: false, categories: ['PPE'] },
+  { code: 'hi_vis', nameEn: 'Hi-vis', type: 'list', variantAxis: false, categories: ['WRK', 'PPE-BOD'], values: v('No', 'Class D', 'Class N', 'Class D/N') },
+  { code: 'customisable', nameEn: 'Customisable', type: 'list', variantAxis: false, categories: ['WRK', 'UNI', 'ACC'], values: v('Embroidery', 'Printing', 'None') },
+  { code: 'pack_size', nameEn: 'Pack size', type: 'list', variantAxis: true, categories: ['PPE-RSP', 'PPE-EAR', 'PPE-HND', 'SAF-FAD'], values: v('Single', 'Box of 10', 'Box of 50', 'Box of 100', 'Carton') },
 ];

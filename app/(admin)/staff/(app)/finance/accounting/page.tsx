@@ -43,7 +43,7 @@ export default async function AccountingSyncPage({ searchParams }: { searchParam
           <div>
             <h2 style={{ margin: 0 }}>{connected ? tr('Connected to {name}', { name: c.tenantName ?? '' }) : c?.status === 'error' ? tr('Needs connecting again') : tr('Not connected')}</h2>
             <div className="adm-sub">
-              {connected ? `${tr('Last sent {when}', { when: fmtDate(c.lastSyncAt, tr.lang) })} · ${c.autoSync ? tr('sends yesterday’s entries every night') : tr('sends only when you press Send now')}` : c?.lastError != null ? tr.msg(c.lastError) : tr('Connect once; after that the worker sends new and changed entries.')}
+              {connected ? `${tr('Last sent {when}', { when: fmtDate(c.lastSyncAt) })} · ${c.autoSync ? tr('sends yesterday’s entries every night') : tr('sends only when you press Send now')}` : c?.lastError != null ? tr.msg(c.lastError) : tr('Connect once; after that the worker sends new and changed entries.')}
             </div>
           </div>
           {owner && configured && !connected && <form action={connectXeroAction}><button className="adm-btn">{tr('Connect to Xero')}</button></form>}
@@ -90,11 +90,11 @@ export default async function AccountingSyncPage({ searchParams }: { searchParam
                 {log.map((l) => (
                   <tr key={l.id}>
                     <td>{l.reference.split(':').slice(1).join(':')}<div className="adm-sub">{statusLabel(tr, l.journal)}</div></td>
-                    <td style={{ whiteSpace: 'nowrap' }}>{fmtDay(l.day, tr.lang)}</td>
+                    <td style={{ whiteSpace: 'nowrap' }}>{fmtDay(l.day)}</td>
                     <td className="adm-num">{money(l.debitCents)}</td>
                     <td><span className={`adm-pill${l.status === 'failed' ? ' bad' : l.status === 'sent' ? ' ok' : ''}`}>{tr.msg(STATUS[l.status] ?? l.status)}</span>{l.lastError && <div className="adm-sub">{tr.msg(l.lastError)}</div>}</td>
                     <td className="adm-num">{l.attempts}</td>
-                    <td style={{ whiteSpace: 'nowrap' }}>{fmtDate(l.updatedAt, tr.lang)}</td>{/* Tetun months (QA loop 2026-12-03, L1 F-20) */}
+                    <td style={{ whiteSpace: 'nowrap' }}>{fmtDate(l.updatedAt)}</td>
                   </tr>
                 ))}
                 {!log.length && <EmptyRows cols={6}>{tr('Nothing sent yet.')}</EmptyRows>}

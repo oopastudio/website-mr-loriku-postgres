@@ -41,8 +41,8 @@ export default async function DevicesPage({ searchParams }: { searchParams: Flas
                 <td>{d.name}</td>
                 <td>{tr.msg(d.type)}{till && <div className="adm-sub">{tr('Till {code}', { code: till })}</div>}</td>
                 <td>{d.locationId ? locCode.get(d.locationId) : tr('All')}</td>
-                <td>{fmtDate(d.registeredAt, tr.lang)}</td>
-                <td>{fmtDate(d.lastSeenAt, tr.lang)}</td>
+                <td>{fmtDate(d.registeredAt)}</td>
+                <td>{fmtDate(d.lastSeenAt)}</td>
                 <td>{d.status === 'active' ? <span className="adm-pill ok">{tr('Active')}</span> : <span className="adm-pill bad">{tr('Revoked')}</span>}</td>
                 <td style={{ textAlign: 'right' }}>
                   {d.status === 'active' && (
@@ -59,7 +59,7 @@ export default async function DevicesPage({ searchParams }: { searchParams: Flas
         </table>
       </div>
       <h2>{tr('Register a device')}</h2>
-      <RegisterDeviceForm lang={tr.lang} locations={locations.map((l) => ({ id: l.id, label: `${l.code} · ${l.name}` }))} />
+      <RegisterDeviceForm locations={locations.map((l) => ({ id: l.id, label: `${l.code} · ${l.name}` }))} />
     </>
   );
 }

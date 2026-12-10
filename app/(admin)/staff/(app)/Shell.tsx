@@ -23,7 +23,7 @@ type Props = {
   initialCollapsed: boolean;
   user: { name: string; initials: string; role: string; unread: number };
   // newCount and unreadCount keep a {n} for the number
-  labels: { notifications: string; website: string; signOut: string; language: string; menu: string; collapse: string; close: string; nav: string; home: string; newCount: string; unreadCount: string; skip: string; signOutTitle: string; signOutBody: string; cancel: string };
+  labels: { notifications: string; website: string; signOut: string; menu: string; collapse: string; close: string; nav: string; home: string; newCount: string; unreadCount: string; skip: string; signOutTitle: string; signOutBody: string; cancel: string };
   signOut: (f: FormData) => void;
   children: React.ReactNode;
 };

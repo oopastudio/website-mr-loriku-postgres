@@ -1,7 +1,7 @@
 import 'server-only';
 import { cache } from 'react';
 import { requireStaff } from '@/lib/auth/staff';
-import { trFor } from './tr';
+import { makeTr } from './tr-core';
 
 /** The signed-in staff member's translator, once per request. */
-export const staffTr = cache(async () => trFor((await requireStaff()).staff.language));
+export const staffTr = cache(async () => { await requireStaff(); return makeTr(); });

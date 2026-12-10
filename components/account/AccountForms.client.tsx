@@ -64,6 +64,7 @@ function Field({
   error,
   hint,
   optional,
+  defaultValue,
 }: {
   name: string;
   label: string;
@@ -72,6 +73,7 @@ function Field({
   error?: string;
   hint?: ReactNode;
   optional?: boolean;
+  defaultValue?: string;
 }) {
   const id = useId();
   const [show, setShow] = useState(false);
@@ -86,6 +88,7 @@ function Field({
         <input
           id={id}
           name={name}
+          defaultValue={defaultValue}
           type={isPassword && show ? 'text' : type}
           autoComplete={autoComplete}
           aria-invalid={error ? true : undefined}
@@ -250,18 +253,23 @@ export function PersonalRegisterForm() {
 
 /** One sign-in for every customer: enter the email, then a password (business and reseller users)
  * or a 6-digit code by email (everyone else). Staff sign in separately at /admin. */
+// Two ways in, one layout (Han, 10 Dec 2026): Email, then Code (Personal) or Password (Business), the same link
+// slot under it, and one Sign in button. Personal: Sign in with no code yet emails one first. Both are the same
+// customer login underneath, so a code works for any account.
 export function SignInForm() {
-  const [step, setStep] = useState<'email' | 'password' | 'code'>('email');
+  const [kind, setKind] = useState<'personal' | 'business'>('personal');
   const [email, setEmail] = useState('');
+  const [sentTo, setSentTo] = useState('');
   const [devCode, setDevCode] = useState('');
   const [errors, setErrors] = useState<Errors>({});
   const [busy, setBusy] = useState(false);
+  const formRef = useRef<HTMLFormElement>(null);
   const post = async (action: string, data: Record<string, unknown>) => {
     setBusy(true);
     setErrors({});
     try {
       const res = await fetch(`/api/account/${action}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
-      return (await res.json()) as { ok: boolean; method?: 'password' | 'code'; email?: string; devCode?: string; errors?: Errors };
+      return (await res.json()) as { ok: boolean; email?: string; devCode?: string; errors?: Errors };
     } catch {
       setErrors({ form: 'Could not reach the server. Check your connection and try again.' });
       return null;
@@ -269,88 +277,78 @@ export function SignInForm() {
       setBusy(false);
     }
   };
-  const codeSent = (out: { email?: string; devCode?: string }, fallback: string) => {
-    setEmail(out.email ?? fallback);
+  const readEmail = () => {
+    const v = String(new FormData(formRef.current ?? undefined).get('email') ?? '').trim();
+    if (!v) { setErrors({ email: 'Enter your email address.' }); return null; }
+    if (!EMAIL.test(v)) { setErrors({ email: 'Enter an email address like name@example.com.' }); return null; }
+    setEmail(v);
+    return v;
+  };
+  const sendCode = async () => {
+    const to = readEmail();
+    if (!to) return;
+    const out = await post('code', { email: to });
+    if (!out) return;
+    if (!out.ok) return setErrors(out.errors ?? { form: 'Something went wrong. Please try again.' });
+    setSentTo(out.email ?? to);
     setDevCode(out.devCode ?? '');
-    setStep('code');
+    formRef.current?.querySelector<HTMLInputElement>('input[name="code"]')?.focus();
   };
-  const start = async (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    const p = String(new FormData(e.currentTarget).get('email') ?? '').trim();
-    if (!p) return setErrors({ email: 'Enter your email address.' });
-    if (!EMAIL.test(p)) return setErrors({ email: 'Enter an email address like name@example.com.' });
-    const out = await post('start', { email: p });
-    if (!out) return;
-    if (!out.ok) return setErrors(out.errors ?? { form: 'Something went wrong. Please try again.' });
-    if (out.method === 'password') {
-      setEmail(out.email ?? p);
-      setStep('password');
-    } else codeSent(out, p);
-  };
-  const withPassword = async (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    const password = String(new FormData(e.currentTarget).get('password') ?? '');
-    if (!password) return setErrors({ password: 'Enter your password.' });
-    const out = await post('login', { email, password });
-    if (!out) return;
-    if (!out.ok) return setErrors(out.errors ?? { form: 'Something went wrong. Please try again.' });
-    window.location.assign(nextPath());
-  };
-  const emailCode = async () => {
-    const out = await post('code', { email });
-    if (!out) return;
-    if (!out.ok) return setErrors(out.errors ?? { form: 'Something went wrong. Please try again.' });
-    codeSent(out, email);
-  };
-  const verify = async (e: FormEvent<HTMLFormElement>) => {
+  const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
-    const out = await post('verify', { email, code: String(f.get('code') ?? ''), name: String(f.get('name') ?? ''), emailOptIn: f.get('emailOptIn') === 'yes' });
-    if (!out) return;
-    if (!out.ok) return setErrors(out.errors ?? {});
+    const to = readEmail();
+    if (!to) return;
+    if (kind === 'personal') {
+      const code = String(f.get('code') ?? '').trim();
+      if (!code || sentTo !== to) return sendCode();
+      const out = await post('verify', { email: to, code });
+      if (!out) return;
+      if (!out.ok) return setErrors(out.errors ?? { form: 'Something went wrong. Please try again.' });
+    } else {
+      const password = String(f.get('password') ?? '');
+      if (!password) return setErrors({ password: 'Enter your password.' });
+      const out = await post('login', { email: to, password });
+      if (!out) return;
+      if (!out.ok) return setErrors(out.errors ?? { form: 'Something went wrong. Please try again.' });
+    }
     window.location.assign(nextPath());
   };
-  const back = () => {
+  const pick = (k: 'personal' | 'business') => {
+    const v = String(new FormData(formRef.current ?? undefined).get('email') ?? '').trim();
+    if (v) setEmail(v);
+    setKind(k);
     setErrors({});
-    setStep('email');
   };
-  if (step === 'email') {
-    return (
-      <form className="ml-acct__form" onSubmit={start} noValidate>
-        <FormMessages errors={errors} notice="" />
-        <Field name="email" label="Email" type="email" autoComplete="email" error={errors.email} />
-        <button type="submit" className="ml-acct__submit" disabled={busy}>{busy ? 'Checking…' : 'Continue'}</button>
-      </form>
-    );
-  }
-  if (step === 'password') {
-    return (
-      <form className="ml-acct__form" onSubmit={withPassword} noValidate>
-        <FormMessages errors={errors} notice="" />
-        <p className="ml-acct__sub">Signing in as {email}.</p>
-        <input type="email" name="email" value={email} autoComplete="username" readOnly hidden />
-        <Field name="password" label="Password" type="password" autoComplete="current-password" error={errors.password} />
-        <a className="ml-acct__forgot" href="/account/reset">Forgot your password?</a>
-        <button type="submit" className="ml-acct__submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
-        <button type="button" className="ml-acct__forgot" onClick={emailCode} disabled={busy}>Email me a code instead</button>
-        <button type="button" className="ml-acct__forgot" onClick={back}>Use a different address</button>
-      </form>
-    );
-  }
+  const codeHint = sentTo ? `We sent a code to ${sentTo}. It works for 10 minutes.` : undefined;
   return (
-    <form className="ml-acct__form" onSubmit={verify} noValidate>
-      <FormMessages errors={errors} notice="" />
-      <p className="ml-acct__sub">We sent a code to {email}. It works for 10 minutes.</p>
-      {devCode && <div className="ml-acct__notice" role="status">Development only (no email provider yet): your code is {devCode}.</div>}
-      <Field name="code" label="Code" type="text" autoComplete="one-time-code" error={errors.code} />
-      <Field name="name" label="Your name" autoComplete="name" optional hint="Only needed the first time." />
-      <label className="ml-acct__check">
-        <input type="checkbox" name="emailOptIn" value="yes" />
-        <span>Send me offers by email</span>
-      </label>
-      <button type="submit" className="ml-acct__submit" disabled={busy}>{busy ? 'Checking…' : 'Sign in'}</button>
-      <button type="button" className="ml-acct__forgot" onClick={back}>Use a different address</button>
-    </form>
+    <>
+      <div className="ml-acct__kind" role="tablist" aria-label="Account type">
+        {(['personal', 'business'] as const).map((k) => (
+          <button key={k} type="button" role="tab" id={`signin-${k}`} aria-selected={kind === k} aria-controls="signin-panel"
+            className={kind === k ? 'is-on' : undefined} onClick={() => pick(k)}>
+            {k === 'personal' ? 'Personal' : 'Business'}
+          </button>
+        ))}
+      </div>
+      <form key={kind} ref={formRef} id="signin-panel" role="tabpanel" aria-labelledby={`signin-${kind}`} className="ml-acct__form" onSubmit={submit} noValidate>
+        <FormMessages errors={errors} notice="" />
+        {kind === 'personal' && devCode && sentTo ? <div className="ml-acct__notice" role="status">Development only (no email provider yet): your code is {devCode}.</div> : null}
+        <Field name="email" label="Email" type="email" autoComplete="username" error={errors.email} defaultValue={email} />
+        {kind === 'personal' ? (
+          <>
+            <Field name="code" label="Code" type="text" autoComplete="one-time-code" error={errors.code} hint={codeHint} />
+            <button type="button" className="ml-acct__forgot" onClick={sendCode} disabled={busy}>{sentTo ? 'Send a new code' : 'Email me a code'}</button>
+          </>
+        ) : (
+          <>
+            <Field name="password" label="Password" type="password" autoComplete="current-password" error={errors.password} />
+            <a className="ml-acct__forgot" href="/account/reset">Forgot your password?</a>
+          </>
+        )}
+        <button type="submit" className="ml-acct__submit" disabled={busy}>{busy ? 'Please wait…' : 'Sign in'}</button>
+      </form>
+    </>
   );
 }
 

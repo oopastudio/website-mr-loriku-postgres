@@ -89,7 +89,7 @@ export async function reviseQuoteAction(f: FormData) {
   const said = (r: unknown) => {
     const lines = (r as { repriced?: string[] }).repriced ?? [];
     // Moved to no account: the old account's prices go back to the shop price, and say so (QA loop 2026-12-03, B4-3)
-    if (lines.length && !str(f, 'companyId')) return `${wasSent ? 'New version saved as a draft.' : 'Draft saved.'} ${lines.join(', ')}: now at the shop price, because the quote has no account now. To keep another price, type it and save again.`;
+    if (lines.length && !str(f, 'companyId')) return `${wasSent ? 'New version saved as a draft.' : 'Draft saved.'} ${lines.join(', ')}: now at the shop price, because the draft order has no account now. To keep another price, type it and save again.`;
     if (lines.length) return `${wasSent ? 'New version saved as a draft.' : 'Draft saved.'} ${lines.join(', ')}: now at the account’s price, because the account changed. To keep another price, type it and save again.`;
     return wasSent ? 'New version saved as a draft. Send it to replace the old link.' : 'Draft saved.';
   };
@@ -121,20 +121,20 @@ export async function convertQuoteAction(f: FormData) {
     const [o] = await tx.select({ id: orders.id, number: orders.number }).from(quotes).innerJoin(orders, eq(orders.id, quotes.orderId)).where(eq(quotes.number, q.number)).limit(1);
     return o ?? null;
   }, actor.organisationId);
-  if (made) redirect(`/staff/orders/${made.id}?${new URLSearchParams({ ok: `This quote is already order ${made.number}.` })}`);
-  await run(quote(id), 'Order created from the quote.', () => convertQuote(actor, id, { fulfilment, deliveryAddress: str(f, 'deliveryAddress'), clientPo: str(f, 'clientPo') }, { idempotencyKey: str(f, 'key') || undefined }), (r) => `/staff/orders/${(r as { id: number }).id}`);
+  if (made) redirect(`/staff/orders/${made.id}?${new URLSearchParams({ ok: `This draft order is already order ${made.number}.` })}`);
+  await run(quote(id), 'Order created from the draft order.', () => convertQuote(actor, id, { fulfilment, deliveryAddress: str(f, 'deliveryAddress'), clientPo: str(f, 'clientPo') }, { idempotencyKey: str(f, 'key') || undefined }), (r) => `/staff/orders/${(r as { id: number }).id}`);
 }
 
 /** Asks a Manager to approve what this version gives away (its discount and prices under list). */
 export async function requestQuoteApprovalAction(f: FormData) {
   const { actor } = await requireStaff();
   const id = int(f, 'quoteId');
-  await run(quote(id), 'Approval requested. A Manager has been notified; send the quote once it is approved.', () => requestQuoteApproval(actor, id, { reason: str(f, 'reason'), note: str(f, 'note') }, { idempotencyKey: str(f, 'key') || undefined })); // (QA loop 2026-12-03, SO3-2)
+  await run(quote(id), 'Approval requested. A Manager has been notified; send the draft order once it is approved.', () => requestQuoteApproval(actor, id, { reason: str(f, 'reason'), note: str(f, 'note') }, { idempotencyKey: str(f, 'key') || undefined })); // (QA loop 2026-12-03, SO3-2)
 }
 
 /** "Approve with changes": lowers the draft's discount to what the Manager approved (29 Nov test, M5). */
 export async function applyApprovedAmountAction(f: FormData) {
   const { actor } = await requireStaff();
   const id = int(f, 'quoteId');
-  await run(quote(id), 'The discount now matches the approved amount. Send the quote when it’s ready.', () => applyApprovedAmount(actor, id));
+  await run(quote(id), 'The discount now matches the approved amount. Send the draft order when it’s ready.', () => applyApprovedAmount(actor, id));
 }

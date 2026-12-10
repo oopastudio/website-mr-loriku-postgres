@@ -63,10 +63,10 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                 <td><a href={`/staff/purchasing/orders/${p.id}`}>{p.number}</a></td>
                 <td>{supplier}</td>
                 <td className="adm-nowrap">{loc.get(p.destinationId)}</td>
-                <td>{fmtDay(p.expectedOn, tr.lang)}</td>
+                <td>{fmtDay(p.expectedOn)}</td>
                 {cost && <td className="adm-num">{money(p.goodsTotal, p.currency)}</td>}
                 {cost && <td className="adm-num">{p.estUsdCents == null ? '—' : money(p.estUsdCents)}</td>}
-                <td className="adm-nowrap">{fmtDate(p.createdAt, tr.lang)}</td>
+                <td className="adm-nowrap">{fmtDate(p.createdAt)}</td>
                 <td><span className={`adm-pill ${PO_PILL[p.status] ?? ''}`}>{statusLabel(tr, p.status)}</span></td>
               </tr>
             ))}

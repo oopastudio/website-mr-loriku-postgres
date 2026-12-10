@@ -71,13 +71,13 @@ export default async function PoPage({ params, searchParams }: { params: Promise
       <Flash ok={sp.ok} error={sp.error} />
 
       {draft && po.decisionNote && <p className="adm-msg bad">{tr('Sent back by {name}: {note}', { name: people.get(po.decidedBy ?? 0) ?? '', note: po.decisionNote })}</p>}
-      {po.status === 'submitted' && <p className="adm-msg info">{tr('Sent for approval {date} by {name}.', { date: fmtDate(po.submittedAt, tr.lang), name: people.get(po.createdBy) ?? '' })} {canApprove ? tr('Check the lines, then approve or send it back.') : po.createdBy === s.staff.id ? tr('Someone else approves it: nobody approves their own order, except the Owner.') : tr('Waiting for a Manager or the Owner.')}</p>}
+      {po.status === 'submitted' && <p className="adm-msg info">{tr('Sent for approval {date} by {name}.', { date: fmtDate(po.submittedAt), name: people.get(po.createdBy) ?? '' })} {canApprove ? tr('Check the lines, then approve or send it back.') : po.createdBy === s.staff.id ? tr('Someone else approves it: nobody approves their own order, except the Owner.') : tr('Waiting for a Manager or the Owner.')}</p>}
       {po.rateToUsd && cost && (
         <p className="adm-msg ok">
           {/* No "1 USD = 1 USD" on a USD order (QA loop 2026-12-03, L1 O-24) */}
           {po.currency === 'USD'
-            ? tr('Approved {date} by {name}. Estimate {estimate}.', { date: fmtDate(po.decidedAt, tr.lang), name: people.get(po.decidedBy ?? 0) ?? '', estimate: money(po.estUsdCents) })
-            : tr('Approved {date} by {name} at 1 {currency} = {rate} USD ({day}). Estimate {estimate}. Stock is costed at the rate on the day it arrives.', { date: fmtDate(po.decidedAt, tr.lang), name: people.get(po.decidedBy ?? 0) ?? '', currency: po.currency, rate: Number(po.rateToUsd), day: fmtDay(po.rateDate, tr.lang), estimate: money(po.estUsdCents) })}
+            ? tr('Approved {date} by {name}. Estimate {estimate}.', { date: fmtDate(po.decidedAt), name: people.get(po.decidedBy ?? 0) ?? '', estimate: money(po.estUsdCents) })
+            : tr('Approved {date} by {name} at 1 {currency} = {rate} USD ({day}). Estimate {estimate}. Stock is costed at the rate on the day it arrives.', { date: fmtDate(po.decidedAt), name: people.get(po.decidedBy ?? 0) ?? '', currency: po.currency, rate: Number(po.rateToUsd), day: fmtDay(po.rateDate), estimate: money(po.estUsdCents) })}
         </p>
       )}
       {po.status === 'cancelled' && <p className="adm-msg bad">{po.decisionNote ? tr('Cancelled: {note}.', { note: po.decisionNote }) : tr('Cancelled.')}</p>}
@@ -104,7 +104,7 @@ export default async function PoPage({ params, searchParams }: { params: Promise
           <dl className="adm-po-facts">
             <div><dt>{tr('Payment terms')}</dt><dd>{po.termsDays === 1 ? tr('{n} day', { n: 1 }) : tr('{n} days', { n: po.termsDays })}</dd></div>
             <div><dt>{tr('Currency')}</dt><dd>{po.currency}</dd></div>
-            <div><dt>{tr('Expected on')}</dt><dd>{po.expectedOn ? fmtDay(po.expectedOn, tr.lang) : '—'}</dd></div>
+            <div><dt>{tr('Expected on')}</dt><dd>{po.expectedOn ? fmtDay(po.expectedOn) : '—'}</dd></div>
             <div><dt>{tr('Their quote or reference')}</dt><dd>{po.reference || '—'}</dd></div>
           </dl>
         </section>
@@ -175,7 +175,7 @@ export default async function PoPage({ params, searchParams }: { params: Promise
               <h2>{tr('Additional details')}</h2>
               <dl className="adm-po-facts">
                 <div><dt>{tr('Note')}</dt><dd style={{ fontWeight: 400, whiteSpace: 'pre-wrap' }}>{po.note || '—'}</dd></div>
-                <div><dt>{tr('Drafted by')}</dt><dd style={{ fontWeight: 400 }}>{people.get(po.createdBy) ?? ''}<div className="adm-sub">{fmtDate(po.createdAt, tr.lang)}</div></dd></div>
+                <div><dt>{tr('Drafted by')}</dt><dd style={{ fontWeight: 400 }}>{people.get(po.createdBy) ?? ''}<div className="adm-sub">{fmtDate(po.createdAt)}</div></dd></div>
               </dl>
             </section>
           </div>
@@ -272,7 +272,7 @@ export default async function PoPage({ params, searchParams }: { params: Promise
               <tbody>
                 {receiptLines.map((r) => { const rec = receipts.find((x) => x.id === r.receiptId); const n = names.get(r.stockItemId); return (
                   <tr key={r.id}>
-                    <td>{rec?.receivedOn && fmtDay(rec.receivedOn, tr.lang)}{cost && rec?.rateToUsd && <div className="adm-sub">1 {po.currency} = {Number(rec.rateToUsd)}</div>}</td>
+                    <td>{rec?.receivedOn && fmtDay(rec.receivedOn)}{cost && rec?.rateToUsd && <div className="adm-sub">1 {po.currency} = {Number(rec.rateToUsd)}</div>}</td>
                     <td>{n?.product}<div className="adm-sub">{n?.variant}</div>{r.overReceived > 0 && <span className="adm-pill warn">{tr('{n} over', { n: r.overReceived })}</span>}</td>
                     <td className="adm-num">{r.accepted}</td>
                     <td className="adm-num">{r.rejected ? <>{r.rejected}<div className="adm-sub">{tr.msg(REJECT_REASONS[r.rejectReason as keyof typeof REJECT_REASONS] ?? '')}</div></> : ''}</td>

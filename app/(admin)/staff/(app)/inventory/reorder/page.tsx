@@ -11,7 +11,7 @@ import { reorderAction } from '../../purchasing/actions';
 import { itemNames } from '../../purchasing/data';
 import { Flash } from '../../Flash';
 import { NotAllowed } from '../../NotAllowed';
-import { fmtDay, listLocations } from '../../data';
+import { listLocations } from '../../data';
 import { canReorder, canReplenishment } from '../../access';
 import { EmptyRows } from '../../EmptyRows';
 
@@ -41,8 +41,8 @@ export default async function ReorderPage({ searchParams }: { searchParams: Prom
   const code = (id: number) => locations.find((l) => l.id === id)?.code;
   const canAct = can(s.actor, 'transfer.create');
   const STATUS_LABEL = { open: tr('Open'), accepted: tr('Accepted'), dismissed: tr('Dismissed') };
-  // The day a suggestion was decided, e.g. "3 Nov" (Tetun month names in Tetun)
-  const decidedDay = (d: Date) => (tr.lang === 'tet' ? fmtDay(new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dili' }).format(d), tr.lang).replace(/ \d{4}$/, '') : d.toLocaleDateString('en-GB', { timeZone: 'Asia/Dili', day: 'numeric', month: 'short' }));
+  // The day a suggestion was decided, e.g. "3 Nov"
+  const decidedDay = (d: Date) => d.toLocaleDateString('en-GB', { timeZone: 'Asia/Dili', day: 'numeric', month: 'short' });
   const cover = (available: number, perDay: number) => (perDay > 0 ? Math.floor(available / perDay) : null);
 
   return (

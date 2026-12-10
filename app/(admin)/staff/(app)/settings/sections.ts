@@ -7,8 +7,8 @@ export type SettingsSection = { id: string; title: string; icon: SettingsIcon; h
 export type SettingsIcon = 'store' | 'till' | 'approvals' | 'orders' | 'purchasing' | 'finance' | 'documents' | 'locations' | 'currencies' | 'delivery';
 
 export const SETTINGS_SECTIONS: SettingsSection[] = [
-  { id: 'general', title: 'General', icon: 'store', help: 'Language, currency and the shop day.', cards: [
-    { title: 'Store defaults', help: 'Used across the back office, the till and the website.', keys: ['default_language', 'base_currency', 'exchange_rate_source'] },
+  { id: 'general', title: 'General', icon: 'store', help: 'Currency and the shop day.', cards: [
+    { title: 'Store defaults', help: 'Used across the back office, the till and the website.', keys: ['base_currency', 'exchange_rate_source'] },
     { title: 'Shop hours', help: 'Dili time.', keys: ['business_hours', 'end_of_day_hour'] },
   ] },
   { id: 'till', title: 'Till and receipts', icon: 'till', help: 'Payments, tax and what prints at the counter.', cards: [
@@ -57,4 +57,4 @@ export const SHORT_LABELS: Partial<Record<SettingKey, string>> = {
 };
 
 /** Plain names for the stored codes in the setting dropdowns. */
-export const OPTION_LABELS: Record<string, string> = { tet: 'Tetun', en: 'English', manual: 'Entered manually', csv_journal: 'CSV journal', '58': '58 mm', '80': '80 mm' };
+export const OPTION_LABELS: Record<string, string> = { manual: 'Entered manually', csv_journal: 'CSV journal', '58': '58 mm', '80': '80 mm' };

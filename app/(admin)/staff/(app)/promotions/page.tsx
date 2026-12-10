@@ -19,7 +19,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 const offer = (p: Promotion, tr: Tr) =>
   p.kind === 'percent' ? tr('{n}% off', { n: p.value }) : p.kind === 'fixed' ? tr('{amount} off', { amount: money(p.value) }) : p.kind === 'buy_x_get_y' ? tr('Buy {buy}, get {get} free', { buy: p.buyQty ?? '', get: p.getQty ?? '' }) : tr('Any {n} for {amount}', { n: p.buyQty ?? '', amount: money(p.value) });
-const day = (d: Date | null, lang: string) => (d ? fmtDay(d.toLocaleDateString('en-CA', { timeZone: 'Asia/Dili' }), lang) : null);
+const day = (d: Date | null) => (d ? fmtDay(d.toLocaleDateString('en-CA', { timeZone: 'Asia/Dili' })) : null);
 
 /** Running now, scheduled, ended, used up or switched off. */
 function state(p: Promotion, now: Date): [string, string] {
@@ -66,7 +66,7 @@ export default async function PromotionsPage({ searchParams }: { searchParams: F
                   <td>{p.code ? <code>{p.code}</code> : <span className="adm-muted">{tr('Automatic')}</span>}</td>
                   <td>{KINDS[p.kind as keyof typeof KINDS] ? offer(p, tr) : p.kind}{p.minSpendCents > 0 && <div className="adm-sub">{tr('spend {amount}+', { amount: money(p.minSpendCents) })}</div>}</td>
                   <td>{scope.length ? scope.join(', ') : tr('Everything')}{p.scope.accountTypes?.length ? <div className="adm-sub">{p.scope.accountTypes.map((t) => tr.msg(ACCOUNT_TYPES[t as keyof typeof ACCOUNT_TYPES] ?? t)).join(', ')}</div> : null}</td>
-                  <td style={{ whiteSpace: 'nowrap' }}>{tr('{start} to {end}', { start: day(p.startsAt, tr.lang) ?? tr('Now'), end: day(p.endsAt, tr.lang) ?? tr('no end') })}</td>
+                  <td style={{ whiteSpace: 'nowrap' }}>{tr('{start} to {end}', { start: day(p.startsAt) ?? tr('Now'), end: day(p.endsAt) ?? tr('no end') })}</td>
                   <td className="adm-num">{c?.n ?? 0}{p.usageLimit != null && <span className="adm-sub"> {tr('of {n}', { n: p.usageLimit })}</span>}{p.perCustomerLimit != null && <div className="adm-sub">{tr('{n} per customer', { n: p.perCustomerLimit })}</div>}</td>
                   <td className="adm-num">{money(c?.off ?? 0)}</td>
                   <td><span className={`adm-pill ${pill}`}>{tr.msg(st)}</span></td>

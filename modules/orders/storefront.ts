@@ -7,7 +7,7 @@ import { companies } from '@/modules/customers/schema';
 import { SETTINGS } from '@/lib/settings/defaults';
 import { settings } from '@/modules/platform/schema';
 import type { CustomerSession } from '@/modules/portal/auth';
-import { companyAddresses, customerAccounts } from '@/modules/portal/schema';
+import { companyAddresses } from '@/modules/portal/schema';
 import { orderLines, orders, payments } from '@/modules/sales/schema';
 import { buyerOf } from './checkout';
 import { portalLocationId } from './pricing';
@@ -25,20 +25,6 @@ export async function bankTransferText(tx: Tx) {
   const [bank, name, no] = await Promise.all([get('document_bank_name'), get('document_bank_account_name'), get('document_bank_account_no')]);
   const short = bank.match(/\(([^)]+)\)\s*$/)?.[1] ?? bank;
   return [short, name && `account name ${name}`, no && `account no. ${no}`].filter(Boolean).join(', ') + '. Put your order number in the reference.';
-}
-
-/** The language a customer record reads: the company's, else the account's (null for a guest). For the portal's
- *  language (29 Nov round 2, R2-L7). */
-export async function recordLanguage(tx: Tx, r: { companyId: number | null; accountId: number | null }) {
-  if (r.companyId) {
-    const [c] = await tx.select({ language: companies.language }).from(companies).where(eq(companies.id, r.companyId));
-    if (c) return c.language;
-  }
-  if (r.accountId) {
-    const [a] = await tx.select({ language: customerAccounts.language }).from(customerAccounts).where(eq(customerAccounts.id, r.accountId));
-    if (a) return a.language;
-  }
-  return null;
 }
 
 /** Pickup times, delivery areas, payment methods and saved addresses for the checkout form. */
@@ -76,7 +62,7 @@ export async function orderView(tx: Tx, orderId: number) {
     tx.select().from(returns).where(eq(returns.orderId, o.id)).orderBy(desc(returns.id)),
     o.pickupSlotId ? tx.select().from(pickupSlots).where(eq(pickupSlots.id, o.pickupSlotId)) : Promise.resolve([]),
   ]);
-  return { order: o, lines, payments: pays, dockets, jobs, returns: rets, slot: slot[0] ?? null, bankDetails: await bankTransferText(tx), language: await recordLanguage(tx, o) };
+  return { order: o, lines, payments: pays, dockets, jobs, returns: rets, slot: slot[0] ?? null, bankDetails: await bankTransferText(tx) };
 }
 
 /** The orders a customer may see: their own, or (company users) the company's. */

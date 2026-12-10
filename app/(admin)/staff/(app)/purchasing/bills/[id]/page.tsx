@@ -61,7 +61,7 @@ export default async function BillPage({ params, searchParams }: { params: Promi
         <div>
           <h1 style={{ margin: 0 }}>{b.number}{b.kind === 'credit' && ` ${tr('(credit note)')}`}</h1>
           <div className="adm-sub">
-            <a href={`/staff/purchasing/suppliers/${sup.id}`}>{sup.name}</a> · {tr('their ref {ref}', { ref: b.supplierRef })} · {tr('dated {date}', { date: fmtDay(b.billDate, tr.lang) })}{b.kind === 'bill' && ` · ${tr('due {date}', { date: fmtDay(b.dueDate, tr.lang) })}`}
+            <a href={`/staff/purchasing/suppliers/${sup.id}`}>{sup.name}</a> · {tr('their ref {ref}', { ref: b.supplierRef })} · {tr('dated {date}', { date: fmtDay(b.billDate) })}{b.kind === 'bill' && ` · ${tr('due {date}', { date: fmtDay(b.dueDate) })}`}
             {po && <> · <a href={`/staff/purchasing/orders/${po.id}`}>{po.number}</a></>}
           </div>
         </div>
@@ -118,7 +118,7 @@ export default async function BillPage({ params, searchParams }: { params: Promi
                 {allocs.map(({ a, pay: p, paidOn, credit }) => (
                   <tr key={a.id}>
                     <td>{p ?? credit}</td>
-                    <td>{fmtDay(paidOn ?? a.createdAt.toISOString().slice(0, 10), tr.lang)}</td>{/* dates as on other pages (QA loop 2026-12-03, L1 F-20) */}
+                    <td>{fmtDay(paidOn ?? a.createdAt.toISOString().slice(0, 10))}</td>{/* dates as on other pages (QA loop 2026-12-03, L1 F-20) */}
                     <td className="adm-num">{money(a.amount, b.currency)}</td>
                     <td className="adm-num">{money(a.usdCents)}</td>
                     <td className={`adm-num ${a.fxGainCents < 0 ? 'adm-neg' : a.fxGainCents > 0 ? 'adm-pos' : ''}`}>{a.fxGainCents ? money(a.fxGainCents) : ''}</td>

@@ -31,7 +31,6 @@ import { settingNumber } from '@/modules/purchasing/service';
 import { orderLines, orders, payments } from '@/modules/sales/schema';
 import { commitOrder, depositFor } from './checkout';
 import { portalLocationId } from './pricing';
-import { recordLanguage } from './storefront';
 import { quoteLines, quotes, type Quote } from './schema';
 
 export class QuoteError extends Error {
@@ -331,7 +330,7 @@ export async function quoteByToken(token: string) {
     const expired = q.validUntil < diliDay();
     // An account's quote says who it is for, as a request quote does (QA loop 2026-12-03, SO3-26)
     const [c] = q.companyId ? await tx.select({ name: companies.name }).from(companies).where(eq(companies.id, q.companyId)) : [];
-    return { quote: q, companyName: c?.name ?? null, lines, superseded: latest.id !== q.id, expired, acceptable: q.status === 'sent' && latest.id === q.id && !expired, language: await recordLanguage(tx, q) };
+    return { quote: q, companyName: c?.name ?? null, lines, superseded: latest.id !== q.id, expired, acceptable: q.status === 'sent' && latest.id === q.id && !expired };
   });
 }
 

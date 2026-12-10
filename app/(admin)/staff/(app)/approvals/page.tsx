@@ -65,12 +65,12 @@ export default async function ApprovalsPage({ searchParams }: { searchParams: Pr
           <tbody>
             {rows.map(({ r, by }) => (
               <tr key={r.id}>
-                <td><a href={`/staff/approvals/${r.id}`}>{r.number}</a><div className="adm-sub adm-narrow-only">{by} · {tr.msg(r.reason)} · {fmtDate(r.createdAt, tr.lang)}</div><div className="adm-narrow-only"><span className={`adm-pill ${PILL[shownStatus(r)] ?? ''}`}>{statusLabel(tr, shownStatus(r))}</span></div></td>
-                <td>{headline(r).kind === 'free_text' ? tr('Quote free-text items') /* not "Discount" (QA loop 2026-12-03, L1 O-12) */ : tr.msg(TYPES[r.type as keyof typeof TYPES]?.label ?? r.type)}{(() => { const w = what.get(r.id); return w && (w.text || w.quantity != null || w.rows != null) ? <div className="adm-sub">{[w.text, w.quantity != null && tr('quantity {n}', { n: w.quantity }), w.rows != null && tr('{n} rows', { n: w.rows.toLocaleString('en-AU') })].filter(Boolean).join(' · ')}</div> : null; })()}</td>
+                <td><a href={`/staff/approvals/${r.id}`}>{r.number}</a><div className="adm-sub adm-narrow-only">{by} · {tr.msg(r.reason)} · {fmtDate(r.createdAt)}</div><div className="adm-narrow-only"><span className={`adm-pill ${PILL[shownStatus(r)] ?? ''}`}>{statusLabel(tr, shownStatus(r))}</span></div></td>
+                <td>{headline(r).kind === 'free_text' ? tr('Draft order free-text items') /* not "Discount" (QA loop 2026-12-03, L1 O-12) */ : tr.msg(TYPES[r.type as keyof typeof TYPES]?.label ?? r.type)}{(() => { const w = what.get(r.id); return w && (w.text || w.quantity != null || w.rows != null) ? <div className="adm-sub">{[w.text, w.quantity != null && tr('quantity {n}', { n: w.quantity }), w.rows != null && tr('{n} rows', { n: w.rows.toLocaleString('en-AU') })].filter(Boolean).join(' · ')}</div> : null; })()}</td>
                 <td className="adm-wide-col">{by}</td>
                 <td className="adm-wrap adm-wide-col">{tr.msg(r.reason)}{r.note && <div className="adm-sub">{r.note}</div>}</td>
                 <td className="adm-num">{(() => { const h = headline(r); return h.kind === 'free_text' ? <>{money(h.cents)}<div className="adm-sub">{tr('free-text items')}</div></> : h.kind === 'rows' ? '' : money(r.amountCents); })()}</td>
-                <td className="adm-wide-col">{fmtDate(r.createdAt, tr.lang)}</td>
+                <td className="adm-wide-col">{fmtDate(r.createdAt)}</td>
                 <td className="adm-wide-col"><span className={`adm-pill ${PILL[shownStatus(r)] ?? ''}`}>{statusLabel(tr, shownStatus(r))}</span></td>
               </tr>
             ))}
@@ -85,8 +85,8 @@ export default async function ApprovalsPage({ searchParams }: { searchParams: Pr
             <table className="adm-table">
               <thead><tr><th>{tr('Number')}</th><th>{tr('What')}</th><th>{tr('From')}</th><th className="adm-num">{tr('Amount')}</th><th>{tr('Submitted on')}</th></tr></thead>
               <tbody>
-                {counts.map((c) => <tr key={`c${c.id}`}><td><a href={`/staff/inventory/counts/${c.id}`}>{c.number}</a></td><td>{tr('Stock count')}</td><td>{c.by}</td><td /><td>{c.at ? fmtDate(c.at, tr.lang) : ''}</td></tr>)}
-                {pos.map((p) => <tr key={`p${p.id}`}><td><a href={`/staff/purchasing/orders/${p.id}`}>{p.number}</a></td><td>{tr('Purchase order')}</td><td>{p.supplier}</td><td className="adm-num">{money(p.usd)}</td><td>{p.at ? fmtDate(p.at, tr.lang) : ''}</td></tr>)}
+                {counts.map((c) => <tr key={`c${c.id}`}><td><a href={`/staff/inventory/counts/${c.id}`}>{c.number}</a></td><td>{tr('Stock count')}</td><td>{c.by}</td><td /><td>{c.at ? fmtDate(c.at) : ''}</td></tr>)}
+                {pos.map((p) => <tr key={`p${p.id}`}><td><a href={`/staff/purchasing/orders/${p.id}`}>{p.number}</a></td><td>{tr('Purchase order')}</td><td>{p.supplier}</td><td className="adm-num">{money(p.usd)}</td><td>{p.at ? fmtDate(p.at) : ''}</td></tr>)}
               </tbody>
             </table>
           </div>

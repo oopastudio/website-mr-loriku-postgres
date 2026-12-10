@@ -362,3 +362,40 @@ body .facets.facets--horizontal.facets-controls-wrapper { position: static !impo
 .ml-select__check { flex: none; color: #111; }
 @media (max-width: 767px) { .ml-select__option { min-height: 44px; } }
 @media (prefers-reduced-motion: reduce) { .ml-select__chevron { transition: none; } }
+
+/* Request a quote (Han, 10 Dec 2026): a real page title, the steps in the sticky left column instead of a
+   separate numbered section below, and more room around the form */
+.ml-quote { padding-block: 56px 96px; }
+.ml-quote__inner { grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); gap: 64px; }
+.ml-quote__intro .ml-title { font-size: clamp(2rem, 1.4rem + 2vw, 3rem); line-height: 1.1; letter-spacing: -0.02em; }
+.ml-quote__text { margin-top: 16px; font-size: 1rem; }
+.ml-quote__how { margin-top: 32px; padding-top: 24px; border-top: 1px solid #e8e8e8; }
+.ml-quote__how-title { margin: 0 0 16px; font-size: 1rem; font-weight: 700; }
+.ml-quote__steps { counter-reset: qstep; display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; }
+.ml-quote__steps li { counter-increment: qstep; display: grid; grid-template-columns: 28px 1fr; column-gap: 12px; font-size: 0.875rem; line-height: 1.5; color: #6e6e73; }
+.ml-quote__steps li::before { content: counter(qstep); grid-row: span 2; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: #f1f1f1; color: #111; font-weight: 700; font-size: 0.8125rem; }
+.ml-quote__steps b { color: #111; font-weight: 600; }
+.ml-quote__contact { margin-top: 32px; padding-top: 24px; }
+@media (max-width: 989px) {
+  .ml-quote { padding-block: 32px 64px; }
+  .ml-quote__inner { grid-template-columns: 1fr; gap: 32px; }
+  /* Phones: title and intro, then the form, then how it works and contacts */
+  .ml-quote__intro { display: contents; }
+  .ml-quote__inner > * { order: 2; }
+  .ml-quote__intro > * { order: 1; }
+  .ml-quote__intro > .ml-quote__how, .ml-quote__intro > .ml-quote__contact { order: 3; margin-top: 0; }
+  .ml-quote__inner { gap: 24px; }
+}
+
+/* Cart (Han, 10 Dec 2026): like Uniqlo's, the cart fills the screen and "You may also like" starts below it */
+.cart-page:not(.cart-page--empty) { min-height: calc(100svh - var(--header-height, 104px)); padding-block: 40px 96px; align-content: start; }
+.cart-page:not(.cart-page--empty) .cart-title h1 { font-size: clamp(1.75rem, 1.4rem + 1vw, 2.25rem); font-weight: 600; }
+.cart-page:not(.cart-page--empty) .cart-page__title { padding-bottom: 16px; border-bottom: 1px solid #e6e6e6; margin-bottom: 8px; }
+.cart-page:not(.cart-page--empty) .cart-page__summary > .section-background { display: none; }
+.cart-page:not(.cart-page--empty) .cart-summary__inner { padding: 24px; border-radius: 12px; background: #f5f5f5; }
+.cart-page:not(.cart-page--empty) .cart-items__table-row { grid-template-columns: 120px minmax(0, 1fr) minmax(var(--cart-item-price-width), auto); }
+@media (max-width: 749px) {
+  .cart-page:not(.cart-page--empty) { min-height: 0; padding-block: 24px 64px; }
+  .cart-page:not(.cart-page--empty) .cart-items__table-row { grid-template-columns: 88px minmax(0, 1fr) minmax(var(--cart-item-price-width), auto); }
+  .cart-page:not(.cart-page--empty) .cart-summary__inner { padding: 20px; }
+}

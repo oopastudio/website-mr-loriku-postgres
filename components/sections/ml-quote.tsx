@@ -14,6 +14,7 @@ export default function MlQuote({ section, context }: SectionProps) {
   const waDigits = String(s.whatsapp ?? '').replace(/[+ \-()]/g, '');
   const hasContact = !!(s.phone || s.whatsapp || s.email || s.contact_text);
   const blocks = blocksOf(section).filter((b) => b.type === 'field');
+  const steps = blocksOf(section).filter((b) => b.type === 'step');
 
   return (
     <div
@@ -26,6 +27,19 @@ export default function MlQuote({ section, context }: SectionProps) {
           {s.eyebrow ? <p className="ml-eyebrow">{s.eyebrow}</p> : null}
           {s.heading ? <HeadingTag className="ml-title">{s.heading}</HeadingTag> : null}
           {s.text ? <div className="ml-quote__text" dangerouslySetInnerHTML={{ __html: s.text }} /> : null}
+          {steps.length ? (
+            <div className="ml-quote__how">
+              {s.steps_heading ? <h2 className="ml-quote__how-title">{s.steps_heading}</h2> : null}
+              <ol className="ml-quote__steps">
+                {steps.map((b) => (
+                  <li key={b.id}>
+                    <b>{b.settings?.title}</b>
+                    <span>{b.settings?.text}</span>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          ) : null}
           {hasContact ? (
             <div className="ml-quote__contact">
               {s.contact_heading ? <p className="ml-quote__contact-title">{s.contact_heading}</p> : null}

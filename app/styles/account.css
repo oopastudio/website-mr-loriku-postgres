@@ -293,6 +293,36 @@ button.ml-acct__forgot { padding: 0; border: 0; background: none; font: inherit;
 .ml-portal__logo-add > summary::-webkit-details-marker { display: none; }
 .ml-portal__logo-add[open] > summary { display: none; }
 .ml-logo-up { padding-top: 8px; }
-.ml-logo-up__file { display: flex; gap: 16px; align-items: flex-end; }
-.ml-logo-up__file img { width: 72px; height: 72px; object-fit: contain; border: 1px solid #e6e6e6; border-radius: 8px; padding: 4px; background: #fafafa; }
+.ml-logo-up__file { display: flex; flex-direction: column; gap: 12px; }
 .ml-logo-up__file label { flex: 1; }
+
+/* Sign in: Personal | Business switch (Han, 10 Dec 2026) */
+.ml-acct__kind { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; margin: 0 0 24px; border-radius: 999px; background: #f1f1f1; }
+.ml-acct__kind button { min-height: 44px; border: 0; border-radius: 999px; background: transparent; color: #555; font: inherit; font-weight: 600; cursor: pointer; }
+.ml-acct__kind button:hover { color: #111; }
+.ml-acct__kind button.is-on { background: #fff; color: #111; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12); }
+.ml-acct__kind button:focus-visible { outline: 2px solid #111; outline-offset: 2px; }
+
+/* Forms inside account cards reuse the checkout field styles (.ml-co) but not its page padding, so their fields line up with the card text */
+.ml-portal__card .ml-co { max-width: none; margin: 0; padding-inline: 0; padding-bottom: 0; }
+
+/* Account page uses the same container as the home page (.ml-wrap): 104rem wide plus page margins, 20px then 48px from 750px */
+.ml-portal { max-width: calc(104rem + 96px); padding-inline: 20px; }
+@media (min-width: 750px) { .ml-portal { padding-inline: 48px; } }
+
+/* Logo file picker: a proper pill button instead of the browser's grey one */
+.ml-logo-up input[type="file"] { min-height: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; cursor: pointer; color: #555; font-size: 0.875rem; }
+.ml-logo-up input[type="file"]::file-selector-button {
+  min-height: 36px; margin-right: 12px; padding: 0 16px; border: 1px solid #111; border-radius: 100px;
+  background: #fff; color: #111; font: inherit; font-size: 0.875rem; font-weight: 600; cursor: pointer;
+}
+.ml-logo-up input[type="file"]::file-selector-button:hover { background: #111; color: #fff; }
+
+/* Chosen logo shows under the button, with an × to clear it */
+.ml-logo-up__preview { position: relative; align-self: flex-start; }
+.ml-logo-up__preview img { display: block; width: 96px; height: 96px; object-fit: contain; padding: 6px; border: 1px solid #e6e6e6; border-radius: 8px; background: #fafafa; }
+.ml-logo-up__clear { position: absolute; top: -10px; right: -10px; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 1px solid #111; border-radius: 50%; background: #fff; color: #111; cursor: pointer; }
+.ml-logo-up__clear:hover { background: #111; color: #fff; }
+.ml-logo-up__name { max-width: 240px; margin: 8px 0 0; overflow: hidden; color: #555; font-size: 0.8125rem; white-space: nowrap; text-overflow: ellipsis; }
+.ml-logo-up input[type="file"][hidden] { display: none; }
+.ml-logo-up__clear { left: 82px; right: auto; }

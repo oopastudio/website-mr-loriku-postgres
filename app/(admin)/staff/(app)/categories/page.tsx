@@ -34,7 +34,6 @@ export default async function CategoriesPage() {
   const attrNames = (catId: number) => links.filter((l) => l.categoryId === catId).map((l) => attrs.find((a) => a.id === l.attributeId)?.nameEn).filter(Boolean).join(', ');
 
   const kids = (id: number) => ordered.filter((r) => r.parentId === id);
-  const untranslated = cats.rows.filter((c) => c.nameTet === c.nameEn).length;
   const rules = (c: (typeof cats.rows)[number]) => (
     <>
       {!c.active && <span className="adm-pill bad">{tr('Closed')}</span>}
@@ -42,8 +41,6 @@ export default async function CategoriesPage() {
       {c.expiryRequired && <span className="adm-pill warn">{tr('Expiry required')}</span>}
     </>
   );
-  // Only shown when it differs from the English name, so an untranslated tree isn't "to translate" on every line
-  const tet = (c: (typeof cats.rows)[number]) => (c.nameTet !== c.nameEn ? <small lang="tet">{c.nameTet}</small> : null);
 
   return (
     <>
@@ -53,7 +50,6 @@ export default async function CategoriesPage() {
         <span><b>{cats.rows.filter((c) => c.depth === 1).length}</b> {tr('top-level')}</span>
         <span><b>{cats.rows.length}</b> {tr('categories in all')}</span>
         {unplaced > 0 && <a href="/staff/products?category=none"><b>{unplaced.toLocaleString()}</b> {unplaced === 1 ? tr('product needs a category') : tr('products need a category')}</a>}
-        {untranslated > 0 && <span className="warn"><b>{untranslated}</b> {tr('without a Tetun name')}</span>}
       </div>
 
       <div className="adm-cat-list">
@@ -64,7 +60,6 @@ export default async function CategoriesPage() {
               <summary>
                 <span className="adm-cat-name">
                   <a href={`/staff/products?category=${top.id}`}>{top.nameEn}</a>
-                  {tet(top)}
                   <span className="adm-cat-rules">{rules(top)}</span>
                 </span>
                 <code>{top.path}</code>
@@ -74,11 +69,11 @@ export default async function CategoriesPage() {
               <ul className="adm-cat-tree">
                 {kids(top.id).map((mid) => (
                   <li key={mid.id}>
-                    <Row c={mid} n={total(mid.path)} of={n} tet={tet(mid)} rules={rules(mid)} attrs={attrNames(mid.id)} level={2} />
+                    <Row c={mid} n={total(mid.path)} of={n} rules={rules(mid)} attrs={attrNames(mid.id)} level={2} />
                     {kids(mid.id).length > 0 && (
                       <ul>
                         {kids(mid.id).map((leaf) => (
-                          <li key={leaf.id}><Row c={leaf} n={total(leaf.path)} of={n} tet={tet(leaf)} rules={rules(leaf)} attrs={attrNames(leaf.id)} level={3} /></li>
+                          <li key={leaf.id}><Row c={leaf} n={total(leaf.path)} of={n} rules={rules(leaf)} attrs={attrNames(leaf.id)} level={3} /></li>
                         ))}
                       </ul>
                     )}
@@ -93,11 +88,11 @@ export default async function CategoriesPage() {
       <h2>{tr('Attributes')}</h2>
       <div className="adm-table-wrap">
         <table className="adm-table">
-          <thead><tr><th>{tr('Attribute')}</th><th>{tr('Tetun')}</th><th>{tr('Type')}</th><th>{tr('Variant axis')}</th><th>{tr('Values')}</th></tr></thead>
+          <thead><tr><th>{tr('Attribute')}</th><th>{tr('Type')}</th><th>{tr('Variant axis')}</th><th>{tr('Values')}</th></tr></thead>
           <tbody>
             {attrs.map((a) => (
               <tr key={a.id}>
-                <td>{a.nameEn}</td><td>{a.nameTet}</td><td>{tr.msg(a.type)}</td><td>{a.variantAxis ? tr('Yes') : tr('No')}</td>
+                <td>{a.nameEn}</td><td>{tr.msg(a.type)}</td><td>{a.variantAxis ? tr('Yes') : tr('No')}</td>
                 <td className="adm-sub">{a.allowedValues?.map((v) => v.en).join(', ') ?? tr('Free text')}</td>
               </tr>
             ))}
@@ -109,13 +104,12 @@ export default async function CategoriesPage() {
 }
 
 type Cat = { id: number; path: string; nameEn: string; active: boolean };
-/** One line of the tree: name (and Tetun), code, rules, and the product count with its share of the top-level group. */
-function Row({ c, n, of, tet, rules, attrs, level }: { c: Cat; n: number; of: number; tet: React.ReactNode; rules: React.ReactNode; attrs: string; level: 2 | 3 }) {
+/** One line of the tree: name, code, rules, and the product count with its share of the top-level group. */
+function Row({ c, n, of, rules, attrs, level }: { c: Cat; n: number; of: number; rules: React.ReactNode; attrs: string; level: 2 | 3 }) {
   return (
     <div className={`adm-cat-row l${level}${c.active ? '' : ' is-closed'}`}>
       <span className="adm-cat-name">
         <a href={`/staff/products?category=${c.id}`}>{c.nameEn}</a>
-        {tet}
         {attrs && <small>{attrs}</small>}
         <span className="adm-cat-rules">{rules}</span>
       </span>

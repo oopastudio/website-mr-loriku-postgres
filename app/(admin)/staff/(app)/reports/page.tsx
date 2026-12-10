@@ -65,7 +65,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
           <table className="adm-table">
             <thead><tr><th>{tr('Day')}</th><th className="adm-num">{tr('Sales')}</th><th className="adm-num">{tr('Gross')}</th><th className="adm-num">{tr('Discounts')}</th><th className="adm-num">{tr('Net')}</th><th className="adm-num">{tr('Tax')}</th><th className="adm-num">{tr('Total')}</th>{cost && <><th className="adm-num">{tr('Gross profit')}</th><th className="adm-num">{tr('Net without cost')}</th></>}</tr></thead>
             <tbody>
-              {rows.map((r) => <tr key={r.day}><td>{fmtDay(r.day, tr.lang)}</td>{cells(r).map((c, i) => <td key={i} className="adm-num">{c}</td>)}</tr>)}
+              {rows.map((r) => <tr key={r.day}><td>{fmtDay(r.day)}</td>{cells(r).map((c, i) => <td key={i} className="adm-num">{c}</td>)}</tr>)}
               {!rows.length && <tr><td colSpan={cost ? 9 : 7} className="adm-muted">{tr('No sales in this range.')}</td></tr>}
               {rows.length > 1 && <tr><td><b>{tr('Total')}</b></td>{cells(sum).map((c, i) => <td key={i} className="adm-num"><b>{c}</b></td>)}</tr>}
             </tbody>

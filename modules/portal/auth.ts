@@ -81,7 +81,7 @@ export async function signInMethod(emailInput: string) {
 }
 
 /** Checks a code; signs in the account for that email address, creating an individual account the first time. */
-export async function verifyCode(emailInput: string, code: string, opts: { name?: string; language?: string; emailOptIn?: boolean } = {}, ctx: Ctx = {}) {
+export async function verifyCode(emailInput: string, code: string, opts: { name?: string; emailOptIn?: boolean } = {}, ctx: Ctx = {}) {
   const email = emailOrFail(emailInput);
   return withOrg(async (tx) => {
     const [otp] = await tx.select().from(otpCodes).where(and(eq(otpCodes.email, email), isNull(otpCodes.usedAt), gt(otpCodes.expiresAt, new Date()))).orderBy(sql`${otpCodes.id} desc`).limit(1).for('update');
@@ -96,7 +96,7 @@ export async function verifyCode(emailInput: string, code: string, opts: { name?
     let created = false;
     if (!acc) {
       const { number } = await allocate(tx, otp.organisationId, 'customer');
-      const [{ id }] = await tx.insert(customerAccounts).values({ organisationId: otp.organisationId, code: number, type: 'individual', name: opts.name?.trim() || email, email, language: opts.language === 'tet' ? 'tet' : 'en', emailOptIn: !!opts.emailOptIn }).$returningId();
+      const [{ id }] = await tx.insert(customerAccounts).values({ organisationId: otp.organisationId, code: number, type: 'individual', name: opts.name?.trim() || email, email, emailOptIn: !!opts.emailOptIn }).$returningId();
       [acc] = await tx.select().from(customerAccounts).where(eq(customerAccounts.id, id));
       if (opts.emailOptIn) await tx.insert(consents).values({ organisationId: otp.organisationId, accountId: acc.id, kind: 'email', granted: true, source: 'portal' });
       created = true;
@@ -134,7 +134,7 @@ export async function signInWithPassword(emailInput: string, password: string, c
   });
 }
 
-export type Application = { type: 'business' | 'reseller'; companyName: string; taxNumber?: string; contactName: string; email: string; phone: string; password: string; address?: string; expectedVolume?: string; language?: string };
+export type Application = { type: 'business' | 'reseller'; companyName: string; taxNumber?: string; contactName: string; email: string; phone: string; password: string; address?: string; expectedVolume?: string };
 
 /** A business or reseller applies; the company and its first user (buyer admin) wait for staff approval. */
 export async function applyForAccount(input: Application, ctx: Ctx = {}) {
@@ -152,10 +152,10 @@ export async function applyForAccount(input: Application, ctx: Ctx = {}) {
     if (taken) fail('An account with this email already exists. Sign in instead.', 'email');
     const series = input.type === 'reseller' ? 'reseller_account' : 'business_account';
     const { number: companyCode } = await allocate(tx, organisationId, series);
-    const [{ id: companyId }] = await tx.insert(companies).values({ organisationId, code: companyCode, name: input.companyName.trim(), type: input.type, status: 'applied', phone, email, address: input.address?.trim() || null, taxNumber: input.taxNumber?.trim() || null, expectedVolume: input.expectedVolume?.trim() || null, language: input.language === 'tet' ? 'tet' : 'en' }).$returningId();
+    const [{ id: companyId }] = await tx.insert(companies).values({ organisationId, code: companyCode, name: input.companyName.trim(), type: input.type, status: 'applied', phone, email, address: input.address?.trim() || null, taxNumber: input.taxNumber?.trim() || null, expectedVolume: input.expectedVolume?.trim() || null }).$returningId();
     const [company] = await tx.select().from(companies).where(eq(companies.id, companyId));
     const { number } = await allocate(tx, organisationId, 'customer');
-    const [{ id: accountId }] = await tx.insert(customerAccounts).values({ organisationId, code: number, type: input.type, name: input.contactName.trim(), email, phone: null, passwordHash, status: 'pending', language: company.language }).$returningId();
+    const [{ id: accountId }] = await tx.insert(customerAccounts).values({ organisationId, code: number, type: input.type, name: input.contactName.trim(), email, phone: null, passwordHash, status: 'pending' }).$returningId();
     const [acc] = await tx.select().from(customerAccounts).where(eq(customerAccounts.id, accountId));
     await tx.insert(companyUsers).values({ organisationId, companyId: company.id, accountId: acc.id, role: 'buyer_admin', approvalLimitCents: null });
     if (input.address?.trim()) await tx.insert(companyAddresses).values({ organisationId, companyId: company.id, label: 'Main address', address: input.address.trim(), contactName: input.contactName.trim(), contactPhone: phone });

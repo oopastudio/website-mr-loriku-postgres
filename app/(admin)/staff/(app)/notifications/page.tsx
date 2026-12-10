@@ -28,7 +28,7 @@ export default async function NotificationsPage() {
               <tr key={n.id} style={n.readAt ? undefined : { background: 'var(--accent-tint)' }}>
                 <td style={{ width: 8 }}>{!n.readAt && <span className="adm-dot" aria-label={tr('Unread')} />}</td>
                 <td><b>{tr.msg(n.title)}</b>{n.body && <div className="adm-sub">{tr.msg(n.body)}</div>}</td>
-                <td style={{ whiteSpace: 'nowrap' }}>{fmtDate(n.createdAt, tr.lang)}</td>
+                <td style={{ whiteSpace: 'nowrap' }}>{fmtDate(n.createdAt)}</td>
                 <td style={{ textAlign: 'right' }}>
                   <form action={markReadAction} className="adm-inline">
                     <input type="hidden" name="id" value={n.id} />

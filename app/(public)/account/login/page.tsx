@@ -13,7 +13,7 @@ export default async function LoginPage() {
       <div className="ml-acct__split ml-acct__split--left">
         <section className="ml-acct__splitform" aria-labelledby="signin-h">
           <h1 id="signin-h" className="ml-acct__title">Welcome back</h1>
-          <p className="ml-acct__sub">Sign in with your email address.</p>
+          <p className="ml-acct__sub">Sign in to your personal or business account.</p>
           <SignInForm />
           <p className="ml-acct__small ml-acct__center">
             New here? <a href="/account/register">Create a personal account</a> or <a href="/account/register/business">apply for a business account</a>.

@@ -1,8 +1,8 @@
-import { translator, type Lang } from '@/lib/i18n';
+import { translator } from '@/lib/i18n';
 
-/** The frame shared by the sign-in and two-factor screens: logo band, content, link back to the site. English only, no language switch (Han, 4 Dec 2026). */
-export function AuthCard({ lang, children }: { lang: Lang; back?: string; children: React.ReactNode }) {
-  const t = translator(lang);
+/** The frame shared by the sign-in and two-factor screens: logo band, content, link back to the site. */
+export function AuthCard({ children }: { back?: string; children: React.ReactNode }) {
+  const t = translator();
   return (
     <main className="adm-auth">
       <div className="adm-auth-card">

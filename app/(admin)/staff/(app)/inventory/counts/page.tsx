@@ -55,7 +55,7 @@ export default async function CountsPage({ searchParams }: { searchParams: Flash
                 <td>{locCode.get(c.locationId)}</td>
                 <td className="adm-wrap">{c.note}</td>
                 <td className="adm-num">{lines}</td>
-                <td>{fmtDate(c.createdAt, tr.lang)}<div className="adm-sub">{by}</div></td>
+                <td>{fmtDate(c.createdAt)}<div className="adm-sub">{by}</div></td>
                 <td><span className={`adm-pill ${STATUS_PILL[c.status]}`}>{tr.msg(c.status)}</span></td>
               </tr>
             ))}

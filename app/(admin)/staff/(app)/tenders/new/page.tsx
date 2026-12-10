@@ -55,7 +55,7 @@ export default async function NewTenderPage({ searchParams }: { searchParams: Fl
                 <label key={d.id} className="adm-check">
                   <input type="checkbox" name="libraryDocumentId" value={d.id} disabled={!!expired} />
                   <input type="hidden" name={`libraryName_${d.id}`} value={d.name} />
-                  {d.name}{d.expiresOn && <small>{expired ? tr('expired {date}', { date: fmtDay(d.expiresOn, tr.lang) }) : tr('expires {date}', { date: fmtDay(d.expiresOn, tr.lang) })}</small>}
+                  {d.name}{d.expiresOn && <small>{expired ? tr('expired {date}', { date: fmtDay(d.expiresOn) }) : tr('expires {date}', { date: fmtDay(d.expiresOn) })}</small>}
                 </label>
               );
             })}

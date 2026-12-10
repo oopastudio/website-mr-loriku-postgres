@@ -9,7 +9,7 @@ import { Flash } from '../../Flash';
 import { NotAllowed } from '../../NotAllowed';
 import { staffTr } from '@/lib/i18n/server';
 
-export async function generateMetadata(): Promise<Metadata> { return { title: (await staffTr())('New quote') }; }
+export async function generateMetadata(): Promise<Metadata> { return { title: (await staffTr())('Create draft order') }; }
 
 export default async function NewQuotePage({ searchParams }: { searchParams: Promise<{ find?: string; company?: string; ok?: string; error?: string }> }) {
   const s = await requireStaff();
@@ -21,7 +21,7 @@ export default async function NewQuotePage({ searchParams }: { searchParams: Pro
   return (
     <>
       <p><a className="adm-back" href="/staff/quotes">{tr('Back')}</a></p>
-      <h1>{tr('New quote')}</h1>
+      <h1>{tr('Create draft order')}</h1>
       <Flash ok={sp.ok} error={sp.error} />
       <FindItems path="/staff/quotes/new" find={sp.find} error={sp.error} />
       <Editor action={createQuoteAction} hidden={{ key: randomUUID(), ...(sp.find ? { find: sp.find } : {}) }} companies={companies} lines={[]} found={found} find={sp.find} submit={tr('Save draft')} />

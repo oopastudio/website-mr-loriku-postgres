@@ -1,5 +1,5 @@
 import { notFound } from 'next/navigation';
-import { portalLang, portalTr } from '@/lib/i18n/portal';
+import { portalTr } from '@/lib/i18n/portal';
 import { customerNote, quoteByToken } from '@/modules/orders/quotes';
 import { acceptQuoteAction, declineQuoteAction } from './actions';
 
@@ -7,13 +7,7 @@ export const metadata = { title: 'Your quote', robots: { index: false } };
 export const dynamic = 'force-dynamic';
 
 const money = (c: number) => `${c < 0 ? '−' : ''}$${(Math.abs(c) / 100).toFixed(2)}`;
-// In Tetun the month is Tetun too, not "Válidu to’o 17 December 2026" (QA loop 2026-12-03, SO3-23)
-const TET_MONTHS = ['Janeiru', 'Fevereiru', 'Marsu', 'Abríl', 'Maiu', 'Juñu', 'Jullu', 'Agostu', 'Setembru', 'Outubru', 'Novembru', 'Dezembru'];
-const dayOf = (d: string, lang?: string) => {
-  if (lang !== 'tet') return new Date(`${d}T12:00:00`).toLocaleDateString('en-AU', { day: 'numeric', month: 'long', year: 'numeric' });
-  const [y, m, day] = d.slice(0, 10).split('-');
-  return `${Number(day)} ${TET_MONTHS[Number(m) - 1]} ${y}`;
-};
+const dayOf = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('en-AU', { day: 'numeric', month: 'long', year: 'numeric' });
 // A website request's line note can hold the staff-only path of the customer's photo: the customer can't open it
 // and its length widened the page at 390 px, so it is left out; long links wrap (QA loop 2026-12-03, W4-5, W4-14)
 const lineNote = (n: string | null) => n?.split(' · ').filter((p) => !/^Photo: \/(admin|staff)\//.test(p)).join(' · ') || null;
@@ -26,13 +20,13 @@ export default async function QuotePage({ params, searchParams }: { params: Prom
   if (!q) notFound();
   const sp = await searchParams;
   const { quote, lines } = q;
-  const tr = portalTr(await portalLang(q.language)); // the customer's language (29 Nov round 2, R2-L7)
+  const tr = portalTr();
   return (
-    <div className="ml-portal" lang={tr.lang}>
+    <div className="ml-portal">
       <div className="ml-portal__head">
         <div>
           <h1 className="ml-portal__title">{tr('Quote {number}', { number: quote.number })}{quote.version > 1 ? ` ${tr('(version {n})', { n: quote.version })}` : ''}</h1>
-          <p className="ml-portal__sub">{(q.companyName ?? quote.customerName) ? `${tr('For {name}', { name: (q.companyName ?? quote.customerName)! })} · ` : ''}{tr('Valid until {date}', { date: dayOf(quote.validUntil, tr.lang) })}</p>
+          <p className="ml-portal__sub">{(q.companyName ?? quote.customerName) ? `${tr('For {name}', { name: (q.companyName ?? quote.customerName)! })} · ` : ''}{tr('Valid until {date}', { date: dayOf(quote.validUntil) })}</p>
         </div>
       </div>
       {sp.ok && <p className="ml-portal__msg" role="status">{tr.msg(sp.ok)}</p>}

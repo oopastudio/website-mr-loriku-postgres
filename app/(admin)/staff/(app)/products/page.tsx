@@ -1,10 +1,11 @@
 import type { Metadata } from 'next';
 import { staffTr } from '@/lib/i18n/server';
-import { and, asc, inArray, isNull, like as likeOp, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, eq, gte, inArray, isNull, like as likeOp, lt, ne, or, sql, type SQL } from 'drizzle-orm';
 import { requireStaff } from '@/lib/auth/staff';
 import { withOrg } from '@/lib/db/client';
 import { can } from '@/lib/permissions';
 import { products, variants } from '@/modules/catalogue/schema';
+import { orderLines, orders } from '@/modules/sales/schema';
 import { setCategoryAction } from '../inventory/actions';
 import { categoryIndex, PAGE_SIZE, pageOf } from '../inventory/queries';
 import { Flash } from '../Flash';
@@ -12,6 +13,8 @@ import { NotAllowed } from '../NotAllowed';
 import { Pager, withParams } from '../Pager';
 import { EmptyRows } from '../EmptyRows';
 import { statusLabel } from '../labels';
+import { change, periodOf } from '../periods';
+import { PeriodStrip } from '../PeriodStrip';
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await staffTr())('Products') };
@@ -19,7 +22,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 const money = (cents: number) => `$${(cents / 100).toLocaleString('en-AU', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
-type Params = { q?: string; category?: string; price?: string; status?: string; page?: string; ok?: string; error?: string };
+type Params = { q?: string; category?: string; price?: string; status?: string; page?: string; period?: string; ok?: string; error?: string };
 
 export default async function ProductsPage({ searchParams }: { searchParams: Promise<Params> }) {
   const s = await requireStaff();
@@ -70,7 +73,31 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
   ) : [];
   const byProduct = new Map<number, typeof variantRows>();
   for (const v of variantRows) byProduct.set(v.productId, [...(byProduct.get(v.productId) ?? []), v]);
-  const here = (p: Record<string, string | number | undefined>) => withParams('/staff/products', { q: sp.q, category: sp.category, price: sp.price, status: sp.status, ...p });
+  const here = (p: Record<string, string | number | undefined>) => withParams('/staff/products', { q: sp.q, category: sp.category, price: sp.price, status: sp.status, period: sp.period, ...p });
+
+  // The strip above the list, like Shopify's: what sold in the chosen period (last 30 days by default), compared with the period before
+  const { period, from, to, prevFrom, prevTo } = periodOf(sp.period, '30d');
+  const onHandOf = sql`coalesce((select sum(sl.available + sl.committed + sl.damaged + sl.on_hold) from stock_levels sl join stock_items si on si.id = sl.stock_item_id join variants v on v.id = si.variant_id where v.product_id = products.id), 0)`;
+  const sold = async (start: Date, end: Date) => {
+    const [t] = await withOrg((tx) => tx.select({
+      units: sql<number>`coalesce(sum(${orderLines.quantity}), 0)`.mapWith(Number),
+      products: sql<number>`count(distinct ${variants.productId})`.mapWith(Number),
+    }).from(orderLines).innerJoin(orders, eq(orders.id, orderLines.orderId)).innerJoin(variants, eq(variants.id, orderLines.variantId))
+      .where(and(eq(orders.training, false), ne(orders.status, 'cancelled'), gte(orders.createdAt, start), lt(orders.createdAt, end))), orgId);
+    return { units: t?.units ?? 0, products: t?.products ?? 0 };
+  };
+  const [cur, prev, [stock]] = await Promise.all([sold(from, to), sold(prevFrom, prevTo), withOrg((tx) => tx.select({
+    onHand: sql<number>`coalesce(sum(${onHandOf}), 0)`.mapWith(Number),
+    out: sql<number>`coalesce(sum(case when ${products.status} = 'active' and ${onHandOf} <= 0 then 1 end), 0)`.mapWith(Number),
+  }).from(products), orgId)]);
+  const sellThrough = cur.units + stock.onHand > 0 ? (cur.units / (cur.units + Math.max(0, stock.onHand))) * 100 : 0;
+  const strip = [
+    { label: tr('Sell-through rate'), value: `${sellThrough.toLocaleString('en-AU', { maximumFractionDigits: 2 })}%`, change: null, hint: tr('Units sold in the period, out of units sold plus stock on hand now') },
+    { label: tr('Units sold'), value: cur.units.toLocaleString('en-AU'), change: change(cur.units, prev.units), hint: undefined },
+    { label: tr('Products sold'), value: cur.products.toLocaleString('en-AU'), change: change(cur.products, prev.products), hint: undefined },
+    { label: tr('Active products out of stock'), value: stock.out.toLocaleString('en-AU'), change: null, hint: undefined },
+  ];
+  const keep = { q: sp.q, category: sp.category, price: sp.price, status: sp.status };
   const tops = cats.rows.filter((r) => r.depth <= 2);
 
   return (
@@ -78,11 +105,12 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
       <div className="adm-between">
         <h1>{tr('Products')}</h1>
         <div className="adm-row">
-          {canEdit && <a className="adm-btn" href="/staff/products/new">{tr('New product')}</a>}
+          {canEdit && <a className="adm-btn" href="/staff/products/new">{tr('Add product')}</a>}
           {unplaced > 0 && sp.category !== 'none' && <a className="adm-btn ghost" href="/staff/products?category=none">{unplaced === 1 ? tr('{n} needs a category', { n: unplaced.toLocaleString() }) : tr('{n} need a category', { n: unplaced.toLocaleString() })}</a>}
         </div>
       </div>
       <Flash ok={sp.ok} error={sp.error} />
+      <PeriodStrip tr={tr} period={period} path="/staff/products" keep={keep} items={strip} short />
       <form className="adm-filters">
         <input className="grow" name="q" placeholder={tr('Search name, SKU or barcode')} defaultValue={sp.q} />
         <select name="category" defaultValue={sp.category ?? ''}>
@@ -104,8 +132,8 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
       <form action={setCategoryAction}>
         <input type="hidden" name="back" value={here({ page })} />
         <div className="adm-table-wrap">
-          <table className="adm-table">
-            <thead><tr>{canEdit && <th aria-label={tr('Select')} />}<th /><th>{tr('Product')}</th><th>{tr('Status')}</th><th>{tr('Inventory')}</th><th>{tr('Category')}</th><th className="adm-num">{tr('Price')}</th></tr></thead>
+          <table className="adm-table adm-list">
+            <thead><tr>{canEdit && <th aria-label={tr('Select')} />}<th /><th>{tr('Product')}</th><th>{tr('Status')}</th><th>{tr('Inventory')}</th><th>{tr('Category')}</th><th>{tr('Vendor')}</th><th className="adm-num">{tr('Price')}</th></tr></thead>
             {list.map((p) => {
               const vs = byProduct.get(p.id) ?? [];
               const many = vs.length > 1;
@@ -114,8 +142,8 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
                   <tr>
                     {canEdit && <td><input type="checkbox" name="productId" value={p.id} aria-label={tr('Select {name}', { name: p.title })} style={{ width: 'auto' }} /></td>}
                     <td>{p.image ? <img className="adm-thumb" src={p.image} alt="" loading="lazy" /> : <span className="adm-thumb" />}</td>
-                    <td className="adm-wrap">
-                      <a href={`/staff/products/${p.id}`}>{p.title}</a><div className="adm-sub">{p.vendor}</div>
+                    <td className="adm-prod-name">
+                      <a href={`/staff/products/${p.id}`}>{p.title}</a>
                       {many && (
                         <label className="adm-expand">
                           <input type="checkbox" aria-label={tr('Show variants of {name}', { name: p.title })} />
@@ -124,11 +152,12 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
                         </label>
                       )}
                     </td>
-                    <td><span className={`adm-pill ${p.status === 'active' ? 'ok' : ''}`}>{statusLabel(tr, p.status)}</span></td>
+                    <td><span className={`adm-pill dot ${p.status === 'active' ? 'ok' : p.status === 'draft' ? 'lim' : ''}`}>{statusLabel(tr, p.status)}</span></td>
                     <td className={`adm-nowrap${p.onHand <= 0 ? ' adm-out' : ''}`}>
                       {many ? tr('{n} in stock for {v} variants', { n: p.onHand.toLocaleString(), v: p.variants }) : tr('{n} in stock', { n: p.onHand.toLocaleString() })}
                     </td>
-                    <td className="adm-nowrap">{p.categoryId ? cats.label(p.categoryId) : <span className="adm-pill warn">{tr('Needs a category')}</span>}</td>
+                    <td className="adm-nowrap" title={p.categoryId ? cats.label(p.categoryId) : undefined}>{p.categoryId ? cats.label(p.categoryId).split(' › ').pop() : <span className="adm-pill warn">{tr('Needs a category')}</span>}</td>
+                    <td className="adm-nowrap">{p.vendor || <span className="adm-muted">—</span>}</td>
                     <td className="adm-num">{!p.minPrice ? <span className="adm-pill warn">{tr('No price')}</span> : p.minPrice === p.maxPrice ? money(p.minPrice) : `${money(p.minPrice)}–${money(p.maxPrice)}`}</td>
                   </tr>
                   {many && vs.map((v) => (
@@ -139,13 +168,14 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
                       <td />
                       <td className={`adm-nowrap${v.onHand <= 0 ? ' adm-out' : ''}`}>{tr('{n} in stock', { n: v.onHand.toLocaleString() })}</td>
                       <td />
+                      <td />
                       <td className="adm-num">{v.priceCents ? money(v.priceCents) : <span className="adm-pill warn">{tr('No price')}</span>}</td>
                     </tr>
                   ))}
                 </tbody>
               );
             })}
-            {!list.length && <tbody><EmptyRows cols={canEdit ? 7 : 6}>{tr('No products match.')}</EmptyRows></tbody>}
+            {!list.length && <tbody><EmptyRows cols={canEdit ? 8 : 7}>{tr('No products match.')}</EmptyRows></tbody>}
           </table>
         </div>
         {canEdit && list.length > 0 && (

@@ -47,7 +47,7 @@ export function initialJobStatus(job: { names: boolean; artwork?: boolean }): Jo
 
 export const jobCost = (j: Pick<CustomisationJob, 'machineMinutes' | 'materialsCents'>, hourlyRateCents: number) => Math.round((j.machineMinutes * hourlyRateCents) / 60) + j.materialsCents;
 
-/** What an embroidery job's artwork says for a logo that isn't a file yet (shown in the staff member's language). */
+/** What an embroidery job's artwork says for a logo that isn't a file yet. */
 export const LOGO_TO_FOLLOW = 'Customer will send the logo';
 export const LOGO_ON_FILE = 'Logo on file from an earlier order';
 

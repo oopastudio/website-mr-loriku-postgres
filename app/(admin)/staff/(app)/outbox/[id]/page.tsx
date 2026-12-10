@@ -49,8 +49,8 @@ export default async function OutboxMessagePage({ params, searchParams }: { para
         <dl className="adm-grid" style={{ margin: 0 }}>
           <div><dt className="adm-sub">{tr('To')}</dt><dd style={{ margin: 0 }}>{m.to === 'Owner' ? tr('Owner') : m.to}</dd></div>
           <div><dt className="adm-sub">{tr('Attempts')}</dt><dd style={{ margin: 0 }}>{m.attempts} / {m.maxAttempts}</dd></div>
-          <div><dt className="adm-sub">{tr('Created')}</dt><dd style={{ margin: 0 }}>{fmtDate(m.createdAt, tr.lang)}</dd></div>
-          <div><dt className="adm-sub">{m.status === 'pending' ? tr('Next try') : tr('Finished')}</dt><dd style={{ margin: 0 }}>{fmtDate(m.status === 'pending' ? m.runAfter : m.processedAt, tr.lang)}</dd></div>
+          <div><dt className="adm-sub">{tr('Created')}</dt><dd style={{ margin: 0 }}>{fmtDate(m.createdAt)}</dd></div>
+          <div><dt className="adm-sub">{m.status === 'pending' ? tr('Next try') : tr('Finished')}</dt><dd style={{ margin: 0 }}>{fmtDate(m.status === 'pending' ? m.runAfter : m.processedAt)}</dd></div>
         </dl>
         {m.lastError && <p className="adm-msg bad" style={{ marginBottom: 0 }}>{tr('Last error: {error}', { error: m.lastError })}</p>}
       </div>

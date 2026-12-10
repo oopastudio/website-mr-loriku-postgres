@@ -22,7 +22,6 @@ export const customerAccounts = mysqlTable(
     email: varchar('email', { length: 200 }), // lower case, unique when present
     passwordHash: text('password_hash'),
     totpSecret: text('totp_secret'), // encrypted; optional two-factor for business users
-    language: varchar('language', { length: 3 }).notNull().default('tet'),
     status: varchar('status', { length: 12 }).notNull().default('active'), // active | pending | suspended | deleted
     schoolId: bigint('school_id', { mode: 'number' }), // unused since the school storefront was removed; dropped by a later migration
     emailOptIn: boolean('email_opt_in').notNull().default(false),

@@ -32,8 +32,8 @@ export default async function CashSessionsPage() {
             {rows.map(({ c, by, till }) => (
               <tr key={c.id}>
                 <td><a href={`/staff/cash-sessions/${c.id}`}>{c.number}</a></td><td>{till}</td>
-                <td>{fmtDate(c.openedAt, tr.lang)}<div className="adm-sub">{by}</div></td>
-                <td>{c.status === 'open' ? <span className="adm-pill warn">{tr('open')}</span> : fmtDate(c.closedAt, tr.lang)}</td>
+                <td>{fmtDate(c.openedAt)}<div className="adm-sub">{by}</div></td>
+                <td>{c.status === 'open' ? <span className="adm-pill warn">{tr('open')}</span> : fmtDate(c.closedAt)}</td>
                 <td className="adm-num">{money(c.openingFloatCents)}</td><td className="adm-num">{money(c.expectedCents)}</td><td className="adm-num">{money(c.countedCents)}</td>
                 <td className={`adm-num ${(c.discrepancyCents ?? 0) < 0 ? 'adm-neg' : (c.discrepancyCents ?? 0) > 0 ? 'adm-pos' : ''}`}>{money(c.discrepancyCents)}</td>
               </tr>

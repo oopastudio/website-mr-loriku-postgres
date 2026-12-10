@@ -73,7 +73,7 @@ export default async function BankPage({ searchParams }: { searchParams: Promise
                   const same = sameAmount.filter((w) => w.amount === l.amountCents);
                   return (
                     <tr key={l.id}>
-                      <td style={{ whiteSpace: 'nowrap' }}>{fmtDay(l.postedOn, tr.lang)}<div className="adm-sub">{l.account}</div></td>
+                      <td style={{ whiteSpace: 'nowrap' }}>{fmtDay(l.postedOn)}<div className="adm-sub">{l.account}</div></td>
                       <td className="adm-wrap">{l.description}{l.reference && <div className="adm-sub">{tr('Ref {reference}', { reference: l.reference })}</div>}</td>
                       <td className="adm-num">{money(l.amountCents)}</td>
                       <td>
@@ -112,7 +112,7 @@ export default async function BankPage({ searchParams }: { searchParams: Promise
               <tbody>
                 {waiting.map((w) => (
                   <tr key={w.p.id}>
-                    <td><a href={`/staff/orders/${w.orderId}`}>{w.number}</a><div className="adm-sub">{fmtDate(w.p.createdAt, tr.lang)}{w.customer && ` · ${w.customer}`}{contact.phone && w.phone && ` · ${phone(w.phone)}`}</div>{withPhoto.has(w.p.id) && <a href={`/staff/payments/${w.p.id}/photo`} target="_blank" rel="noopener" className="adm-sub">{tr('Slip photo')}</a>}</td>
+                    <td><a href={`/staff/orders/${w.orderId}`}>{w.number}</a><div className="adm-sub">{fmtDate(w.p.createdAt)}{w.customer && ` · ${w.customer}`}{contact.phone && w.phone && ` · ${phone(w.phone)}`}</div>{withPhoto.has(w.p.id) && <a href={`/staff/payments/${w.p.id}/photo`} target="_blank" rel="noopener" className="adm-sub">{tr('Slip photo')}</a>}</td>
                     <td className="adm-num">{money(w.p.amountCents)}</td>
                     <td>
                       <form action={markReceivedAction} className="adm-row" style={{ flexWrap: 'wrap' }}>

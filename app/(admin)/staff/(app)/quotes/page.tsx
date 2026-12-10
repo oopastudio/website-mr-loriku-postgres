@@ -9,14 +9,14 @@ import { diliDay } from '@/modules/platform/fx';
 import { Flash } from '../Flash';
 import { NotAllowed } from '../NotAllowed';
 import { Pager, withParams } from '../Pager';
-import { fmtDate, fmtDay } from '../data';
+import { fmtDay, fmtWhen } from '../data';
 import { money, QUOTE_PILL } from './data';
 import { phone } from '@/lib/format';
 import { staffTr } from '@/lib/i18n/server';
 import { EmptyRows } from '../EmptyRows';
 import { statusLabel } from '../labels';
 
-export async function generateMetadata(): Promise<Metadata> { return { title: (await staffTr())('Quotes') }; }
+export async function generateMetadata(): Promise<Metadata> { return { title: (await staffTr())('Drafts') }; }
 const PAGE = 50;
 const STATUSES = ['draft', 'sent', 'accepted', 'converted', 'declined', 'expired'];
 
@@ -40,12 +40,12 @@ export default async function QuotesPage({ searchParams }: { searchParams: Promi
   return (
     <>
       <div className="adm-between">
-        <h1>{tr('Quotes')}</h1>
-        <a className="adm-btn" href="/staff/quotes/new">{tr('New quote')}</a>
+        <h1>{tr('Drafts')}</h1>
+        <a className="adm-btn" href="/staff/quotes/new">{tr('Create draft order')}</a>
       </div>
       <Flash ok={sp.ok} error={sp.error} />
       <form className="adm-filters">
-        <input className="grow" name="q" placeholder={tr('Quote number, customer or account')} defaultValue={sp.q} aria-label={tr('Search')} />
+        <input className="grow" name="q" placeholder={tr('Draft number, customer or account')} defaultValue={sp.q} aria-label={tr('Search')} />
         <select name="status" defaultValue={sp.status ?? ''} aria-label={tr('Status')}>
           <option value="">{tr('Any status')}</option>
           {STATUSES.map((x) => <option key={x} value={x}>{statusLabel(tr, x)}</option>)}
@@ -53,20 +53,20 @@ export default async function QuotesPage({ searchParams }: { searchParams: Promi
         <button className="adm-btn ghost">{tr('Search')}</button>
       </form>
       <div className="adm-table-wrap">
-        <table className="adm-table">
-          <thead><tr><th>{tr('Number')}</th><th>{tr('Customer')}</th><th>{tr('Created')}</th><th>{tr('Valid until')}</th><th className="adm-num">{tr('Total')}</th><th>{tr('Status')}</th></tr></thead>
+        <table className="adm-table adm-list">
+          <thead><tr><th>{tr('Draft order')}</th><th>{tr('Customer')}</th><th>{tr('Created')}</th><th>{tr('Valid until')}</th><th className="adm-num">{tr('Total')}</th><th>{tr('Status')}</th></tr></thead>
           <tbody>
             {list.map(({ q, company }) => (
               <tr key={q.id}>
-                <td style={{ whiteSpace: 'nowrap' }}><a href={`/staff/quotes/${q.id}`}>{q.number}</a>{q.version > 1 && <span className="adm-sub"> · {tr('version {n}', { n: q.version })}</span>}</td>
-                <td>{company ?? q.customerName}{company && q.customerName && <div className="adm-sub">{q.customerName}</div>}{q.customerPhone && <div className="adm-sub">{phone(q.customerPhone)}</div>}</td>
-                <td style={{ whiteSpace: 'nowrap' }}>{fmtDate(q.createdAt, tr.lang)}</td>
-                <td style={{ whiteSpace: 'nowrap' }}>{fmtDay(q.validUntil, tr.lang)}{q.status === 'sent' && q.validUntil < today && <div className="adm-sub">{tr('past its date')}</div>}</td>
+                <td><a href={`/staff/quotes/${q.id}`}>{q.number}</a>{q.version > 1 && <span className="adm-sub"> · {tr('version {n}', { n: q.version })}</span>}</td>
+                <td className="adm-clip">{company ?? q.customerName}{company && q.customerName && <span className="adm-muted"> · {q.customerName}</span>}{!company && q.customerPhone && <span className="adm-muted"> · {phone(q.customerPhone)}</span>}</td>
+                <td>{fmtWhen(q.createdAt)}</td>
+                <td>{fmtDay(q.validUntil)}{q.status === 'sent' && q.validUntil < today && <span className="adm-pill dot warn" style={{ marginLeft: 8 }}>{tr('past its date')}</span>}</td>
                 <td className="adm-num">{money(q.totalCents)}</td>
-                <td><span className={`adm-pill ${QUOTE_PILL[q.status] ?? ''}`}>{statusLabel(tr, q.status)}</span></td>
+                <td><span className={`adm-pill dot ${QUOTE_PILL[q.status] ?? ''}`}>{statusLabel(tr, q.status)}</span></td>
               </tr>
             ))}
-            {!list.length && <EmptyRows cols={6}>{sp.q || sp.status ? tr('No quotes match.') : tr('No quotes yet.')}</EmptyRows>}
+            {!list.length && <EmptyRows cols={6}>{sp.q || sp.status ? tr('No draft orders match.') : tr('No draft orders yet.')}</EmptyRows>}
           </tbody>
         </table>
       </div>

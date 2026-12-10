@@ -43,12 +43,12 @@ export default async function StaffList() {
                 <td>
                   {assignments.filter((a) => a.staffId === p.id).map((a) => (
                     <span key={a.id} className="adm-pill" style={{ marginRight: 4 }}>
-                      {roleName(a.role, s.staff.language)} · {a.locationId ? locCode.get(a.locationId) : tr('all')}
+                      {roleName(a.role)} · {a.locationId ? locCode.get(a.locationId) : tr('all')}
                     </span>
                   ))}
                 </td>
                 <td>{p.totpEnabledAt ? <span className="adm-pill ok">{tr('On')}</span> : <span className="adm-pill warn">{tr('Not set up')}</span>}</td>
-                <td>{fmtDate(p.lastLoginAt, tr.lang)}</td>
+                <td>{fmtDate(p.lastLoginAt)}</td>
                 <td>{p.status === 'active' ? <span className="adm-pill ok">{tr('Active')}</span> : <span className="adm-pill bad">{tr('Deactivated')}</span>}</td>
               </tr>
             ))}

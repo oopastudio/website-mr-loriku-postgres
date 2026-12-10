@@ -23,7 +23,6 @@ export const staff = mysqlTable(
     pinLookup: varchar('pin_lookup', { length: 64 }),
     // PBKDF2 copy the till keeps for offline unlock and offline approval (spec section 12, "Offline approval")
     pinOffline: json('pin_offline').$type<{ salt: string; iterations: number; hash: string }>(),
-    language: varchar('language', { length: 3 }).notNull().default('tet'), // tet | en
     status: varchar('status', { length: 20 }).notNull().default('active'), // active | deactivated
     deactivatedAt: ts('deactivated_at'),
     lastLoginAt: ts('last_login_at'),
@@ -40,7 +39,6 @@ export const roles = mysqlTable(
     organisationId: orgId(),
     key: varchar('key', { length: 40 }).notNull(), // owner | manager | cashier | sales_staff | logistics | accountant
     nameEn: varchar('name_en', { length: 100 }).notNull(),
-    nameTet: varchar('name_tet', { length: 100 }).notNull(),
   },
   (t) => [unique('roles_org_key_unique').on(t.organisationId, t.key)],
 );

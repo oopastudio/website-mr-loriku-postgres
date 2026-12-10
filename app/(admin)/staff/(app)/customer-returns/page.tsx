@@ -63,7 +63,7 @@ export default async function CustomerReturnsPage({ searchParams }: { searchPara
                 <td>{SOURCES[r.source] ? tr.msg(SOURCES[r.source]) : r.source}</td>
                 <td>{REFUND_TO[r.refundTo] ? tr.msg(REFUND_TO[r.refundTo]) : r.refundTo}</td>
                 <td className="adm-num">{money(r.refundCents)}</td>
-                <td style={{ whiteSpace: 'nowrap' }}>{fmtDate(r.createdAt, tr.lang)}</td>
+                <td style={{ whiteSpace: 'nowrap' }}>{fmtDate(r.createdAt)}</td>
                 <td><span className={`adm-pill ${RETURN_PILL[r.status] ?? ''}`}>{tr.msg(label(r.status))}</span></td>
               </tr>
             ))}

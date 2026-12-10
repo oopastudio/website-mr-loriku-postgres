@@ -41,7 +41,7 @@ export default async function RatesPage({ searchParams }: { searchParams: FlashP
           <div key={c.code} className="adm-stat-card">
             <span>{c.code} · {tr.msg(c.name)}</span>
             <b>{r ? Number(r.rateToUsd) : '—'}</b>
-            <small>{r ? `${r.rateDate === today ? tr('today') : tr('from {date}', { date: fmtDay(r.rateDate, tr.lang) })}` : tr('No rate yet: purchases in this currency can’t be approved.')}</small>
+            <small>{r ? `${r.rateDate === today ? tr('today') : tr('from {date}', { date: fmtDay(r.rateDate) })}` : tr('No rate yet: purchases in this currency can’t be approved.')}</small>
           </div>
         ); })}
       </div>
@@ -62,7 +62,7 @@ export default async function RatesPage({ searchParams }: { searchParams: FlashP
         <table className="adm-table">
           <thead><tr><th>{tr('Date')}</th><th>{tr('Currency')}</th><th className="adm-num">{tr('USD for 1 unit')}</th><th>{tr('Entered')}</th></tr></thead>
           <tbody>
-            {rates.map((r) => <tr key={r.id}><td>{fmtDay(r.rateDate, tr.lang)}</td><td>{r.currency}</td><td className="adm-num">{Number(r.rateToUsd)}</td><td>{fmtDate(r.createdAt, tr.lang)}</td></tr>)}
+            {rates.map((r) => <tr key={r.id}><td>{fmtDay(r.rateDate)}</td><td>{r.currency}</td><td className="adm-num">{Number(r.rateToUsd)}</td><td>{fmtDate(r.createdAt)}</td></tr>)}
             {!rates.length && <EmptyRows cols={4}>{tr('No rates yet.')}</EmptyRows>}
           </tbody>
         </table>

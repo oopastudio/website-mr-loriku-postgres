@@ -101,7 +101,6 @@ export const orders = mysqlTable(
     depositDueCents: int('deposit_due_cents').notNull().default(0),
     depositRuleId: bigint('deposit_rule_id', { mode: 'number' }),
     promotionCodes: json('promotion_codes').$type<string[]>().notNull().default([]),
-    language: varchar('language', { length: 3 }),
     status: varchar('status', { length: 12 }).notNull().default('open'), // open | completed | cancelled
     paymentStatus: varchar('payment_status', { length: 20 }).notNull().default('unpaid'), // unpaid | partially_paid | paid | partially_refunded | refunded
     fulfilmentStatus: varchar('fulfilment_status', { length: 20 }).notNull().default('unfulfilled'),

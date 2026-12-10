@@ -22,18 +22,10 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 const WEEKDAYS = [[1, 'Mon'], [2, 'Tue'], [3, 'Wed'], [4, 'Thu'], [5, 'Fri'], [6, 'Sat'], [7, 'Sun']] as const;
-// Weekday and month names for the Tetun day label; English uses the browser-style format
-const LONG_DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const ACCOUNT_TYPES = { any: 'Any customer', individual: 'Individual', business: 'Business', reseller: 'Reseller' } as const;
 const RELATED = ['pickup_hold_days', 'bank_transfer_details', 'return_window_days'] as const;
 const EMPTY_RULE_ROWS = 3;
-const dayLabel = (d: Date, tr: Tr) => {
-  if (tr.lang === 'en') return d.toLocaleDateString('en-AU', { timeZone: 'Asia/Dili', weekday: 'long', day: 'numeric', month: 'long' });
-  const [y, m, day] = dayKey(d).split('-').map(Number);
-  const wd = (new Date(Date.UTC(y, m - 1, day)).getUTCDay() + 6) % 7;
-  return `${tr.msg(LONG_DAYS[wd])}, ${day} ${tr.msg(MONTHS[m - 1])}`;
-};
+const dayLabel = (d: Date) => d.toLocaleDateString('en-AU', { timeZone: 'Asia/Dili', weekday: 'long', day: 'numeric', month: 'long' });
 const time = (d: Date) => d.toLocaleTimeString('en-AU', { timeZone: 'Asia/Dili', hour: '2-digit', minute: '2-digit', hour12: false });
 const dayKey = (d: Date) => d.toLocaleDateString('en-CA', { timeZone: 'Asia/Dili' });
 
@@ -136,13 +128,13 @@ export default async function FulfilmentPage({ searchParams }: { searchParams: P
             <tbody>
               {[...byDay.entries()].flatMap(([key, list]) => list.map((sl, i) => (
                 <tr key={sl.id}>
-                  <td>{i === 0 ? <b>{dayLabel(sl.startsAt, tr)}</b> : null}{i === 0 && key === today ? <div className="adm-sub">{tr('Today')}</div> : null}</td>
+                  <td>{i === 0 ? <b>{dayLabel(sl.startsAt)}</b> : null}{i === 0 && key === today ? <div className="adm-sub">{tr('Today')}</div> : null}</td>
                   <td style={{ whiteSpace: 'nowrap' }}>{time(sl.startsAt)}–{time(sl.endsAt)}</td>
                   <td className="adm-num">{sl.booked >= sl.capacity ? <span className="adm-pill warn">{tr('{n} full', { n: sl.booked })}</span> : sl.booked}</td>
                   <td>
                     <form action={setSlotCapacityAction} className="adm-row" style={{ flexWrap: 'nowrap', gap: 8 }}>
                       <input type="hidden" name="slotId" value={sl.id} /><input type="hidden" name="locationId" value={locationId} />
-                      <input name="capacity" type="number" min={sl.booked} defaultValue={sl.capacity} aria-label={tr('Capacity {day} {time}', { day: dayLabel(sl.startsAt, tr), time: time(sl.startsAt) })} style={{ width: 80 }} />
+                      <input name="capacity" type="number" min={sl.booked} defaultValue={sl.capacity} aria-label={tr('Capacity {day} {time}', { day: dayLabel(sl.startsAt), time: time(sl.startsAt) })} style={{ width: 80 }} />
                       <button className="adm-btn ghost small">{tr('Save')}</button>
                     </form>
                   </td>

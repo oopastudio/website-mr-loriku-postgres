@@ -11,13 +11,13 @@
 export const ROLES = ['owner', 'manager', 'cashier', 'sales_staff', 'logistics', 'accountant'] as const;
 export type RoleKey = (typeof ROLES)[number];
 
-export const ROLE_NAMES: Record<RoleKey, { en: string; tet: string }> = {
-  owner: { en: 'Owner', tet: 'Na\'in' },
-  manager: { en: 'Manager', tet: 'Jerente' },
-  cashier: { en: 'Cashier', tet: 'Kaixa' },
-  sales_staff: { en: 'Sales Staff', tet: 'Funsionáriu Vendas' },
-  logistics: { en: 'Logistics', tet: 'Lojístika' },
-  accountant: { en: 'Accountant', tet: 'Kontabilista' },
+export const ROLE_NAMES: Record<RoleKey, string> = {
+  owner: 'Owner',
+  manager: 'Manager',
+  cashier: 'Cashier',
+  sales_staff: 'Sales Staff',
+  logistics: 'Logistics',
+  accountant: 'Accountant',
 };
 
 export type Rule = Record<string, unknown>;
@@ -118,5 +118,5 @@ export function effectOf(c: Cell): Effect {
   return typeof c === 'string' ? c : 'limited';
 }
 
-/** A role's name in the person's language (Tetun unless they chose English). */
-export const roleName = (role: string, language?: string | null) => ROLE_NAMES[role as RoleKey]?.[(void language, 'en')] ?? role; // English only (Han, 4 Dec 2026)
+/** A role's name as people read it: "Sales Staff". */
+export const roleName = (role: string) => ROLE_NAMES[role as RoleKey] ?? role;

@@ -50,11 +50,11 @@ export default async function CashSessionPage({ params }: { params: Promise<{ id
         <div className="adm-card">
           <h2 style={{ marginTop: 0 }}>{tr('Takings by tender')}</h2>
           {data.byTender.map((t) => <div key={t.method} className="adm-between"><span>{statusLabel(tr, t.method)}</span><b>{money(t.n)}</b></div>)}
-          <p className="adm-sub">{data.sales === 1 ? tr('{n} sale', { n: data.sales }) : tr('{n} sales', { n: data.sales })} · {tr('opened {date}', { date: fmtDate(c.openedAt, tr.lang) })} · {c.status === 'open' ? tr('still open') : tr('closed {date}', { date: fmtDate(c.closedAt, tr.lang) })}</p>
+          <p className="adm-sub">{data.sales === 1 ? tr('{n} sale', { n: data.sales }) : tr('{n} sales', { n: data.sales })} · {tr('opened {date}', { date: fmtDate(c.openedAt) })} · {c.status === 'open' ? tr('still open') : tr('closed {date}', { date: fmtDate(c.closedAt) })}</p>
         </div>
         <div className="adm-card">
           <h2 style={{ marginTop: 0 }}>{tr('Cash in and out')}</h2>
-          {data.moves.map(({ m, by }) => <div key={m.id} className="adm-between" style={{ marginBottom: 4 }}><span>{m.kind === 'in' ? tr('In') : tr('Out')}: {m.note}<span className="adm-sub"> · {by} · {fmtDate(m.createdAt, tr.lang)}</span></span><b>{money(m.kind === 'in' ? m.amountCents : -m.amountCents)}</b></div>)}
+          {data.moves.map(({ m, by }) => <div key={m.id} className="adm-between" style={{ marginBottom: 4 }}><span>{m.kind === 'in' ? tr('In') : tr('Out')}: {m.note}<span className="adm-sub"> · {by} · {fmtDate(m.createdAt)}</span></span><b>{money(m.kind === 'in' ? m.amountCents : -m.amountCents)}</b></div>)}
           {!data.moves.length && <p className="adm-muted">{tr('None.')}</p>}
         </div>
       </div>

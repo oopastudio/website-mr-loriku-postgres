@@ -52,7 +52,7 @@ export default async function DocketPage({ params, searchParams }: { params: Pro
       <div className="adm-between">
         <div>
           <h1 style={{ margin: 0 }}>{d.number}</h1>
-          <div className="adm-sub">{tr('For')} <a href={`/staff/orders/${o.id}`}>{o.number}</a> · {tr('drafted {when}', { when: fmtDate(d.createdAt, tr.lang) })}{data.people.get(d.createdBy) && ` ${tr('by {name}', { name: data.people.get(d.createdBy) ?? '' })}`}</div>
+          <div className="adm-sub">{tr('For')} <a href={`/staff/orders/${o.id}`}>{o.number}</a> · {tr('drafted {when}', { when: fmtDate(d.createdAt) })}{data.people.get(d.createdBy) && ` ${tr('by {name}', { name: data.people.get(d.createdBy) ?? '' })}`}</div>
         </div>
         <div className="adm-row">
           <a className="adm-btn ghost small" href={`/staff/dockets/${d.id}/print`}>{tr('Print docket')}</a>
@@ -87,7 +87,7 @@ export default async function DocketPage({ params, searchParams }: { params: Pro
           </p>
           <p style={{ whiteSpace: 'pre-line' }}>{d.deliveryAddress ?? <span className="adm-muted">{tr('No address on the docket.')}</span>}</p>
           <div className="adm-between" style={{ marginBottom: 8 }}><span>{tr('Packages')}</span><b>{d.packages}</b></div>
-          {d.dispatchedAt && <div className="adm-between" style={{ marginBottom: 8 }}><span>{tr('Dispatched')}</span><b>{fmtDate(d.dispatchedAt, tr.lang)}</b></div>}
+          {d.dispatchedAt && <div className="adm-between" style={{ marginBottom: 8 }}><span>{tr('Dispatched')}</span><b>{fmtDate(d.dispatchedAt)}</b></div>}
           {d.dispatchedBy && <div className="adm-between" style={{ marginBottom: 8 }}><span>{tr('By')}</span><b>{data.people.get(d.dispatchedBy)}</b></div>}
           {d.vehicle && <div className="adm-between" style={{ marginBottom: 8 }}><span>{tr('Vehicle')}</span><b>{d.vehicle}</b></div>}
 
@@ -114,7 +114,7 @@ export default async function DocketPage({ params, searchParams }: { params: Pro
           <h2 style={{ marginTop: 0 }}>{tr('Proof of delivery')}</h2>
           <div className="adm-grid">
             <div><div className="adm-sub">{tr('Received by')}</div><b>{d.receivedByName}</b></div>
-            <div><div className="adm-sub">{tr('Signed')}</div><b>{fmtDate(d.deliveredAt, tr.lang)}</b></div>
+            <div><div className="adm-sub">{tr('Signed')}</div><b>{fmtDate(d.deliveredAt)}</b></div>
             {d.recordedBy && <div><div className="adm-sub">{tr('Recorded by')}</div><b>{data.people.get(d.recordedBy)}</b></div>}
             {d.condition && <div><div className="adm-sub">{tr('Condition')}</div><b>{CONDITION[d.condition] ? tr.msg(CONDITION[d.condition]) : d.condition}</b></div>}
           </div>

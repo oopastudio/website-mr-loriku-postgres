@@ -37,7 +37,7 @@ export default async function RolesPage() {
           <thead>
             <tr>
               <th>{tr('Permission')}</th>
-              {ROLES.map((r) => <th key={r} style={mine.has(r) ? { color: 'var(--accent)' } : undefined}>{roleName(r, s.staff.language)}</th>)}
+              {ROLES.map((r) => <th key={r} style={mine.has(r) ? { color: 'var(--accent)' } : undefined}>{roleName(r)}</th>)}
             </tr>
           </thead>
           <tbody>
