@@ -416,3 +416,8 @@ body .facets.facets--horizontal.facets-controls-wrapper { position: static !impo
 product-price[data-block-id] .price { font-size: 1.75rem; font-weight: 700; line-height: 1.2; letter-spacing: -0.01em; }
 product-price[data-block-id] .compare-at-price { font-size: 1.125rem; font-weight: 400; }
 @media (max-width: 749px) { product-price[data-block-id] .price { font-size: 1.5rem; } }
+/* (Han, 11 Dec 2026: "same size of buttons ... across all types of sizing") size buttons keep one width on every
+   product instead of stretching to fill the row; values too long for it (e.g. "Name/Company, Plain Text") grow
+   to fit, up to the full row. */
+.variant-option--equal-width-buttons { display: flex; flex-wrap: wrap; }
+.variant-option--equal-width-buttons .variant-option__button-label { flex: 0 0 max(64px, min(var(--variant-min-width), 100%)); min-width: 0; min-height: 52px; justify-content: center; }

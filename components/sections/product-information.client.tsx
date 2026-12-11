@@ -976,7 +976,8 @@ function VariantPicker({ ctx, b }: { ctx: DetailsCtx; b: DetailBlock }) {
           .sort((x, y) => Number(isColorOption(y.option.name)) - Number(isColorOption(x.option.name)))
           .map(({ option, oi }) => {
           const selected = selectedOptions[oi];
-          if (option.values.length === 1 && !(style === 'buttons' && isColorOption(option.name))) {
+          // One value: shown as a button like any other size (Han, 11 Dec 2026), plain text only outside the button style
+          if (option.values.length === 1 && style !== 'buttons') {
             return (
               <div key={option.name} className="variant-option" data-testid="variant-option-single">
                 {option.name}
