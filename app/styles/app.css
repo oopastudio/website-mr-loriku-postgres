@@ -412,3 +412,7 @@ body .facets.facets--horizontal.facets-controls-wrapper { position: static !impo
 .ml-brandmark { display: inline-flex; align-items: center; align-self: flex-start; min-height: 24px; margin: 0 0 8px; color: #555; font-size: .9375rem; font-weight: 600; text-decoration: none; transition: opacity .15s; }
 .ml-brandmark:hover { opacity: .7; }
 .ml-brandmark img { display: block; max-width: 140px; object-fit: contain; }
+/* (Han, 11 Dec 2026: "make the price block bigger") the product page price, as big as a sub-heading */
+product-price[data-block-id] .price { font-size: 1.75rem; font-weight: 700; line-height: 1.2; letter-spacing: -0.01em; }
+product-price[data-block-id] .compare-at-price { font-size: 1.125rem; font-weight: 400; }
+@media (max-width: 749px) { product-price[data-block-id] .price { font-size: 1.5rem; } }
