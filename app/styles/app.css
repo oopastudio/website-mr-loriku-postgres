@@ -363,6 +363,9 @@ body .facets.facets--horizontal.facets-controls-wrapper { position: static !impo
 .ml-select__option[aria-selected="true"] { font-weight: 600; }
 .ml-select__check { flex: none; color: #111; }
 @media (max-width: 767px) { .ml-select__option { min-height: 44px; } }
+/* (Han, 11 Dec 2026) colour choices show the colour as a dot before the name */
+.ml-select__swatch { display: inline-block; flex: none; width: 16px; height: 16px; margin-right: 8px; border-radius: 50%; vertical-align: -3px; box-shadow: inset 0 0 0 1px rgba(0,0,0,.18); }
+.ml-select__option > span { display: inline-flex; align-items: center; min-width: 0; }
 @media (prefers-reduced-motion: reduce) { .ml-select__chevron { transition: none; } }
 
 /* Request a quote (Han, 10 Dec 2026): a real page title, the steps in the sticky left column instead of a
@@ -401,3 +404,11 @@ body .facets.facets--horizontal.facets-controls-wrapper { position: static !impo
   .cart-page:not(.cart-page--empty) .cart-items__table-row { grid-template-columns: 88px minmax(0, 1fr) minmax(var(--cart-item-price-width), auto); }
   .cart-page:not(.cart-page--empty) .cart-summary__inner { padding: 20px; }
 }
+
+/* (Han, 11 Dec 2026) the item's code right below the product title */
+.ml-itemcode { margin: 4px 0 0; color: #666; font-size: .875rem; letter-spacing: 0; }
+.ml-itemcode span { font-variant-numeric: tabular-nums; color: #333; }
+/* the item's brand logo, or its name, above the product title */
+.ml-brandmark { display: inline-flex; align-items: center; align-self: flex-start; min-height: 24px; margin: 0 0 8px; color: #555; font-size: .9375rem; font-weight: 600; text-decoration: none; transition: opacity .15s; }
+.ml-brandmark:hover { opacity: .7; }
+.ml-brandmark img { display: block; max-width: 140px; object-fit: contain; }

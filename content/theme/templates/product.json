@@ -307,7 +307,10 @@
                   "smart-casual",
                   "chefs-uniform",
                   "apron",
-                  "tactical-pants"
+                  "tactical-pants",
+                  "tactical-hats",
+                  "chef-hats",
+                  "smart-casual-hats"
                 ],
                 "sticker_collections": [
                   "safety-helmet",

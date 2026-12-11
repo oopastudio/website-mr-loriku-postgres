@@ -3,6 +3,7 @@ import { headers } from 'next/headers';
 import { catalogue, industries as industryList, shopFile } from '@/components/layout/catalogue';
 import { colorBrightness, contrastOverrideCss } from '@/components/layout/contrast';
 import { imageUrl, settingImage, srcSet } from '@/lib/format';
+import { collectionProducts, searchProducts } from '@/lib/catalog';
 import { themeSettings } from '@/lib/theme';
 import { christmasDecorOn } from '@/lib/seasonal';
 import { SantaHat } from '@/components/layout/ChristmasDecor';
@@ -39,6 +40,22 @@ function SearchAction({ className }: { className: string }) {
   );
 }
 
+/** Whether a menu link leads to at least one product. Pages (services) always count. */
+const itemsCache = new Map<string, boolean>(); // the catalogue only changes on a restart
+function hasItems(link: string): boolean {
+  const known = itemsCache.get(link);
+  if (known !== undefined) return known;
+  const url = new URL(link, 'http://x');
+  const col = url.pathname.match(/^\/collections\/([^/]+)$/);
+  const found = col
+    ? collectionProducts(col[1]).length > 0
+    : url.pathname === '/search'
+      ? searchProducts(url.searchParams.get('q') ?? '').length > 0
+      : true;
+  itemsCache.set(link, found);
+  return found;
+}
+
 const LOGO_ASPECT = 1922 / 1687; // settings.logo (image_b55d5b37-…png) intrinsic size
 
 function navImage(file: string, width: number): NavImage | null {
@@ -58,14 +75,19 @@ export default async function Header({ section, context }: SectionProps) {
   const origin = `${h.get('x-forwarded-proto') ?? 'http'}://${h.get('host') ?? 'localhost'}`;
 
   // Menu data (snippets/ml-catalogue.liquid, ml-industries.liquid)
+  // Categories whose link would open an empty page are left out of the menu.
   const { tops: rawTops, merch } = catalogue();
-  const tops: NavTop[] = rawTops.map((t) => ({
-    title: t.title,
-    code: t.code,
-    link: t.link,
-    card: navImage(t.image, 640),
-    groups: t.groups.map((g) => ({ title: g.title, code: g.code, link: g.link, links: g.links })),
-  }));
+  const tops: NavTop[] = rawTops
+    .map((t) => ({
+      title: t.title,
+      code: t.code,
+      link: t.link,
+      card: navImage(t.image, 640),
+      groups: t.groups
+        .map((g) => ({ title: g.title, code: g.code, link: g.link, links: g.links.filter((l) => hasItems(l.link)) }))
+        .filter((g) => g.links.length > 0 || hasItems(g.link)),
+    }))
+    .filter((t) => t.groups.length > 0 || hasItems(t.link));
   const inds: NavIndustry[] = industryList().industries.map((i) => ({ title: i.title, url: i.url, image: navImage(i.image, 480) }));
   const whatsapp = String(theme.ml_whatsapp || '67074077799').replace(/\+/g, '').replace(/ /g, '');
 

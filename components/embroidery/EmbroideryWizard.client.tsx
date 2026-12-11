@@ -4,12 +4,13 @@ import { Fragment, useEffect, useMemo, useRef, useState, type KeyboardEvent, typ
 import { useCart } from '@/lib/cart';
 import { GarmentViews, garmentHex, garmentShape, spotView } from './GarmentViews.client';
 import { Select } from '@/components/ui/Select.client';
+import { dotBackground } from '@/lib/colour-dots';
 import { LeaveConfirm, useLeaveGuard } from './LeaveConfirm.client';
 import type { EmbProduct, EmbProductHit } from '@/app/api/embroidery/products/route';
 import {
   EMB_GROUP, EMB_JOB, MAX_ITEMS, MAX_LOGOS, MAX_POSITIONS, NAME_MAX, OWN_TYPES, PNG_ONLY, TEXT_MAX, looksLikePng, mergeLogoCards, money,
-  sizeCm, sizeFraction, sizeWords, placementCm, spotAreaCm, TEXT_LETTER_CM,
-  OWN_SLEEVE_CHOICE, SLEEVE_LABELS, defaultSleeve, garmentStyle, ownStyle as styleOfType,
+  sizeCm, sizeFraction, sizeWords, placementCm, spotAreaCm, TEXT_LETTER_CM, logoSizeFits,
+  OWN_SLEEVE_CHOICE, SLEEVE_LABELS, defaultSleeve, garmentStyle, ownStyle as styleOfType, hatKind, hatPositions,
   type EmbJob, type EmbPrices, type LogoSource, type Sleeve,
 } from '@/lib/embroidery-shared';
 
@@ -161,7 +162,10 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
   const storeLook = kind === 'store' && lookItem
     ? garmentStyle(lookItem.title, [lookItem.productType, ...(lookItem.tags ?? [])].filter(Boolean).join(' '))
     : null;
+  // (Han, 11 Dec 2026) a store cap is drawn and embroidered as a cap, not a shirt
+  const storeHat = kind === 'store' && lookItem ? hatKind(lookItem.title, [lookItem.productType, ...(lookItem.tags ?? [])].filter(Boolean).join(' ')) : null;
   const allPositions = kind === 'own' ? ownPositions
+    : storeHat ? hatPositions(storeHat)
     : storeLook?.sleeve === 'none' ? storePositions.filter((p) => !/\b(arm|sleeve)\b/i.test(p)) : storePositions;
 
   // ---- Logo cards (Han, 3 Dec 2026: one spot per logo or text) ----
@@ -224,13 +228,32 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
   // The card being edited: the one last touched, else the newest
   const current = active && cards.some((c) => same(c, active)) ? active : cards[cards.length - 1] ?? null;
 
-  const shape = garmentShape(kind === 'own' ? ownType : null);
+  const shape = garmentShape(kind === 'own' ? ownType : storeHat);
   // (Han, 3 Dec 2026: garment styles) the drawing: own items as chosen; store items from the product's title, type
   // and tags (the first line being ordered, as for the colour)
   const ownStyle = styleOfType(ownType) ?? 'polo';
   const ownSleeve: Sleeve = OWN_SLEEVE_CHOICE.includes(ownType) ? ownSleeves[ownType] ?? defaultSleeve(ownStyle) : defaultSleeve(ownStyle);
   // (Han, 3 Dec 2026) Real sizes on the preview: each mark's width as a share of the garment's width
-  const garmentType = kind === 'own' ? ownType : 'shirt';
+  const garmentType = kind === 'own' ? ownType : storeHat ?? 'shirt';
+  // (Han, 11 Dec 2026) A logo is offered only the sizes that come out bigger at every spot it goes (its own and
+  // those of the cards reusing it); a size that no longer fits steps down, with a note on the card
+  const spotsOf = (id: number) => logos.filter((x) => (x.id === id || (x.source === 'same' && x.same === id)) && x.position).map((x) => x.position!);
+  const sizeLabels = prices.logo.map((s) => s.label);
+  const sizesFor = (id: number) => prices.logo.filter((sz) => spotsOf(id).every((p) => logoSizeFits(sz.label, sizeLabels, p, garmentType)));
+  const [sizeNote, setSizeNote] = useState<Record<number, string>>({});
+  useEffect(() => {
+    for (const l of logos) {
+      if (l.source === 'same' || l.size == null) continue;
+      const ok = sizesFor(l.id);
+      if (ok.some((s) => s.id === l.size)) continue;
+      const was = prices.logo.find((s) => s.id === l.size);
+      const to = ok.at(-1) ?? prices.logo[0];
+      if (!to || to.id === l.size) continue;
+      const tight = spotsOf(l.id).find((p) => was && !logoSizeFits(was.label, sizeLabels, p, garmentType)) ?? '';
+      patchLogo(l.id, { size: to.id });
+      setSizeNote((n) => ({ ...n, [l.id]: `Changed to ${to.label.toLowerCase()}: ${was ? `a ${sizeWords(was.label).toLowerCase()} logo` : 'a larger size'} comes out the same size on the ${tight.toLowerCase()}.` }));
+    }
+  }, [logos, garmentType]); // eslint-disable-line react-hooks/exhaustive-deps
   // (Han, 3 Dec 2026: better mockup) The preview in the garment's colour: a store item's chosen colour (the first
   // line being ordered, else the first item's colour picker); own items stay white
   const firstLine = storeLines[0];
@@ -687,8 +710,8 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
                     <div className="ml-acct__field">
                       <label htmlFor={`emb-c-${p.handle}`}>{ci >= 0 ? p.options[ci] : 'Colour'}</label>
                       {colours.length > 1
-                        ? <Select id={`emb-c-${p.handle}`} value={colour[p.handle] ?? ''} options={colours.map((c) => ({ value: c, label: c }))} onChange={(v) => setColour((c) => ({ ...c, [p.handle]: v }))} />
-                        : <Select id={`emb-c-${p.handle}`} disabled value="one" options={[{ value: 'one', label: colours[0] ?? 'One colour only' }]} onChange={() => {}} />}
+                        ? <Select id={`emb-c-${p.handle}`} value={colour[p.handle] ?? ''} options={colours.map((c) => ({ value: c, label: c, swatch: dotBackground(c) }))} onChange={(v) => setColour((c) => ({ ...c, [p.handle]: v }))} />
+                        : <Select id={`emb-c-${p.handle}`} disabled value="one" options={[{ value: 'one', label: colours[0] ?? 'One colour only', swatch: colours[0] ? dotBackground(colours[0]) : undefined }]} onChange={() => {}} />}
                     </div>
                     {/* (Han, 3 Dec 2026: friendlier embroidery flow) a box for each size in stock; sold-out sizes on one line */}
                     {shown.some((v) => v.available) && <div className="ml-emb__sizes">
@@ -714,10 +737,25 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
                       const on = chosen.some((p) => p.handle === h.handle);
                       return (
                         <li key={h.handle}>
-                          <button type="button" onClick={() => void loadProduct(h.handle)} disabled={on} aria-pressed={on}>
-                            <span className="ml-emb__pick-img">{h.image ? <img src={img(h.image, 360)!} alt="" width={180} height={180} loading="lazy" /> : null}</span>
+                          {/* (Han, 11 Dec 2026) laid out like the store's product cards: a square picture, the add
+                              button on it, then the name, the brand and the price */}
+                          <button type="button" onClick={() => void loadProduct(h.handle)} disabled={on} aria-pressed={on} aria-label={`${on ? 'Added' : 'Add'} ${h.title}`}>
+                            <span className="ml-emb__pick-img">
+                              {h.image ? <img src={img(h.image, 500)!} alt="" width={250} height={250} loading="lazy" /> : null}
+                              <b className="ml-emb__pick-add" aria-hidden="true">{on ? '✓' : '+'}</b>
+                            </span>
                             <span className="ml-emb__pick-title">{h.title}</span>
-                            <span className="ml-emb__pick-foot"><small>from {money(h.from)}</small><b>{on ? 'Added' : 'Add'}</b></span>
+                            {h.vendor && <span className="ml-emb__pick-vendor">{h.vendor}</span>}
+                            {h.colours && h.colours.length > 0 && (
+                              <span className="ml-emb__pick-dots" aria-label={`Colours: ${h.colours.map((c) => c.name).join(', ')}`}>
+                                {h.colours.slice(0, 6).map((c) => <i key={c.name} style={{ background: c.bg }} title={c.name} aria-hidden="true" />)}
+                                {h.colours.length > 6 && <small aria-hidden="true">+{h.colours.length - 6}</small>}
+                              </span>
+                            )}
+                            <span className="ml-emb__pick-price">
+                              <span className={h.compareAt ? 'is-sale' : undefined}>From {money(h.from)}</span>
+                              {h.compareAt ? <s>{money(h.compareAt)}</s> : null}
+                            </span>
                           </button>
                         </li>
                       );
@@ -922,14 +960,17 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
                     <p className="ml-acct__hint">{o && size ? `Same size as ${oName}: ${size.label.toLowerCase()}, ${money(size.price)} per position. No setup fee.` : `Same size as the logo it reuses.`}</p>
                   ) : (
                     <div className="ml-emb__sizeopts">
-                      {prices.logo.map((sz) => (
+                      {sizesFor(l.id).map((sz) => (
                         <label key={sz.id} className="ml-emb__sizeopt">
-                          <input type="radio" name={`emb-size-${l.id}`} checked={l.size === sz.id} onChange={() => patchLogo(l.id, { size: sz.id })}
+                          <input type="radio" name={`emb-size-${l.id}`} checked={l.size === sz.id} onChange={() => { patchLogo(l.id, { size: sz.id }); setSizeNote((n) => ({ ...n, [l.id]: '' })); }}
                             onFocus={() => { if (l.position) zoomTo(l.position); }} />
                           <span><strong>{sz.label}</strong>{money(sz.price)} per position{l.source !== 'on-file' && !(l.source === 'saved' && savedOf(l.saved)?.setUp) && prices.setup[sz.id] ? `, plus ${money(prices.setup[sz.id].price)} one-off setup` : ''}</span>
                         </label>
                       ))}
                     </div>
+                  )}
+                  {l.source !== 'same' && sizesFor(l.id).length < prices.logo.length && (
+                    <p className="ml-acct__hint" role="status">{sizeNote[l.id] || `Only the small logo on the ${spotsOf(l.id).filter((p) => !prices.logo.every((sz) => logoSizeFits(sz.label, sizeLabels, p, garmentType))).map((p) => p.toLowerCase()).join(' and ')}: a larger one would be stitched at the same size there.`}</p>
                   )}
                   {l.source !== 'same' && cardsOf(l.id) > 1 && <p className="ml-acct__hint">{logos.filter((x) => x.source === 'same' && x.same === l.id).map((x) => logoName(logoIdx(x.id))).join(' and ')} use{cardsOf(l.id) > 2 ? '' : 's'} this logo too, at this size.</p>}
                 </div>

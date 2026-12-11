@@ -281,30 +281,58 @@ export function parseListingQuery(sp: Record<string, string | string[] | undefin
   };
 }
 
-// Like Shopify's storefront search: every word must match the title, vendor, type, tags, SKUs or
-// description, singular and plural count as the same word, and title matches rank first.
-const stem = (w: string) => w.replace(/(ies)$/, 'y').replace(/(?<=[a-z]{3})(es|s)$/, '');
-let searchIndex: { p: Product; head: string; body: string }[] | null = null;
+// Like Shopify's storefront search: every word must match the title, vendor, type, tags, SKUs or description.
+// (Han, 11 Dec 2026: "the search engine is not accurate") Words match whole words or the start of one, never the
+// middle ("hat" is not in "that"); "5.11" stays one word; singular and plural are the same word; a few everyday
+// words find their usual synonyms ("hat" finds caps); and a match in the title outranks the brand, the type, the
+// tags, a SKU and, last, the description.
+const SYNONYMS: Record<string, string[]> = {
+  hat: ['cap', 'beanie', 'boonie'], cap: ['hat'], beanie: ['hat'],
+  tee: ['t-shirt', 'tshirt'], 't-shirt': ['tee'], tshirt: ['tee', 't-shirt'],
+  hoodie: ['hooded', 'hoody'], hoody: ['hoodie'], jumper: ['sweater', 'pullover'], sweater: ['jumper', 'pullover'],
+  pant: ['trouser'], trouser: ['pant'], 'hi-vis': ['hi vis', 'hivis'], hivis: ['hi-vis', 'hi vis'],
+};
+const stem = (w: string) => (/^[0-9.]+$/.test(w) ? w : w.replace(/ies$/, 'y').replace(/(?<=[a-z]{3})(es|s)$/, ''));
+const tokens = (term: string) =>
+  term.toLowerCase().replace(/[®™]/g, '').split(/[^a-z0-9.\-]+/).map((w) => w.replace(/^[.\-]+|[.\-]+$/g, '')).filter(Boolean).map(stem);
+const esc = (w: string) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+// The start of a word; a short word or a number must be the whole word (a plural ending allowed)
+const wordRe = (w: string) => new RegExp(`(?:^|[^a-z0-9])${esc(w)}${w.length <= 3 || /[0-9]/.test(w) ? '(?:e?s)?(?![a-z0-9])' : ''}`);
+type Indexed = { p: Product; fields: [string, number][] };
+let searchIndex: Indexed[] | null = null;
+const clean = (t: string) => t.toLowerCase().replace(/[®™]/g, '');
 
 export function searchProducts(term: string): Product[] {
-  const words = term.toLowerCase().split(/[^a-z0-9-]+/).filter(Boolean).map(stem);
+  const words = tokens(term);
   if (!words.length) return [];
   searchIndex ??= db().products.map((p) => ({
     p,
-    head: `${p.title} ${p.vendor} ${p.product_type} ${p.tags.join(' ')} ${p.variants.map((v) => v.sku).join(' ')}`.toLowerCase(),
-    body: stripTags(p.body_html).toLowerCase(),
+    fields: [
+      [clean(p.title), 10],
+      [clean(p.vendor), 6],
+      [clean(p.product_type), 5],
+      [clean(p.tags.join(' ')), 4],
+      [clean(p.variants.map((v) => v.sku).join(' ')), 3],
+      [clean(stripTags(p.body_html)), 1],
+    ],
   }));
-  const hits: { p: Product; score: number }[] = [];
-  for (const { p, head, body } of searchIndex) {
+  const res = words.map((w) => ({ own: wordRe(w), alt: (SYNONYMS[w] ?? []).map(wordRe) }));
+  const hits: { p: Product; score: number; title: string }[] = [];
+  for (const { p, fields } of searchIndex) {
     let score = 0;
-    const all = words.every((w) => {
-      if (head.includes(w)) return (score += 2);
-      if (body.includes(w)) return (score += 1);
-      return false;
+    const all = res.every(({ own, alt }) => {
+      let best = 0;
+      for (const [text, weight] of fields) {
+        if (weight <= best) break; // fields are in order of weight
+        if (own.test(text)) best = weight;
+        else if (alt.some((r) => r.test(text))) best = Math.max(best, weight * 0.8);
+      }
+      score += best;
+      return best > 0;
     });
-    if (all) hits.push({ p, score });
+    if (all) hits.push({ p, score, title: p.title });
   }
-  return hits.sort((a, b) => b.score - a.score).map((h) => h.p);
+  return hits.sort((a, b) => b.score - a.score || a.title.length - b.title.length).map((h) => h.p);
 }
 
 const stripTags = (html: string) => html.replace(/<[^>]*>/g, ' ');

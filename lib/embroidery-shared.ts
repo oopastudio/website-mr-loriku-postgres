@@ -85,9 +85,8 @@ export const OWN_TYPES: { id: string; label: string; positions: string[] }[] = [
   { id: 'jacket', label: 'Jacket', positions: JACKET_SPOTS },
   { id: 'hoodie', label: 'Hoodie', positions: JACKET_SPOTS },
   { id: 'vest', label: 'Hi-vis vest', positions: ['Left chest', 'Right chest', 'Back'] },
-  { id: 'cap', label: 'Cap or hat', positions: ['Front', 'Side', 'Back'] },
+  { id: 'cap', label: 'Cap or hat', positions: ['Front', 'Left side', 'Right side', 'Back'] },
   { id: 'apron', label: 'Apron', positions: ['Chest', 'Pocket'] },
-  { id: 'bag', label: 'Bag', positions: ['Front'] },
 ];
 /** The types the wizard offered before 3 Dec 2026. Orders and carts made with them stay readable and keep their
  *  positions; the wizard no longer offers them. ('jacket' was "Jacket or hoodie"; it is now "Jacket".) */
@@ -95,6 +94,7 @@ export const LEGACY_OWN_TYPES: { id: string; label: string; positions: string[] 
   { id: 'shirt', label: 'Shirt, polo or T-shirt', positions: SHIRT_SPOTS },
   { id: 'jacket', label: 'Jacket or hoodie', positions: JACKET_SPOTS },
   { id: 'other', label: 'Something else', positions: ['Front', 'Back'] },
+  { id: 'bag', label: 'Bag', positions: ['Front'] }, // no longer offered (Han, 11 Dec 2026)
 ];
 /** An own-item type's label, current or legacy ("shirt" → "Shirt, polo or T-shirt"). */
 export const ownTypeLabel = (id: string) => OWN_TYPES.find((t) => t.id === id)?.label ?? LEGACY_OWN_TYPES.find((t) => t.id === id)?.label ?? id;
@@ -134,7 +134,7 @@ export const sizeWords = (label: string) => label.replace(/\s*logo$/i, '');
 /** Garment width across the chest (or the cap's front panel, the bag's face), in cm, by item type. Store items
  *  are shirts and polos. Fixed references for the preview only. */
 export const GARMENT_WIDTH_CM: Record<string, number> = {
-  tshirt: 50, polo: 50, workshirt: 50, jacket: 56, hoodie: 56, vest: 56, apron: 60, cap: 20, bag: 40,
+  tshirt: 50, polo: 50, workshirt: 50, jacket: 56, hoodie: 56, vest: 56, apron: 60, cap: 20, toque: 20, beanie: 20, brimhat: 20, bag: 40,
   shirt: 50, other: 50, // legacy types (Han, 3 Dec 2026: garment styles)
 };
 // (Han, 3 Dec 2026: logos must look real on the preview.) The widest a logo or text is stitched at each spot:
@@ -142,11 +142,22 @@ export const GARMENT_WIDTH_CM: Record<string, number> = {
 const MAX_AT_CM: [RegExp, number][] = [
   [/chest|pocket/i, 10], [/arm|sleeve/i, 8], [/neck/i, 8], [/^back$/i, 28], [/^front$/i, 25], [/side/i, 6],
 ];
-const CAP_MAX_CM: Record<string, number> = { Front: 12, Back: 7, Side: 6 };
+const CAP_MAX_CM: Record<string, number> = { Front: 12, Back: 7, 'Left side': 6, 'Right side': 6, Side: 6 };
+// (Han, 11 Dec 2026) the band of a chef's hat, the cuff of a beanie, the crown of a brimmed hat
+const HAT_MAX_CM: Record<string, number> = { toque: 8, beanie: 8, brimhat: 7 };
 /** How wide a mark of `cm` is actually stitched at `position` on this item type. */
 export function placementCm(cm: number, position: string, type: string | null): number {
-  const max = type === 'cap' ? CAP_MAX_CM[position] : MAX_AT_CM.find(([re]) => re.test(position))?.[1];
+  const max = type === 'cap' ? CAP_MAX_CM[position] : type && HAT_MAX_CM[type] ? HAT_MAX_CM[type] : MAX_AT_CM.find(([re]) => re.test(position))?.[1];
   return max ? Math.min(cm, max) : cm;
+}
+/** (Han, 11 Dec 2026) Logo sizes offered at a spot: the smallest always, a larger one only when it is stitched
+ *  wider there than the smallest. On an arm (8 cm) Small and Large both come out 8 cm, so only Small is offered. */
+export function logoSizeFits(label: string, all: string[], position: string, type: string | null): boolean {
+  const cm = sizeCm(label);
+  const sizes = all.map(sizeCm).filter((n): n is number => n != null);
+  if (cm == null || !sizes.length) return true;
+  const smallest = Math.min(...sizes);
+  return cm === smallest || placementCm(cm, position, type) > placementCm(smallest, position, type);
 }
 /** The share of the garment's width a mark `cm` wide takes, 0–1 (Han, 3 Dec 2026). */
 export function sizeFraction(cm: number, type: string | null): number {
@@ -181,16 +192,59 @@ export const defaultSleeve = (style: GarmentStyle): Sleeve =>
 const STYLE_RULES: [RegExp, GarmentStyle][] = [
   [/\baprons?\b/, 'apron'],
   [/\bvests?\b|\bbodywarmer\b/, 'vest'],
-  [/\bhood(ie|y|ed)s?\b|\bjumpers?\b/, 'hoodie'],
-  [/\bjackets?\b|\bsoft ?shell\b|\bcoats?\b/, 'jacket'],
-  [/\bfleec(e|y)\b|\bpullover\b|\bsweat(er|shirt)?\b/, 'hoodie'],
-  [/\bpolos?\b/, 'polo'],
+  [/\bhood(ie|y|ed)s?\b/, 'hoodie'],
+  [/\bjackets?\b|\bparkas?\b|\bresponder hi-vis\b|\bsoft ?shell\b|\bcoats?\b|\b(rain|duty) ?shells?\b|\bshell jackets?\b|\bcardigans?\b|\bfull ?zip\b|\bsherpa\b|\bmid-?layer\b(?!.*\bpullover\b)/, 'jacket'],
+  // (Han, 11 Dec 2026) a jumper, sweatshirt or fleece without a hood is drawn as a long sleeve top, not a hoodie
+  [/\bjumpers?\b|\bfleec(e|y)\b|\bpullover\b|\bsweat(er|shirt|s)?\b|\bmid-?layer\b/, 'tshirt'],
+  [/\bpolos?\b|\brugby\b/, 'polo'],
+  // (Han, 11 Dec 2026) singlets and tank tops are sleeveless T-shirts; scrub tops, tunics and knit tops are T-shirts;
+  // a blouse buttons up like a shirt
+  [/\bsinglets?\b|\btank ?tops?\b|\bscrubs? tops?\b|\btunics?\b|\bknit tops?\b/, 'tshirt'],
+  [/\bblouses?\b/, 'workshirt'],
   [/\btees?\b|\bt-? ?shirts?\b/, 'tshirt'],
   // "shirt" with work, drill or button, or a long sleeve shirt; any other plain "shirt" is a button-up shirt too
   [/\bshirts?\b/, 'workshirt'],
 ];
 const LONG = /\blong ?sleeved?\b|\bl\/s\b|\bls\b/;
+// long sleeved unless the title says otherwise
+const LONG_KIND = /\brugby\b|\bjumpers?\b|\bfleec(e|y)\b|\bpullover\b|\bsweat(er|shirt|s)?\b|\bmid-?layer\b|\bcardigans?\b/;
+const SLEEVELESS = /\bsleeveless\b|\bsinglets?\b|\btank ?tops?\b|\bracer ?back\b/;
 const SHORT = /\bshort ?sleeved?\b|\bs\/s\b|\bss\b/;
+
+/** (Han, 11 Dec 2026) Hats, each with its own drawing: a baseball-style cap, a chef's toque, a beanie (also chef's
+ *  skull caps, flat tops and head wraps) and a wide-brimmed hat. A hard hat is safety gear and a "cap sleeve" is a
+ *  sleeve, not hats. */
+export type HatKind = 'cap' | 'toque' | 'beanie' | 'brimhat';
+const HAT = /\b(caps?|snapbacks?|truckers?|hats?|beanies?|toques?|head ?wraps?)\b/;
+function hatOf(t: string): HatKind | null {
+  if (!HAT.test(t)) return null;
+  if (/\bbeanies?\b|\bflat ?top\b|\bchef'?s? (vented )?caps?\b|\bhead ?wraps?\b|\bskull ?caps?\b/.test(t)) return 'beanie';
+  if (/\btoques?\b|\bchef'?s? (pleated )?hats?\b|\bfrench chef\b/.test(t)) return 'toque';
+  if (/\b(straw|sun|bucket|bush|boonie|wide ?brim(med)?) hats?\b|\bboonies?\b/.test(t)) return 'brimhat';
+  return 'cap';
+}
+// boots' steel or composite toe caps, a cap light and a helmet's "V-Gard cap" aren't hats either
+const clean = (t: string) => t.toLowerCase().replace(/\bhard ?hats?\b|\bcap ?sleeved?\b|\b(steel|composite|scuff|toe) caps?\b|\bcap lights?\b|\bv-gard\b.*$/g, '');
+/** The kind of hat a store product is, from its title (then its product type and tags), or null if it isn't one. */
+export function hatKind(title: string, extra = ''): HatKind | null {
+  return hatOf(clean(title)) ?? hatOf(clean(`${title} ${extra}`));
+}
+/** A store product that is a hat of any kind, so it gets a hat drawing and the hat's spots. */
+export const isCapItem = (text: string): boolean => hatKind(text) != null;
+/** The spots on each kind of hat: only a cap has sides and a back to stitch on. */
+export const hatPositions = (k: HatKind): string[] => (k === 'cap' ? CAP_POSITIONS : ['Front']);
+
+/** (Han, 11 Dec 2026) Store items with no drawing are not offered for embroidery: pants, shorts, skirts, coveralls
+ *  and dresses, and things that aren't clothing (ties, belts, socks, shoes, knee pads, signs, tea towels...). An item
+ *  named as a top as well ("Jacket + Pants") is drawn as that top and stays. */
+const NO_DRAWING_TYPES = /^(pants|shorts|jeans|skirts|coveralls and overalls|dresses|ties and scarves|belts|socks|shoes|knee pads|safety lighting and signs|print and sewing supplies)$/i;
+const NO_DRAWING = /\b(pants?|trousers?|shorts|jeans|skirts?|skorts?|culottes?|joggers?|leggings|salopettes?|bib (and|&) brace|overalls?|coveralls?|rain ?suits?|dress(es)?|neckerchiefs?|scar(f|ves)|buttons?|tea ?towels?|belts?|socks|ties|tie|knee ?pads?)\b/i;
+const TOP_WORD = /\b(jackets?|cardigans?|jumpers?|sweat(er|shirt)s?|pullovers?|fleece|shirts?|polos?|tees?|t-? ?shirts?|tops?|hoodies?|vests?|singlets?|blouses?|tunics?|parkas?|coats?|aprons?|jumpers?)\b/i;
+export function hasNoDrawing(title: string, productType = ''): boolean {
+  if (NO_DRAWING_TYPES.test(productType.trim())) return true;
+  return NO_DRAWING.test(title) && !TOP_WORD.test(title) && !hatKind(title);
+}
+export const CAP_POSITIONS = OWN_TYPES.find((t) => t.id === 'cap')!.positions;
 
 /** The drawing for a store product, from its title (then its product type and tags): polo, short sleeve, when
  *  nothing matches. */
@@ -200,7 +254,7 @@ export function garmentStyle(title: string, extra = ''): { style: GarmentStyle; 
   const style = STYLE_RULES.find(([re]) => re.test(t))?.[1] ?? STYLE_RULES.find(([re]) => re.test(x))?.[1] ?? 'polo';
   const base = defaultSleeve(style);
   if (base === 'none') return { style, sleeve: base };
-  const sleeve: Sleeve = LONG.test(t) ? 'long' : SHORT.test(t) ? 'short' : LONG.test(x) ? 'long' : base;
+  const sleeve: Sleeve = SLEEVELESS.test(t) ? 'none' : LONG.test(t) ? 'long' : SHORT.test(t) ? 'short' : LONG_KIND.test(t) || LONG.test(x) ? 'long' : base;
   return { style, sleeve };
 }
 

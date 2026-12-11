@@ -2,7 +2,7 @@ import 'server-only';
 import { allCollections, getProduct } from '@/lib/catalog';
 import { blocksOf, loadTemplate } from '@/lib/theme';
 import type { Block, Product, Settings } from '@/lib/types';
-import type { EmbPrices, EmbSize } from './embroidery-shared';
+import { hasNoDrawing, type EmbPrices, type EmbSize } from './embroidery-shared';
 
 // Server side of the embroidery order flow: which store products can be embroidered and what it costs.
 // The rules are the ml-branding block's settings in templates/product.json (the same ones the product page's
@@ -47,6 +47,8 @@ export function brandingMethods(bs: Settings, product: Product) {
   if (product.tags.includes('branding-embroidery')) canEmb = true;
   if (product.tags.includes('branding-sticker')) canStk = true;
   if (product.tags.includes('no-branding')) canEmb = canStk = false;
+  // (Han, 11 Dec 2026) embroidery only on items the order flow can draw: no pants, coveralls, dresses or non-clothing
+  if (hasNoDrawing(product.title, product.product_type ?? '')) canEmb = false;
   return { canEmb, canStk };
 }
 

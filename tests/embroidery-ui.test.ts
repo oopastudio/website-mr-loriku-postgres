@@ -110,7 +110,7 @@ describe('garment style from the title', () => {
     expect(g('Men’s Preston L/S Shirt')).toBe('workshirt long');
     expect(g('Women’s Indie Short Sleeve Shirt')).toBe('workshirt short');
     expect(g('Stratos Long Sleeve Hoodie')).toBe('hoodie long');
-    expect(g('Women’s Work Fleece Jumper')).toBe('hoodie long');
+    expect(g('Women’s Work Fleece Jumper')).toBe('tshirt long'); // no hood (Han, 11 Dec 2026)
     expect(g('Nevada Softshell Jacket')).toBe('jacket long');
     expect(g('Hi-Vis Softshell Reflective Ripstop Work Vest')).toBe('vest none');
     expect(g('Bib Apron')).toBe('apron none');
@@ -126,7 +126,7 @@ describe('garment style from the title', () => {
     expect(g('Club Classic', 'Jackets')).toBe('jacket long');
   });
   it('names the own-item types, legacy ones too, and says the sleeves for staff', () => {
-    expect(OWN_TYPES.map((t) => t.id)).toEqual(['tshirt', 'polo', 'workshirt', 'jacket', 'hoodie', 'vest', 'cap', 'apron', 'bag']);
+    expect(OWN_TYPES.map((t) => t.id)).toEqual(['tshirt', 'polo', 'workshirt', 'jacket', 'hoodie', 'vest', 'cap', 'apron']);
     expect(ownTypeLabel('shirt')).toBe('Shirt, polo or T-shirt');
     expect(ownTypeLabel('other')).toBe('Something else');
     expect(ownStyle('shirt')).toBe('polo');
@@ -137,3 +137,4 @@ describe('garment style from the title', () => {
     expect(styleText('hoodie', 'long')).toBe('Hoodie');
   });
 });
+

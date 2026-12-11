@@ -4,6 +4,7 @@ import { hasPrice, imageUrl, money, PRICE_ON_REQUEST, priceText } from '@/lib/fo
 import { iconHtml } from '@/components/collection/icons';
 import { CardGallery, QuickAddAddButton, QuickAddChooseButton } from './ProductCard.client';
 import { sizeLabel } from '@/lib/product-options';
+import { COLOUR_MAP, dotBackground } from '@/lib/colour-dots';
 
 // Shared product card: Horizon blocks/_product-card.liquid -> snippets/product-card.liquid with its
 // child blocks (_product-card-gallery -> snippets/card-gallery.liquid, product-title, price, and the
@@ -123,24 +124,7 @@ const compareMin = (p: Product) => {
 
 // ---------- ml-card-meta ----------
 
-// Specific names first, so "royal blue" matches royal before blue
-const COLOUR_MAP: [string, string][] = 'lightblue:#9cc7e8,skyblue:#8ec5e8,royal:#2549b8,navy:#1f2a44,bottlegreen:#1e4d2b,forest:#1e4d2b,ranger:#4b5a3a,olive:#6b6b3a,lime:#a4d03c,green:#2e7d32,charcoal:#3a3a3c,black:#111111,white:#ffffff,grey:#8e8e93,gray:#8e8e93,silver:#c7c7cc,orange:#ff6a13,yellow:#e6e21e,red:#c62828,maroon:#6b1e2e,burgundy:#6b1e2e,pink:#e889a8,purple:#6a3d9a,blue:#1e5aa8,teal:#1f8a8a,khaki:#b8a47a,stone:#c9bfae,bone:#e3dac9,cream:#f1e8d4,beige:#d9cbb0,wheat:#c9a66b,sand:#d6c29a,tan:#c8a27a,cedar:#8a5a3c,brown:#6d4c41,chocolate:#4e342e'
-  .split(',')
-  .map((pair) => pair.split(':') as [string, string]);
-
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-
-function dotBackground(value: string): string {
-  const hexes = value
-    .toLowerCase()
-    .split('/')
-    .slice(0, 2)
-    .map((part) => {
-      const key = part.replace(/[ .-]/g, '');
-      return COLOUR_MAP.find(([k]) => key.includes(k))?.[1] ?? '#d1d1d6';
-    });
-  return hexes.length > 1 ? `linear-gradient(135deg, ${hexes[0]} 50%, ${hexes[1]} 50%)` : hexes[0];
-}
 
 function CardPrice({ p }: { p: Product }) {
   const v = selectedVariant(p);

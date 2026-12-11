@@ -8,7 +8,8 @@ import { Check, ChevronDown } from 'lucide-react';
 // room) and has keyboard support like a native select. `onChange` gets the option's value, as the select's did;
 // `name` adds a hidden input for a form post.
 
-export type SelectOption = { value: string; label: string };
+/** `swatch`: a CSS background shown as a colour dot before the label (colour choices) */
+export type SelectOption = { value: string; label: string; swatch?: string };
 
 export function Select({ id, value, options, onChange, name, className = '', disabled = false }: {
   id?: string;
@@ -85,14 +86,17 @@ export function Select({ id, value, options, onChange, name, className = '', dis
     <div ref={root} className={`ml-select${open ? ' is-open' : ''}${up ? ' is-up' : ''}${disabled ? ' is-disabled' : ''} ${className}`.trim()}>
       <button id={base} type="button" className="ml-select__trigger" role="combobox" aria-haspopup="listbox" aria-expanded={open} aria-controls={listId}
         aria-activedescendant={open ? optId(active) : undefined} disabled={disabled} onClick={() => (open ? setOpen(false) : show())} onKeyDown={onKey}>
-        <span className="ml-select__value">{options[selected]?.label ?? ''}</span>
+        <span className="ml-select__value">
+          {options[selected]?.swatch && <i className="ml-select__swatch" style={{ background: options[selected].swatch }} aria-hidden="true" />}
+          {options[selected]?.label ?? ''}
+        </span>
         <ChevronDown className="ml-select__chevron" size={16} strokeWidth={2} aria-hidden="true" />
       </button>
       <ul ref={list} id={listId} className="ml-select__panel" role="listbox" aria-labelledby={base} hidden={!open} tabIndex={-1}>
         {options.map((o, i) => (
           <li key={o.value} id={optId(i)} role="option" aria-selected={i === selected} className={`ml-select__option${i === active ? ' is-active' : ''}`}
             onPointerMove={() => setActive(i)} onPointerDown={(e) => e.preventDefault()} onClick={() => pick(i)}>
-            <span>{o.label}</span>
+            <span>{o.swatch && <i className="ml-select__swatch" style={{ background: o.swatch }} aria-hidden="true" />}{o.label}</span>
             {i === selected && <Check className="ml-select__check" size={16} strokeWidth={2.25} aria-hidden="true" />}
           </li>
         ))}

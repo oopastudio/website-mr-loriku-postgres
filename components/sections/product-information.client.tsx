@@ -1,9 +1,10 @@
 'use client';
 
 import { isLight, swatchBackground } from '@/lib/color-swatch';
+import { isOwnBrand, vendorLogo } from '@/lib/brand-logos';
 import type { SizeGuide } from '@/lib/size-guide';
 import { SizeGuideLink } from '@/components/product/SizeGuide.client';
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, Fragment } from 'react';
 import { useCart, type CartLine } from '@/lib/cart';
 import { hasPrice, imageUrl, money, PRICE_ON_REQUEST, priceText, srcSet } from '@/lib/format';
 import type { Product, ProductImage, Settings, Variant } from '@/lib/types';
@@ -791,6 +792,26 @@ function Group({ s, children, isDetails }: { s: Settings; children: React.ReactN
   );
 }
 
+function BrandMark({ vendor }: { vendor: string }) {
+  const v = (vendor ?? '').trim();
+  if (!v || isOwnBrand(v)) return null;
+  const logo = vendorLogo(v);
+  const href = `/collections/all?${new URLSearchParams({ 'filter.p.vendor': v })}`;
+  return (
+    <a className="ml-brandmark" href={href} aria-label={`More from ${logo?.name ?? v}`}>
+      {/* the brand row's heights make every logo look equally big; here at 80% */}
+      {logo ? <img src={logo.src} alt={logo.name} width={logo.width} height={logo.height} style={{ height: Math.round(logo.height * 0.8), width: 'auto' }} /> : <span>{v}</span>}
+    </a>
+  );
+}
+
+/** (Han, 11 Dec 2026) the item's code right below the title: the chosen variant's SKU, else the first one */
+function ItemCode({ ctx }: { ctx: DetailsCtx }) {
+  const sku = (ctx.variant?.sku || ctx.product.variants.find((v) => v.sku)?.sku || '').trim();
+  if (!sku) return null;
+  return <p className="ml-itemcode">SKU: <span data-testid="product-sku">{sku}</span></p>;
+}
+
 function DetailBlocks({ ctx, blocks }: { ctx: DetailsCtx; blocks: DetailBlock[] }) {
   return (
     <>
@@ -803,7 +824,14 @@ function DetailBlocks({ ctx, blocks }: { ctx: DetailsCtx; blocks: DetailBlock[] 
               </Group>
             );
           case 'text':
-            return <TextBlock key={b.id} id={b.id} settings={b.settings} html={ctx.texts[b.id] ?? ''} />;
+            return (
+              <Fragment key={b.id}>
+                {/* (Han, 11 Dec 2026) the item's brand above the title and its code right below */}
+                {String(b.settings?.text ?? '').includes('product.title') && <BrandMark vendor={ctx.product.vendor} />}
+                <TextBlock id={b.id} settings={b.settings} html={ctx.texts[b.id] ?? ''} />
+                {String(b.settings?.text ?? '').includes('product.title') && <ItemCode ctx={ctx} />}
+              </Fragment>
+            );
           case 'price':
             return <PriceBlock key={b.id} ctx={ctx} b={b} />;
           case '_divider':
