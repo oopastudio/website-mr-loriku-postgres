@@ -5,7 +5,8 @@
 //           account are left out: their invoices carry the sale. A void's refunds are tenders too.
 //   return  customer returns: sales and tax back against what is owed (or store credit); goods back to inventory
 //   cogs    monthly cost of goods sold at the cost recorded on each sale line
-//   receipt goods received at landed cost (inventory against goods received not invoiced)
+//   receipt goods received at landed cost (inventory against goods received not invoiced); from the Branditall
+//           warehouse at the WMS cost, inventory and transit loss against in transit (1310)
 //   landed  landed cost adjustments (inventory and cost of goods against GRNI)
 //   rts     goods returned to supplier at average cost
 //   bill    supplier bills and credit notes at the costed rate, original currency alongside
@@ -20,7 +21,7 @@ import { settings } from '@/modules/platform/schema';
 
 export type JournalLine = { date: string; journal: string; reference: string; account: string; code: string; debit: number; credit: number; currency: string; original: number | null; description: string };
 
-const DEFAULT_ACCOUNTS: Record<string, string> = { sales: '4000', tax: '2200', cash: '1000', bank: '1010', wallet: '1020', store_credit: '2300', receivables: '1100', inventory: '1200', grni: '2050', payables: '2000', cogs: '5000', fx: '7900', cash_over_short: '6900' };
+const DEFAULT_ACCOUNTS: Record<string, string> = { sales: '4000', tax: '2200', cash: '1000', bank: '1010', wallet: '1020', store_credit: '2300', receivables: '1100', inventory: '1200', grni: '2050', payables: '2000', cogs: '5000', fx: '7900', cash_over_short: '6900', in_transit: '1310', transit_loss: '5900' };
 // An exchange is paid by the return it came from: the return credits receivables and the exchange takes it back
 const TENDER_ACCOUNT: Record<string, string> = { cash: 'cash', bank_transfer: 'bank', wallet: 'wallet', store_credit: 'store_credit', exchange: 'receivables' };
 
@@ -113,8 +114,16 @@ export async function journal(tx: Tx, from: string, to: string): Promise<Journal
   for (const r of await q<{ day: string; number: string; ref: string; value: number }>(tx, sql`
     select r.received_on as day, po.number, tr.number as ref, sum(rl.accepted * coalesce(rl.landed_unit_usd_cents, 0)) as value
     from receipts r join receipt_lines rl on rl.receipt_id = r.id join purchase_orders po on po.id = r.po_id join transfers tr on tr.id = r.transfer_id
-    where r.received_on ${range} group by r.id, 1, 2, 3`)) {
+    where r.received_on ${range} and rl.wms_value_cents is null group by r.id, 1, 2, 3`)) {
     add(r.day, 'receipt', `${r.number}/${r.ref}`, `Goods received ${r.number}`, [['inventory', Number(r.value)], ['grni', 0, Number(r.value)]]);
+  }
+  // From the Branditall warehouse (same company): no GRNI and no bill. The WMS cost leaves in transit (1310): accepted
+  // units to inventory, rejected or lost units to transit loss. Over all receipts of a line, exactly its WMS cost.
+  for (const r of await q<{ day: string; number: string; ref: string; value: number; loss: number }>(tx, sql`
+    select r.received_on as day, po.number, tr.number as ref, sum(rl.wms_value_cents) as value, sum(coalesce(rl.wms_loss_cents, 0)) as loss
+    from receipts r join receipt_lines rl on rl.receipt_id = r.id join purchase_orders po on po.id = r.po_id join transfers tr on tr.id = r.transfer_id
+    where r.received_on ${range} and rl.wms_value_cents is not null group by r.id, 1, 2, 3`)) {
+    add(r.day, 'receipt', `${r.number}/${r.ref}`, `Goods received from the warehouse ${r.number}`, [['inventory', Number(r.value)], ['transit_loss', Number(r.loss)], ['in_transit', 0, Number(r.value) + Number(r.loss)]]);
   }
   for (const a of await q<{ day: string; number: string; in_stock: number; sold: number }>(tx, sql`
     select to_char(ca.created_at + interval '9 hours', 'YYYY-MM-DD') as day, po.number, sum(ca.in_stock_usd_cents) as in_stock, sum(ca.sold_usd_cents) as sold

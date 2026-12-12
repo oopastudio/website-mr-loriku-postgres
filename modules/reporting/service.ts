@@ -186,6 +186,11 @@ export async function runDailyJobs(organisationId: number, now = new Date()) {
       await refreshSuggestions(tx, organisationId, now);
       done.push('reorder');
     }
+    // Orders to the Branditall warehouse against the WMS, and in transit per PO: a report (worker, wms.reconcile)
+    if (process.env.WMS_API_URL && process.env.WMS_API_KEY && (await claim(tx, organisationId, 'wms_reconcile', day))) {
+      await enqueue(tx, organisationId, 'wms.reconcile', { day });
+      done.push('wms_reconcile');
+    }
     // Reporting summaries: rebuilt in full once a night, today and yesterday refreshed every 15 minutes
     if (await claim(tx, organisationId, 'summaries_rebuild', day)) {
       await refreshSalesDaily(tx, organisationId, null);

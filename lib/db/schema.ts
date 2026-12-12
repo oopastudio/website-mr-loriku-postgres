@@ -16,3 +16,4 @@ export * from '../../modules/reporting/schema';
 export * from '../../modules/portal/schema';
 export * from '../../modules/orders/schema';
 export * from '../../modules/tenders/schema';
+export * from '../../modules/wms/schema';

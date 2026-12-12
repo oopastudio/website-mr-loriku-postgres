@@ -27,10 +27,15 @@ export const suppliers = pgTable(
     leadTimeDays: integer('lead_time_days').notNull().default(14),
     note: text('note'),
     active: boolean('active').notNull().default(true),
+    // external: an ordinary supplier. wms: the Branditall warehouse (SUP-WMS), the same company: no bills,
+    // payments, credit notes or returns to supplier; its orders become replenishment orders in the WMS
+    kind: varchar('kind', { length: 10 }).notNull().default('external'),
     createdAt: ts('created_at').notNull().defaultNow(),
   },
   (t) => [unique('suppliers_org_code_unique').on(t.organisationId, t.code)],
 );
+
+export const SUPPLIER_KINDS = ['external', 'wms'] as const;
 
 /** What a supplier sells us: their SKU, case pack, minimum order and lead time per variant (spec section 7). */
 export const supplierItems = pgTable(
@@ -95,6 +100,10 @@ export const poLines = pgTable(
     accepted: integer('accepted').notNull().default(0),
     rejected: integer('rejected').notNull().default(0),
     cancelled: integer('cancelled').notNull().default(0),
+    // Orders to the Branditall warehouse: what replenishment.shipped said left the warehouse, at the WMS's cost
+    wmsShippedQty: integer('wms_shipped_qty'),
+    wmsUnitCost: numeric('wms_unit_cost', { precision: 14, scale: 4 }), // USD, 4 places as the WMS sends it
+    wmsCostCents: integer('wms_cost_cents'), // the line's cost (qty × unit, rounded once by the WMS)
   },
   (t) => [index('po_lines_po_idx').on(t.poId)],
 );
@@ -196,6 +205,10 @@ export const receiptLines = pgTable(
     landedUnitUsdCents: integer('landed_unit_usd_cents'), // goods + extras per unit, at the receipt rate
     avgBefore: integer('avg_before'),
     avgAfter: integer('avg_after'),
+    // Orders to the Branditall warehouse: the share of the line's WMS cost this receipt takes out of in transit
+    // (1310): accepted units to inventory, rejected or lost units to transit loss. Null for other suppliers.
+    wmsValueCents: integer('wms_value_cents'),
+    wmsLossCents: integer('wms_loss_cents'),
   },
   (t) => [index('receipt_lines_receipt_idx').on(t.receiptId), index('receipt_lines_po_line_idx').on(t.poLineId)],
 );

@@ -26,6 +26,20 @@ import { PurchasingError, settingNumber } from './service';
 const fail = (m: string): never => { throw new PurchasingError(m); };
 const isDay = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d);
 
+/** The Branditall warehouse (suppliers.kind = 'wms') is the same company: it sends no bills, is never paid, gives no
+ *  credit notes and takes nothing back as a return to supplier. Its shipments are costed from the WMS instead. */
+export const WMS_SUPPLIER_REFUSED = {
+  bill: 'The Branditall warehouse (WMS) is part of the same company and sends no bills. Its goods are costed from the warehouse’s shipment.',
+  payment: 'The Branditall warehouse (WMS) is part of the same company and is never paid. Nothing is owed to it.',
+  credit: 'The Branditall warehouse (WMS) is part of the same company and gives no credit notes.',
+  rts: 'Goods don’t go back to the Branditall warehouse (WMS) as a return to supplier. Returns to the warehouse come in a later phase.',
+} as const;
+
+async function refuseWms(tx: Tx, supplierId: number, what: keyof typeof WMS_SUPPLIER_REFUSED) {
+  const [s] = await tx.select({ kind: suppliers.kind }).from(suppliers).where(eq(suppliers.id, supplierId));
+  if (s?.kind === 'wms') fail(WMS_SUPPLIER_REFUSED[what]);
+}
+
 export type Variance = { kind: 'over_received' | 'over_ordered' | 'price' | 'not_on_po' | 'not_received'; poLineId?: number | null; message: string };
 
 /**
@@ -98,6 +112,7 @@ async function insertBill(tx: Tx, actor: Actor, input: BillInput, lines: BillInp
     await requireOpenPeriod(tx, actor.organisationId, input.billDate, fail);
     const [s] = await tx.select().from(suppliers).where(eq(suppliers.id, input.supplierId));
     if (!s) fail('Supplier not found.');
+    if (s.kind === 'wms') fail(WMS_SUPPLIER_REFUSED.bill);
     let currency = (input.currency || s.defaultCurrency).toUpperCase();
     let variances: Variance[] = [];
     let costRate: string;
@@ -200,6 +215,7 @@ export async function recordSupplierPayment(actor: Actor, input: { supplierId: n
   const currency = input.currency.toUpperCase();
   if (currency === 'USD' && input.usdCents !== input.amount) fail('A USD payment’s two amounts are the same.');
   return withOrg(async (tx) => {
+    await refuseWms(tx, input.supplierId, 'payment');
     await requireOpenPeriod(tx, actor.organisationId, input.paidOn, fail);
     // The USD that left the bank should be near the day's rate: a typo (4 AUD as $9,999) would post a huge
     // exchange loss. Far off the rate it needs a note saying why (29 Nov test, R2-M8).
@@ -256,6 +272,7 @@ const isDuplicateRef = (e: unknown): boolean => {
 
 /** A supplier's credit note (for example from a return to supplier), in their currency. */
 export async function createSupplierCredit(tx: Tx, actor: Actor, input: { supplierId: number; supplierRef: string; billDate: string; currency: string; amount: number; rtsId?: number | null; poId?: number | null; costRate?: string }) {
+  await refuseWms(tx, input.supplierId, 'credit');
   const rate = input.costRate ?? (await rateOn(tx, input.currency, input.billDate));
   const { number } = await allocate(tx, actor.organisationId, 'supplier_bill');
   const creditId = await insertBillOnce(tx, {
@@ -274,6 +291,7 @@ export async function applyCredit(actor: Actor, creditId: number, billId: number
   return withOrg(async (tx) => {
     const [c] = await tx.select().from(supplierBills).where(eq(supplierBills.id, creditId)).for('update');
     if (!c || c.kind !== 'credit' || c.status === 'void') fail('Credit note not found.');
+    await refuseWms(tx, c.supplierId, 'credit');
     if (amount > c.total - c.paid) fail('That is more than is left on the credit note.');
     const b = await payable(tx, billId, c.supplierId, c.currency);
     if (amount > b.total - b.paid) fail(`${b.number} has only ${((b.total - b.paid) / 100).toFixed(2)} ${b.currency} left to pay.`);
@@ -308,6 +326,7 @@ async function insertRts(tx: Tx, actor: Actor, input: Parameters<typeof createRt
   {
     const [s] = await tx.select().from(suppliers).where(eq(suppliers.id, input.supplierId));
     if (!s) fail('Supplier not found.');
+    if (s.kind === 'wms') fail(WMS_SUPPLIER_REFUSED.rts);
     const lotRows = await tx.select().from(lots).where(inArray(lots.id, lines.map((l) => l.lotId)));
     const { number } = await allocate(tx, actor.organisationId, 'return_to_supplier');
     const [{ id: rtsId }] = await tx.insert(returnsToSupplier).values({ organisationId: actor.organisationId, number, supplierId: s.id, poId: input.poId ?? null, locationId: input.locationId, status: 'on_hold', reason: input.reason, note: input.note?.trim() || null, createdBy: actor.staffId }).returning();
@@ -377,6 +396,7 @@ export async function creditRts(actor: Actor, id: number, input: { supplierRef: 
   return withOrg(async (tx) => {
     await requireOpenPeriod(tx, actor.organisationId, input.billDate, fail);
     const r = await lockRts(tx, id);
+    await refuseWms(tx, r.supplierId, 'rts');
     if (r.status !== 'sent') fail('Record the credit once the goods have been sent back.');
     if (!Number.isInteger(input.amount) || input.amount <= 0) fail('Enter the credit amount.');
     // The credit comes in the currency the supplier bills in (the order's, when the goods came on one) and is

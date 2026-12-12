@@ -2,12 +2,12 @@
 
 import { useEffect, useRef } from 'react';
 import { usePathname } from 'next/navigation';
-import { Building2, Coins, FileText, Landmark, MapPin, Package, Receipt, ShieldCheck, ShoppingBag, Store, Truck } from 'lucide-react';
+import { Building2, Coins, FileText, Landmark, MapPin, Package, Receipt, ShieldCheck, ShoppingBag, Store, Truck, Warehouse } from 'lucide-react';
 import type { SettingsIcon } from './sections';
 
 const ICONS: Record<SettingsIcon, typeof Store> = {
   store: Store, till: Receipt, approvals: ShieldCheck, orders: ShoppingBag, purchasing: Package, finance: Landmark,
-  documents: FileText, locations: MapPin, currencies: Coins, delivery: Truck,
+  documents: FileText, locations: MapPin, currencies: Coins, delivery: Truck, warehouse: Warehouse,
 };
 
 /** The settings list on the left, Shopify-style: one row per settings page, the open one marked. */
