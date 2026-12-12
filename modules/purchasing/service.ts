@@ -19,6 +19,9 @@ import { allocateBackorders } from '@/modules/orders/checkout';
 import { applyMovement, createLot } from '@/modules/inventory/service';
 import { addDays, diliDay, rateOn, requireEnabled, toUsd } from '@/modules/platform/fx';
 import { locations, settings } from '@/modules/platform/schema';
+import { queueSkuSync, skuProblem } from '@/modules/wms/sync';
+import { cancelInWms, isWmsSupplier, queueWmsOrder, unlinkedLines, wmsCostSplit, wmsOrderOf, WmsOrderError } from '@/modules/wms/orders';
+import { wmsOrders } from '@/modules/wms/schema';
 import { costAdjustments, poExtraCosts, poLines, purchaseOrders, receiptLines, receipts, supplierItems, suppliers, transferLines, transfers, type PurchaseOrder } from './schema';
 
 export class PurchasingError extends Error {
@@ -110,10 +113,19 @@ export async function setSupplierItem(actor: Actor, supplierId: number, input: {
   return withOrg(async (tx) => {
     const [s] = await tx.select().from(suppliers).where(eq(suppliers.id, supplierId));
     if (!s) fail('Supplier not found.');
+    // Stocked at the Branditall warehouse: the variant's SKU becomes its WMS code, so it must be there and its own
+    let wmsSku: string | null = null;
+    if (s.kind === 'wms') {
+      const p = await skuProblem(tx, input.stockItemId);
+      if (p.error) fail(p.error);
+      wmsSku = p.sku;
+    }
     if (input.preferred) await tx.update(supplierItems).set({ preferred: false }).where(eq(supplierItems.stockItemId, input.stockItemId));
     const values = { supplierSku: input.supplierSku?.trim() || null, casePack: input.casePack ?? 1, minOrder: input.minOrder ?? 1, leadTimeDays: input.leadTimeDays ?? null, lastCost: input.lastCost ?? null, currency: s.defaultCurrency, preferred: !!input.preferred };
     await tx.insert(supplierItems).values({ organisationId: actor.organisationId, supplierId, stockItemId: input.stockItemId, ...values })
       .onConflictDoUpdate({ target: [supplierItems.supplierId, supplierItems.stockItemId], set: values });
+    // ...and the SKU is created in the WMS and listed on the shop's channel by the worker (wms.sku.sync)
+    if (wmsSku) await queueSkuSync(tx, actor.organisationId, input.stockItemId, wmsSku);
     const [row] = await tx.select().from(supplierItems).where(and(eq(supplierItems.supplierId, supplierId), eq(supplierItems.stockItemId, input.stockItemId)));
     return row;
   }, actor.organisationId);
@@ -208,6 +220,8 @@ export async function addExtraCost(actor: Actor, poId: number, input: { type: ke
   if (!Number.isInteger(input.amount) || input.amount <= 0) fail('Enter the amount.');
   return withOrg(async (tx) => {
     const po = await lockPo(tx, poId);
+    // The warehouse's cost already is the landed cost: nothing is added on top (design, phase 2)
+    if (await isWmsSupplier(tx, po.supplierId)) fail('An order from the Branditall warehouse is costed at the warehouse’s cost; freight, duty and fees aren’t added to it.');
     const currency = input.currency.toUpperCase();
     await requireEnabled(tx, currency);
     const [{ received }] = await tx.select({ received: sql<number>`coalesce(sum(${poLines.accepted}), 0)`.mapWith(Number) }).from(poLines).where(eq(poLines.poId, poId));
@@ -345,6 +359,12 @@ export async function markOrdered(actor: Actor, poId: number, ctx: { ip?: string
     const po = await lockPo(tx, poId);
     if (po.status !== 'approved') fail('Only an approved purchase order can be sent.');
     const lines = await tx.select().from(poLines).where(eq(poLines.poId, poId)).orderBy(asc(poLines.id));
+    // To the Branditall warehouse: every item must already be linked to its SKU in the WMS
+    const toWms = await isWmsSupplier(tx, po.supplierId);
+    if (toWms) {
+      const missing = await unlinkedLines(tx, lines);
+      if (missing.length) fail(`These items aren’t linked to the warehouse yet, so the order can’t go: ${missing.slice(0, 5).join('; ')}${missing.length > 5 ? `; and ${missing.length - 5} more` : ''}. Sync them under Settings → Warehouse (WMS), or take them off the order.`);
+    }
     const { number } = await allocate(tx, actor.organisationId, 'transfer');
     const [{ id: trId }] = await tx.insert(transfers).values({ organisationId: actor.organisationId, number, originId: null, destinationId: po.destinationId, poId, status: 'in_transit', createdBy: actor.staffId, shippedAt: new Date() }).returning();
     const [tr] = await tx.select().from(transfers).where(eq(transfers.id, trId));
@@ -352,7 +372,9 @@ export async function markOrdered(actor: Actor, poId: number, ctx: { ip?: string
     await applyMovement(tx, { organisationId: actor.organisationId, reason: 'transfer_incoming', staffId: actor.staffId, refType: 'transfer', refId: tr.number }, lines.map((l) => ({ stockItemId: l.stockItemId, locationId: po.destinationId, deltas: { incoming: l.quantity } })));
     await tx.update(purchaseOrders).set({ status: 'ordered', orderedAt: new Date() }).where(eq(purchaseOrders.id, poId));
     const [s] = await tx.select().from(suppliers).where(eq(suppliers.id, po.supplierId));
-    if (s?.email) await enqueue(tx, actor.organisationId, 'email.send', { to: s.email, template: 'purchase_order', poId, number: po.number });
+    // The warehouse gets the order through its API (wms.order.create), not by email
+    if (toWms) await queueWmsOrder(tx, actor.organisationId, { ...po, status: 'ordered' });
+    else if (s?.email) await enqueue(tx, actor.organisationId, 'email.send', { to: s.email, template: 'purchase_order', poId, number: po.number });
     await notify(tx, actor.organisationId, await staffWithRoles(tx, ['logistics', 'manager'], po.destinationId), { type: 'po.ordered', title: `${po.number} ordered: goods to receive`, href: `/staff/purchasing/orders/${poId}` });
     await writeAudit(tx, { organisationId: actor.organisationId, action: 'po.order', actorStaffId: actor.staffId, entityType: 'purchase_order', entityId: poId, after: { transfer: tr.number }, ip: ctx.ip });
     return tr;
@@ -360,12 +382,30 @@ export async function markOrdered(actor: Actor, poId: number, ctx: { ip?: string
 }
 
 /** Cancels an order that hasn't arrived. Anything already received stays; the rest is released from incoming. */
-export async function cancelPo(actor: Actor, poId: number, reason: string, ctx: { ip?: string | null } = {}) {
+export async function cancelPo(actor: Actor, poId: number, reason: string, ctx: { ip?: string | null; fetch?: typeof fetch } = {}) {
   requirePermission(actor, 'po.draft');
   if (!reason.trim()) fail('Say why it is cancelled.');
+  // An order to the Branditall warehouse is cancelled there first; once it has shipped (or is being picked) it can't be
+  const wo = await withOrg(async (tx) => {
+    const [po] = await tx.select().from(purchaseOrders).where(eq(purchaseOrders.id, poId));
+    return po && !['received', 'closed', 'cancelled'].includes(po.status) && (await isWmsSupplier(tx, po.supplierId)) ? wmsOrderOf(tx, poId) : null;
+  }, actor.organisationId);
+  if (wo) {
+    try {
+      await cancelInWms(wo, reason.trim(), ctx.fetch);
+    } catch (e) {
+      if (e instanceof WmsOrderError) fail(e.message);
+      throw e;
+    }
+  }
   return withOrg(async (tx) => {
     const po = await lockPo(tx, poId);
     if (['received', 'closed', 'cancelled'].includes(po.status)) fail(`This purchase order is already ${po.status.replace('_', ' ')}.`);
+    if (wo) {
+      const now = await wmsOrderOf(tx, poId, true);
+      if (now?.status === 'shipped') fail(`${po.number} has already left the warehouse and can’t be cancelled. Receive it, rejecting what didn’t arrive.`);
+      await tx.update(wmsOrders).set({ status: 'cancelled', wmsStatus: 'CANCELLED', note: reason.trim(), updatedAt: new Date() }).where(eq(wmsOrders.poId, poId));
+    }
     if (['ordered', 'partially_received'].includes(po.status)) {
       const [tr] = await tx.select().from(transfers).where(eq(transfers.poId, poId)).for('update');
       const tl = await tx.select().from(transferLines).where(eq(transferLines.transferId, tr.id));
@@ -426,6 +466,20 @@ export async function receivePo(actor: Actor, poId: number, input: { lines: Rece
       if (l.reject && !l.rejectReason) fail('Choose why units were rejected.');
       if (!pls.some((p) => p.id === l.poLineId)) fail('That line isn’t on this purchase order.');
     }
+    // From the Branditall warehouse: only after replenishment.shipped, never more than left the warehouse, at its cost
+    const fromWms = await isWmsSupplier(tx, po.supplierId);
+    if (fromWms) {
+      const wo = await wmsOrderOf(tx, poId);
+      if (wo?.status !== 'shipped') fail(`${po.number} hasn’t left the warehouse yet. It can be received once the warehouse ships it.`);
+    }
+    // What earlier receipts already took of each line's WMS cost (units and cents)
+    const wmsBefore = new Map<number, { units: number; cents: number }>();
+    if (fromWms) {
+      for (const r of await tx.select({ poLineId: receiptLines.poLineId, units: sql<number>`sum(${receiptLines.accepted} + ${receiptLines.rejected} + ${receiptLines.cancelled})`.mapWith(Number), cents: sql<number>`sum(coalesce(${receiptLines.wmsValueCents}, 0) + coalesce(${receiptLines.wmsLossCents}, 0))`.mapWith(Number) })
+        .from(receiptLines).innerJoin(receipts, eq(receipts.id, receiptLines.receiptId)).where(eq(receipts.poId, poId)).groupBy(receiptLines.poLineId)) {
+        if (r.poLineId) wmsBefore.set(r.poLineId, { units: Number(r.units), cents: Number(r.cents) });
+      }
+    }
 
     // Landed cost: goods at the receipt date's rate + extras spread by line value over the whole order
     const rate = await rateOn(tx, po.currency, day);
@@ -437,7 +491,8 @@ export async function receivePo(actor: Actor, poId: number, input: { lines: Rece
       extrasUsd += u;
     }
     const extraShare = spread(extrasUsd, pls.map((p) => p.quantity * Math.max(p.unitCost, 1)));
-    const landed = new Map(pls.map((p, i) => [p.id, Math.round(p.unitCost * Number(rate) + extraShare[i] / p.quantity)]));
+    // The warehouse's unit cost (USD, rate 1, no extras) for its orders
+    const landed = new Map(pls.map((p, i) => [p.id, fromWms ? Math.round(Number(p.wmsUnitCost ?? 0) * 100) : Math.round(p.unitCost * Number(rate) + extraShare[i] / p.quantity)]));
 
     const [{ id: receiptId }] = await tx.insert(receipts).values({ organisationId: actor.organisationId, transferId: tr.id, poId, receivedOn: day, rateToUsd: rate, receivedBy: actor.staffId }).returning();
     const [receipt] = await tx.select().from(receipts).where(eq(receipts.id, receiptId));
@@ -455,7 +510,14 @@ export async function receivePo(actor: Actor, poId: number, input: { lines: Rece
       const incA = take(l.accept), incR = take(l.reject), incC = take(l.cancel);
       const overHere = l.accept + l.reject + l.cancel - incA - incR - incC;
       if (l.cancel > incC) fail('Only units still expected can be cancelled.');
+      if (fromWms && overHere) fail(`Only ${pl.wmsShippedQty ?? 0} units of one line of ${po.number} left the warehouse; ${overHere} more than that were entered. Count again: more can’t be received than were shipped.`);
       over += overHere;
+      // In transit (1310) out, to the cent: accepted units to inventory, rejected or lost (cancelled) to transit loss
+      const wmsSplit = fromWms ? wmsCostSplit({ costCents: pl.wmsCostCents ?? 0, shippedQty: pl.wmsShippedQty ?? 0 }, wmsBefore.get(pl.id) ?? { units: 0, cents: 0 }, l.accept, l.reject + l.cancel) : null;
+      if (wmsSplit) {
+        const b = wmsBefore.get(pl.id) ?? { units: 0, cents: 0 };
+        wmsBefore.set(pl.id, { units: b.units + l.accept + l.reject + l.cancel, cents: b.cents + wmsSplit.value + wmsSplit.loss });
+      }
 
       let lotId: number | null = null;
       let avgBefore: number | null = null, avgAfter: number | null = null;
@@ -471,7 +533,7 @@ export async function receivePo(actor: Actor, poId: number, input: { lines: Rece
       }
       if (incR) rejected.push({ stockItemId: pl.stockItemId, locationId: po.destinationId, deltas: { incoming: -incR } });
       if (incC) cancelled.push({ stockItemId: pl.stockItemId, locationId: po.destinationId, deltas: { incoming: -incC } });
-      await tx.insert(receiptLines).values({ organisationId: actor.organisationId, receiptId: receipt.id, transferLineId: tl.id, poLineId: pl.id, stockItemId: pl.stockItemId, lotId, accepted: l.accept, rejected: l.reject, cancelled: l.cancel, rejectReason: l.reject ? l.rejectReason : null, overReceived: overHere, landedUnitUsdCents: l.accept ? landed.get(pl.id)! : null, avgBefore, avgAfter });
+      await tx.insert(receiptLines).values({ organisationId: actor.organisationId, receiptId: receipt.id, transferLineId: tl.id, poLineId: pl.id, stockItemId: pl.stockItemId, lotId, accepted: l.accept, rejected: l.reject, cancelled: l.cancel, rejectReason: l.reject ? l.rejectReason : null, overReceived: overHere, landedUnitUsdCents: l.accept ? landed.get(pl.id)! : null, avgBefore, avgAfter, wmsValueCents: wmsSplit?.value ?? null, wmsLossCents: wmsSplit?.loss ?? null });
       await tx.update(transferLines).set({ accepted: tl.accepted + l.accept, rejected: tl.rejected + l.reject, cancelled: tl.cancelled + l.cancel }).where(eq(transferLines.id, tl.id));
       await tx.update(poLines).set({ accepted: pl.accepted + l.accept, rejected: pl.rejected + l.reject, cancelled: pl.cancelled + l.cancel }).where(eq(poLines.id, pl.id));
       Object.assign(tl, { accepted: tl.accepted + l.accept, rejected: tl.rejected + l.reject, cancelled: tl.cancelled + l.cancel });

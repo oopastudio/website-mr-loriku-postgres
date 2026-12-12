@@ -34,7 +34,9 @@ export const SETTINGS = {
   exception_discount_percent: { type: 'number', label: 'Daily alert: staff discounts above (% of their sales)', default: 10, min: 0, max: 100, decimal: true },
   business_hours: { type: 'text', label: 'Opening hours for after-hours alerts (HH-HH, Dili time)', default: '07-20', pattern: '^([01][0-9]|2[0-3])-([01][0-9]|2[0-4])$', patternHelp: 'two hours like 07-20, opening before closing' },
   credit_hold_release_days: { type: 'number', label: 'A released credit hold lasts (days)', default: 7, min: 1, max: 90 },
-  chart_of_accounts: { type: 'list', label: 'Accounting export: account codes', help: 'Comma separated role=code pairs used by the CSV journal.', default: ['sales=4000', 'tax=2200', 'cash=1000', 'bank=1010', 'wallet=1020', 'store_credit=2300', 'receivables=1100', 'inventory=1200', 'grni=2050', 'payables=2000', 'cogs=5000', 'fx=7900', 'cash_over_short=6900'] },
+  chart_of_accounts: { type: 'list', label: 'Accounting export: account codes', help: 'Comma separated role=code pairs used by the CSV journal.', default: ['sales=4000', 'tax=2200', 'cash=1000', 'bank=1010', 'wallet=1020', 'store_credit=2300', 'receivables=1100', 'inventory=1200', 'grni=2050', 'payables=2000', 'cogs=5000', 'fx=7900', 'cash_over_short=6900', 'in_transit=1310', 'transit_loss=5900'] },
+  // Branditall warehouse (WMS): which WMS product category each of our categories goes under when an item is linked
+  wms_category_map: { type: 'list', label: 'Warehouse (WMS): category codes', help: 'Comma separated category=WMS code pairs, e.g. APP-TOP=APP. The longest matching category path wins; * is used for everything else.', default: [] },
   // M6: portal, orders and fulfilment
   portal_location_code: { type: 'text', label: 'Website orders are packed at (location code)', help: 'Empty = the first shop.', default: '' },
   return_window_days: { type: 'number', label: 'Returns accepted within (days)', help: 'Customised items can be returned only when faulty.', default: 14, min: 0, max: 365 },

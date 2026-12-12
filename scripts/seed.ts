@@ -19,6 +19,7 @@ import { encrypt } from '../lib/crypto';
 import { hashSecret, newTotpSecret, pinFields } from '../modules/identity/passwords';
 import { ATTRIBUTES, categoryTree } from '../modules/catalogue/tree';
 import { ensureStockItems } from '../modules/inventory/stock-items';
+import { ensureWmsSupplier } from '../modules/wms/supplier';
 import { sql } from 'drizzle-orm';
 
 config({ path: '.env.local' });
@@ -107,6 +108,8 @@ async function main() {
       }
     }
     await ensureStockItems(tx, organisationId);
+    // The Branditall warehouse as a supplier (SUP-WMS, kind wms): purchase orders to it are replenishment orders
+    await ensureWmsSupplier(tx, organisationId);
     const [unplaced] = rowsOf<{ n: number }>(await tx.execute(sql`select count(*) as n from products where organisation_id = ${organisationId} and category_id is null`));
     console.log(`Categories: ${idByPath.size}, attributes: ${ATTRIBUTES.length}, products placed now: ${placed}, still to place: ${unplaced.n}`);
 

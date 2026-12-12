@@ -4,7 +4,7 @@ import type { SettingKey } from '@/lib/settings/defaults';
 // and on each page the fields grouped in cards. A setting left out of every card still shows, under General.
 export type SettingsCard = { title: string; help?: string; keys: SettingKey[]; link?: { href: string; label: string } };
 export type SettingsSection = { id: string; title: string; icon: SettingsIcon; help: string; cards: SettingsCard[] };
-export type SettingsIcon = 'store' | 'till' | 'approvals' | 'orders' | 'purchasing' | 'finance' | 'documents' | 'locations' | 'currencies' | 'delivery';
+export type SettingsIcon = 'store' | 'till' | 'approvals' | 'orders' | 'purchasing' | 'finance' | 'documents' | 'locations' | 'currencies' | 'delivery' | 'warehouse';
 
 export const SETTINGS_SECTIONS: SettingsSection[] = [
   { id: 'general', title: 'General', icon: 'store', help: 'Currency and the shop day.', cards: [
@@ -29,6 +29,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
     { title: 'Reorder suggestions', keys: ['reorder_lookback_days', 'reorder_safety_days', 'reorder_cover_days'] },
     { title: 'Supplier bills', keys: ['three_way_price_tolerance_percent', 'landed_cost_window_days'] },
     { title: 'Customisation costs', keys: ['machine_hourly_rate_cents'] },
+    { title: 'Branditall warehouse (WMS)', help: 'The warehouse needs a product category for every item linked to it.', keys: ['wms_category_map'], link: { href: '/staff/settings/wms', label: 'Items stocked at the warehouse' } },
   ] },
   { id: 'finance', title: 'Accounting and credit', icon: 'finance', help: 'Exports, account codes, bank statements and customer credit.', cards: [
     { title: 'Accounting export', keys: ['accounting_export', 'chart_of_accounts', 'bank_accounts'] },
@@ -45,6 +46,7 @@ export const SETTINGS_PAGES: { id: string; href: string; title: string; icon: Se
   { id: 'locations', href: '/staff/settings/locations', title: 'Locations', icon: 'locations' },
   { id: 'currencies', href: '/staff/settings/currencies', title: 'Currencies', icon: 'currencies' },
   { id: 'fulfilment', href: '/staff/settings/fulfilment', title: 'Pickup and delivery', icon: 'delivery' },
+  { id: 'wms', href: '/staff/settings/wms', title: 'Warehouse (WMS)', icon: 'warehouse' },
 ];
 
 /** Shorter labels inside a card whose title already says the rest ("PDFs: address" under Business details). */

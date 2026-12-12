@@ -27,6 +27,8 @@
     "test": "vitest run",
     "catalogue:review": "tsx scripts/catalogue-review.ts",
     "catalogue:apply": "tsx scripts/catalogue-apply.ts",
+    "wms:sku-report": "tsx scripts/wms-sku-report.ts",
+    "wms:reconcile": "tsx --conditions=react-server scripts/wms-reconcile.ts",
     "craft-check": "find 'app/(admin)' -name '*.tsx' -o -name '*.css' | tr '\\n' '\\0' | xargs -0 python3 scripts/slop-check.py",
     "layout-check": "node scripts/layout-check.js"
   },
