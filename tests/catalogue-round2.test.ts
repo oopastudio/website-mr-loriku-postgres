@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray } from 'drizzle-orm';
+import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { withOrg } from '@/lib/db/client';
 import { PermissionDenied } from '@/lib/permissions';
@@ -17,7 +17,7 @@ let leaf = 0;
 beforeAll(async () => {
   // An open lowest-level category that keeps stock
   const [row] = await withOrg((tx) => tx.select({ id: categories.id }).from(categories)
-    .where(and(eq(categories.active, true), eq(categories.stockTracked, true), eq(categories.depth, 3))).limit(1));
+    .where(and(eq(categories.active, true), eq(categories.stockTracked, true), sql`not exists (select 1 from categories k where k.parent_id = ${categories.id})`)).limit(1));
   expect(row).toBeTruthy();
   leaf = row.id;
 });

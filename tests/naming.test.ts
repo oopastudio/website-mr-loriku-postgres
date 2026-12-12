@@ -34,13 +34,13 @@ describe('brands', () => {
 describe('categories', () => {
   const c = (title: string, productType = '', vendor = '', currentPath: string | null = null) => suggestCategory({ title, productType, vendor, currentPath }).path;
   it('places uncategorised products by item and brand', () => {
-    expect(c('Womens Pink V-Neck Scrub Top', 'scrubs', 'Biz Care')).toBe('UNI-HOS-SCR');
+    expect(c('Womens Pink V-Neck Scrub Top', 'scrubs', 'Biz Care')).toBe('UNI-SCR');
     expect(c('A.T.A.C.® 2.0 6" SIDE ZIP', 'Boots', '5.11')).toBe('FTW-DUT');
-    expect(c('STRYKE® 11" SHORT', 'Shorts', '5.11')).toBe('UNI-TAC-PAN');
-    expect(c('Mens Classic Pleat Pant', 'Pants', 'Biz Collection')).toBe('UNI-COR-TRS');
-    expect(c('Hi-Vis Breathable Rain Trousers', 'Trousers', 'Portwest')).toBe('WRK-JKT-RAI');
-    expect(c('Essential Vest Womens', 'Vests', 'Chef Works')).toBe('UNI-HOS-CHW');
-    expect(c("JB's HV 1/2 ZIP FLEECY HOODIE", 'Hoodie', "JB's wear")).toBe('WRK-KNT');
+    expect(c('STRYKE® 11" SHORT', 'Shorts', '5.11')).toBe('UNI-SEC');
+    expect(c('Mens Classic Pleat Pant', 'Pants', 'Biz Collection')).toBe('CLO-PAN');
+    expect(c('Hi-Vis Breathable Rain Trousers', 'Trousers', 'Portwest')).toBe('CLO-RAI');
+    expect(c('Essential Vest Womens', 'Vests', 'Chef Works')).toBe('UNI-CHF');
+    expect(c("JB's HV 1/2 ZIP FLEECY HOODIE", 'Hoodie', "JB's wear")).toBe('CLO-KNT');
     expect(c('Clearance', '', 'Mr.Loriku')).toBe('');
   });
   it('keeps a product where it is, except footwear moving out of PPE', () => {
@@ -55,8 +55,8 @@ describe('applying the rules', () => {
     expect(withItemType('Alpha Fury 8" Side Zip Safety', 'FTW-SAB')).toBe('Alpha Fury 8" Side Zip Safety Boot');
     expect(withItemType('Steeler Zip Safety Boot', 'FTW-SAB')).toBe('Steeler Zip Safety Boot');
     expect(withItemType('Classic 9"', null)).toBe('Classic 9"');
-    expect(withItemType('Uniform Outer Carrier', 'UNI-TAC-GEA')).toBe('Uniform Outer Carrier');
-    expect(withItemType('Corded Earplugs - Class 4', 'PPE-EAR-EAR')).toBe('Corded Earplugs - Class 4');
+    expect(withItemType('Uniform Outer Carrier', 'ACC-BEL')).toBe('Uniform Outer Carrier');
+    expect(withItemType('Corded Earplugs - Class 4', 'PPE-EAR')).toBe('Corded Earplugs - Class 4');
   });
 
   it('gives the same result when run again', () => {

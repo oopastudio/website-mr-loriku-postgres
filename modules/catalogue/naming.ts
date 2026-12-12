@@ -131,10 +131,7 @@ export function cleanTitle(original: string, opts: { colours?: Set<string> } = {
  *  Only categories where one noun fits everything in them. */
 export const CATEGORY_ITEM: Record<string, string> = {
   'FTW-SAB': 'Safety Boot', 'FTW-SAS': 'Safety Shoe', 'FTW-GUM': 'Gumboot', 'FTW-DUT': 'Boot', 'FTW-WOS': 'Shoe',
-  'PPE-EYE-SAG': 'Safety Glasses', 'PPE-EYE-GOG': 'Goggles', 'PPE-EAR-EAA': 'Earmuffs', 'PPE-EAR-EAR': 'Earplugs', 'PPE-HED-HAH': 'Hard Hat',
-  'PPE-HND-GPG': 'Gloves', 'PPE-HND-CRG': 'Gloves', 'PPE-HND-CHG': 'Gloves', 'PPE-HND-DIG': 'Gloves', 'PPE-HND-ELG': 'Gloves', 'PPE-BOD-HVV': 'Hi-Vis Vest',
-  'PPE-FAL-HAR': 'Harness', 'WRK-SHT-POS': 'Polo', 'WRK-SHT-WOS': 'Work Shirt', 'WRK-PNT-SHO': 'Shorts', 'WRK-PNT-WOP': 'Work Pant', 'WRK-PNT-CAP': 'Cargo Pant',
-  'WRK-JKT-WOJ': 'Jacket', 'WRK-JKT-VES': 'Vest', 'ACC-SOC': 'Socks', 'ACC-BEL': 'Belt', 'UNI-HOS-APR': 'Apron', 'UNI-TAC-JAC': 'Jacket', 'UNI-COR-JAC': 'Jacket',
+  'PPE-HND': 'Gloves', 'PPE-HVS': 'Hi-Vis Vest', 'CLO-SHO': 'Shorts', 'CLO-VES': 'Vest', 'ACC-SOC': 'Socks', 'UNI-APR': 'Apron',
 };
 
 /** Adds the category's item word to a title without one, without repeating words it already ends with
@@ -202,61 +199,64 @@ export function suggestCategory(p: CategoryInput): CategorySuggestion {
   // Clear item words first
   if (has(/embroidery - /)) return r('SRV-EMB', 'high', 'embroidery service');
   if (has(/cutaway|backing/)) return r('SRV-SUP', 'low', 'embroidery backing: printing supplies');
-  if (has(/rope line|lanyard|karabiner|quickdraw|climbing/)) return r(has(/lanyard|rope/) ? 'PPE-FAL-LAN' : 'PPE-FAL-ANC', 'medium', 'fall protection');
-  if (has(/traffic cone|\bcones?\b/)) return r('SAF-SGN-CON', 'high', 'cones');
-  if (has(/welding blanket/)) return r('PPE-BOD-WCP', 'medium', 'welding protection');
-  if (has(/ear defender/)) return r('PPE-EAR-EAA', 'high', 'earmuffs');
-  if (has(/political uniform|seragam/)) return r('UNI-COR-SHB', 'low', 'custom uniform: check the category');
-  if (has(/bodywarmer/)) return r('WRK-JKT-VES', 'high', 'vest');
+  if (has(/rope line|lanyard|karabiner|quickdraw|climbing/)) return r('PPE-FAL', 'medium', 'height safety');
+  if (has(/traffic cone|\bcones?\b/)) return r('SAF-TRF', 'high', 'cones');
+  if (has(/welding blanket/)) return r('PPE-BOD', 'medium', 'welding protection');
+  if (has(/ear defender/)) return r('PPE-EAR', 'high', 'earmuffs');
+  if (has(/political uniform|seragam/)) return r('CLO-SHP', 'low', 'custom uniform: check the category');
+  if (has(/bodywarmer/)) return r('CLO-VES', 'high', 'vest');
   if (has(/neckerchief/)) return r('ACC-TIE', 'high', 'ties and scarves');
-  if (has(/scrub|medical polo|healthwear/)) return r('UNI-HOS-SCR', 'high', 'scrubs');
-  if (has(/\bchef|cook\b|neckers?\b/)) return r('UNI-HOS-CHW', 'high', 'chef wear');
-  if (has(/apron/)) return r('UNI-HOS-APR', 'high', 'apron');
+  if (has(/scrub|medical polo|healthwear/)) return r('UNI-SCR', 'high', 'scrubs');
+  if (has(/\bchef|cook\b|neckers?\b/)) return r('UNI-CHF', 'high', 'chef wear');
+  if (has(/apron/)) return r('UNI-APR', 'high', 'apron');
   if (has(/dtf|label|sticker(?!.*first aid)|\bbuttons?\b/)) return r('SRV-SUP', 'low', 'printing supplies: decide if these are sold');
-  if (has(/first aid/)) return r(has(/sticker/) ? 'SAF-SGN-SAS' : 'SAF-FAD-KIT', 'medium', 'first aid');
+  if (has(/defibrillator|\baed\b|pad-?pak/)) return r('FAD-AED', 'high', 'defibrillator or pads');
+  if (has(/first aid/)) return r(has(/sticker/) ? 'SAF-SGN' : 'FAD-KIT', 'medium', 'first aid');
   if (has(/gum ?boot/)) return r('FTW-GUM', 'high', 'gumboots');
   if (has(/boot cover|cover boot/)) return r('FTW-WOS', 'low', 'boot covers');
   if (has(/safety (boot|shoe)|steel (cap|toe)|safety toe|composite toe/)) return r(has(/shoe/) ? 'FTW-SAS' : 'FTW-SAB', 'high', 'safety footwear');
   if ((has(/\bboots?\b/) || (tac && has(/side.?zip|jungle|desert|a\.t\.a\.c|\bmid\b|ranger/))) && !has(/\bshorts?\b(?! sleeve)|\bpants?\b|shirt|jacket|polo/)) return r(tac ? 'FTW-DUT' : 'FTW-SAB', tac ? 'high' : 'low', tac ? 'duty boots by a tactical brand' : 'boots: check if safety rated');
   if (has(/\bshoes?\b|sneaker|runner|trainer|footwear/)) return r('FTW-WOS', 'medium', 'shoes');
-  if (has(/plate carrier|holster|hardpoint|pouch|wallet|equipment|duty belt/)) return r('UNI-TAC-GEA', 'high', 'duty gear');
-  if (has(/\bbelts?\b|buckle/)) return r(tac ? 'UNI-TAC-GEA' : 'ACC-BEL', tac ? 'medium' : 'high', 'belt');
-  if (has(/\bbags?\b|backpack|duffel|\bpack\b/)) return r(tac ? 'UNI-TAC-GEA' : 'ACC-BAG', 'medium', 'bag');
+  if (has(/plate carrier|holster|hardpoint|pouch|wallet|equipment|duty belt/)) return r('ACC-BEL', 'high', 'duty gear');
+  if (has(/\bbelts?\b|buckle/)) return r(tac ? 'ACC-BEL' : 'ACC-BEL', tac ? 'medium' : 'high', 'belt');
+  if (has(/\bbags?\b|backpack|duffel|\bpack\b/)) return r(tac ? 'ACC-BEL' : 'ACC-BAG', 'medium', 'bag');
   if (has(/\bsocks?\b/)) return r('ACC-SOC', 'high', 'socks');
   if (has(/\bbow tie|\bties?\b|scarf|scarves/) && !has(/tie down|cable tie/)) return r('ACC-TIE', 'high', 'ties and scarves');
-  if (has(/hard hat/)) return r('PPE-HED-HAH', 'high', 'hard hat');
+  if (has(/hard hat/)) return r('PPE-HED', 'high', 'hard hat');
   if (has(/\bcaps?\b|\bhats?\b|beanie|boonie|visor|headwear/)) return r('ACC-CAH', 'high', 'headwear');
-  if (has(/glove|hand protection/)) return r('PPE-HND-GPG', 'medium', 'gloves');
-  if (has(/goggle/)) return r('PPE-EYE-GOG', 'high', 'goggles');
-  if (has(/glasses|spectacle/)) return r('PPE-EYE-SAG', 'high', 'safety glasses');
-  if (has(/earmuff/)) return r('PPE-EAR-EAA', 'high', 'earmuffs');
-  if (has(/ear ?plug/)) return r('PPE-EAR-EAR', 'high', 'earplugs');
-  if (has(/respirat|\bmask/)) return r('PPE-RSP-RER', 'medium', 'respiratory');
-  if (has(/harness/)) return r('PPE-FAL-HAR', 'high', 'harness');
-  if (hosp && has(/pant|vest|shirt|jacket|coat/)) return r('UNI-HOS-CHW', 'medium', 'hospitality brand');
-  if (has(/coverall|overall|bib and brace|boiler ?suit|lab\/dust|dust coat|lab coat/)) return r('WRK-COV', has(/lab|dust/) ? 'low' : 'high', 'coveralls');
-  if (has(/hi-?vis|hi vis/) && has(/\bvests?\b|safety vest/)) return r('PPE-BOD-HVV', 'high', 'hi-vis vest');
-  if (has(/life vest/)) return r('PPE-BOD-HVV', 'low', 'life vest: no category fits');
-  if (has(/rain|wet weather|waterproof|\bshell\b/) && has(/jacket|pant|trouser|coat|parka|shell/)) return r('WRK-JKT-RAI', 'high', 'rainwear');
-  if (has(/hoodie|fleece|jumper|pullover|sweater|sweatshirt|cardigan|knit|zippie|\bcrew\b/)) return r(corp || has(/cardigan/) ? 'UNI-COR-KNI' : 'WRK-KNT', 'medium', corp ? 'knitwear by a corporate brand' : 'hoodie, jumper or fleece');
+  if (has(/glove|hand protection/)) return r('PPE-HND', 'medium', 'gloves');
+  if (has(/goggle/)) return r('PPE-EYE', 'high', 'goggles');
+  if (has(/glasses|spectacle/)) return r('PPE-EYE', 'high', 'safety glasses');
+  if (has(/earmuff/)) return r('PPE-EAR', 'high', 'earmuffs');
+  if (has(/ear ?plug/)) return r('PPE-EAR', 'high', 'earplugs');
+  if (has(/respirat|\bmask/)) return r('PPE-RSP', 'medium', 'respiratory');
+  if (has(/harness/)) return r('PPE-FAL', 'high', 'harness');
+  if (hosp && has(/pant|vest|shirt|jacket|coat/)) return r('UNI-CHF', 'medium', 'hospitality brand');
+  if (has(/coverall|overall|bib and brace|boiler ?suit|lab\/dust|dust coat|lab coat/)) return r('CLO-COV', has(/lab|dust/) ? 'low' : 'high', 'coveralls');
+  if (has(/hi-?vis|hi vis/) && has(/\bvests?\b|safety vest/)) return r('PPE-HVS', 'high', 'hi-vis vest');
+  if (has(/life (vest|jacket)/)) return r('PPE-WAT', 'high', 'water safety');
+  if (has(/rain|wet weather|waterproof|\bshell\b/) && has(/jacket|pant|trouser|coat|parka|shell/)) return r('CLO-RAI', 'high', 'rainwear');
+  if (has(/hoodie|fleece|jumper|pullover|sweater|sweatshirt|cardigan|knit|zippie|\bcrew\b/)) return r(corp || has(/cardigan/) ? 'CLO-KNT' : 'CLO-KNT', 'medium', corp ? 'knitwear by a corporate brand' : 'hoodie, jumper or fleece');
   if (has(/legging|track ?pant|sweat ?pant|jogger|rugby/)) return r('UNI-SPT', 'medium', 'sportswear');
-  if (has(/\bdress(es)?\b/)) return r('UNI-COR-DRE', 'medium', 'dress');
-  if (has(/overcoat|outerwear|car coat|trench/)) return r('UNI-COR-JAC', 'medium', 'corporate coat');
-  if (has(/blazer|suit/)) return r('UNI-COR-BLA', 'medium', 'blazer or suit');
-  if (has(/\bvests?\b|gilet|waistcoat/)) return r(tac ? 'UNI-TAC-GEA' : 'WRK-JKT-VES', 'medium', 'vest');
-  if (has(/jacket|softshell|parka|bomber|\bcoat\b|jerkin/)) return r(tac ? 'UNI-TAC-JAC' : corp ? 'UNI-COR-JAC' : 'WRK-JKT-WOJ', tac || corp ? 'medium' : 'medium', tac ? 'jacket by a tactical brand' : corp ? 'jacket by a corporate brand' : 'work jacket');
-  if (tac && has(/short sleeve|long sleeve/) && !has(/jacket/)) return r('UNI-TAC-SHI', 'medium', 'shirt by a tactical brand');
-  if (has(/\bpolos?\b/)) return r(tac ? 'UNI-TAC-SHI' : 'WRK-SHT-POS', 'high', tac ? 'polo by a tactical brand' : 'polo');
-  if (has(/\btees?\b|t-shirt|t-top|singlet/)) return r(tac ? 'UNI-TAC-SHI' : 'WRK-SHT-TS', 'high', 't-shirt or singlet');
-  if (has(/blouse|shirt/)) return r(tac ? 'UNI-TAC-SHI' : corp || biz ? 'UNI-COR-SHB' : hosp ? 'UNI-HOS-CHW' : 'WRK-SHT-WOS', corp ? 'high' : 'medium', tac ? 'shirt by a tactical brand' : corp || biz ? 'shirt by a corporate brand' : 'work shirt');
-  if (has(/\bshorts?\b(?! sleeve)/)) return r(tac ? 'UNI-TAC-PAN' : 'WRK-PNT-SHO', 'high', 'shorts');
+  if (has(/\bdress(es)?\b/)) return r('CLO-DRE', 'medium', 'dress');
+  if (has(/overcoat|outerwear|car coat|trench/)) return r('CLO-JAC', 'medium', 'corporate coat');
+  if (has(/blazer|suit/)) return r('CLO-BLA', 'medium', 'blazer or suit');
+  if (has(/\bvests?\b|gilet|waistcoat/)) return r(tac ? 'ACC-BEL' : 'CLO-VES', 'medium', 'vest');
+  if (has(/jacket|softshell|parka|bomber|\bcoat\b|jerkin/)) return r(tac ? 'UNI-SEC' : corp ? 'CLO-JAC' : 'CLO-JAC', tac || corp ? 'medium' : 'medium', tac ? 'jacket by a tactical brand' : corp ? 'jacket by a corporate brand' : 'work jacket');
+  if (tac && has(/short sleeve|long sleeve/) && !has(/jacket/)) return r('UNI-SEC', 'medium', 'shirt by a tactical brand');
+  if (has(/\bpolos?\b/)) return r(tac ? 'UNI-SEC' : 'CLO-SHP', 'high', tac ? 'polo by a tactical brand' : 'polo');
+  if (has(/\btees?\b|t-shirt|t-top|singlet/)) return r(tac ? 'UNI-SEC' : 'CLO-TSH', 'high', 't-shirt or singlet');
+  if (has(/blouse|shirt/)) return r(tac ? 'UNI-SEC' : corp || biz ? 'CLO-SHP' : hosp ? 'UNI-CHF' : 'CLO-SHP', corp ? 'high' : 'medium', tac ? 'shirt by a tactical brand' : corp || biz ? 'shirt by a corporate brand' : 'work shirt');
+  if (has(/\bshorts?\b(?! sleeve)/)) return r(tac ? 'UNI-SEC' : 'CLO-SHO', 'high', 'shorts');
   if (has(/skirt|trouser|\bpants?\b|chino|jeans/)) {
-    if (tac) return r('UNI-TAC-PAN', 'high', 'pants by a tactical brand');
-    if (corp || biz || has(/skirt/)) return r('UNI-COR-TRS', corp ? 'high' : 'medium', 'corporate pants or skirt');
-    return r(has(/cargo/) ? 'WRK-PNT-CAP' : 'WRK-PNT-WOP', 'medium', 'work pants');
+    if (tac) return r('UNI-SEC', 'high', 'pants by a tactical brand');
+    if (corp || biz || has(/skirt/)) return r('CLO-PAN', corp ? 'high' : 'medium', 'corporate pants or skirt');
+    return r(has(/cargo/) ? 'CLO-PAN' : 'CLO-PAN', 'medium', 'work pants');
   }
-  if (has(/\btops?\b/) && (corp || biz)) return r('UNI-COR-SHB', 'medium', 'top by a corporate brand');
+  if (has(/\btops?\b/) && (corp || biz)) return r('CLO-SHP', 'medium', 'top by a corporate brand');
   if (has(/epaulette|badge/)) return r('ACC-NAB', 'low', 'insignia: no category fits well');
-  if (has(/knee pad|underpant|strap|cable tie|tie down|towel|flag|light|tape|puller|scale/)) return r(has(/tape/) ? 'SAF-SGN-TAP' : has(/light/) ? 'SAF-SGN-CON' : 'ACC-BAG', 'low', 'no category fits well');
+  if (has(/knee pad/)) return r('PPE-BOD', 'medium', 'knee pads');
+  if (has(/\bflags?\b/) && !has(/\bcaps?\b|\bhats?\b|trucker/)) return r('ACC-FLG', 'high', 'flag');
+  if (has(/underpant|strap|cable tie|tie down|towel|light|tape|puller|scale/)) return r(has(/tape/) ? 'SAF-TAP' : has(/light/) ? 'SAF-TRF' : 'ACC-BAG', 'low', 'no category fits well');
   return { path: null, confidence: 'low', reason: 'no rule matched: choose by hand' };
 }

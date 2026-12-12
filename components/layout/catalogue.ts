@@ -1,97 +1,64 @@
-// The theme-only catalogue tree (snippets/ml-catalogue.liquid) and industries list
-// (snippets/ml-industries.liquid), copied verbatim and parsed the way the Liquid snippets split them.
+// The catalogue menu and industries list, in the format of the theme's snippets/ml-catalogue.liquid and
+// ml-industries.liquid. Since 12 Dec 2026 the menu follows category tree version 2 (modules/catalogue/tree.ts)
+// rather than the Shopify theme; the links still open the shop's collections and searches.
 // Feeds the desktop mega menu, the mobile drill-down and the search panel's category list.
 // Plain data, safe to import from server and client components.
 
-const CATALOGUE = `
-1|Workwear|WRK|/collections/kinggee-100|ml-banner-workwear-v7.jpg
-2|Shirts|SHT|/collections/workwear-shirt
-3|Polo shirts||/collections/mens-workwear-polo
-3|Work shirts||/collections/mens-workwear-shirt-long-sleves
-3|T-shirts||/collections/mens-tees
-2|Pants and shorts|PNT|/collections/workwear-pants-mens
-3|Work pants||/collections/workwear-pants-mens
-3|Cargo pants||/search?q=cargo+pants&type=product
-3|Shorts||/collections/mens-short-pants
+export const CATALOGUE_TEXT = `
+1|Clothing|CLO|/collections/kinggee-100|ml-banner-workwear-v7.jpg
+2|Shirts and polos|SHP|/collections/workwear-shirt
+2|T-shirts and singlets|TSH|/collections/mens-tees
+2|Jackets and coats|JAC|/collections/mens-jacket
+2|Vests|VES|/search?q=vest&type=product
+2|Rainwear|RAI|/search?q=rain&type=product
+2|Hoodies and knitwear|KNT|/collections/jacket-hoodies
+2|Pants|PAN|/collections/workwear-pants-mens
+2|Shorts|SHO|/collections/mens-short-pants
 2|Coveralls and overalls|COV|/collections/coveralls
-2|Jackets and vests|JKT|/collections/jacket-hoodies
-3|Work jackets||/collections/mens-jacket
-3|Vests||/search?q=vest&type=product
-3|Rainwear||/search?q=rain&type=product
+2|Dresses and skirts|DRE|/search?q=dress&type=product
+2|Blazers and suits|BLA|/collections/mens-blazer
 1|Uniforms|UNI|/collections/uniforms|ml-banner-corporate-v7.jpg
+2|Chefwear|CHF|/collections/chefs-uniform
+2|Aprons|APR|/collections/apron
+2|Scrubs and healthcare|SCR|/collections/medical-uniforms
 2|School|SCH|/collections/school-uniforms
-3|Shirts and blouses||/search?q=school+shirt&type=product
-3|Pants and skirts||/search?q=school+skirt&type=product
-3|Dresses||/collections/dress
-3|Sportswear||/collections/sportwear
-2|Corporate|COR|/collections/business-corporate
-3|Shirts and blouses||/collections/blouse
-3|Trousers and skirts||/collections/corporate-pants
-3|Blazers||/collections/mens-blazer
-2|Hospitality and health|HOS|/collections/hospitality
-3|Chef wear||/collections/chefs-uniform
-3|Aprons||/collections/apron
-3|Scrubs||/collections/medical-uniforms
-2|Security|SEC|/collections/tactical-gear
-3|Shirts||/collections/mens-tactical-shirts
-3|Pants||/collections/tactical-pants
-3|Jackets||/collections/outerwear
+2|Security and tactical|SEC|/collections/tactical-gear
+2|Sport and teamwear|SPT|/collections/sportwear
+1|Footwear|FTW|/collections/safety-boots|ml-cert-footwear-v2.jpg
+2|Safety boots|SAB|/collections/work-boots
+2|Safety shoes and trainers|SAS|/search?q=safety+shoe&type=product
+2|Duty and tactical boots|DUT|/search?q=tactical+boot&type=product
+2|Work and casual shoes|WOS|/search?q=shoe&type=product
+2|Gumboots|GUM|/search?q=gumboot&type=product
 1|PPE|PPE|/collections/safety-equipments|ml-cert-head-v2.jpg
-2|Head|HED|/collections/safety-helmet
-3|Hard hats||/collections/safety-helmet
-3|Bump caps||/search?q=bump+cap&type=product
-3|Hard hat accessories||/search?q=chin+strap&type=product
-2|Eye and face|EYE|/collections/safety-glasses
-3|Safety glasses||/collections/safety-glasses
-3|Goggles||/search?q=goggles&type=product
-3|Face shields||/search?q=face+shield&type=product
-3|Welding helmets||/search?q=welding+helmet&type=product
-2|Hearing|EAR|/collections/ear-muff
-3|Earplugs||/search?q=earplugs&type=product
-3|Earmuffs||/collections/ear-muff
-2|Respiratory|RSP|/collections/mask
-3|Disposable masks||/search?q=disposable+mask&type=product
-3|Reusable respirators||/collections/mask
-3|Filters and cartridges||/search?q=filter&type=product
-2|Hand|HND|/collections/safety-gloves
-3|General purpose gloves||/collections/safety-gloves
-3|Cut-resistant gloves||/search?q=cut+resistant+glove&type=product
-3|Chemical gloves||/search?q=chemical+glove&type=product
-3|Electrical gloves||/search?q=electrical+glove&type=product
-3|Disposable gloves||/search?q=disposable+glove&type=product
-2|Foot|FOT|/collections/safety-boots
-3|Safety boots||/collections/work-boots
-3|Safety shoes||/search?q=safety+shoe&type=product
-3|Gumboots||/search?q=gumboot&type=product
-2|Body|BOD|/collections/hi-vis
-3|Hi-vis vests||/collections/hi-vist-vest
-3|Disposable coveralls||/search?q=disposable+coverall&type=product
-3|Welding and chemical protective wear||/search?q=welding&type=product
-2|Fall protection|FAL|/collections/safety-harness
-3|Harnesses||/collections/safety-harness
-3|Lanyards||/search?q=lanyard&type=product
-3|Anchors||/search?q=anchor&type=product
-1|Workplace safety|SAF|/collections/mediq|ml-cert-tape-v2.jpg
-2|First aid|FAD|/collections/mediq
-3|Kits||/collections/mediq
-3|Refills||/search?q=refill&type=product
-2|Signs and barriers|SGN|/search?q=sign&type=product
-3|Safety signs||/search?q=sign&type=product
-3|Tape||/search?q=tape&type=product
-3|Cones||/search?q=cone&type=product
+2|Head protection|HED|/collections/safety-helmet
+2|Eye and face protection|EYE|/collections/safety-glasses
+2|Hearing protection|EAR|/collections/ear-muff
+2|Respiratory protection|RSP|/collections/mask
+2|Gloves|HND|/collections/safety-gloves
+2|Height safety|FAL|/collections/safety-harness
+2|Hi-vis|HVS|/collections/hi-vis
+2|Protective clothing|BOD|/search?q=welding&type=product
+2|Water safety|WAT|/search?q=life+vest&type=product
+1|First aid|FAD|/collections/mediq|ml-banner-medical-v8.jpg
+2|First aid kits and refills|KIT|/collections/mediq
+2|Defibrillators and pads|AED|/search?q=heartsine&type=product
+1|Workplace safety|SAF|/search?q=traffic&type=product|ml-cert-tape-v2.jpg
+2|Signs and stickers|SGN|/search?q=sign&type=product
+2|Traffic and barriers|TRF|/search?q=traffic&type=product
+2|Safety tape|TAP|/search?q=tape&type=product
 2|Fire and spill|FIR|/search?q=fire&type=product
-3|Extinguishers||/search?q=extinguisher&type=product
-3|Fire blankets||/search?q=fire+blanket&type=product
-3|Spill kits||/search?q=spill+kit&type=product
 1|Accessories|ACC|/collections/accessories|ml-banner-tactical-v8.jpg
-2|Caps and hats||/collections/smart-casual-hats
-2|Socks||/collections/socks
-2|Belts||/collections/corporate-belts
-2|Bags||/collections/tactical-bags
-2|Name badges||/search?q=name+badge&type=product
+2|Caps and hats|CAH|/collections/smart-casual-hats
+2|Belts and duty gear|BEL|/collections/corporate-belts
+2|Socks|SOC|/collections/socks
+2|Ties and scarves|TIE|/search?q=tie&type=product
+2|Badges and epaulettes|NAB|/search?q=epaulette&type=product
+2|Bags|BAG|/collections/tactical-bags
+2|Flags|FLG|/search?q=flag&type=product
 1|Services|SRV|/pages/custom|ml-embroidery-machine.jpg
-2|Embroidery||/pages/embroidery
-2|UV DTF sticker printing||/pages/uv-dtf-stickers
+2|Embroidery|EMB|/pages/embroidery
+2|UV DTF sticker printing|UDS|/pages/uv-dtf-stickers
 M|New arrivals||/collections/newest-products
 M|Bestsellers||/collections/best-selling-products
 M|On sale||/collections/fast-sale
@@ -147,7 +114,7 @@ const rows = (text: string) =>
 export function catalogue(): { tops: CatTop[]; merch: CatLink[] } {
   const tops: CatTop[] = [];
   const merch: CatLink[] = [];
-  for (const f of rows(CATALOGUE)) {
+  for (const f of rows(CATALOGUE_TEXT)) {
     const [level, title, code = '', link = '', image = ''] = f;
     if (level === '1') tops.push({ title, code, link, image, groups: [] });
     else if (level === '2') tops.at(-1)?.groups.push({ title, code, link, links: [] });
@@ -179,6 +146,7 @@ const FILE_RATIOS: Record<string, number> = {
   'ml-banner-corporate-v7.jpg': 357 / 640,
   'ml-cert-head-v2.jpg': 1,
   'ml-cert-tape-v2.jpg': 1,
+  'ml-cert-footwear-v2.jpg': 1,
   'ml-banner-tactical-v8.jpg': 357 / 640,
   'ml-embroidery-machine.jpg': 458 / 640,
   'ml-banner-hi-vis-v8.jpg': 268 / 480,
