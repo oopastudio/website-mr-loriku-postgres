@@ -33,7 +33,7 @@ const json = (status: number, body: unknown, headers: Record<string, string> = {
 const err = (status: number, code: string, message = code) => json(status, { error: { code, message, requestId: `r-${code}` } });
 const wms = {
   calls: [] as Call[],
-  create: (): Response => json(201, { data: { id: 'ord-1', orderNumber: 'SO-0001', status: 'NEW', allocated: true } }),
+  create: (): Response | Promise<Response> => json(201, { data: { id: 'ord-1', orderNumber: 'SO-0001', status: 'NEW', allocated: true } }),
   view: (ext: string): Response => json(200, { data: { orderNumber: 'SO-0001', externalOrderId: ext, status: 'NEW', shippedAt: null, lines: [], shipments: [] } }),
   cancel: (): Response => json(200, { data: { orderNumber: 'SO-0001', status: 'CANCELLED' } }),
 };
@@ -199,6 +199,21 @@ describe('order create', () => {
     expect((await orderOf(po.id)).status).toBe('sent');
   });
 
+  it('cancels the new WMS order when the PO was cancelled here while it was being sent', async () => {
+    reset();
+    const po = await approvedPo([[await item(), 1, 500]]);
+    await markOrdered(owner, po.id);
+    wms.create = async () => {
+      // cancelPo commits while the POST is on its way
+      await withOrg((tx) => tx.update(wmsOrders).set({ status: 'cancelled' }).where(eq(wmsOrders.poId, po.id)), ORG);
+      return json(201, { data: { id: 'ord-late', orderNumber: 'SO-LATE', status: 'NEW', allocated: true } });
+    };
+    await send(po.id);
+    expect((await orderOf(po.id)).status).toBe('cancelled');
+    const cancel = wms.calls.find((c) => c.url.endsWith('/cancel'));
+    expect(cancel?.url).toBe(`https://wms.test/api/v1/orders/${encodeURIComponent(po.number)}/cancel`);
+  });
+
   it('throws on a server error (5xx) so the outbox retries, keeping the order pending', async () => {
     reset();
     wms.create = () => err(503, 'unavailable', 'Down for maintenance');
@@ -237,6 +252,19 @@ describe('webhook signature and inbox', () => {
     expect((await receiveWebhook(ORG, new Headers({ 'x-wms-signature': signWebhook(SECRET, t - 3600, body) }), body, { secret: SECRET })).status).toBe(401);
     expect((await receiveWebhook(ORG, new Headers(), body, { secret: null })).status).toBe(503);
     expect((await receiveWebhook(ORG, new Headers({ 'x-wms-signature': signWebhook(SECRET, t, 'not json') }), 'not json', { secret: SECRET })).status).toBe(400);
+  });
+
+  it('takes the event id and type from the signed body, refusing headers that disagree', async () => {
+    const t = Math.floor(Date.now() / 1000);
+    const id = `evt-${uid()}`;
+    const raw = JSON.stringify({ id, type: 'integration.ping', data: {} });
+    const sig = signWebhook(SECRET, t, raw);
+    expect((await receiveWebhook(ORG, new Headers({ 'x-wms-signature': sig, 'x-wms-event': 'order.cancelled' }), raw, { secret: SECRET })).status).toBe(400);
+    expect((await receiveWebhook(ORG, new Headers({ 'x-wms-signature': sig, 'x-wms-event-id': `evt-${uid()}` }), raw, { secret: SECRET })).status).toBe(400);
+    expect((await receiveWebhook(ORG, new Headers({ 'x-wms-signature': sig }), raw, { secret: SECRET })).status).toBe(202);
+    const [row] = await withOrg((tx) => tx.select().from(wmsInbox).where(eq(wmsInbox.eventId, id)), ORG);
+    expect(row.type).toBe('integration.ping');
+    await processInbox({ organisationId: ORG, payload: { inboxId: row.id } });
   });
 
   it('stores an event once: a repeat delivery is answered 200 and not queued again', async () => {

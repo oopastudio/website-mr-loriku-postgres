@@ -89,8 +89,16 @@ export async function orderBody(tx: Tx, po: PurchaseOrder, channel: string, ware
 export async function sendOrder(msg: Pick<OutboxMessage, 'organisationId' | 'payload'>, f: Fetch = fetch, opts: { sleep?: (ms: number) => Promise<void> } = {}) {
   const { poId } = msg.payload as { poId: number };
   const org = msg.organisationId;
-  const record = async (set: Partial<typeof wmsOrders.$inferInsert>) => {
-    await withOrg((tx) => tx.update(wmsOrders).set({ ...set, updatedAt: new Date() }).where(eq(wmsOrders.poId, poId)), org);
+  // Only while the order is still waiting to go: a cancel here meanwhile must not be overwritten. True if written.
+  const record = async (set: Partial<typeof wmsOrders.$inferInsert>) =>
+    (await withOrg((tx) => tx.update(wmsOrders).set({ ...set, updatedAt: new Date() }).where(and(eq(wmsOrders.poId, poId), inArray(wmsOrders.status, ['pending', 'error']))).returning({ id: wmsOrders.id }), org)).length > 0;
+  // The PO was cancelled here while the WMS was creating the order: cancel it there too, so nothing ships
+  const undo = async () => {
+    try {
+      await cancelOrder(client!, client!.config.channel, found!.po.number, 'Cancelled in the shop while the order was being sent.');
+    } catch (e) {
+      await withOrg((tx) => tx.update(wmsOrders).set({ lastError: `Cancelled here, but the warehouse may still have the order: ${e instanceof Error ? e.message : String(e)}. Cancel it in the WMS.`, updatedAt: new Date() }).where(eq(wmsOrders.poId, poId)), org);
+    }
   };
   const client = clientFor(f, opts.sleep);
   const found = await withOrg(async (tx) => {
@@ -100,19 +108,26 @@ export async function sendOrder(msg: Pick<OutboxMessage, 'organisationId' | 'pay
     return { po, body: client ? await orderBody(tx, po, client.config.channel, client.config.warehouse) : null };
   }, org);
   if (!found) return;
-  if (!client || !found.body) return record({ status: 'error', lastError: 'The warehouse isn’t set up: WMS_API_URL and WMS_API_KEY are missing.' });
+  if (!client || !found.body) {
+    await record({ status: 'error', lastError: 'The warehouse isn’t set up: WMS_API_URL and WMS_API_KEY are missing.' });
+    return;
+  }
   const { po, body } = found;
   try {
     const created = await createOrder(client, body, `ml-po-${po.number}`);
-    await record({ status: 'sent', wmsOrderId: created.id, wmsOrderNumber: created.orderNumber, wmsStatus: created.status, lastError: null });
+    if (!(await record({ status: 'sent', wmsOrderId: created.id, wmsOrderNumber: created.orderNumber, wmsStatus: created.status, lastError: null }))) await undo();
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);
     if (e instanceof WmsError && e.code === 'orderDuplicate') {
       // The WMS has it already (an answer lost on the way back, or sent twice): take its number
       const view = await getOrder(client, client.config.channel, po.number);
-      return record({ status: 'sent', wmsOrderNumber: view.orderNumber, wmsStatus: view.status, lastError: null, note: 'The WMS already had this order (409 orderDuplicate); read back with GET.' });
+      if (!(await record({ status: 'sent', wmsOrderNumber: view.orderNumber, wmsStatus: view.status, lastError: null, note: 'The WMS already had this order (409 orderDuplicate); read back with GET.' })) && view.status !== 'CANCELLED') await undo();
+      return;
     }
-    if (e instanceof WmsError && e.rejected) return record({ status: 'error', lastError: message });
+    if (e instanceof WmsError && e.rejected) {
+      await record({ status: 'error', lastError: message });
+      return;
+    }
     await record({ lastError: message });
     throw e; // network trouble or the WMS down: the outbox retries with backoff
   }
