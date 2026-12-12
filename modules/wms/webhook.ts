@@ -53,9 +53,13 @@ export async function receiveWebhook(organisationId: number, headers: Headers, r
   } catch {
     return { status: 400, body: { error: 'Body is not JSON.' } };
   }
-  const eventId = (headers.get('x-wms-event-id') || event.id || '').trim().slice(0, 100);
-  const type = (headers.get('x-wms-event') || event.type || '').trim().slice(0, 60);
-  if (!eventId || !type) return { status: 400, body: { error: 'Event id or type missing.' } };
+  // Id and type come from the signed body only: the X-WMS-Event(-Id) headers aren't signed, so a replay with changed
+  // headers could otherwise pass as another event. Headers that disagree with the body are refused.
+  const eventId = String(event?.id ?? '').trim();
+  const type = String(event?.type ?? '').trim();
+  if (!eventId || !type || eventId.length > 100 || type.length > 60) return { status: 400, body: { error: 'Event id or type missing.' } };
+  const hId = headers.get('x-wms-event-id'), hType = headers.get('x-wms-event');
+  if ((hId && hId.trim() !== eventId) || (hType && hType.trim() !== type)) return { status: 400, body: { error: 'Event headers don’t match the signed body.' } };
   return withOrg(async (tx) => {
     const [row] = await tx.insert(wmsInbox).values({ organisationId, eventId, type, payload: event as object }).onConflictDoNothing({ target: wmsInbox.eventId }).returning({ id: wmsInbox.id });
     if (!row) return { status: 200, body: { received: true, duplicate: true } }; // at-least-once delivery: seen before
