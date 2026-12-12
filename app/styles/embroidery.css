@@ -13,6 +13,8 @@
 .ml-emb__steps li.is-done span { background: #e8501f; color: #fff; }
 .ml-emb__panel { display: flex; flex-direction: column; gap: 24px; padding: 32px; border: 1px solid #e6e6e6; border-radius: var(--ml-radius, 12px); background: #fff; }
 .ml-emb__panel h2 { margin: 0; font-size: 1.5rem; font-weight: 600; }
+/* the step heading takes focus when the step changes, for screen readers; no box around it (Han, 11 Dec 2026) */
+.ml-emb__panel h2[tabindex="-1"]:focus { outline: none; }
 .ml-emb__kinds { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .ml-emb__kind { display: flex; flex-direction: column; gap: 4px; padding: 16px; border: 1px solid #c9c9c9; border-radius: 12px; background: #fff; color: #111; font: inherit; text-align: left; cursor: pointer; }
 .ml-emb__kind span { color: #555; font-size: 0.875rem; }
@@ -113,6 +115,7 @@
 /* (Han, 11 Dec 2026) the inside of a cap, seen under the front brim and through the back opening: in shadow */
 .ml-emb__view svg path.is-inside { fill: color-mix(in srgb, var(--g-fill, #fff) 22%, #1d1d1f); }
 .ml-emb__view svg path.is-line { fill: none; }
+.ml-emb__view svg path.is-plain { stroke: none; } /* (Han, 11 Dec 2026) the polo's neck opening: garment, no lining lines */
 .ml-emb__view figcaption { margin-top: 4px; font-size: 0.8125rem; font-weight: 600; }
 .ml-emb__spot { cursor: pointer; }
 .ml-emb__spot rect { fill: transparent; stroke: var(--g-spot, #9a9a9a); stroke-width: 1.25; stroke-dasharray: 3 2; }
@@ -402,3 +405,11 @@ body.ml-focus .ml-focusbar { display: block; position: sticky; top: 0; z-index: 
 .ml-emb__pick-price .is-sale { color: #d72c0d; }
 .ml-emb__pick-price s { color: #888; font-size: .875rem; font-weight: 400; }
 @media (max-width: 749px) { .ml-emb__picks ul { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 12px; } }
+/* (Han, 11 Dec 2026) thread colour chips: a swatch dot before the name */
+.ml-emb__thread { display: inline-flex; align-items: center; gap: 8px; }
+.ml-emb__thread i { width: 16px; height: 16px; border-radius: 50%; border: 1px solid rgba(0,0,0,.25); flex: none; }
+.ml-emb__thread[aria-pressed="true"] i { border-color: rgba(255,255,255,.7); }
+.ml-emb__thread-group { margin: 0 0 8px; font-size: 0.875rem; color: #555; }
+.ml-emb__thread-more { margin-top: 12px; }
+.ml-emb__thread-more summary { display: list-item; min-height: 44px; line-height: 44px; font-size: 0.9375rem; cursor: pointer; }
+.ml-emb__thread-more .ml-acct__hint { margin: 8px 0 0; }

@@ -30,6 +30,7 @@ export type EmbText = {
   names: EmbName[]; // a different name on each item (crews); empty otherwise
   size: number | null; // text size variant id
   position: string;
+  colour?: string; // thread colour name from THREAD_COLOURS (Han, 11 Dec 2026); '' or missing on older carts
 };
 
 /** What travels on the cart (the "_Job" property of the group's first service line) and reaches checkout. */
@@ -261,3 +262,49 @@ export function garmentStyle(title: string, extra = ''): { style: GarmentStyle; 
 /** "Polo, long sleeve", "Hoodie": what the staff read on an own-item order. */
 export const styleText = (style: GarmentStyle, sleeve: Sleeve) =>
   `${STYLE_LABELS[style]}${sleeve !== 'none' && (sleeve !== defaultSleeve(style) || OWN_SLEEVE_CHOICE.includes(style)) ? `, ${SLEEVE_LABELS[sleeve].toLowerCase()}` : ''}`;
+
+/** (Han, 11 Dec 2026) The name staff see when they open or save a customer's logo: order number, which logo (L1, L2),
+ *  its spots and its size, e.g. ORD-26-01042-L1-left-chest-8cm.png. Set when the order is placed, never by the
+ *  customer; the stored file keeps its own name, so saved logos and the till still find it. */
+export function logoFileName(orderNo: string, n: number, positions: string[], cm: number | null, ext: string): string {
+  const slug = (v: string) => v.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  const parts = [slug(orderNo).toUpperCase(), `L${n}`, positions.map(slug).filter(Boolean).join('+'), cm ? `${cm}cm` : ''].filter(Boolean);
+  return `${parts.join('-').slice(0, 140)}.${ext}`;
+}
+
+// ---------- (Han, 11 Dec 2026) thread colours for text ----------
+
+/** The thread colours text can be stitched in. */
+export const THREAD_COLOURS: { name: string; hex: string }[] = [
+  { name: 'White', hex: '#ffffff' },
+  { name: 'Black', hex: '#111111' },
+  { name: 'Silver grey', hex: '#a7a9ac' },
+  { name: 'Navy', hex: '#1f2a5a' },
+  { name: 'Royal blue', hex: '#2251b8' },
+  { name: 'Sky blue', hex: '#7fb7e6' },
+  { name: 'Red', hex: '#c8102e' },
+  { name: 'Maroon', hex: '#6d1a2a' },
+  { name: 'Orange', hex: '#f26b1d' },
+  { name: 'Gold', hex: '#d4a12a' },
+  { name: 'Yellow', hex: '#ffd400' },
+  { name: 'Green', hex: '#1e7a3c' },
+];
+export const threadHex = (name: string | null | undefined) => THREAD_COLOURS.find((t) => t.name === name)?.hex ?? null;
+
+const lum = (hex: string) => {
+  const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+};
+/** How strongly a thread stands out on the fabric (WCAG contrast ratio, 1 to 21). */
+export const threadContrast = (thread: string, fabric: string) => {
+  const [a, b] = [lum(thread), lum(/^#[0-9a-f]{6}$/i.test(fabric) ? fabric : '#ffffff')];
+  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+};
+/** The threads that stand out on this fabric, strongest first (up to four, always at least two), then the rest. */
+export function threadChoices(fabric: string): { recommended: { name: string; hex: string }[]; others: { name: string; hex: string }[] } {
+  const ranked = THREAD_COLOURS.map((t) => ({ ...t, c: threadContrast(t.hex, fabric) })).sort((x, y) => y.c - x.c);
+  const strong = ranked.filter((t, i) => i < 2 || (i < 4 && t.c >= 4.5));
+  const names = new Set(strong.map((t) => t.name));
+  const strip = ({ name, hex }: { name: string; hex: string }) => ({ name, hex });
+  return { recommended: strong.map(strip), others: THREAD_COLOURS.filter((t) => !names.has(t.name)) };
+}

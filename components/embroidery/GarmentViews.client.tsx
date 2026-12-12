@@ -6,6 +6,7 @@
 // the logo there; the chips under the views are the keyboard and screen-reader way to do the same.
 
 import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { POLO_BODY, topParts } from './garment-tops';
 import { defaultSleeve, ownStyle, sizeFraction, spotAreaCm, type GarmentStyle, type Sleeve } from '@/lib/embroidery-shared';
 
 export type View = 'front' | 'back' | 'left' | 'right';
@@ -682,6 +683,41 @@ export function Outline({ shape, view, style = 'polo', sleeve }: { shape: Shape;
   );
 }
 
+// ---------- (Han, 11 Dec 2026) the short-sleeve polo, drawn from the polo photos ----------
+// "I like the structure of the photos, apply it to the drawing": the silhouettes are traced from the straight-on
+// polo photos (front, back, left side) into the 200 × 220 card, with the collar, placket, seams and hems drawn on
+// top in the drawing's own style. The right side is the left mirrored. Used by the embroidery preview only.
+// Where the spots sit on this polo, and its chest width in card units
+const POLO_SPOTS: Record<string, { view: View; x: number; y: number }> = {
+  'Left chest': { view: 'front', x: 124, y: 72 },
+  'Right chest': { view: 'front', x: 76, y: 72 },
+  Chest: { view: 'front', x: 100, y: 83 },
+  Pocket: { view: 'front', x: 100, y: 150 },
+  Front: { view: 'front', x: 100, y: 109 },
+  Back: { view: 'back', x: 100, y: 72 },
+  'Back of neck': { view: 'back', x: 100, y: 34 },
+  'Left arm': { view: 'left', x: 102, y: 68 },
+  'Left sleeve': { view: 'left', x: 102, y: 68 },
+  'Right arm': { view: 'right', x: 98, y: 68 },
+  'Right sleeve': { view: 'right', x: 98, y: 68 },
+};
+const POLO_ACROSS = 101;
+const POLO_FLOOR = { cx: 100, cy: 211, rx: 54, ry: 4.5 };
+// The cards' framing, 10 : 11: the whole garment front and back (a hood up takes in the head); on the sides the
+// shoulder and sleeve, a long sleeve down to its cuff
+const TOP_HOOD = { x: -16, y: -42, w: 232, h: 255.2 };
+const TOP_SIDE_LONG = { x: 14, y: 2, w: 168, h: 184.8 };
+const TOP_SIDE_HOOD = { x: -6, y: -40, w: 212, h: 233.2 };
+const topBox = (v: View, hood: boolean, long: boolean) =>
+  v === 'front' || v === 'back' ? (hood ? TOP_HOOD : FULL) : hood ? TOP_SIDE_HOOD : long ? TOP_SIDE_LONG : SIDE_BOX;
+
+function TopDrawing({ style, sleeve, view }: { style: GarmentStyle; sleeve: Sleeve; view: View }) {
+  const v = view === 'right' ? 'left' : view;
+  const drawn = topParts(style, sleeve, v).map(([c, d], i) => <path key={i} className={c || undefined} d={d === 'BODY' ? POLO_BODY[v] : d} />);
+  // the wearer's right side is the left mirrored
+  return view === 'right' ? <g transform={MIRROR}>{drawn}</g> : <>{drawn}</>;
+}
+
 /** (Han, 3 Dec 2026: better mockup) A structured five-panel cap: crown panels with seams and topstitching, a
  *  button on top, eyelets, a sweatband seam and a brim with rows of stitching; the back has the strap opening. */
 // (Han, 11 Dec 2026) the cap's shapes and seams are measured from a structured six-panel cap he sent as a reference
@@ -944,7 +980,7 @@ export function GarmentViews({ shape, style = 'polo', sleeve, garmentType = null
   logo: string[]; // where the logo goes
   // position -> what the text there says (or the name shown) and its faint placeholder until the customer types
   // (Han, 3 Dec 2026: one spot per logo or text: several texts, each on its own spot)
-  texts?: Record<string, { sample: string; placeholder: string }>;
+  texts?: Record<string, { sample: string; placeholder: string; colour?: string | null }>; // colour: the thread (Han, 11 Dec 2026)
   onToggle: (p: string) => void;
   labels?: Record<string, string>; // position -> which logo ("1", "2") when there are several
   images?: Record<string, string>; // position -> preview of the logo placed there
@@ -953,7 +989,10 @@ export function GarmentViews({ shape, style = 'polo', sleeve, garmentType = null
   textFont?: number; // the letters' height as a share of the garment's width (Han, 3 Dec 2026)
   onZoomOut?: () => void;
 }) {
-  const spots = SPOTS[shape];
+  // (Han, 11 Dec 2026) every top but the apron is drawn from the polo photos' shape (garment-tops), with its spots
+  const polo = shape === 'top' && style !== 'apron';
+  const sl: Sleeve = style === 'vest' ? 'none' : sleeve ?? defaultSleeve(style);
+  const spots = polo ? { ...SPOTS.top, ...POLO_SPOTS } : SPOTS[shape];
   const aspects = useAspects(Object.values(images ?? {}));
   const zoomed = zoomAt ? spots[zoomAt] ?? null : null;
   const uid = `m${useId().replace(/[^a-zA-Z0-9]/g, '')}`; // (Han, 3 Dec 2026: better mockup)
@@ -981,24 +1020,25 @@ export function GarmentViews({ shape, style = 'polo', sleeve, garmentType = null
       {VIEWS.filter((v) => v.id === 'front' || positions.some((p) => spots[p]?.view === v.id)).map((v) => {
         const here = positions.filter((p) => spots[p]?.view === v.id);
         const big = zoomed?.view === v.id;
-        const box = boxOf(shape, v.id, (sleeve ?? defaultSleeve(style)) === 'long' && style !== 'vest' && style !== 'apron', shape === 'top' && style === 'hoodie');
-        const side = box === SIDE_BOX || box === SIDE_BOX_LONG || box === HOOD_SIDE;
+        const across = polo ? POLO_ACROSS : ACROSS[shape];
+        const box = polo ? topBox(v.id, style === 'hoodie', sl === 'long') : boxOf(shape, v.id, (sleeve ?? defaultSleeve(style)) === 'long' && style !== 'vest' && style !== 'apron', shape === 'top' && style === 'hoodie');
+        const side = shape === 'top' && (v.id === 'left' || v.id === 'right');
         // the zoom, scaled to the card's frame so the zoomed view shows the same area as before the closer framing
         const k = side ? 1.2 * (box.w / SIDE_BOX.w) : (shape === 'top' && zoomAt === 'Back' ? ZOOM_WIDE : ZOOM[shape]) * (box.w / FULL.w);
-        const floor = FLOOR[shape][v.id];
+        const floor = polo ? (v.id === 'front' || v.id === 'back' ? POLO_FLOOR : undefined) : FLOOR[shape][v.id];
         return (
           <figure key={v.id} className={`ml-emb__view${big ? ' is-zoomed' : ''}`} hidden={!!zoomed && !big} onClick={big ? onZoomOut : undefined}>
             <svg viewBox={`${box.x} ${box.y} ${box.w} ${box.h}`} aria-hidden="true">
               <g className="ml-emb__zoom" style={{ transform: zoomTransform(last.current[v.id], big ? k : 1, { x: box.x + box.w / 2, y: box.y + box.h / 2 }) }}>
                 {floor && <ellipse className="ml-emb__floor" {...floor} fill={`url(#${uid}-floor)`} />}
-                <Outline shape={shape} view={v.id} style={style} sleeve={sleeve} />
+                {polo ? <TopDrawing style={style} sleeve={sl} view={v.id} /> : <Outline shape={shape} view={v.id} style={style} sleeve={sleeve} />}
                 {here.map((p) => {
                   const s = spots[p];
                   const on = logo.includes(p);
                   const tx = texts[p];
                   const text = !!tx;
                   const textSample = tx?.sample ?? '';
-                  const real = marks?.[p] && (on || text) ? marks[p] * ACROSS[shape] : 0; // real size in every view (Han, 3 Dec 2026) // real-size width, in drawing units
+                  const real = marks?.[p] && (on || text) ? marks[p] * across : 0; // real size in every view (Han, 3 Dec 2026) // real-size width, in drawing units
                   if (real) {
                     const img = on ? images?.[p] : undefined;
                     const h = img ? real / (aspects[img] ?? 1) : on ? real * 0.6 : real * 0.22;
@@ -1012,15 +1052,15 @@ export function GarmentViews({ shape, style = 'polo', sleeve, garmentType = null
                               // squeezed only when longer than the spot allows, as the embroiderer would
                               const word = textSample || tx?.placeholder || 'Your text';
                               // too long for the spot: smaller letters, never squashed ones
-                              const fs = Math.min(textFont ? (textFont * ACROSS[shape]) / 0.7 : real * 0.22, real / (word.length * 0.58)); // cap height ≈ 0.7 em
-                              return <text x={s.x} y={s.y + fs * 0.35} fontSize={fs} textAnchor="middle" className={textSample ? undefined : 'is-placeholder'}>{word}</text>;
+                              const fs = Math.min(textFont ? (textFont * across) / 0.7 : real * 0.22, real / (word.length * 0.58)); // cap height ≈ 0.7 em
+                              return <text x={s.x} y={s.y + fs * 0.35} fontSize={fs} textAnchor="middle" className={textSample ? undefined : 'is-placeholder'} style={textSample && tx?.colour ? { fill: tx.colour } : undefined}>{word}</text>;
                             })()}
                       </g>
                     );
                   }
                   // (Han, 3 Dec 2026: the outline was oversized.) The dashed box is the area a logo is stitched in at
                   // that spot, at real scale; a larger clear area around it keeps it easy to tap.
-                  const w = Math.max(10, sizeFraction(spotAreaCm(p, garmentType), garmentType) * ACROSS[shape]);
+                  const w = Math.max(10, sizeFraction(spotAreaCm(p, garmentType), garmentType) * across);
                   const bh = w * 0.62;
                   return (
                     <g key={p} className={`ml-emb__spot${on ? ' is-on' : ''}${text ? ' is-text' : ''}`} onClick={big ? undefined : () => onToggle(p)}>

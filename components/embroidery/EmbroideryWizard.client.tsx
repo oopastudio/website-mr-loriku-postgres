@@ -11,6 +11,7 @@ import {
   EMB_GROUP, EMB_JOB, MAX_ITEMS, MAX_LOGOS, MAX_POSITIONS, NAME_MAX, OWN_TYPES, PNG_ONLY, TEXT_MAX, looksLikePng, mergeLogoCards, money,
   sizeCm, sizeFraction, sizeWords, placementCm, spotAreaCm, TEXT_LETTER_CM, logoSizeFits,
   OWN_SLEEVE_CHOICE, SLEEVE_LABELS, defaultSleeve, garmentStyle, ownStyle as styleOfType, hatKind, hatPositions,
+  threadChoices, threadHex,
   type EmbJob, type EmbPrices, type LogoSource, type Sleeve,
 } from '@/lib/embroidery-shared';
 
@@ -25,7 +26,7 @@ type Kind = 'store' | 'own';
 // is that card's id), with its file and size and no second setup fee.
 type LogoDraft = { id: number; source: LogoSource | 'same'; same: number | null; saved?: number | null; file: { path: string; name: string } | null; preview: string | null; size: number | null; position: string | null };
 // One text card: the same text on every item, or a name per item, on one spot
-type TextDraft = { id: number; mode: 'same' | 'each'; text: string; names: Record<string, string>; paste: string; size: number | null; position: string | null };
+type TextDraft = { id: number; mode: 'same' | 'each'; text: string; names: Record<string, string>; paste: string; size: number | null; position: string | null; colour: string | null }; // colour: thread name, null = the best for the garment
 type Card = { kind: 'logo' | 'text'; id: number };
 // A logo saved on the customer's account (Han, 4 Dec 2026)
 type SavedPick = { id: number; name: string; url: string; setUp: boolean };
@@ -264,12 +265,15 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
     : kind === 'own' && ownType === 'vest' ? garmentHex('Yellow', 'Hi-vis') // (Han, 3 Dec 2026: garment styles) a hi-vis vest is fluoro
     : '#ffffff';
   const look = storeLook ?? { style: ownStyle, sleeve: ownSleeve };
+  // (Han, 11 Dec 2026) thread colours for text: the ones that stand out on this garment first
+  const threads = threadChoices(garmentColour);
+  const threadOf = (t: TextDraft) => t.colour ?? threads.recommended[0]?.name ?? 'Black';
   const cmOf = (label?: string) => (label ? sizeCm(label) : null);
   // (Han, 3 Dec 2026: one spot per logo or text) every card's mark at its own spot, at that card's real size
   const marks: Record<string, number> = {};
   const images: Record<string, string> = {};
   const labels: Record<string, string> = {};
-  const textMarks: Record<string, { sample: string; placeholder: string }> = {};
+  const textMarks: Record<string, { sample: string; placeholder: string; colour?: string | null }> = {};
   logos.forEach((l, k) => {
     if (!l.position) return;
     const cm = cmOf(sizeOf(l)?.label);
@@ -282,7 +286,8 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
   for (const t of texts) {
     if (!t.position) continue;
     marks[t.position] = sizeFraction(spotAreaCm(t.position, garmentType), garmentType);
-    textMarks[t.position] = t.mode === 'each' ? { sample: shownName?.name ?? '', placeholder: 'Name' } : { sample: t.text.trim(), placeholder: 'Your text' };
+    const thread = threadHex(threadOf(t));
+    textMarks[t.position] = t.mode === 'each' ? { sample: shownName?.name ?? '', placeholder: 'Name', colour: thread } : { sample: t.text.trim(), placeholder: 'Your text', colour: thread };
   }
   const zoomAt = zoom && shape && allPositions.includes(zoom.pos) && spotView(shape, zoom.pos) ? zoom.pos : null;
   const zoomInfo = (() => {
@@ -379,7 +384,7 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
     if (!canAddText || blocked()) return;
     setAskLogo(false);
     const id = textSeq.current++;
-    setTexts((ts) => [...ts, { id, mode: 'same', text: '', names: {}, paste: '', size: prices.text[0]?.id ?? null, position: null }]);
+    setTexts((ts) => [...ts, { id, mode: 'same', text: '', names: {}, paste: '', size: prices.text[0]?.id ?? null, position: null, colour: null }]);
     setActive({ kind: 'text', id });
   };
   // (my call) Removing a logo also removes the cards that reuse it: they have nothing left to stitch
@@ -565,7 +570,7 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
     }
   };
 
-  const textSays = (x: (typeof textLines)[number]) => (x.t.mode === 'each' ? `Names (${x.t.position})` : `Text: “${x.t.text.trim()}” (${x.t.position})`);
+  const textSays = (x: (typeof textLines)[number]) => `${x.t.mode === 'each' ? `Names (${x.t.position})` : `Text: “${x.t.text.trim()}” (${x.t.position})`}, ${threadOf(x.t).toLowerCase()} thread`;
   const summary = [...logoLines.map((x) => `${x.label}: ${x.m.positions.join(', ')}`), ...textLines.filter((x) => x.qty > 0).map((x) => `${manyTexts ? `${textName(x.k)} · ` : ''}${textSays(x)}`)].join(' · ');
   const namesOn = (v: number | null) => filled.filter((n) => n.v === v).map((n) => n.name).join(', ');
 
@@ -583,7 +588,7 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
     // job keeps one entry (and one setup fee) per distinct logo
     const job: EmbJob = {
       own: kind === 'own', items: itemsLabel, count, logos: merged.logos,
-      texts: shown.map(({ t, filled: fl }) => ({ text: t.mode === 'same' ? t.text.trim() : '', names: t.mode === 'each' ? fl : [], size: t.size, position: t.position ?? '' })),
+      texts: shown.map(({ t, filled: fl }) => ({ text: t.mode === 'same' ? t.text.trim() : '', names: t.mode === 'each' ? fl : [], size: t.size, position: t.position ?? '', colour: threadOf(t) })),
       note: '',
     };
     if (kind === 'store') {
@@ -1060,6 +1065,27 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
                       ))}
                     </div>
                   ) : s && <p className="ml-acct__hint">{s.label}, {money(s.price)} per item{t.mode === 'each' ? ' with a name' : ''}.</p>}
+                  {/* (Han, 11 Dec 2026) thread colour: the colours that stand out on this garment first */}
+                  <p className="ml-emb__label" id={`emb-thr-${t.id}`}>Thread colour</p>
+                  <p className="ml-emb__thread-group">Stands out on this garment</p>
+                  <div className="ml-emb__chips" role="group" aria-labelledby={`emb-thr-${t.id}`}>
+                    {threads.recommended.map((c) => (
+                      <button key={c.name} type="button" className="ml-emb__chip ml-emb__thread" aria-pressed={threadOf(t) === c.name} onClick={() => { patchText(t.id, { colour: c.name }); if (t.position) zoomTo(t.position); }}>
+                        <i style={{ background: c.hex }} aria-hidden="true" />{c.name}
+                      </button>
+                    ))}
+                  </div>
+                  <details className="ml-emb__thread-more" open={threads.others.some((c) => c.name === t.colour) || undefined}>
+                    <summary>More colours</summary>
+                    <div className="ml-emb__chips" role="group" aria-label="More thread colours">
+                      {threads.others.map((c) => (
+                        <button key={c.name} type="button" className="ml-emb__chip ml-emb__thread" aria-pressed={threadOf(t) === c.name} onClick={() => { patchText(t.id, { colour: c.name }); if (t.position) zoomTo(t.position); }}>
+                          <i style={{ background: c.hex }} aria-hidden="true" />{c.name}
+                        </button>
+                      ))}
+                    </div>
+                    <p className="ml-acct__hint">These are harder to read on this garment.</p>
+                  </details>
                 </div>
               );
             })}
@@ -1132,7 +1158,7 @@ export function EmbroideryWizard({ prices, storePositions, start }: { prices: Em
                 </Fragment>
               ))}
               {textLines.map(({ t, k, size: s, qty: n }) => s && n > 0 && (
-                <tr key={`t${t.id}`}><th scope="row">{t.mode === 'each' ? (manyTexts ? `${textName(k)}, names` : 'Names, one per item') : manyTexts ? `${textName(k)}, ${s.label.toLowerCase()}` : s.label}<small>{t.mode === 'each' ? [...new Set(slots.map((x) => x.group))].map((g) => { const ns = slots.filter((x) => x.group === g && t.names[x.key]?.trim()).map((x) => t.names[x.key].trim()); return ns.length ? `${g}: ${ns.join(', ')}` : ''; }).filter(Boolean).join(' · ') : `“${t.text.trim()}”`} · {t.position}</small></th><td>{n} × {money(s.price)}</td><td>{money(n * s.price)}</td></tr>
+                <tr key={`t${t.id}`}><th scope="row">{t.mode === 'each' ? (manyTexts ? `${textName(k)}, names` : 'Names, one per item') : manyTexts ? `${textName(k)}, ${s.label.toLowerCase()}` : s.label}<small>{t.mode === 'each' ? [...new Set(slots.map((x) => x.group))].map((g) => { const ns = slots.filter((x) => x.group === g && t.names[x.key]?.trim()).map((x) => t.names[x.key].trim()); return ns.length ? `${g}: ${ns.join(', ')}` : ''; }).filter(Boolean).join(' · ') : `“${t.text.trim()}”`} · {t.position} · {threadOf(t)} thread</small></th><td>{n} × {money(s.price)}</td><td>{money(n * s.price)}</td></tr>
               ))}
             </tbody>
             <tfoot><tr><th scope="row">Total</th><td></td><td>{money(total)}</td></tr></tfoot>

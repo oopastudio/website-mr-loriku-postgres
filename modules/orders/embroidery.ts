@@ -1,7 +1,7 @@
 import { and, eq, inArray, ne } from 'drizzle-orm';
 import { isLogoPath } from '@/app/api/embroidery/_logos';
 import { embroideryPrices, serviceVariants, storePositions } from '@/lib/embroidery';
-import { CAP_POSITIONS, isCapItem, LEGACY_OWN_TYPES, MAX_ITEMS, MAX_LOGOS, MAX_POSITIONS, MAX_TEXTS, NAME_MAX, NOTE_MAX, OWN_TYPES, TEXT_MAX, type EmbJob, type EmbLogo, type EmbName, type EmbText, type LogoSource } from '@/lib/embroidery-shared';
+import { CAP_POSITIONS, isCapItem, logoFileName, sizeCm, threadHex, LEGACY_OWN_TYPES, MAX_ITEMS, MAX_LOGOS, MAX_POSITIONS, MAX_TEXTS, NAME_MAX, NOTE_MAX, OWN_TYPES, TEXT_MAX, type EmbJob, type EmbLogo, type EmbName, type EmbText, type LogoSource } from '@/lib/embroidery-shared';
 import type { Tx } from '@/lib/db/client';
 import { allocate } from '@/lib/numbering';
 import { notify, staffWithRoles } from '@/modules/approvals/service';
@@ -75,7 +75,8 @@ function parseText(t: Record<string, unknown>): EmbText {
     : [];
   const text = names.length ? '' : str(t.text, TEXT_MAX);
   if (!names.length && !text) fail(CHANGED); // an empty text
-  return { text, names, size: int(t.size), position: str(t.position, 30) };
+  const colour = str(t.colour, 20);
+  return { text, names, size: int(t.size), position: str(t.position, 30), ...(threadHex(colour) ? { colour } : {}) };
 }
 
 /** The spots these items can be embroidered on: the store's positions, or for own items those of their garment
@@ -206,6 +207,12 @@ export async function checkLogosOnFile(tx: Tx, accountId: number | null | undefi
 }
 
 /** Where everything goes, in full (for the order note), and the version that fits the job's placement column. */
+/** (Han, 11 Dec 2026) the job's thread colours for its texts: "Left chest text: White · Back names: Navy". */
+export function textColours(j: EmbJob): string | null {
+  const v = j.texts.filter((t) => t.colour).map((t) => `${t.position} ${t.names.length ? 'names' : 'text'}: ${t.colour}`).join(' · ');
+  return v ? v.slice(0, 200) : null;
+}
+
 export function placementOf(j: EmbJob) {
   const at = (t: EmbText) => (t.position ? ` (${t.position})` : '');
   const many = j.logos.length > 1;
@@ -240,12 +247,15 @@ export async function createEmbroideryJobs(tx: Tx, o: { orgId: number; orderId: 
     const logoLabel = (k: number) => (many ? `Logo ${k + 1}` : 'Logo');
     const { placement, jobPlacement } = placementOf(j);
     // One line per logo: its file, or where it will come from
+    // (Han, 11 Dec 2026) each file link carries the name staff save it under: ORD-…-L1-left-chest-8cm.png
+    const sizeOf = (id: number | null) => { const label = embroideryPrices().logo.find((x) => x.id === id)?.label; return label ? sizeCm(label) : null; };
+    const fileAs = (l: EmbLogo, k: number) => `${l.file}?as=${logoFileName(o.number, k + 1, l.positions, sizeOf(l.size), l.file!.split('.').pop() ?? 'png')}`;
     const artwork = j.logos
-      .map((l, k) => `${many ? `${logoLabel(k)} (${l.positions.join(', ')}): ` : ''}${(l.source === 'upload' || l.source === 'saved') && l.file ? l.file : l.source === 'on-file' ? LOGO_ON_FILE : LOGO_TO_FOLLOW}`)
+      .map((l, k) => `${many ? `${logoLabel(k)} (${l.positions.join(', ')}): ` : ''}${(l.source === 'upload' || l.source === 'saved') && l.file ? fileAs(l, k) : l.source === 'on-file' ? LOGO_ON_FILE : LOGO_TO_FOLLOW}`)
       .join('\n') || null;
     const [job] = await tx.insert(customisationJobs).values({
       organisationId: o.orgId, number: jobNo, orderId: o.orderId, service: 'embroidery',
-      status: initialJobStatus({ names: j.texts.length > 0, artwork: j.logos.length > 0 }), artwork, placement: jobPlacement || null, colours: null,
+      status: initialJobStatus({ names: j.texts.length > 0, artwork: j.logos.length > 0 }), artwork, placement: jobPlacement || null, colours: textColours(j),
     }).returning();
     await tx.update(orderLines).set({ jobId: job.id, service: 'embroidery' }).where(inArray(orderLines.id, g.lineIdx.map((i) => lineIds[i])));
     // Service lines get the same plain titles as in the cart, with the logo number and positions, instead of the
