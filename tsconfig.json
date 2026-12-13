@@ -32,9 +32,13 @@
     "**/*.ts",
     "**/*.tsx",
     ".next-check/types/**/*.ts",
+    ".next-err/types/**/*.ts",
+    ".next-fixforms/types/**/*.ts",
+    ".next-fixui/types/**/*.ts",
+    ".next-webpack/types/**/*.ts",
     ".next/types/**/*.ts",
     "next-env.d.ts",
-    ".next-webpack/types/**/*.ts"
+    ".next-fixperf/types/**/*.ts"
   ],
   "exclude": [
     "node_modules"

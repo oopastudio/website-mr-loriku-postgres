@@ -801,7 +801,7 @@ export default function QuoteForm({ sectionId, path, blocks, s }: Props) {
               </div>
             </fieldset>
 
-            {s.privacy_text ? <p className="ml-form-privacy">{s.privacy_text}</p> : null}
+            <p className="ml-form-privacy">{s.privacy_text ? `${s.privacy_text} ` : ''}See our <a href="/pages/privacy">privacy policy</a>.</p>
             <button type="submit" className="ml-btn ml-btn--accent ml-form-submit" disabled={busy} aria-busy={busy || undefined}>
               {s.button_label}
             </button>

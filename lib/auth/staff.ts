@@ -2,6 +2,7 @@ import 'server-only';
 import { cache } from 'react';
 import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
+import { ipFromHeaders } from '@/lib/client-ip';
 import { requirePermission } from '@/lib/permissions';
 import type { Permission } from '@/lib/permissions/matrix';
 import { resolveSession, SESSION_IDLE_MS, type SessionInfo } from '@/modules/identity/service';
@@ -43,7 +44,7 @@ export async function requireStaffPermission(permission: Permission, opts: { loc
 
 export async function clientIp(): Promise<string | null> {
   const h = await headers();
-  return h.get('x-forwarded-for')?.split(',')[0].trim() || h.get('x-real-ip') || null;
+  return ipFromHeaders(h); // x-real-ip / our proxy's hop, never the client-set leftmost (finding 7)
 }
 
 export async function clientContext() {

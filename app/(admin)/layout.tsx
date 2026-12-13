@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import './admin.css';
 import { AdminSelects } from './AdminSelects.client';
+import { AdminScrollRegions } from './AdminScrollRegions.client';
 
 // The back office has its own root layout: none of the storefront's theme, scripts or overlays load here.
 export const metadata: Metadata = {
@@ -11,7 +12,7 @@ export const metadata: Metadata = {
 export default function AdminRootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
-      <body className="adm">{children}<AdminSelects /></body>
+      <body className="adm">{children}<AdminSelects /><AdminScrollRegions /></body>
     </html>
   );
 }

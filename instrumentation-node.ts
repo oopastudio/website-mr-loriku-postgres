@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { sql } from 'drizzle-orm';
 import { affectedRows, currentOrgId, getDb, rowsOf } from './lib/db/client';
-import { loadCatalogFromDb } from './lib/db/load-catalog';
+import { reloadCatalog, startCatalogRefresh } from './lib/catalog-sync';
 import { cell, effectOf, ROLES } from './lib/permissions/matrix';
 
 // Permissions added after the first deploy. Granted from the matrix once, when no role has them yet, so a role
@@ -58,21 +58,16 @@ async function migrateDatabase() {
 }
 
 // Node.js part of instrumentation.ts (kept apart so the edge build never sees the database driver):
-// loads the catalogue from the database into memory for lib/catalog.ts. If there's no database configured
-// or it can't be reached, the site keeps using the JSON export in data/ and logs why.
+// loads the catalogue from the database into memory for lib/catalog.ts, then keeps it current (lib/catalog-sync.ts:
+// reloaded after changes and at least once a minute). If there's no database configured or it can't be reached,
+// the site keeps using the JSON export in data/ and logs why.
 export async function loadCatalog() {
   await repairBaseData();
   if (!process.env.DATABASE_URL) return;
-  try {
-    const started = Date.now();
-    const catalog = await loadCatalogFromDb();
-    if (!catalog.products.length) {
-      console.warn('[catalog] The database has no products; using the JSON export. Run `npm run db:import`.');
-      return;
-    }
-    (globalThis as typeof globalThis & { __mlCatalog?: unknown }).__mlCatalog = catalog;
-    console.log(`[catalog] Loaded ${catalog.products.length} products and ${catalog.collections.length} collections from the database in ${Date.now() - started}ms`);
-  } catch (e) {
-    console.error('[catalog] Could not load from the database; using the JSON export.', e);
-  }
+  const started = Date.now();
+  await reloadCatalog();
+  const catalog = (globalThis as typeof globalThis & { __mlCatalog?: { products: unknown[]; collections: unknown[] } }).__mlCatalog;
+  if (catalog) console.log(`[catalog] Loaded ${catalog.products.length} products and ${catalog.collections.length} collections from the database in ${Date.now() - started}ms`);
+  else console.warn('[catalog] Using the JSON export (no products in the database, or it could not be reached). Run `npm run db:import`.');
+  startCatalogRefresh();
 }

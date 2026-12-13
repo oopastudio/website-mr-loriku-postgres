@@ -109,6 +109,16 @@ const TEMPLATES: Record<string, (p: EmailParams, ctx: EmailCtx) => Body> = {
     ],
     button: { label: 'Open the draft quote', url: url(ctx, p.link) },
   }),
+  // A message from the website's contact form, to the shop's address (pre-production test 13 Dec 2026, finding 1)
+  contact_message: (p) => ({
+    subject: `Website message from ${s(p.name) || s(p.email) || 'a visitor'}`,
+    lines: [
+      `${s(p.name) || 'A visitor'} sent a message through the contact form. Reply to them at ${s(p.email) || 'the email below'}.`,
+      ...([['Email', p.email], ['Phone', p.phone]] as const).filter(([, v]) => s(v)).map(([k, v]) => `${k}: ${s(v)}`),
+      ...(s(p.extra) ? s(p.extra).split('\n') : []),
+      ...(s(p.message) ? [s(p.message)] : []),
+    ],
+  }),
   end_of_day: (p, ctx) => {
     const d = p.summary as { day: string; sales: { orders: number; total: number }; cashDiscrepancy: number; voids: { n: number }; negativeStock: number } | undefined;
     const c = (n: number) => `$${(n / 100).toFixed(2)}`;

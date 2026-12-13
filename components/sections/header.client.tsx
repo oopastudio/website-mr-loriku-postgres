@@ -183,6 +183,10 @@ export function CatalogueNav({
   const navRef = useRef<HTMLElement>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   const [switching, setSwitching] = useState(false);
+  // Panels whose photos may load: a panel's pictures are only put in the page once it's about to open (hover
+  // or tap), so the hidden menu doesn't download them on every page (12.7 MB before, pre-production test #4).
+  const [seen, setSeen] = useState<ReadonlySet<string>>(() => new Set());
+  const warm = (id: string) => setSeen((s) => (s.has(id) ? s : new Set(s).add(id)));
   const openRef = useRef<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const pathname = usePathname();
@@ -193,6 +197,7 @@ export function CatalogueNav({
   };
   const close = () => setOpen(null);
   const open = (id: string) => {
+    warm(id);
     if (openRef.current === id) return;
     // Already showing another panel: swap instantly instead of dropping again
     const isSwitching = openRef.current !== null;
@@ -235,9 +240,11 @@ export function CatalogueNav({
       data-mlc-trigger=""
       data-label={title}
       onMouseEnter={() => {
+        warm(id); // start the photos during the hover delay
         clearTimeout(timer.current);
         timer.current = setTimeout(() => open(id), 120);
       }}
+      onFocus={() => warm(id)}
       onClick={(e) => {
         // First tap or Enter opens the panel; the category link itself is the panel's first quick link
         if (openRef.current !== id) {
@@ -317,15 +324,14 @@ export function CatalogueNav({
               </div>
               <a className="ml-cnav__card" href={t.link}>
                 <span className="ml-cnav__card-img">
-                  {t.card ? (
+                  {t.card && seen.has(id) ? (
                     <img
                       src={t.card.src}
                       alt=""
                       srcSet={t.card.srcSet}
                       width={t.card.width}
                       height={t.card.height}
-                      loading="eager"
-                      fetchPriority="low"
+                      decoding="async"
                       sizes="260px"
                     />
                   ) : null}
@@ -357,15 +363,14 @@ export function CatalogueNav({
               <li key={ind.title}>
                 <a className="ml-cnav__ind" href={ind.url}>
                   <span className="ml-cnav__ind-img">
-                    {ind.image ? (
+                    {ind.image && seen.has('mlc-p-industries') ? (
                       <img
                         src={ind.image.src}
                         alt=""
                         srcSet={ind.image.srcSet}
                         width={ind.image.width}
                         height={ind.image.height}
-                        loading="eager"
-                        fetchPriority="low"
+                        decoding="async"
                         sizes="200px"
                       />
                     ) : null}

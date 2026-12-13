@@ -2,7 +2,7 @@
 // rate limiting and lockout, and the actor (roles + grants) that permission checks run against.
 // Every function takes plain values, so it works from server actions, route handlers, scripts and tests.
 
-import { and, eq, gt, isNull, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, isNull, sql } from 'drizzle-orm';
 import { currentOrgId, withOrg, type Tx } from '@/lib/db/client';
 import { decrypt, encrypt, randomToken, sha256 } from '@/lib/crypto';
 import { writeAudit } from '@/lib/audit';
@@ -90,24 +90,39 @@ export async function resolveSession(token: string | undefined, orgId?: number):
 
 /** The staff member's roles (with locations) and the grants those roles carry. */
 export async function loadActor(tx: Tx, s: Pick<Staff, 'id' | 'name' | 'organisationId'>): Promise<Actor> {
-  const rows = await tx
-    .select({ role: roles.key, locationId: staffRoles.locationId, permission: rolePermissions.permission, effect: rolePermissions.effect, rule: rolePermissions.rule })
+  return (await loadActors(tx, [s]))[0];
+}
+
+/** loadActor for many staff in one query (the till bootstrap loads every PIN holder: one query each took
+ *  1,330 round trips, pre-production test 13 Dec 2026, finding 11). Actors come back in the order given. */
+export async function loadActors(tx: Tx, list: Pick<Staff, 'id' | 'name' | 'organisationId'>[]): Promise<Actor[]> {
+  const rows = list.length ? await tx
+    .select({ staffId: staffRoles.staffId, role: roles.key, locationId: staffRoles.locationId, permission: rolePermissions.permission, effect: rolePermissions.effect, rule: rolePermissions.rule })
     .from(staffRoles)
     .innerJoin(roles, eq(roles.id, staffRoles.roleId))
     .leftJoin(rolePermissions, eq(rolePermissions.roleId, roles.id))
-    .where(eq(staffRoles.staffId, s.id));
-  const seen = new Set<string>();
-  const actorRoles: Actor['roles'] = [];
-  const grants: Grant[] = [];
+    .where(list.length === 1 ? eq(staffRoles.staffId, list[0].id) : inArray(staffRoles.staffId, [...new Set(list.map((s) => s.id))]))
+    .orderBy(asc(staffRoles.staffId), asc(staffRoles.id), asc(rolePermissions.permission)) : [];
+  const byStaff = new Map<number, typeof rows>();
   for (const r of rows) {
-    const k = `${r.role}@${r.locationId ?? '*'}`;
-    if (!seen.has(k)) {
-      seen.add(k);
-      actorRoles.push({ role: r.role as RoleKey, locationId: r.locationId });
-    }
-    if (r.permission) grants.push({ role: r.role as RoleKey, permission: r.permission as Permission, effect: r.effect as Effect, rule: (r.rule as Rule) ?? null, locationId: r.locationId });
+    const mine = byStaff.get(r.staffId);
+    if (mine) mine.push(r);
+    else byStaff.set(r.staffId, [r]);
   }
-  return { organisationId: s.organisationId, staffId: s.id, name: s.name, roles: actorRoles, grants };
+  return list.map((s) => {
+    const seen = new Set<string>();
+    const actorRoles: Actor['roles'] = [];
+    const grants: Grant[] = [];
+    for (const r of byStaff.get(s.id) ?? []) {
+      const k = `${r.role}@${r.locationId ?? '*'}`;
+      if (!seen.has(k)) {
+        seen.add(k);
+        actorRoles.push({ role: r.role as RoleKey, locationId: r.locationId });
+      }
+      if (r.permission) grants.push({ role: r.role as RoleKey, permission: r.permission as Permission, effect: r.effect as Effect, rule: (r.rule as Rule) ?? null, locationId: r.locationId });
+    }
+    return { organisationId: s.organisationId, staffId: s.id, name: s.name, roles: actorRoles, grants };
+  });
 }
 
 /** First sign-in: makes (or returns the pending) TOTP secret and the otpauth:// URI for the QR code. */

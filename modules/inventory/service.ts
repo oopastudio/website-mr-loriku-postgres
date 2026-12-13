@@ -6,6 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { and, desc, eq, sql } from 'drizzle-orm';
 import { withOrg, type Tx } from '@/lib/db/client';
 import { writeAudit } from '@/lib/audit';
+import { catalogChanged } from '@/lib/catalog-changes';
 import { idempotent } from '@/lib/idempotency';
 import { allocate } from '@/lib/numbering';
 import { PermissionDenied, requirePermission, type Actor } from '@/lib/permissions';
@@ -107,6 +108,9 @@ export async function applyMovement(tx: Tx, ctx: MoveContext, lines: MoveLine[])
     }
     await tx.insert(ledgerEntries).values(rows);
   }
+  // Sales, receipts, adjustments, transfers and counts all land here: the shop's stock badges follow
+  // (the catalogue reloads on its next page, lib/catalog-sync.ts).
+  catalogChanged();
   return groupId;
 }
 

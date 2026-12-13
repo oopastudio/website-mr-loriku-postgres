@@ -2,6 +2,7 @@
 
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
+import { ipFromHeaders } from '@/lib/client-ip';
 import { QuoteError, resendQuoteLinks } from '@/modules/orders/quotes';
 
 // "Find my quote" (Han, 3 Dec 2026): emails the link again. The page always gives the same reply, so it doesn't
@@ -10,7 +11,7 @@ import { QuoteError, resendQuoteLinks } from '@/modules/orders/quotes';
 const str = (f: FormData, k: string) => String(f.get(k) ?? '').trim();
 
 export async function findQuoteAction(f: FormData) {
-  const ip = (await headers()).get('x-forwarded-for')?.split(',')[0].trim() || null;
+  const ip = ipFromHeaders(await headers());
   let target: string;
   try {
     const r = await resendQuoteLinks(str(f, 'email').slice(0, 200), str(f, 'number').slice(0, 20) || null, { ip });

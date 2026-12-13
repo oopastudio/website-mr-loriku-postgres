@@ -274,7 +274,7 @@
     "enabled": true,
     "campaign": "fast-sale",
     "delay": 2,
-    "days": 0,
+    "days": 7,
     "eyebrow": "",
     "heading": "Workwear and uniforms on sale",
     "text": "<p>Selected polos, shirts, pants and scrubs at sale prices.</p>",
@@ -290,15 +290,14 @@
     "enabled": true,
     "delay": 20,
     "scroll": 50,
-    "days": 14,
+    "days": 30,
     "asset": "ml-newsletter-supervisor-square.jpg",
     "focus": 50,
     "eyebrow": "",
     "heading": "Get sale alerts and new stock first",
     "text": "<p>Join the Mr. Loriku email list for sale alerts, new arrivals and restocks.</p>",
     "note": "No spam. Unsubscribe at any time.",
-    "dismiss_label": "No thanks",
-    "repeat_minutes": 15
+    "dismiss_label": "No thanks"
    }
   },
   "ml_service_strip": {

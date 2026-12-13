@@ -1,9 +1,10 @@
+import fs from 'node:fs';
+import nodePath from 'node:path';
 import type { CSSProperties } from 'react';
-import { headers } from 'next/headers';
 import { catalogue, industries as industryList, shopFile } from '@/components/layout/catalogue';
 import { colorBrightness, contrastOverrideCss } from '@/components/layout/contrast';
 import { imageUrl, settingImage, srcSet } from '@/lib/format';
-import { collectionProducts, searchProducts } from '@/lib/catalog';
+import { catalogVersion, collectionProducts, searchProducts } from '@/lib/catalog';
 import { themeSettings } from '@/lib/theme';
 import { christmasDecorOn } from '@/lib/seasonal';
 import { SantaHat } from '@/components/layout/ChristmasDecor';
@@ -41,8 +42,13 @@ function SearchAction({ className }: { className: string }) {
 }
 
 /** Whether a menu link leads to at least one product. Pages (services) always count. */
-const itemsCache = new Map<string, boolean>(); // the catalogue only changes on a restart
+const itemsCache = new Map<string, boolean>();
+let itemsVersion = -1; // emptied when the catalogue is reloaded (lib/catalog-sync.ts)
 function hasItems(link: string): boolean {
+  if (itemsVersion !== catalogVersion()) {
+    itemsCache.clear();
+    itemsVersion = catalogVersion();
+  }
   const known = itemsCache.get(link);
   if (known !== undefined) return known;
   const url = new URL(link, 'http://x');
@@ -58,9 +64,15 @@ function hasItems(link: string): boolean {
 
 const LOGO_ASPECT = 1922 / 1687; // settings.logo (image_b55d5b37-…png) intrinsic size
 
+/** A menu photo: the small WebP copies made by scripts/menu-images.mjs (the originals are 2880–3840 px JPEGs
+ *  of up to 1.5 MB, shown at about 260 px), or the original when no copy has been made. */
 function navImage(file: string, width: number): NavImage | null {
   const f = shopFile(file, width);
   if (!f) return null;
+  const base = f.src.replace(/\.[a-z]+$/i, '');
+  if (fs.existsSync(nodePath.join(process.cwd(), 'public', `${base}-640.webp`))) {
+    return { src: `${base}-640.webp`, srcSet: `${base}-352.webp 352w, ${base}-640.webp 640w`, width: f.width, height: f.height };
+  }
   return { src: imageUrl(f.src, width), srcSet: srcSet(f.src, [352, width]), width: f.width, height: f.height };
 }
 
@@ -69,10 +81,9 @@ export default async function Header({ section, context }: SectionProps) {
   const theme = themeSettings();
   const id = section.id;
   const path = context.path;
-  const isIndex = path === '/';
-
-  const h = await headers();
-  const origin = `${h.get('x-forwarded-proto') ?? 'http'}://${h.get('host') ?? 'localhost'}`;
+  // The site's address for the structured data, from the setting rather than the request, so the shop pages can be
+  // cached (pre-production test #6). Same setting as the sitemap and emails.
+  const origin = (process.env.SITE_URL ?? 'https://mrloriku.com').replace(/\/$/, '');
 
   // Menu data (snippets/ml-catalogue.liquid, ml-industries.liquid)
   // Categories whose link would open an empty page are left out of the menu.
@@ -177,17 +188,6 @@ export default async function Header({ section, context }: SectionProps) {
     areaServed: { '@type': 'Country', name: 'Timor-Leste' },
     currenciesAccepted: 'USD',
   };
-  const website = {
-    '@context': 'https://schema.org',
-    '@type': 'WebSite',
-    name: 'Mr. Loriku',
-    url: `${origin}/`,
-    potentialAction: {
-      '@type': 'SearchAction',
-      target: `${origin}/search?q={search_term_string}`,
-      'query-input': 'required name=search_term_string',
-    },
-  };
   const submenuStyle = '.header__underlay { --color-submenu: rgb(255 255 255); }';
   const xmas = christmasDecorOn();
 
@@ -196,7 +196,6 @@ export default async function Header({ section, context }: SectionProps) {
       <HeaderComponent className={headerClass} style={headerStyle} themeColor={themeColor} bubbleStyle={s.bubble_style ?? 'default'} sticky={sticky}>
         <div className="header__underlay header__underlay-closed" />
         <div className="header__underlay header__underlay-open" />
-        {isIndex ? <h1 className="visually-hidden">Mr. Loriku: uniforms, workwear and PPE in Dili, Timor-Leste</h1> : null}
 
         <div className={topRowClass} style={topRowStyle}>
           <div className="header__columns spacing-style">
@@ -210,7 +209,6 @@ export default async function Header({ section, context }: SectionProps) {
               <a
                 href="/"
                 className="size-style spacing-style header-logo"
-                data-hidden-on-home-page={isIndex && logoBlock.hide_logo_on_home_page ? '' : undefined}
                 style={
                   {
                     '--padding-block-start': `${logoBlock['padding-block-start'] ?? 0}px`,
@@ -300,7 +298,6 @@ export default async function Header({ section, context }: SectionProps) {
       </HeaderComponent>
       {/* Structured data after the header element: placed before it, React's hydration lost its place. */}
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(organization) }} />
-      {isIndex ? <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(website) }} /> : null}
     </>
   );
 }

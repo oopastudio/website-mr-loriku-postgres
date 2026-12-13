@@ -2,6 +2,7 @@ import 'server-only';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
+import { requestIp } from '@/lib/client-ip';
 
 // Photos customers attach to a quote request (29 Nov test, M1). There is no object storage yet, so they are
 // kept on the server's disk outside public/ (QUOTE_PHOTO_DIR, default storage/quote-photos) and shown to
@@ -50,7 +51,7 @@ export const isPhotoPath = (v: string) => v.startsWith(PHOTO_PATH) && NAME.test(
 // A small per-address limit on requests and uploads (in memory, per server process).
 const hits = new Map<string, number[]>();
 export function tooMany(req: Request, bucket: string, max: number, windowMs = 10 * 60_000) {
-  const ip = req.headers.get('x-forwarded-for')?.split(',')[0].trim() || req.headers.get('x-real-ip') || 'unknown';
+  const ip = requestIp(req) || 'unknown'; // never the client-set leftmost X-Forwarded-For hop (finding 7)
   const key = `${bucket}:${ip}`;
   const now = Date.now();
   const recent = (hits.get(key) ?? []).filter((t) => now - t < windowMs);

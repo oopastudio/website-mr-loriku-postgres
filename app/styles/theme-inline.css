@@ -1139,7 +1139,7 @@
   @media (max-width: 749px) {
     .ml-wa { width: 56px; padding: 0; justify-content: center; }
     .ml-wa__label { display: none; }
-    .ml-wa--raised { bottom: 88px; }
+    body[data-page='product'] .ml-wa { bottom: 88px; }
   }
   @media print { .ml-wa { display: none; } }
 

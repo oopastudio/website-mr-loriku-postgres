@@ -1,11 +1,11 @@
 import type { Metadata } from 'next';
 import { phone as fmtPhone } from '@/lib/format';
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, eq, gt, ne, or } from 'drizzle-orm';
 import { requireStaff } from '@/lib/auth/staff';
 import { withOrg } from '@/lib/db/client';
 import { can } from '@/lib/permissions';
 import { companies } from '@/modules/customers/schema';
-import { agedReceivables, balanceOf } from '@/modules/customers/service';
+import { agedReceivables, balancesOf } from '@/modules/customers/service';
 import { companyUsers, customerAccounts } from '@/modules/portal/schema';
 import { BUCKETS } from '@/modules/purchasing/payables';
 import { createCompanyAction } from '../purchasing/actions';
@@ -17,26 +17,38 @@ import { decideApplicationAction } from './portal-actions';
 import { canAccounts } from '../access';
 import { staffTr } from '@/lib/i18n/server';
 import { EmptyRows } from '../EmptyRows';
+import { withParams } from '../Pager';
 import { CompanyFields } from './CompanyFields';
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await staffTr())('Customers') };
 }
 const BUCKET_LABEL = { current: 'Not due', d1_30: '1–30 days', d31_60: '31–60', d61_90: '61–90', d90_plus: 'Over 90' };
+// Accounts a page, by name; ?after=<id of the last one shown> is the next page (as the audit log pages)
+const PAGE = 100;
 
 
-export default async function AccountsPage({ searchParams }: { searchParams: FlashParams }) {
+export default async function AccountsPage({ searchParams }: { searchParams: Promise<Awaited<FlashParams> & { after?: string }> }) {
   const s = await requireStaff();
   if (!canAccounts(s.actor)) return <NotAllowed />;
   const orgId = s.actor.organisationId;
-  const { rows, aged, applications } = await withOrg(async (tx) => {
-    const list = await tx.select().from(companies).orderBy(asc(companies.name));
-    const rows = await Promise.all(list.filter((c) => c.status !== 'applied').map(async (c) => ({ c, balance: await balanceOf(tx, c.id) })));
+  const { after: afterParam, ...flash } = await searchParams;
+  const after = afterParam && /^\d+$/.test(afterParam) ? Number(afterParam) : null;
+  const { rows, more, aged, applications } = await withOrg(async (tx) => {
+    // One page of accounts and their balances in one grouped query, not a query per account (pre-production test
+    // 13 Dec 2026, finding 9: 1,652 balance queries took the page to 11–13 s)
+    const [from] = after ? await tx.select({ id: companies.id, name: companies.name }).from(companies).where(eq(companies.id, after)) : [];
+    const list = await tx.select().from(companies)
+      .where(and(ne(companies.status, 'applied'), from ? or(gt(companies.name, from.name), and(eq(companies.name, from.name), gt(companies.id, from.id))) : undefined))
+      .orderBy(asc(companies.name), asc(companies.id)).limit(PAGE + 1);
+    const page = list.slice(0, PAGE);
+    const balances = await balancesOf(tx, page.map((c) => c.id));
+    const rows = page.map((c) => ({ c, balance: balances.get(c.id) ?? 0 }));
     const applications = await tx.select({ c: companies, contact: customerAccounts.name, contactEmail: customerAccounts.email }).from(companies)
       .leftJoin(companyUsers, and(eq(companyUsers.companyId, companies.id), eq(companyUsers.role, 'buyer_admin')))
       .leftJoin(customerAccounts, eq(customerAccounts.id, companyUsers.accountId))
       .where(eq(companies.status, 'applied')).orderBy(asc(companies.createdAt));
-    return { rows, aged: await agedReceivables(tx), applications };
+    return { rows, more: list.length > PAGE, aged: await agedReceivables(tx), applications };
   }, orgId);
   const canApprove = can(s.actor, 'account.approve');
   const tr = await staffTr();
@@ -48,7 +60,7 @@ export default async function AccountsPage({ searchParams }: { searchParams: Fla
         {can(s.actor, 'pricelist.manage') && <a className="adm-btn ghost" href="/staff/accounts/price-lists">{tr('Price lists')}</a>}
       </div>
       <p className="adm-muted">{tr('Businesses and resellers who buy on terms. An account goes on hold when an invoice is too far overdue or the balance passes its credit limit; new invoices are refused until it’s paid or the Owner or Accountant releases it.')}</p>
-      <Flash {...await searchParams} />
+      <Flash {...flash} />
 
       {applications.length > 0 && (
         <>
@@ -102,6 +114,13 @@ export default async function AccountsPage({ searchParams }: { searchParams: Fla
           </tbody>
         </table>
       </div>
+      {(more || after) && (
+        <nav className="adm-pager" aria-label={tr('Pages')}>
+          {after ? <a className="adm-btn ghost" href="/staff/accounts">{tr('First page')}</a> : <span />}
+          <span />
+          {more && rows.length > 0 ? <a className="adm-btn ghost" href={withParams('/staff/accounts', { after: rows[rows.length - 1].c.id })}>{tr('Next')}</a> : <span />}
+        </nav>
+      )}
 
       <h2>{tr('Owed to us')}</h2>
       <div className="adm-table-wrap">

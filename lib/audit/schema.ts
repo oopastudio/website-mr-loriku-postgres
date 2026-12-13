@@ -21,5 +21,6 @@ export const auditEvents = pgTable(
     ip: varchar('ip', { length: 64 }),
     createdAt: timestamp('created_at', { mode: 'date', precision: 3, withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index('audit_events_org_time_idx').on(t.organisationId, t.createdAt), index('audit_events_entity_idx').on(t.entityType, t.entityId)],
+  (t) => [index('audit_events_org_time_idx').on(t.organisationId, t.createdAt), index('audit_events_entity_idx').on(t.entityType, t.entityId),
+    index('audit_events_action_idx').on(t.action)], // the audit page's action filter (pre-production test 13 Dec 2026, finding 27)
 );

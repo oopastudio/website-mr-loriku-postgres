@@ -85,7 +85,7 @@ export async function stockValue(tx: Tx, locationId?: number | null) {
            sum((sl.available + sl.committed + sl.damaged + sl.on_hold) * si.avg_cost_cents) as value,
            sum(case when si.avg_cost_cents = 0 and (sl.available + sl.committed + sl.damaged + sl.on_hold) <> 0 then 1 else 0 end) as uncosted
     from stock_levels sl join stock_items si on si.id = sl.stock_item_id join variants v on v.id = si.variant_id join products p on p.id = v.product_id
-    left join categories c on c.id = p.category_id left join categories top on top.path = split_part(c.path, '-', 1) and top.depth = 1
+    left join categories c on c.id = p.category_id left join categories top on top.organisation_id = c.organisation_id and top.path = split_part(c.path, '-', 1) and top.depth = 1
     where ${locationId ? sql`sl.location_id = ${locationId}` : sql`true`}
     group by top.name_en, top.path order by top.path is null, top.path`));
 }

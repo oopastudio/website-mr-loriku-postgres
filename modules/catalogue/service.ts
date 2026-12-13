@@ -4,6 +4,7 @@
 import { and, asc, eq, inArray, ne, sql } from 'drizzle-orm';
 import { rowsOf, withOrg, type Tx } from '@/lib/db/client';
 import { writeAudit } from '@/lib/audit';
+import { catalogChanged } from '@/lib/catalog-changes';
 import { can, requirePermission, type Actor } from '@/lib/permissions';
 import { stockItems } from '@/modules/inventory/schema';
 import { categories, productOptions, products, variants } from './schema';
@@ -168,7 +169,7 @@ export async function createProduct(actor: Actor, input: NewProduct, ctx: { ip?:
   if (input.status === 'active') onSaleCheck(vs.map((v) => v.priceCents));
   const optionName = single ? 'Title' : (input.optionName ?? '').trim().slice(0, 60) || 'Option';
 
-  return withOrg(async (tx) => {
+  const result = await withOrg(async (tx) => {
     const cat = await openLeaf(tx, input.categoryId);
     for (const v of vs) { await skuFree(tx, v.sku); await barcodeFree(tx, v.barcode); }
     const [id] = await nextIds(tx, 'products', 1);
@@ -192,13 +193,15 @@ export async function createProduct(actor: Actor, input: NewProduct, ctx: { ip?:
     });
     return id;
   }, actor.organisationId);
+  catalogChanged(); // the shop shows it on its next page (lib/catalog-sync.ts)
+  return result;
 }
 
 /** Name, description and vendor. A description left as it was keeps its original formatting. */
 export async function updateProductDetails(actor: Actor, productId: number, input: { title: string; vendor?: string; description?: string | null }, ctx: { ip?: string | null } = {}) {
   requirePermission(actor, 'product.edit');
   const title = cleanTitle(input.title);
-  return withOrg(async (tx) => {
+  const result = await withOrg(async (tx) => {
     const [p] = await tx.select({ title: products.title, vendor: products.vendor, bodyHtml: products.bodyHtml }).from(products).where(eq(products.id, productId));
     if (!p) throw new CatalogueError('That product no longer exists.');
     const next = { title, vendor: input.vendor == null ? p.vendor : input.vendor.trim().slice(0, 255), bodyHtml: input.description == null ? p.bodyHtml : descriptionHtml(input.description) };
@@ -211,6 +214,8 @@ export async function updateProductDetails(actor: Actor, productId: number, inpu
     });
     return changed.length;
   }, actor.organisationId);
+  catalogChanged(); // the shop shows it on its next page (lib/catalog-sync.ts)
+  return result;
 }
 
 /**
@@ -222,7 +227,7 @@ export async function updateVariant(actor: Actor, variantId: number, input: { ti
   const details = input.title !== undefined || input.sku !== undefined || input.barcode !== undefined;
   if (pricing) requirePermission(actor, 'product.price.edit');
   if (details || !pricing) requirePermission(actor, 'product.edit');
-  return withOrg(async (tx) => {
+  const result = await withOrg(async (tx) => {
     const [v] = await tx.select({ productId: variants.productId, title: variants.title, sku: variants.sku, barcode: variants.barcode, priceCents: variants.priceCents, price: variants.price, status: products.status })
       .from(variants).innerJoin(products, eq(products.id, variants.productId)).where(eq(variants.id, variantId));
     if (!v) throw new CatalogueError('That variant no longer exists.');
@@ -257,6 +262,8 @@ export async function updateVariant(actor: Actor, variantId: number, input: { ti
     await tx.update(products).set({ updatedAt: new Date() }).where(eq(products.id, v.productId));
     return Object.keys(set).length + (priceChanged ? 1 : 0);
   }, actor.organisationId);
+  catalogChanged(); // the shop shows it on its next page (lib/catalog-sync.ts)
+  return result;
 }
 
 /** Keeps the product's first option listing its variants' names after a rename or a new variant. */
@@ -272,7 +279,7 @@ export async function addVariant(actor: Actor, productId: number, input: NewVari
   const title = cleanTitle(input.title, 'The new variant');
   const sku = cleanSku(input.sku);
   const barcode = cleanBarcode(input.barcode);
-  return withOrg(async (tx) => {
+  const result = await withOrg(async (tx) => {
     const [p] = await tx.select({ status: products.status, tracked: sql<number | null>`(select si.tracked from stock_items si join variants v on v.id = si.variant_id where v.product_id = ${productId} limit 1)` }).from(products).where(eq(products.id, productId));
     if (!p) throw new CatalogueError('That product no longer exists.');
     if (p.status === 'active') onSaleCheck([input.priceCents]);
@@ -290,13 +297,15 @@ export async function addVariant(actor: Actor, productId: number, input: NewVari
     await writeAudit(tx, { organisationId: actor.organisationId, action: 'product.variant_add', actorStaffId: actor.staffId, entityType: 'product', entityId: productId, after: { variantId: id, title, sku, barcode, priceCents: cents }, ip: ctx.ip });
     return id;
   }, actor.organisationId);
+  catalogChanged(); // the shop shows it on its next page (lib/catalog-sync.ts)
+  return result;
 }
 
 /** On sale (active), draft, or archived. Archiving hides it from the shop and the till; nothing is deleted. */
 export async function setProductStatus(actor: Actor, productId: number, status: 'active' | 'draft' | 'archived', ctx: { ip?: string | null } = {}) {
   requirePermission(actor, 'product.edit');
   if (!['active', 'draft', 'archived'].includes(status)) throw new CatalogueError('Unknown status.');
-  return withOrg(async (tx) => {
+  const result = await withOrg(async (tx) => {
     const [p] = await tx.select({ status: products.status, publishedAt: products.publishedAt, categoryId: products.categoryId }).from(products).where(eq(products.id, productId));
     if (!p) throw new CatalogueError('That product no longer exists.');
     if (p.status === status) return false;
@@ -308,4 +317,6 @@ export async function setProductStatus(actor: Actor, productId: number, status: 
     await writeAudit(tx, { organisationId: actor.organisationId, action: status === 'archived' ? 'product.archive' : p.status === 'archived' ? 'product.unarchive' : 'product.status_change', actorStaffId: actor.staffId, entityType: 'product', entityId: productId, before: { status: p.status }, after: { status }, ip: ctx.ip });
     return true;
   }, actor.organisationId);
+  catalogChanged(); // the shop shows it on its next page (lib/catalog-sync.ts)
+  return result;
 }

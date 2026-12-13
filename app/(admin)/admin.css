@@ -418,6 +418,32 @@ a.adm-stat-card:hover { border-color: var(--line-ctl); }
 .adm-pos { color: var(--ok); font-weight: 700; }
 .adm-two { display: grid; gap: var(--s5); grid-template-columns: minmax(0, 2fr) minmax(320px, 1fr); align-items: start; } /* 2:1 so the table side fits its columns at 1440 (layout audit 9 Dec) */
 @media (max-width: 1100px) { .adm-two { grid-template-columns: minmax(0, 1fr); } }
+
+/* Order lines (staff order page): the item name wraps so Qty, Price and Total fit beside the payments card at
+   1280; the totals are a list under the table, outside the sideways scroll; on a phone each line is a card
+   (pre-production test 13 Dec, #13). */
+.adm-order-main { display: grid; gap: var(--s3); min-width: 0; }
+.adm-lines td:first-child { white-space: normal; overflow-wrap: anywhere; min-width: 160px; }
+.adm-lines th.adm-num, .adm-lines td.adm-num { width: 1%; padding-left: var(--s3); }
+.adm-totals { margin: 0; padding: var(--s3) var(--s4); background: var(--surface-1); border: 1px solid var(--line); border-radius: var(--r-card); font-size: var(--t-meta); }
+.adm-totals > div { display: flex; justify-content: space-between; gap: var(--s4); padding: var(--s1) 0; }
+.adm-totals dt { color: var(--ink-2); }
+.adm-totals dd { margin: 0; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.adm-totals .adm-totals-grand { margin-top: var(--s2); padding-top: var(--s3); border-top: 1px solid var(--line); font-size: var(--t-body); font-weight: 700; }
+.adm-totals .adm-totals-grand dt { color: var(--ink); }
+@media (max-width: 640px) {
+  .adm-lines, .adm-lines tbody, .adm-lines tr, .adm-lines td { display: block; }
+  .adm-lines thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .adm-lines tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s2) var(--s3); padding: var(--s3) var(--s4); border-bottom: 1px solid var(--line); }
+  .adm-lines tr:last-child { border-bottom: 0; }
+  .adm-lines td, .adm-lines td.adm-num { width: auto; padding: 0; border: 0; text-align: left; }
+  .adm-lines td:first-child { grid-column: 1 / -1; min-width: 0; }
+  .adm-lines td.adm-num:last-child { text-align: right; font-weight: 700; }
+  .adm-lines td[data-label]::before { content: attr(data-label); display: block; font-size: var(--t-small); font-weight: 400; color: var(--ink-2); }
+  .adm-lines.has-disc tr { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .adm-lines td.adm-lines-empty::after { content: '—'; color: var(--ink-2); }
+  .adm-lines tbody tr:hover td { background: none; }
+}
 /* Bank transfers: the two tables carry forms, so they only sit side by side on very wide screens (QA loop 2026-12-03, L1 F-13) */
 @media (max-width: 1600px) { .adm-two.adm-two-wide { grid-template-columns: minmax(0, 1fr); } }
 .adm-sub { color: var(--ink-2); font-size: var(--t-small); font-weight: 400; }
@@ -873,3 +899,17 @@ a.adm-stat-card:hover { border-color: var(--line-ctl); }
 .ml-logo-up__name { max-width: 240px; margin: 8px 0 0; overflow: hidden; color: #555; font-size: 0.8125rem; white-space: nowrap; text-overflow: ellipsis; }
 .ml-logo-up input[type="file"][hidden] { display: none; }
 .ml-logo-up__clear { left: 82px; right: auto; }
+
+/* Loading placeholders for back-office pages ((app)/loading.tsx): heading, filter bar and table rows in the
+   quiet fill, with a slow pulse (off with reduced motion, above) (pre-production test 13 Dec, #12). */
+.adm-skel-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.adm-skel-bar { display: block; height: 16px; border-radius: var(--r-ctl); background: var(--surface-2); animation: adm-pulse 1.6s ease-in-out infinite; }
+.adm-skel-bar.is-title { width: 240px; max-width: 60%; height: 32px; }
+.adm-skel-bar.is-btn { width: 120px; height: var(--ctl-h); }
+.adm-skel-bar.is-field { flex: 1 1 240px; height: var(--ctl-h); }
+.adm-skel-table { background: var(--surface-1); border: 1px solid var(--line); border-radius: var(--r-card); overflow: hidden; }
+.adm-skel-row { display: grid; grid-template-columns: minmax(0, 3fr) repeat(3, minmax(0, 1fr)); gap: var(--s4); padding: var(--s4); border-bottom: 1px solid var(--line); }
+.adm-skel-row:first-child { background: var(--surface-2); }
+.adm-skel-row:first-child .adm-skel-bar { background: var(--line); height: 12px; }
+.adm-skel-row:last-child { border-bottom: 0; }
+@keyframes adm-pulse { 50% { opacity: .55; } }

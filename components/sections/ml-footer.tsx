@@ -129,6 +129,12 @@ export default function MlFooter({ section }: SectionProps) {
           <p className="ml-foot__copy">
             {`© ${year} ${SHOP_NAME}. All rights reserved.`}
           </p>
+          {/* Pre-production test 13 Dec 2026, finding 2 */}
+          <p className="ml-foot__copy ml-foot__legal">
+            <a className="ml-foot__link" href="/pages/privacy">Privacy policy</a>
+            {' · '}
+            <a className="ml-foot__link" href="/pages/terms">Terms and conditions</a>
+          </p>
         </div>
       </div>
       <MlFooterFold />

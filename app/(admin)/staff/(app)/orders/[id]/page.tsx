@@ -101,6 +101,8 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
   // Every docket delivered: say Delivered, not Sent (QA loop 2026-12-03, L1 O-20)
   const delivered = o.fulfilment === 'delivery' && o.fulfilmentStatus === 'fulfilled' && !!x?.view.dockets.length && x.view.dockets.every((d) => d.status === 'cancelled' || d.status.startsWith('delivered')) && x.view.dockets.some((d) => d.status.startsWith('delivered'));
 
+  // The Discount column only when a line has one, so the item name has room beside the payments card
+  const lineDisc = seesMoney && data.lines.some((l) => !!l.discountCents);
   return (
     <>
       <p><a className="adm-back" href="/staff/orders">{tr('Back')}</a></p>
@@ -140,9 +142,12 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
       )}
 
       <div className="adm-two">
+        {/* Lines wrap to fit beside the payments card and stack as cards on a phone; the totals sit under the
+            table, outside any sideways scroll, so they are always in view (pre-production test 13 Dec, #13). */}
+        <div className="adm-order-main">
         <div className="adm-table-wrap">
-          <table className="adm-table">
-            <thead><tr><th>{tr('Item')}</th><th className="adm-num">{tr('Qty')}</th>{seesMoney && <><th className="adm-num">{tr('Price')}</th><th className="adm-num">{tr('Discount')}</th><th className="adm-num">{tr('Total')}</th></>}</tr></thead>
+          <table className={`adm-table adm-lines${lineDisc ? ' has-disc' : ''}`} aria-label={tr('Items')}>
+            <thead><tr><th>{tr('Item')}</th><th className="adm-num">{tr('Qty')}</th>{seesMoney && <><th className="adm-num">{tr('Price')}</th>{lineDisc && <th className="adm-num">{tr('Discount')}</th>}<th className="adm-num">{tr('Total')}</th></>}</tr></thead>
             <tbody>
               {data.lines.map((l) => (
                 <tr key={l.id}>
@@ -151,18 +156,21 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
                     {x && <div className="adm-sub">{[l.committed && tr('{n} set aside', { n: l.committed }), l.fulfilled && tr('{n} sent', { n: l.fulfilled }), l.backordered && tr('{n} on back order', { n: l.backordered }), l.returned && tr('{n} returned', { n: l.returned }), l.special && tr('special order')].filter(Boolean).join(' · ')}</div>}
                     {l.names?.length ? <div className="adm-sub">{tr('Names: {names}', { names: l.names.join(', ') })}</div> : null}
                   </td>
-                  <td className="adm-num">{l.quantity}</td>{seesMoney && <><td className="adm-num">{money(l.unitPriceCents)}</td><td className="adm-num">{l.discountCents ? money(-l.discountCents) : ''}</td><td className="adm-num">{money(l.totalCents)}</td></>}
+                  <td className="adm-num" data-label={tr('Qty')}>{l.quantity}</td>{seesMoney && <><td className="adm-num" data-label={tr('Price')}>{money(l.unitPriceCents)}</td>{lineDisc && <td className={`adm-num${l.discountCents ? '' : ' adm-lines-empty'}`} data-label={tr('Discount')}>{l.discountCents ? money(-l.discountCents) : ''}</td>}<td className="adm-num" data-label={tr('Total')}>{money(l.totalCents)}</td></>}
                 </tr>
               ))}
-              {seesMoney && <>
-              <tr><td colSpan={4}>{tr('Subtotal')}</td><td className="adm-num">{money(o.subtotalCents)}</td></tr>
-              {o.discountCents > 0 && <tr><td colSpan={4}>{tr('Discount')}</td><td className="adm-num">{money(-o.discountCents)}</td></tr>}
-              {o.deliveryFeeCents > 0 && <tr><td colSpan={4}>{tr('Delivery')}</td><td className="adm-num">{money(o.deliveryFeeCents)}</td></tr>}
-              {o.taxCents > 0 && <tr><td colSpan={4}>{tr('Tax')}</td><td className="adm-num">{money(o.taxCents)}</td></tr>}
-              <tr><td colSpan={4}><b>{tr('Total')}</b></td><td className="adm-num"><b>{money(o.totalCents)}</b></td></tr>
-              </>}
             </tbody>
           </table>
+        </div>
+        {seesMoney && (
+          <dl className="adm-totals">
+            <div><dt>{tr('Subtotal')}</dt><dd>{money(o.subtotalCents)}</dd></div>
+            {o.discountCents > 0 && <div><dt>{tr('Discount')}</dt><dd>{money(-o.discountCents)}</dd></div>}
+            {o.deliveryFeeCents > 0 && <div><dt>{tr('Delivery')}</dt><dd>{money(o.deliveryFeeCents)}</dd></div>}
+            {o.taxCents > 0 && <div><dt>{tr('Tax')}</dt><dd>{money(o.taxCents)}</dd></div>}
+            <div className="adm-totals-grand"><dt>{tr('Total')}</dt><dd>{money(o.totalCents)}</dd></div>
+          </dl>
+        )}
         </div>
         <aside className="adm-card">
           {seesMoney && <>

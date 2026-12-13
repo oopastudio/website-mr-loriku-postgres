@@ -18,7 +18,6 @@ export default function MlNewsletterPopup({ section, context }: SectionProps) {
       days={Number(s.days ?? 14)}
       delay={Number(s.delay ?? 20)}
       scroll={Number(s.scroll ?? 50)}
-      repeat={Number(s.repeat_minutes ?? 0)}
       sectionId={section.id}
     >
       <button type="button" className="ml-nlp__close" data-close="" data-tone="dark" aria-label="Close dialog">
@@ -44,7 +43,9 @@ export default function MlNewsletterPopup({ section, context }: SectionProps) {
             {s.dismiss_label}
           </button>
         )}
-        {s.note && <p className="ml-nlp__note">{s.note}</p>}
+        <p className="ml-nlp__note">
+          {s.note ? `${s.note} ` : ''}See our <a href="/pages/privacy">privacy policy</a>.
+        </p>
       </div>
     </MlNewsletterPopupClient>
   );

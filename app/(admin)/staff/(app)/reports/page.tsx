@@ -180,7 +180,11 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
     <>
       <div className="adm-between">
         <h1>{tr('Reports')}</h1>
-        {canExport(s.actor) && <a className="adm-btn ghost" href={withParams('/staff/reports/export', params)}>{tr('Export CSV')}</a>}
+        <div>
+          {/* Newsletter sign-ups, kept until Mailchimp is connected (pre-production test 13 Dec 2026, finding 15) */}
+          {decide(s.actor, 'customer.export').outcome !== 'deny' && <a className="adm-btn ghost" href="/staff/newsletter/export">{tr('Newsletter sign-ups (CSV)')}</a>}{' '}
+          {canExport(s.actor) && <a className="adm-btn ghost" href={withParams('/staff/reports/export', params)}>{tr('Export CSV')}</a>}
+        </div>
       </div>
       <Flash ok={sp.ok} error={sp.error} />
       {exportState && (exportState.approval && ['approved', 'approved_with_changes'].includes(exportState.approval.status) ? (

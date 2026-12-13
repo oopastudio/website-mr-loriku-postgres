@@ -16,7 +16,7 @@ import { ApprovalError, consumeApproval, expireForSession, notify, recordOffline
 import { approvalRequests, notifications } from '@/modules/approvals/schema';
 import { products, variants } from '@/modules/catalogue/schema';
 import { devices, loginAttempts, staff, type Staff } from '@/modules/identity/schema';
-import { loadActor, LOCKOUT } from '@/modules/identity/service';
+import { loadActor, loadActors, LOCKOUT } from '@/modules/identity/service';
 import { pinLookup, verifySecret } from '@/modules/identity/passwords';
 import { applyMovement } from '@/modules/inventory/service';
 import { isClosed } from '@/modules/finance/service';
@@ -128,13 +128,13 @@ export async function bootstrap(ctx: TillContext) {
       tx.select().from(cashSessions).where(and(eq(cashSessions.tillId, ctx.till.id), eq(cashSessions.status, 'open'))).limit(1),
     ]);
     // Each staff member's till permissions, so the till can decide offline what needs approval
-    const staffOut = [];
-    for (const p of people) {
-      if (!p.pinOffline) continue;
-      const actor = await loadActor(tx, { id: p.id, name: p.name, organisationId: ctx.organisationId });
-      if (!actor.roles.length) continue;
-      staffOut.push({ ...p, roles: actor.roles.map((r) => r.role), permissions: tillPermissions(actor, ctx.till.locationId) });
-    }
+    // (one query for everyone, not one per person: pre-production test 13 Dec 2026, finding 11)
+    const withPin = people.filter((p) => p.pinOffline);
+    const actors = await loadActors(tx, withPin.map((p) => ({ id: p.id, name: p.name, organisationId: ctx.organisationId })));
+    const staffOut = withPin.flatMap((p, i) => {
+      const actor = actors[i];
+      return actor.roles.length ? [{ ...p, roles: actor.roles.map((r) => r.role), permissions: tillPermissions(actor, ctx.till.locationId) }] : [];
+    });
     return {
       till: { id: ctx.till.id, code: ctx.till.code, short: ctx.till.code.split('-').pop(), name: ctx.till.name, locationId: ctx.till.locationId, locationCode: ctx.locationCode, allowOversell: ctx.till.allowOversell, lastSaleSeq: ctx.till.lastSaleSeq },
       settings: cfg,

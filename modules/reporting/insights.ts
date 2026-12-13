@@ -86,7 +86,7 @@ export async function slowMovers(tx: Tx, r: Range & { days: number }, limit = 12
 export async function categoryCover(tx: Tx, r: Range) {
   const days = (Date.parse(r.to) - Date.parse(r.from)) / 86_400_000 + 1;
   const list = await rows<{ category: string; sold: number; on_hand: number; value: number }>(tx, sql`
-    with top as (select c.id, coalesce(t.name_en, c.name_en) as name from categories c left join categories t on t.path = split_part(c.path, '-', 1) and t.depth = 1),
+    with top as (select c.id, coalesce(t.name_en, c.name_en) as name from categories c left join categories t on t.organisation_id = c.organisation_id and t.path = split_part(c.path, '-', 1) and t.depth = 1),
     sold as (
       select coalesce(top.name, 'No category') as category, sum(ol.quantity - ol.returned) as units
       from orders o join order_lines ol on ol.order_id = o.id join variants v on v.id = ol.variant_id join products p on p.id = v.product_id left join top on top.id = p.category_id

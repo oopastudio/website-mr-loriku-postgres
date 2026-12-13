@@ -234,6 +234,7 @@ export function Checkout({ options, customer }: { options: Options; customer: Cu
             <div className="ml-co__total"><dt>{tr('Total')}</dt><dd>{money(goods - discount + fee)}</dd></div>
           </dl>
           <p className="ml-co__muted">{tr('Your account prices and any promotion are applied when you place the order.')}</p>
+          <p className="ml-co__muted">{tr('By placing your order you agree to our')} <a href="/pages/terms">{tr('terms')}</a>. {tr('See our')} <a href="/pages/privacy">{tr('privacy policy')}</a>.</p>
           <button type="submit" className="ml-acct__submit" disabled={busy}>{busy ? tr('Placing your order…') : tr('Place order')}</button>
           <p className="ml-co__muted"><a href="/cart">{tr('Back to cart')}</a></p>
         </aside>

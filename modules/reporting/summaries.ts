@@ -33,7 +33,7 @@ export type ProfitRow = { category: string; orders: number; units: number; net: 
 export async function profitByCategory(tx: Tx, r: { from: string; to: string; locationId?: number | null }): Promise<ProfitRow[]> {
   const loc = r.locationId ? sql`and s.location_id = ${r.locationId}` : sql``;
   const rows = rowsOf<Record<string, string | number>>(await tx.execute(sql`
-    with top as (select c.id, coalesce(t.name_en, c.name_en) as name from categories c left join categories t on t.path = split_part(c.path, '-', 1) and t.depth = 1),
+    with top as (select c.id, coalesce(t.name_en, c.name_en) as name from categories c left join categories t on t.organisation_id = c.organisation_id and t.path = split_part(c.path, '-', 1) and t.depth = 1),
     sales as (
       select coalesce(top.name, 'No category') as category, sum(s.orders) as orders, sum(s.units) as units, sum(s.gross_cents - s.discount_cents) as net,
         sum(s.cost_cents) as cost, sum(s.uncosted_net_cents) as uncovered

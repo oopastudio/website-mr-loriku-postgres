@@ -5,10 +5,11 @@ import { productType, productTypeParam } from './product-types';
 import type { Collection, Menu, Page, Product } from './types';
 
 // Catalogue data access. Products and collections come from the database (PostgreSQL): the server
-// loads them once at start-up (instrumentation.ts -> lib/db/load-catalog.ts) and they're served from
+// loads them at start-up (instrumentation.ts -> lib/db/load-catalog.ts) and they're served from
 // memory here, so these functions stay synchronous. Without a database (no DATABASE_URL, or it can't be
 // reached) they fall back to the JSON export in data/. Menus and pages still come from data/.
-// After changing the catalogue in the database, restart the server to pick it up.
+// lib/catalog-sync.ts loads the catalogue again after a change and at least once a minute; the store below
+// is rebuilt when a new one arrives (catalogVersion() counts the rebuilds, for caches built from it).
 // Pages only import from here.
 
 const DATA = path.join(process.cwd(), 'data');
@@ -42,6 +43,9 @@ const TITLES: Record<string, string> = {
 };
 
 let store: Store | null = null;
+/** The loaded catalogue the store was built from (a reload replaces it). */
+let builtFrom: Loaded | undefined;
+let version = 0;
 /** Products whose product_type has already been turned into the shop-facing type (the loaded list is reused). */
 const typed = new WeakSet<Product>();
 
@@ -52,9 +56,18 @@ const fromDb = () => (globalThis as typeof globalThis & { __mlCatalog?: Loaded }
 /** Where the catalogue is being served from (for checks and debugging). */
 export const catalogSource = (): 'database' | 'json' => (fromDb() ? 'database' : 'json');
 
+/** Goes up each time a newly loaded catalogue replaces the store. */
+export function catalogVersion(): number {
+  db();
+  return version;
+}
+
 function db(): Store {
-  if (store && store.source === catalogSource()) return store;
   const loaded = fromDb();
+  if (store && store.source === catalogSource() && builtFrom === loaded) return store;
+  builtFrom = loaded;
+  version++;
+  searchIndex = null;
   const products = loaded?.products ?? readJson<Product[]>('products.json');
   for (const p of products) {
     p.body_html ??= ''; // some products have no description (null in the export)

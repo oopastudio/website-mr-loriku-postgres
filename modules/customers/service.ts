@@ -103,6 +103,23 @@ export async function balanceOf(tx: Tx, companyId: number) {
   return Number(r?.balance ?? 0);
 }
 
+/** balanceOf for many companies in one grouped query, by company id (0 when nothing is owed). One query per
+ *  company made /staff/accounts take 11–13 s (pre-production test 13 Dec 2026, finding 9). */
+export async function balancesOf(tx: Tx, companyIds: number[]): Promise<Map<number, number>> {
+  const ids = [...new Set(companyIds)];
+  if (!ids.length) return new Map();
+  const list = sql.join(ids.map((id) => sql`${id}`), sql`, `);
+  const rows = rowsOf<{ company_id: number; balance: string | number }>(await tx.execute(sql`
+    select company_id, sum(owed) as balance from (
+      select company_id, sum(total_cents - paid_cents) as owed from invoices where company_id in (${list}) and status in ('open','part_paid') group by company_id
+      union all select company_id, -sum(amount_cents - allocated_cents) from credit_notes where company_id in (${list}) group by company_id
+      union all select company_id, -sum(amount_cents - allocated_cents) from customer_payments where company_id in (${list}) group by company_id
+    ) b group by company_id`));
+  const out = new Map(ids.map((id) => [id, 0]));
+  for (const r of rows) out.set(Number(r.company_id), Number(r.balance ?? 0));
+  return out;
+}
+
 /** What open on-account orders will still add to the balance: each open order on terms (not declined), less what
  *  has already been invoiced for it. balanceOf counts invoices only, so without this an account could place any
  *  number of orders on terms before the first invoice (QA loop 2026-12-03, W5-2). */
@@ -368,7 +385,8 @@ export async function agedReceivables(tx: Tx, asOf = diliDay()) {
     row.total += left;
     out.set(i.companyId, row);
   }
-  for (const row of out.values()) row.unallocated = row.total - (await balanceOf(tx, row.companyId));
+  const balances = await balancesOf(tx, [...out.keys()]); // one query, not one per company (finding 9)
+  for (const row of out.values()) row.unallocated = row.total - (balances.get(row.companyId) ?? 0);
   return [...out.values()];
 }
 

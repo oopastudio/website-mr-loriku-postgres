@@ -66,7 +66,7 @@ export default function ContactForm(p: Props) {
                 <MlFormField key={b.id} block={b} />
               ))}
             </div>
-            {p.privacyText ? <p className="ml-form-privacy">{p.privacyText}</p> : null}
+            <p className="ml-form-privacy">{p.privacyText ? `${p.privacyText} ` : ''}See our <a href="/pages/privacy">privacy policy</a>.</p>
             <button type="submit" className="ml-btn ml-btn--accent ml-form-submit" disabled={busy} aria-busy={busy || undefined}>
               {p.buttonLabel}
             </button>

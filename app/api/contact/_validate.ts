@@ -12,17 +12,21 @@ export function parseContactBody(raw: unknown): { body: ContactBody; errors: str
   const obj = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
   const form_type = obj.form_type === 'customer' ? 'customer' : 'contact';
   const contact: Record<string, string> = {};
+  const long = new Set<string>();
   const src = obj.contact && typeof obj.contact === 'object' ? (obj.contact as Record<string, unknown>) : {};
   for (const [k, v] of Object.entries(src).slice(0, MAX_FIELDS)) {
     if (typeof v !== 'string' || k.length > 100) continue;
+    // Too long: one error, and the field is kept (cut) so it isn't also reported as blank (pre-production test 13 Dec 2026)
     if (v.length > MAX_VALUE) {
       errors.push(`${k} is too long.`);
-      continue;
+      long.add(k);
     }
-    contact[k] = v.trim();
+    contact[k] = v.slice(0, MAX_VALUE).trim();
   }
-  if (!contact.email) errors.push("Email can't be blank.");
-  else if (!EMAIL.test(contact.email)) errors.push('Email is invalid.');
+  if (!long.has('email')) {
+    if (!contact.email) errors.push("Email can't be blank.");
+    else if (!EMAIL.test(contact.email)) errors.push('Email is invalid.');
+  }
   return { body: { form_type, contact }, errors };
 }
 

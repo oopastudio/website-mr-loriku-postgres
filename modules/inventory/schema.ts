@@ -131,7 +131,7 @@ export const stockCounts = pgTable(
     decisionNote: text('decision_note'),
     ledgerGroupId: varchar('ledger_group_id', { length: 36 }),
   },
-  (t) => [unique('stock_counts_org_number_unique').on(t.organisationId, t.number)],
+  (t) => [unique('stock_counts_org_number_unique').on(t.organisationId, t.number), index('stock_counts_status_idx').on(t.status)], // finding 27
 );
 
 export const stockCountLines = pgTable(

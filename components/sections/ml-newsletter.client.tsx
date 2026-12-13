@@ -109,6 +109,7 @@ export function MlFooterSignup({ success }: { success: string }) {
               {status.message}
             </p>
           )}
+          <p className="ml-foot__news-privacy">Unsubscribe any time. See our <a href="/pages/privacy">privacy policy</a>.</p>
         </>
       )}
     </form>
@@ -183,6 +184,12 @@ export function MlNewsletter({ variant, formSent, onDone }: { variant: Newslette
           // The theme's snippet had no error line (Shopify reloaded with errors); same red as the footer's
           <p className="ml-foot__news-error" role="alert" style={{ marginTop: 6 }}>
             {status.message}
+          </p>
+        )}
+        {/* The popup links the policy in its own note line */}
+        {variant !== 'newsletter-popup' && (
+          <p className="ml-nl__privacy" style={{ marginTop: 8, fontSize: '0.8125rem' }}>
+            Unsubscribe any time. See our <a href="/pages/privacy">privacy policy</a>.
           </p>
         )}
       </form>

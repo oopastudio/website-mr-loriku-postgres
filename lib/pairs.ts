@@ -1,4 +1,4 @@
-import { allProducts } from './catalog';
+import { allProducts, catalogVersion } from './catalog';
 import { hasPrice } from './format';
 import type { Product } from './types';
 
@@ -91,8 +91,10 @@ const isHiVis = (p: Product) => /hi[- ]?vis|high[- ]?vis|fluoro|reflective/.test
 const buyable = (p: Product) => p.variants.some((v) => v.available && hasPrice(v.price));
 
 let index: Map<Group, Product[]> | null = null;
+let indexVersion = -1; // rebuilt when the catalogue is reloaded (lib/catalog-sync.ts)
 function byGroup(): Map<Group, Product[]> {
-  if (index) return index;
+  if (index && indexVersion === catalogVersion()) return index;
+  indexVersion = catalogVersion();
   index = new Map();
   for (const p of allProducts()) {
     if (!buyable(p) || !p.images.length) continue;

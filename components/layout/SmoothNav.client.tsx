@@ -43,7 +43,9 @@ export function SmoothNav() {
 
   // The new route has rendered: finish the transition and the progress bar.
   useEffect(() => {
-    document.body.dataset.page = pageKind(pathname); // the layout set this on first load only
+    // The layout's first-paint script set these on first load only (app/(public)/layout.tsx)
+    document.body.dataset.page = pageKind(pathname);
+    document.body.classList.toggle('ml-focus', /^\/embroidery(\/|$)/.test(pathname));
     if (clicked.current && !keepScroll.current) scrollToTop();
     clicked.current = false;
     keepScroll.current = false;

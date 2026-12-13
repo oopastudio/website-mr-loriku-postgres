@@ -61,7 +61,8 @@ export const invoices = pgTable(
     createdBy: bigint('created_by', { mode: 'number' }).notNull(),
     createdAt: ts('created_at').notNull().defaultNow(),
   },
-  (t) => [unique('invoices_org_number_unique').on(t.organisationId, t.number), index('invoices_company_idx').on(t.companyId, t.status), index('invoices_due_idx').on(t.status, t.dueOn)],
+  (t) => [unique('invoices_org_number_unique').on(t.organisationId, t.number), index('invoices_company_idx').on(t.companyId, t.status), index('invoices_due_idx').on(t.status, t.dueOn),
+    index('invoices_order_idx').on(t.orderId)], // pre-production test 13 Dec 2026, finding 27
 );
 
 export const invoiceLines = pgTable(
@@ -96,7 +97,7 @@ export const creditNotes = pgTable(
     createdBy: bigint('created_by', { mode: 'number' }).notNull(),
     createdAt: ts('created_at').notNull().defaultNow(),
   },
-  (t) => [unique('credit_notes_org_number_unique').on(t.organisationId, t.number)],
+  (t) => [unique('credit_notes_org_number_unique').on(t.organisationId, t.number), index('credit_notes_company_idx').on(t.companyId)], // balances: finding 9
 );
 
 /** Money received from a company on account (separate from till payments against an order). */
@@ -115,7 +116,7 @@ export const customerPayments = pgTable(
     createdBy: bigint('created_by', { mode: 'number' }).notNull(),
     createdAt: ts('created_at').notNull().defaultNow(),
   },
-  (t) => [unique('customer_payments_org_number_unique').on(t.organisationId, t.number)],
+  (t) => [unique('customer_payments_org_number_unique').on(t.organisationId, t.number), index('customer_payments_company_idx').on(t.companyId)], // balances: finding 9
 );
 
 export const customerAllocations = pgTable(

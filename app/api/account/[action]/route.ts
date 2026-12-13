@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { headers } from 'next/headers';
+import { ipFromHeaders } from '@/lib/client-ip';
 import { clearCustomerCookie, customerToken, setBusinessHint, setCustomerCookie } from '@/lib/auth/customer';
 import { applyForAccount, PortalError, requestCode, requestPasswordReset, resetPassword, signInMethod, signInWithPassword, signOutCustomer, verifyCode } from '@/modules/portal/auth';
 
@@ -13,7 +14,7 @@ const DEV = process.env.NODE_ENV !== 'production';
 
 async function ctx() {
   const h = await headers();
-  return { ip: h.get('x-forwarded-for')?.split(',')[0].trim() || h.get('x-real-ip') || null, userAgent: h.get('user-agent') };
+  return { ip: ipFromHeaders(h), userAgent: h.get('user-agent') };
 }
 const bad = (errors: Record<string, string>, status = 400) => NextResponse.json({ ok: false, errors }, { status });
 

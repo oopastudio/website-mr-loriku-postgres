@@ -3,8 +3,10 @@
 import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react';
 
 // Port of the <ml-promo-popup> custom element in sections/ml-promo-popup.liquid.
-// - Opens `delay` seconds after load, once per visit when `days` is 0 (sessionStorage),
-//   otherwise once per that many days (localStorage), keyed by campaign ("ml-promo-<campaign>").
+// - Opens `delay` seconds after the visitor's first interaction (click, tap, key, wheel), at most once per
+//   `days` days and never more than once a week (localStorage, keyed by campaign "ml-promo-<campaign>").
+// - Never on quiet pages: product, quote, contact, cart, checkout, account (pre-production test 13 Dec 2026,
+//   finding 14: it opened on every visit after 2 s).
 // - Closing (x, "No thanks", backdrop, Esc) or following a link remembers it.
 // - Never opens on top of another open modal dialog (cart, search, menu).
 // - Each time it opens: 2 men's + 2 women's sale products picked at random.
@@ -61,6 +63,36 @@ function shuffled<T>(list: T[]): T[] {
   return group;
 }
 
+/** Pages where no popup opens: buying, asking, signing in, and reading the policies (finding 14). */
+export const QUIET_PAGES = /^\/(checkout|cart|embroidery|account|order|quote|proof|products|pages\/(contact|request-for-quote|privacy|terms))(\/|$)/;
+export const quietPage = () => QUIET_PAGES.test(window.location.pathname);
+
+const INTERACTED = 'ml-interacted';
+const INTERACTIONS = ['pointerdown', 'keydown', 'wheel', 'touchstart'] as const;
+
+/** Runs `fn` once the visitor has interacted with the site this visit (now, if they already have).
+ *  Returns a cleanup. Popups never open before that (finding 14). */
+export function afterFirstInteraction(fn: () => void): () => void {
+  try {
+    if (sessionStorage.getItem(INTERACTED)) {
+      fn();
+      return () => {};
+    }
+  } catch {}
+  const on = () => {
+    off();
+    try {
+      sessionStorage.setItem(INTERACTED, '1');
+    } catch {}
+    fn();
+  };
+  const off = () => INTERACTIONS.forEach((t) => window.removeEventListener(t, on, true));
+  INTERACTIONS.forEach((t) => window.addEventListener(t, on, { capture: true, passive: true }));
+  return off;
+}
+
+const WEEK_DAYS = 7;
+
 export function anotherModalOpen(except?: HTMLDialogElement | null): boolean {
   try {
     return [...document.querySelectorAll('dialog:modal')].some((d) => d !== except);
@@ -85,27 +117,19 @@ export function MlPromoPopupClient(props: Props) {
     };
   }, [imageSrc]);
 
-  const store = useCallback((): Storage | null => {
-    try {
-      return days === 0 ? window.sessionStorage : window.localStorage;
-    } catch {
-      return null;
-    }
-  }, [days]);
-
+  // Remembered across visits: at most once a week, or once per `days` when that is longer
   const remember = useCallback(() => {
     try {
-      store()?.setItem(storageKey, String(Date.now()));
+      localStorage.setItem(storageKey, String(Date.now()));
     } catch {}
-  }, [store, storageKey]);
+  }, [storageKey]);
 
   const seenRecently = useCallback(() => {
     try {
-      if (days === 0) return Boolean(sessionStorage.getItem(storageKey));
       const seen = Number(localStorage.getItem(storageKey) || 0);
-      return seen > 0 && Date.now() - seen < (days || 30) * 86400000;
+      return seen > 0 && Date.now() - seen < Math.max(days, WEEK_DAYS) * 86400000;
     } catch {
-      return false;
+      return true; // no storage: we can't remember, so don't show it at all
     }
   }, [days, storageKey]);
 
@@ -135,12 +159,16 @@ export function MlPromoPopupClient(props: Props) {
   }, [remember]);
 
   useEffect(() => {
-    // Never interrupt checkout, the account pages, or an order, quote or proof link
-    // cart and embroidery added (QA loop 2026-12-03, L1 S-11 / O-32)
-    if (/^\/(checkout|cart|embroidery|account|order|quote|proof)(\/|$)/.test(window.location.pathname)) return;
-    if (seenRecently()) return;
-    const timer = window.setTimeout(open, delay * 1000);
-    return () => window.clearTimeout(timer);
+    // Never interrupt buying, asking or signing in (QA loop 2026-12-03, L1 S-11 / O-32; finding 14)
+    if (quietPage() || seenRecently()) return;
+    let timer: number | undefined;
+    const off = afterFirstInteraction(() => {
+      timer = window.setTimeout(() => !seenRecently() && open(), delay * 1000);
+    });
+    return () => {
+      off();
+      window.clearTimeout(timer);
+    };
   }, [seenRecently, open, delay]);
 
   const onDialogClick = (event: MouseEvent<HTMLDialogElement>) => {

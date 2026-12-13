@@ -2,6 +2,7 @@
 
 import { headers } from 'next/headers';
 import { getCustomerSession } from '@/lib/auth/customer';
+import { ipFromHeaders } from '@/lib/client-ip';
 import { portalTr } from '@/lib/i18n/portal';
 import { orderLink } from '@/lib/order-link';
 import { OrderError, placeOrder, previewTotals, type CheckoutInput } from '@/modules/orders/checkout';
@@ -16,7 +17,7 @@ export async function placeOrderAction(input: CheckoutInput): Promise<CheckoutRe
   const session = await getCustomerSession();
   const h = await headers();
   try {
-    const { order } = await placeOrder(session, input, { ip: h.get('x-forwarded-for')?.split(',')[0].trim() || null });
+    const { order } = await placeOrder(session, input, { ip: ipFromHeaders(h) });
     return { ok: true, number: order.number, href: session ? `/account/orders/${order.id}` : orderLink(order.number) };
   } catch (e) {
     const tr = portalTr();

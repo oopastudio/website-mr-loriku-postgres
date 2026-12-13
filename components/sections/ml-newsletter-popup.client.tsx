@@ -1,30 +1,27 @@
 'use client';
 
 import { useCallback, useEffect, useRef, type MouseEvent, type ReactNode } from 'react';
-import { anotherModalOpen, cornerIsDark } from './ml-promo-popup.client';
+import { afterFirstInteraction, anotherModalOpen, cornerIsDark, quietPage } from './ml-promo-popup.client';
 import { mlSignup, SUBSCRIBED_EVENT } from './ml-newsletter.client';
 
-// Port of the <ml-newsletter-popup> custom element in sections/ml-newsletter-popup.liquid.
+// Port of the <ml-newsletter-popup> custom element in sections/ml-newsletter-popup.liquid, made quieter
+// (pre-production test 13 Dec 2026, finding 14: it came back every 15 minutes, over the quote form too):
 // - Never for people who have signed up anywhere (localStorage "ml-subscribed").
-// - Not again for `days` days after it has been shown/closed (localStorage "ml-newsletter-popup-closed").
-// - While they stay on the site, it comes back `repeat` minutes after each close
-//   (sessionStorage "ml-newsletter-popup-closed-visit").
-// - Only after the sale popup has had its turn this visit (or when the sale popup is off).
-// - Opens once the visitor scrolls past `scroll`% of the page or stays `delay` seconds, whichever
-//   comes first, and never while another popup or drawer is open.
+// - Never again once dismissed (localStorage "ml-newsletter-popup-dismissed").
+// - At most once a month (or once per `days`, when longer) after it was shown (localStorage "ml-newsletter-popup-closed").
+// - Never before the visitor's first interaction, never on quiet pages (product, quote, contact, cart,
+//   checkout, account), and only after the sale popup has had its turn this visit (or when it is off).
+// - Opens once the visitor scrolls past `scroll`% of the page or stays `delay` seconds, whichever comes first,
+//   and never while another popup or drawer is open.
 
 const KEY = 'ml-newsletter-popup-closed';
-const VISIT_KEY = 'ml-newsletter-popup-closed-visit';
-// Never over sign in, sign up, checkout or an order, quote or proof link (same pages as the sale popup);
-// it waits and opens on the next page they visit instead.
-// cart and embroidery added: popups blocked the embroidery steps (QA loop 2026-12-03, L1 S-11 / O-32)
-const quietPage = () => /^\/(checkout|cart|embroidery|account|order|quote|proof)(\/|$)/.test(window.location.pathname);
+const DISMISSED = 'ml-newsletter-popup-dismissed';
+const MONTH_DAYS = 30;
 
-type Props = { days: number; delay: number; scroll: number; repeat: number; sectionId: string; children: ReactNode };
+type Props = { days: number; delay: number; scroll: number; sectionId: string; children: ReactNode };
 
-export function MlNewsletterPopupClient({ days, delay, scroll, repeat, sectionId, children }: Props) {
+export function MlNewsletterPopupClient({ days, delay, scroll, sectionId, children }: Props) {
   const dialogRef = useRef<HTMLDialogElement>(null);
-  const repeatTimer = useRef<number | undefined>(undefined);
   const disarm = useRef<() => void>(() => {});
 
   const remember = useCallback(() => {
@@ -38,36 +35,13 @@ export function MlNewsletterPopupClient({ days, delay, scroll, repeat, sectionId
     if (dialog && !dialog.open) dialog.showModal();
   }, []);
 
-  // Wait until no other popup, drawer or dialog is open, then show
-  const showWhenFree = useCallback(() => {
-    if (mlSignup.subscribed()) return;
-    if (anotherModalOpen(dialogRef.current) || document.hidden || quietPage()) {
-      repeatTimer.current = window.setTimeout(showWhenFree, 4000);
-      return;
-    }
-    showModal();
-  }, [showModal]);
-
-  // Show again N minutes after the last close, for as long as the visitor stays on the site
-  const scheduleRepeat = useCallback(
-    (closedAt: number) => {
-      if (!repeat) return;
-      const wait = Math.max(5000, closedAt + repeat * 60000 - Date.now());
-      window.clearTimeout(repeatTimer.current);
-      repeatTimer.current = window.setTimeout(showWhenFree, wait);
-    },
-    [repeat, showWhenFree],
-  );
-
-  // Closing (not the first automatic opening) starts the repeat timer for this visit
+  // Closing it (x, "No thanks", backdrop, Esc) is a dismissal: it doesn't come back
   const rememberClose = useCallback(() => {
-    const now = Date.now();
     remember();
     try {
-      sessionStorage.setItem(VISIT_KEY, String(now));
+      localStorage.setItem(DISMISSED, String(Date.now()));
     } catch {}
-    if (!mlSignup.subscribed()) scheduleRepeat(now);
-  }, [remember, scheduleRepeat]);
+  }, [remember]);
 
   const close = useCallback(() => {
     rememberClose();
@@ -134,33 +108,27 @@ export function MlNewsletterPopupClient({ days, delay, scroll, repeat, sectionId
     };
 
     const start = () => {
-      if (mlSignup.subscribed()) return;
-      // Closed earlier in this visit: offer it again every few minutes while they stay
-      let closedThisVisit = 0;
+      if (mlSignup.subscribed() || quietPage()) return;
       try {
-        closedThisVisit = Number(sessionStorage.getItem(VISIT_KEY) || 0);
-      } catch {}
-      if (closedThisVisit) return scheduleRepeat(closedThisVisit);
-      try {
+        if (localStorage.getItem(DISMISSED)) return;
         const at = Number(localStorage.getItem(KEY) || 0);
-        if (at > 0 && Date.now() - at < (days || 14) * 86400000) return;
-      } catch {}
+        if (at > 0 && Date.now() - at < Math.max(days, MONTH_DAYS) * 86400000) return;
+      } catch {
+        return; // no storage: we can't remember a dismissal, so don't show it at all
+      }
       disarm.current = arm();
     };
-    start();
+    const waiting = afterFirstInteraction(start);
 
     // Signed up somewhere else on the page: stop waiting to open
-    const onSubscribed = () => {
-      disarm.current();
-      window.clearTimeout(repeatTimer.current);
-    };
+    const onSubscribed = () => disarm.current();
     window.addEventListener(SUBSCRIBED_EVENT, onSubscribed);
     return () => {
+      waiting();
       disarm.current();
-      window.clearTimeout(repeatTimer.current);
       window.removeEventListener(SUBSCRIBED_EVENT, onSubscribed);
     };
-  }, [days, delay, scroll, remember, scheduleRepeat, showModal]);
+  }, [days, delay, scroll, remember, showModal]);
 
   const onDialogClick = (event: MouseEvent<HTMLDialogElement>) => {
     const target = event.target as Element;
@@ -173,7 +141,6 @@ export function MlNewsletterPopupClient({ days, delay, scroll, repeat, sectionId
       data-days={String(days)}
       data-delay={String(delay)}
       data-scroll={String(scroll)}
-      data-repeat={String(repeat)}
       data-section-id={sectionId}
     >
       <dialog ref={dialogRef} className="ml-nlp" aria-labelledby={`MlNlpTitle-${sectionId}`} onClick={onDialogClick} onCancel={rememberClose}>

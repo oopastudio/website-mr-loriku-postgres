@@ -168,6 +168,7 @@ export function RegisterForm() {
         <Field name="password" label="Password" type="password" autoComplete="new-password" error={errors.password} hint="At least 10 characters." />
         <Field name="confirmPassword" label="Confirm password" type="password" autoComplete="new-password" error={errors.confirmPassword} />
       </div>
+      <p className="ml-acct__sub">By applying you agree to our <a href="/pages/terms">terms</a>. See our <a href="/pages/privacy">privacy policy</a>.</p>
       <button type="submit" className="ml-acct__submit" disabled={busy}>
         {busy ? 'Sending…' : 'Apply for an account'}
       </button>
@@ -235,6 +236,7 @@ export function PersonalRegisterForm() {
           <input type="checkbox" name="emailOptIn" value="yes" />
           <span>Send me offers by email</span>
         </label>
+        <p className="ml-acct__sub">By creating an account you agree to our <a href="/pages/terms">terms</a>. See our <a href="/pages/privacy">privacy policy</a>.</p>
         <button type="submit" className="ml-acct__submit" disabled={busy}>{busy ? 'Sending…' : 'Create account'}</button>
       </form>
     );

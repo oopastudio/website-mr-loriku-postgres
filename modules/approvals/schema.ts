@@ -60,7 +60,12 @@ export const notifications = pgTable(
     createdAt: ts('created_at').notNull().defaultNow(),
     readAt: ts('read_at'),
   },
-  (t) => [index('notifications_recipient_idx').on(t.recipientStaffId, t.readAt, t.createdAt)],
+  (t) => [
+    index('notifications_recipient_idx').on(t.recipientStaffId, t.readAt, t.createdAt),
+    // The bell's newest-first list, and the till's "already reported?" check (pre-production test 13 Dec 2026, findings 8, 27)
+    index('notifications_recipient_id_idx').on(t.recipientStaffId, t.id),
+    index('notifications_ref_idx').on(t.refType, t.refId),
+  ],
 );
 
 export type ApprovalRequest = typeof approvalRequests.$inferSelect;

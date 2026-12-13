@@ -1,4 +1,3 @@
-import { headers } from 'next/headers';
 import { themeSettings } from '@/lib/theme';
 import { catalogue } from './catalogue';
 import { CartDrawer } from './CartDrawer';
@@ -22,10 +21,8 @@ const BRANDS =
 const WA_DEFAULT = '67074077799';
 const WA_MESSAGE_DEFAULT = 'Hi Mr. Loriku, I have a question about';
 
-export async function GlobalOverlays() {
+export function GlobalOverlays() {
   const s = themeSettings();
-  const path = (await headers()).get('x-pathname') ?? '/';
-  const isProduct = path.startsWith('/products/');
 
   const wa = String(s.ml_whatsapp || WA_DEFAULT).replace(/\+/g, '').replace(/ /g, '');
   const waText = new URLSearchParams({ text: String(s.ml_whatsapp_message || WA_MESSAGE_DEFAULT) }).toString();
@@ -38,7 +35,7 @@ export async function GlobalOverlays() {
       {s.cart_type === 'drawer' ? <CartDrawer /> : null}
       {showWa ? (
         <a
-          className={isProduct ? 'ml-wa ml-wa--raised' : 'ml-wa'}
+          className="ml-wa" // raised above the sticky add-to-cart on product pages by CSS (body[data-page='product'])
           href={`https://wa.me/${wa}?${waText}`}
           target="_blank"
           rel="noopener"

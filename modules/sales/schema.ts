@@ -118,7 +118,8 @@ export const orders = pgTable(
     completedAt: ts('completed_at'),
     cancelledAt: ts('cancelled_at'),
   },
-  (t) => [unique('orders_client_unique').on(t.organisationId, t.clientId), unique('orders_number_unique').on(t.organisationId, t.number), index('orders_created_idx').on(t.createdAt), index('orders_session_idx').on(t.cashSessionId)],
+  (t) => [unique('orders_client_unique').on(t.organisationId, t.clientId), unique('orders_number_unique').on(t.organisationId, t.number), index('orders_created_idx').on(t.createdAt), index('orders_session_idx').on(t.cashSessionId),
+    index('orders_company_idx').on(t.companyId)], // pre-production test 13 Dec 2026, finding 27
 );
 
 export const orderLines = pgTable(

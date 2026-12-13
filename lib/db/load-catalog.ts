@@ -1,7 +1,8 @@
 import 'server-only';
-import { asc } from 'drizzle-orm';
+import { and, asc, eq, gt } from 'drizzle-orm';
+import { portalLocationId } from '@/modules/orders/pricing';
 import type { Collection, Product, ProductImage } from '../types';
-import { withOrg } from './client';
+import { withOrg, type Tx } from './client';
 import * as t from './schema';
 
 // Reads the whole catalogue from the database and returns it in the shape the site uses (lib/types.ts),
@@ -9,15 +10,30 @@ import * as t from './schema';
 
 const iso = (d: Date | null | undefined) => (d ? d.toISOString() : '');
 
+/** Variants with stock on the shelf at the location that packs website orders (the same stock the checkout uses). */
+async function inStockVariantIds(db: Tx): Promise<Set<number>> {
+  let loc: number;
+  try {
+    loc = await portalLocationId(db);
+  } catch {
+    return new Set(); // no shop set up yet: the Shopify flag alone decides
+  }
+  const rows = await db.select({ id: t.stockItems.variantId }).from(t.stockItems)
+    .innerJoin(t.stockLevels, and(eq(t.stockLevels.stockItemId, t.stockItems.id), eq(t.stockLevels.locationId, loc)))
+    .where(and(eq(t.stockItems.tracked, true), gt(t.stockLevels.available, 0)));
+  return new Set(rows.map((r) => r.id));
+}
+
 export async function loadCatalogFromDb(): Promise<{ products: Product[]; collections: Collection[] }> {
   // One transaction scoped to the site's organisation (row-level security)
-  const [productRows, optionRows, imageRows, variantRows, collectionRows, linkRows] = await withOrg(async (db) => [
+  const [productRows, optionRows, imageRows, variantRows, collectionRows, linkRows, inStock] = await withOrg(async (db) => [
     await db.select().from(t.products),
     await db.select().from(t.productOptions).orderBy(asc(t.productOptions.position)),
     await db.select().from(t.productImages).orderBy(asc(t.productImages.position)),
     await db.select().from(t.variants).orderBy(asc(t.variants.position)),
     await db.select().from(t.collections),
     await db.select().from(t.collectionProducts).orderBy(asc(t.collectionProducts.position)),
+    await inStockVariantIds(db),
   ] as const);
 
   const byProduct = <R extends { productId: number }>(rows: R[]) => {
@@ -62,7 +78,9 @@ export async function loadCatalogFromDb(): Promise<{ products: Product[]; collec
           option2: v.option2,
           option3: v.option3,
           sku: v.sku,
-          available: v.available,
+          // Stock on the shelf always sells; otherwise the Shopify flag (on for back-order items with no stock
+          // record). Before 13 Dec 2026 only the flag counted: 35 stocked variants showed Sold out (pre-production #3).
+          available: v.available || inStock.has(v.id),
           price: v.price,
           compare_at_price: v.compareAtPrice,
           position: v.position,

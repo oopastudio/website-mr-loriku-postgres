@@ -1,4 +1,5 @@
 import 'server-only';
+import { requestIp } from '@/lib/client-ip';
 import { resolveTill, type TillContext } from '@/modules/sales/service';
 
 // Till API authentication: the device key from registration (X-Device-Key). A revoked or unknown device
@@ -11,4 +12,4 @@ export async function tillFromRequest(req: Request): Promise<TillContext | Respo
 }
 
 export const json = (data: unknown, status = 200) => Response.json(data, { status, headers: { 'Cache-Control': 'no-store' } });
-export const clientIp = (req: Request) => req.headers.get('x-forwarded-for')?.split(',')[0].trim() || null;
+export const clientIp = requestIp;
