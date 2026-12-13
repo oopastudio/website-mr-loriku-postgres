@@ -24,7 +24,8 @@ const fail = (m: string, code?: string): never => { throw new PortalError(m, cod
 
 export const CUSTOMER_SESSION_MS = 30 * 24 * 60 * 60 * 1000;
 export const OTP_TTL_MS = 10 * 60 * 1000;
-const OTP_LIMITS = { perEmail: 3, perIp: 10, windowMs: 10 * 60_000, maxAttempts: 5 };
+// siteWide: a backstop that holds even if the proxy in front of Node doesn't pass the real client address
+const OTP_LIMITS = { perEmail: 3, perIp: 10, siteWide: 200, windowMs: 10 * 60_000, maxAttempts: 5 };
 const LOCKOUT = { windowMs: 15 * 60_000, perAccount: 5, perIp: 30 };
 type Ctx = { ip?: string | null; userAgent?: string | null };
 
@@ -62,6 +63,8 @@ export async function requestCode(emailInput: string, ctx: Ctx = {}) {
       const [{ m }] = await tx.select({ m: sql<number>`count(*)`.mapWith(Number) }).from(otpCodes).where(and(eq(otpCodes.ip, ctx.ip), gt(otpCodes.createdAt, new Date(Date.now() - OTP_LIMITS.windowMs))));
       if (m >= OTP_LIMITS.perIp) fail('Too many codes from this connection. Wait 10 minutes and try again.', 'rate_limited');
     }
+    const [{ all }] = await tx.select({ all: sql<number>`count(*)`.mapWith(Number) }).from(otpCodes).where(gt(otpCodes.createdAt, new Date(Date.now() - OTP_LIMITS.windowMs)));
+    if (all >= OTP_LIMITS.siteWide) fail('We’re sending a lot of sign-in codes right now. Wait a few minutes and try again.', 'rate_limited');
     const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
     const organisationId = currentOrgId();
     await tx.insert(otpCodes).values({ organisationId, email, codeHash: sha256(`${email}:${code}`), expiresAt: new Date(Date.now() + OTP_TTL_MS), ip: ctx.ip ?? null });

@@ -54,10 +54,15 @@ export function tooMany(req: Request, bucket: string, max: number, windowMs = 10
   const ip = requestIp(req) || 'unknown'; // never the client-set leftmost X-Forwarded-For hop (finding 7)
   const key = `${bucket}:${ip}`;
   const now = Date.now();
+  // Site-wide backstop (20x the per-address limit) that holds even if the proxy doesn't pass the real address
+  const all = (hits.get(`${bucket}:*`) ?? []).filter((t) => now - t < windowMs);
+  if (all.length >= max * 20) { hits.set(`${bucket}:*`, all); return true; }
   const recent = (hits.get(key) ?? []).filter((t) => now - t < windowMs);
   if (recent.length >= max) { hits.set(key, recent); return true; }
   recent.push(now);
   hits.set(key, recent);
+  all.push(now);
+  hits.set(`${bucket}:*`, all);
   if (hits.size > 5000) for (const [k, v] of hits) if (!v.some((t) => now - t < windowMs)) hits.delete(k);
   return false;
 }
