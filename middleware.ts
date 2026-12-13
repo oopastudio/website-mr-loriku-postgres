@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
+import { searchWithoutNul } from '@/lib/strip-nul';
 
 // Query parameters that never change what a page shows: Next's own (_rsc on in-page navigation) and ad tracking.
 const IGNORED = /^(_rsc|utm_\w+|fbclid|gclid|msclkid)$/;
@@ -14,6 +15,16 @@ export function middleware(req: NextRequest) {
   if (pathname === '/with-query' || pathname.startsWith('/with-query/')) {
     const url = req.nextUrl.clone();
     url.pathname = pathname.slice('/with-query'.length) || '/';
+    return NextResponse.redirect(url, 308);
+  }
+
+  // A NUL character in the address (?q=%00) broke staff search on Postgres: send the same address without it
+  const cleanSearch = searchWithoutNul(req.nextUrl.search);
+  const nulPath = /%00|\u0000/i.test(pathname);
+  if (cleanSearch !== null || nulPath) {
+    const url = req.nextUrl.clone();
+    if (nulPath) url.pathname = pathname.replace(/%00|\u0000/gi, '');
+    if (cleanSearch !== null) url.search = cleanSearch;
     return NextResponse.redirect(url, 308);
   }
 

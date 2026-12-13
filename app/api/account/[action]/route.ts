@@ -3,6 +3,7 @@ import { headers } from 'next/headers';
 import { ipFromHeaders } from '@/lib/client-ip';
 import { clearCustomerCookie, customerToken, setBusinessHint, setCustomerCookie } from '@/lib/auth/customer';
 import { applyForAccount, PortalError, requestCode, requestPasswordReset, resetPassword, signInMethod, signInWithPassword, signOutCustomer, verifyCode } from '@/modules/portal/auth';
+import { jsonBody } from '@/lib/strip-nul';
 
 // Customer account endpoints for the storefront forms: sign in with a code by email (individuals) or
 // email and password (business users), apply for a business or reseller account, reset a password,
@@ -22,7 +23,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ action:
   const { action } = await params;
   let body: Body = {};
   try {
-    body = (await req.json()) as Body;
+    body = (await jsonBody(req)) as Body;
   } catch {
     return bad({ form: 'Something went wrong. Please try again.' });
   }

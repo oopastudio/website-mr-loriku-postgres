@@ -1,3 +1,5 @@
+import { jsonBody } from '@/lib/strip-nul';
+
 // Shared validation for the contact and quote route handlers. Bodies mirror Shopify's form posts:
 // { form_type: 'contact' | 'customer', contact: { Form, name, email, phone, body, <custom labels> } }
 
@@ -32,7 +34,7 @@ export function parseContactBody(raw: unknown): { body: ContactBody; errors: str
 
 export async function readJson(req: Request): Promise<unknown> {
   try {
-    return await req.json();
+    return await jsonBody(req);
   } catch {
     return null;
   }

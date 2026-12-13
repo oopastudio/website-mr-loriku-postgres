@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { requestIp } from '@/lib/client-ip';
 import { saveNewsletterSignup } from '@/modules/enquiries/service';
 import { tooMany } from '../quote/_store';
+import { jsonBody, stripNul } from '@/lib/strip-nul';
 
 // Newsletter sign-ups (footer band, email popup, "after-form" offer).
 // The theme posted Shopify's customer form: the email became a customer subscribed to email
@@ -18,7 +19,7 @@ export async function POST(request: Request) {
   try {
     const type = request.headers.get('content-type') ?? '';
     if (type.includes('application/json')) {
-      const body = (await request.json()) as { email?: unknown; tags?: unknown };
+      const body = (await jsonBody(request)) as { email?: unknown; tags?: unknown };
       email = typeof body.email === 'string' ? body.email : '';
       if (Array.isArray(body.tags)) tags = body.tags.filter((t): t is string => typeof t === 'string');
       else if (typeof body.tags === 'string') tags = body.tags.split(',');
@@ -31,7 +32,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: false, error: 'Invalid request' }, { status: 400 });
   }
 
-  email = email.trim();
+  email = stripNul(email).trim();
+  tags = stripNul(tags);
   if (!email) {
     return NextResponse.json({ ok: false, field: 'email', error: "Email can't be blank." }, { status: 422 });
   }

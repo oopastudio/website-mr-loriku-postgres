@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getCustomerSession, setBusinessHint } from '@/lib/auth/customer';
 import { getSaved, putSaved } from '@/modules/portal/saved';
+import { jsonBody } from '@/lib/strip-nul';
 
 // Saved items for the signed-in customer. GET: { account, items } (account is null when signed out).
 // PUT: replaces the list with the browser's copy.
@@ -20,7 +21,7 @@ export async function PUT(req: Request) {
   if (!req.headers.get('content-type')?.includes('application/json')) return NextResponse.json({ ok: false }, { status: 415, headers: noStore });
   let body: { items?: unknown } = {};
   try {
-    body = (await req.json()) as { items?: unknown };
+    body = (await jsonBody(req)) as { items?: unknown };
   } catch {
     return NextResponse.json({ ok: false }, { status: 400, headers: noStore });
   }

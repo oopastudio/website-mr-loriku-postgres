@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { getStaffSession } from '@/lib/auth/staff';
 import { PermissionDenied } from '@/lib/permissions';
 import { FulfilmentError, recordDelivery, type DeliveryRecord } from '@/modules/orders/fulfilment';
+import { jsonBody } from '@/lib/strip-nul';
 
 // Proof of delivery from the driver's phone. The signing page keeps records in a queue on the device
 // and posts them here when there is signal; each carries its own clientId, so a resend is harmless.
@@ -12,7 +13,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const id = Number((await params).id);
   let body: DeliveryRecord;
   try {
-    body = (await req.json()) as DeliveryRecord;
+    body = (await jsonBody(req)) as DeliveryRecord;
   } catch {
     return NextResponse.json({ ok: false, error: 'Not JSON.' }, { status: 400 });
   }

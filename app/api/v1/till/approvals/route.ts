@@ -11,6 +11,7 @@ import { loadActor } from '@/modules/identity/service';
 import { staff } from '@/modules/identity/schema';
 import { eq } from 'drizzle-orm';
 import { json, tillFromRequest } from '../auth';
+import { jsonBody } from '@/lib/strip-nul';
 
 // Approval requests from the till (online). GET ?ids=1,2 polls their status.
 const Ask = z.object({
@@ -31,7 +32,7 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   const ctx = await tillFromRequest(req);
   if (ctx instanceof Response) return ctx;
-  const body = await req.json().catch(() => null);
+  const body = await jsonBody(req).catch(() => null);
   try {
     const ask = Ask.safeParse(body);
     if (ask.success) {
