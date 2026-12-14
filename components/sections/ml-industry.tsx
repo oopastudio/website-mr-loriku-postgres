@@ -16,7 +16,7 @@ I|oil-gas|Oil and gas|coveralls|ml-banner-hi-vis-v4.jpg|Flame-resistant coverall
 I|hospitality|Hospitality|hospitality|ml-banner-hospitality-v8.jpg|Chef whites, aprons and front-of-house uniforms.
 I|healthcare|Healthcare|medical-uniforms|ml-banner-medical-v8.jpg|Scrubs and clinic uniforms in sizes for the whole team.
 I|schools|Schools|school-uniforms|ml-banner-activewear-v8.jpg|Shirts, skirts, pants and sportswear for students.
-I|security|Security|tactical-gear|ml-banner-tactical-v7.jpg|Duty shirts, pants and jackets for guards and patrol teams.
+I|security|Security|tactical-gear|ml-banner-security-v9.jpg|Duty shirts, pants and jackets for guards and patrol teams.
 I|government|Government and NGOs|business-corporate|ml-hero-team-quote.jpg|Branded uniforms and field kits for offices and programmes.
 K|construction|Workwear|kinggee-100
 K|construction|Hi-vis|hi-vis

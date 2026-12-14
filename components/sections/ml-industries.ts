@@ -12,7 +12,7 @@ export const INDUSTRIES: Industry[] = [
   { key: 'hospitality', title: 'Hospitality', collection: 'hospitality', image: 'ml-banner-hospitality-v8.jpg', intro: 'Chef whites, aprons and front-of-house uniforms.' },
   { key: 'healthcare', title: 'Healthcare', collection: 'medical-uniforms', image: 'ml-banner-medical-v8.jpg', intro: 'Scrubs and clinic uniforms in sizes for the whole team.' },
   { key: 'schools', title: 'Schools', collection: 'school-uniforms', image: 'ml-banner-activewear-v8.jpg', intro: 'Shirts, skirts, pants and sportswear for students.' },
-  { key: 'security', title: 'Security', collection: 'tactical-gear', image: 'ml-banner-tactical-v7.jpg', intro: 'Duty shirts, pants and jackets for guards and patrol teams.' },
+  { key: 'security', title: 'Security', collection: 'tactical-gear', image: 'ml-banner-security-v9.jpg', intro: 'Duty shirts, pants and jackets for guards and patrol teams.' },
   { key: 'government', title: 'Government and NGOs', collection: 'business-corporate', image: 'ml-hero-team-quote.jpg', intro: 'Branded uniforms and field kits for offices and programmes.' },
 ];
 

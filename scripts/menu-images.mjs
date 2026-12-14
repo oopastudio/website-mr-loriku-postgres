@@ -23,7 +23,7 @@ const FILES = [
   'ml-banner-hi-vis-v4.jpg',
   'ml-banner-hospitality-v8.jpg',
   'ml-banner-activewear-v8.jpg',
-  'ml-banner-tactical-v7.jpg',
+  'ml-banner-security-v9.jpg',
   'ml-hero-team-quote.jpg',
 ];
 
