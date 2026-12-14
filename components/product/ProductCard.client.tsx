@@ -6,7 +6,7 @@ import { useCart, type CartLine } from '@/lib/cart';
 import { installSavedButtons } from '@/components/saved/saved-store';
 
 // Client behaviour of the product card (Horizon assets/product-card.js, slideshow.js, quick-add.js):
-// - card gallery: second image on hover (previewImage/resetImage), arrows step through the slides
+// - card gallery: arrows step through the slides (no image swap on hover: Han, 14 Dec 2026)
 // - quick add: "Add" puts the only variant in the cart, "Choose" opens the product page
 //   (the theme opens a quick-add modal with the full variant picker; here the product page does that job)
 // - heart buttons (.ml-save) use the shared delegated handler from components/saved
@@ -16,7 +16,6 @@ type Props = {
   style: CSSProperties;
   productId: number;
   imageRatio: string;
-  hoverPreview: boolean;
   children: ReactNode;
 };
 
@@ -34,7 +33,7 @@ function showSlide(root: HTMLElement, target: HTMLElement, position: number, ins
   scroller.scrollTo({ left: position * scroller.clientWidth, behavior: instant ? 'instant' : 'smooth' });
 }
 
-export function CardGallery({ className, style, productId, imageRatio, hoverPreview, children }: Props) {
+export function CardGallery({ className, style, productId, imageRatio, children }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const index = useRef(0);
 
@@ -60,14 +59,6 @@ export function CardGallery({ className, style, productId, imageRatio, hoverPrev
       data-product-id={productId}
       data-view-transition-to-main-product=""
       data-image-ratio={imageRatio}
-      onPointerEnter={(e) => {
-        if (!hoverPreview || e.pointerType !== 'mouse' || index.current !== 0) return;
-        go(1, true);
-      }}
-      onPointerLeave={(e) => {
-        if (!hoverPreview || e.pointerType !== 'mouse' || index.current === 0) return;
-        go(-index.current, true);
-      }}
       onClick={(e) => {
         const control = (e.target as Element).closest('.slideshow-control');
         if (!control) return;

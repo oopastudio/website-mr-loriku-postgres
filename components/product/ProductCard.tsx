@@ -419,7 +419,6 @@ function Gallery({ p, block, sizes, loading, sectionId, cardId }: { p: Product; 
       style={{ ...borderStyle(s), ...spacing(s), '--gallery-aspect-ratio': ratio } as Style}
       productId={p.id}
       imageRatio={s.image_ratio ?? 'square'}
-      hoverPreview={media.length > 1}
     >
       {media.length > 0 ? (
         <a className="contents" href={href} aria-label={p.title}>
