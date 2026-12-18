@@ -1,5 +1,5 @@
 {
-  "name": "website-mr-loriku",
+  "name": "website-mr-loriku-postgres",
   "version": "0.1.0",
   "private": true,
   "engines": {
